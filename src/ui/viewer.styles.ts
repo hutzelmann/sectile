@@ -7,6 +7,16 @@ export const viewerStyles = css`
     min-height: 240px;
     color: var(--_fg);
     background: var(--_bg);
+    /* Text settings of the host page are inherited into the shadow tree: set them here. */
+    font-weight: 400;
+    font-style: normal;
+    line-height: 1.3;
+    letter-spacing: normal;
+    word-spacing: normal;
+    text-align: start;
+    text-transform: none;
+    text-indent: 0;
+    white-space: normal;
   }
   .root {
     position: relative;
@@ -95,8 +105,14 @@ export const viewerStyles = css`
   .crumb:hover {
     background: var(--_hover);
   }
-  .sep, .doc-title {
+  .sep, .doc-title, .pending {
     color: var(--_muted);
+  }
+  .pending {
+    flex: none;
+    font-size: 12px;
+    padding-left: 6px;
+    font-variant-numeric: tabular-nums;
   }
   .doc-title {
     overflow: hidden;
@@ -229,6 +245,14 @@ export const viewerStyles = css`
   }
   .row.tiles {
     display: flex;
+  }
+  .row.break::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 2px;
+    border-top: 1px dashed var(--_border);
   }
   .heading {
     display: flex;

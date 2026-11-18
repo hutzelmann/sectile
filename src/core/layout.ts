@@ -11,7 +11,9 @@ export interface TileSpec {
 
 export type Row =
   | { kind: 'heading'; top: number; height: number; heading: Heading; collapsed: boolean }
-  | { kind: 'tiles'; top: number; height: number; tiles: TileSpec[] };
+  | { kind: 'tiles'; top: number; height: number; tiles: TileSpec[] }
+  /** A divider where the frames that follow leave the section above without a new heading. */
+  | { kind: 'break'; top: number; height: number };
 
 export interface LayoutInput {
   model: DocumentModel;
@@ -24,6 +26,8 @@ export interface LayoutInput {
   captionHeight: number;
   /** Height of a heading row by level (index 0 = level 1); the last entry serves deeper levels. */
   headingHeights: readonly number[];
+  /** Height of the divider row; 0 leaves dividers out. */
+  breakHeight?: number;
   /** Ids of collapsed headings. */
   collapsed: ReadonlySet<number>;
   /** Indices of unfolded frames. */
@@ -62,6 +66,10 @@ export function computeLayout(input: LayoutInput): Layout {
   const rowOfHeading = new Int32Array(model.headings.length).fill(-1);
   let top = 0;
   let open: TileSpec[] | null = null;
+  // What the next frame follows: the heading of the row above it, or the heading the last
+  // placed frame is listed under. `undefined` at the very start.
+  let lastOwner: Heading | null | undefined;
+  const breakHeight = input.breakHeight ?? 0;
 
   const closeRow = () => {
     if (open) top += tileHeight + gap;
@@ -78,11 +86,23 @@ export function computeLayout(input: LayoutInput): Layout {
       rowOfHeading[heading.id] = rows.length;
       rows.push({ kind: 'heading', top, height, heading, collapsed: input.collapsed.has(heading.id) });
       top += height;
+      lastOwner = heading;
       continue;
     }
     const { frame } = item;
     if (input.matches && !input.matches.has(frame.index)) continue;
     if (hiddenByCollapse(frame.heading, input.collapsed)) continue;
+    if (lastOwner !== undefined && lastOwner !== frame.heading) {
+      // These frames belong to an outer section again (or to none), with no heading to say
+      // so: a slide after the last subsection (also a collapsed one), or a top-level slide
+      // after the last chapter.
+      closeRow();
+      if (breakHeight > 0) {
+        rows.push({ kind: 'break', top, height: breakHeight });
+        top += breakHeight;
+      }
+    }
+    lastOwner = frame.heading;
     const separate = frame.pages.length > 1 && (input.expandAll || input.unfolded.has(frame.index));
     const specs: TileSpec[] = separate
       ? frame.pages.map((_, step) => ({ frame, step, whole: false }))

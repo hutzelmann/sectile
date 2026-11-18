@@ -47,7 +47,8 @@ export function snapZoom(tileWidth: number, rowWidth: number, gap: number, direc
     const width = fitWidth(columns, rowWidth, gap);
     if (width < tileWidth - eps && width >= min - eps) return Math.max(min, width);
   }
-  return tileWidth;
+  // No fit width left between here and the smallest tile: go to the smallest.
+  return Math.min(tileWidth, min);
 }
 
 /** Slider position 0..1 for a tile width, on a logarithmic scale. */

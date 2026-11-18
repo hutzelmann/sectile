@@ -92,12 +92,14 @@ export class PdfThumbnailSource implements ThumbnailSource {
     let task: RenderTask | null = null;
     let cancelled = false;
     const done = (async () => {
+      let proxy: Awaited<ReturnType<PDFDocumentProxy['getPage']>> | null = null;
+      let canvas: HTMLCanvasElement | null = null;
       try {
-        const proxy = await this.#doc.getPage(page + 1);
+        proxy = await this.#doc.getPage(page + 1);
         if (cancelled || this.#destroyed) return false;
         const base = proxy.getViewport({ scale: 1 });
         const viewport = proxy.getViewport({ scale: width / base.width });
-        const canvas = document.createElement('canvas');
+        canvas = document.createElement('canvas');
         canvas.width = Math.max(1, Math.round(viewport.width));
         canvas.height = Math.max(1, Math.round(viewport.height));
         task = proxy.render({ canvas, viewport, background: '#fff' });
@@ -112,6 +114,12 @@ export class PdfThumbnailSource implements ThumbnailSource {
         return false;
       } finally {
         if (task) this.#large.delete(task);
+        // Give the page's decoded images and the working canvas back.
+        proxy?.cleanup();
+        if (canvas) {
+          canvas.width = 0;
+          canvas.height = 0;
+        }
       }
     })();
     return {
@@ -127,6 +135,10 @@ export class PdfThumbnailSource implements ThumbnailSource {
     this.#destroyed = true;
     this.#wanted = new Map();
     for (const task of this.#large) task.cancel();
+    for (const { image } of this.#cache.values()) {
+      image.width = 0;
+      image.height = 0;
+    }
     this.#cache.clear();
     this.#pixels = 0;
     this.#settle();
@@ -134,9 +146,10 @@ export class PdfThumbnailSource implements ThumbnailSource {
 
   /** The first wanted page whose cached preview is missing or too small. */
   #next(): { page: number; width: number } | null {
-    for (const [page, width] of this.#wanted) {
+    for (const [page, wish] of this.#wanted) {
+      const width = Math.max(1, Math.round(wish));
       const hit = this.#cache.get(page);
-      if (!hit || hit.width < width * 0.8 || hit.width > width * 2.5) return { page, width };
+      if (!hit || hit.width < width * 0.8 || hit.width > width * 2.5 + 1) return { page, width };
     }
     return null;
   }
@@ -147,6 +160,7 @@ export class PdfThumbnailSource implements ThumbnailSource {
     try {
       for (let job = this.#next(); job && !this.#destroyed; job = this.#next()) {
         const done = await this.#render(job.page, job.width);
+        if (this.#destroyed) break;
         if (!done) {
           // Do not retry a failing page forever: remember an empty preview.
           this.#store(job.page, { image: blank(job.width, this.aspect), width: job.width });

@@ -7,7 +7,7 @@ export default defineConfig({
     emptyOutDir: true,
     sourcemap: true,
     lib: {
-      entry: { sectile: 'src/index.ts', core: 'src/core/index.ts' },
+      entry: { sectile: 'src/index.ts', core: 'src/core/index.ts', reader: 'src/reader.ts' },
       formats: ['es'],
     },
     rolldownOptions: {

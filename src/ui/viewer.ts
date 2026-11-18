@@ -1,14 +1,16 @@
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { guard } from 'lit/directives/guard.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { GlobalWorkerOptions, getDocument, type PDFDocumentLoadingTask, type PDFDocumentProxy } from 'pdfjs-dist';
 import {
-  buildModel, findFrameByLabel, headingPath, type DocumentModel, type Frame, type Heading, type LeafBookmarks,
+  buildModel, findFrameByLabel, headingPath, outlinePrefix, resolveLeafMode,
+  type DocumentModel, type Frame, type Heading, type LeafBookmarks,
 } from '../core/model.js';
 import { computeLayout, rowAt, type Layout, type Row, type TileSpec } from '../core/layout.js';
 import { SearchIndex, visibleHeadings } from '../core/search.js';
 import { clampZoom, fitWidth, sliderToZoom, snapZoom, zoomRange, zoomToSlider } from '../core/zoom.js';
 import { hashToLabel, labelToHash } from '../core/fileparam.js';
-import { readRawDocument, type PdfDocumentLike } from '../pdf/load.js';
+import { readSkeleton, resolveOutline, type PdfDocumentLike } from '../pdf/load.js';
 import { extractFrameText } from '../pdf/text.js';
 import { PdfThumbnailSource, type Thumbnail, type ThumbnailSource } from '../pdf/thumbs.js';
 import { icons } from './icons.js';
@@ -18,6 +20,7 @@ import './lightbox.js';
 import type { LightboxPosition } from './lightbox.js';
 
 const CAPTION_HEIGHT = 24;
+const BREAK_HEIGHT = 14;
 const HEADING_HEIGHTS = [50, 42, 36, 32, 30, 30] as const;
 const DEFAULT_TILE_WIDTH = 220;
 const ZOOM_STORAGE_KEY = 'sectile.zoom';
@@ -35,7 +38,7 @@ export interface SelectDetail {
   title: string | null;
 }
 
-/** Detail of the `ready` event. */
+/** Detail of the `loaded` and `ready` events. */
 export interface ReadyDetail {
   title: string | null;
   frames: number;
@@ -59,7 +62,8 @@ type Pending =
  * `<sectile-viewer src="deck.pdf">` shows a PDF as a zoomable grid of slide previews with
  * the PDF's sections as headings.
  *
- * @fires ready - The structure of the PDF is available. Detail: {@link ReadyDetail}.
+ * @fires loaded - The slides are known and shown; headings may still follow. Detail: {@link ReadyDetail}.
+ * @fires ready - The whole structure of the PDF is available. Detail: {@link ReadyDetail}.
  * @fires select - A slide was activated; cancel it to keep the lightbox closed. Detail: {@link SelectDetail}.
  * @fires filter - The search result changed. Detail: {@link FilterDetail}.
  */
@@ -85,6 +89,7 @@ export class SectileViewer extends LitElement {
     _query: { state: true },
     _matches: { state: true },
     _indexProgress: { state: true },
+    _structure: { state: true },
     _tocOpen: { state: true },
     _lightbox: { state: true },
     _marked: { state: true },
@@ -120,6 +125,8 @@ export class SectileViewer extends LitElement {
   declare _query: string;
   declare _matches: Set<number> | null;
   declare _indexProgress: number;
+  /** Share of the outline whose targets are known, 0..1. Headings appear as it grows. */
+  declare _structure: number;
   declare _tocOpen: boolean;
   declare _lightbox: LightboxPosition | null;
   declare _marked: number | null;
@@ -144,7 +151,6 @@ export class SectileViewer extends LitElement {
   #painted = new WeakMap<HTMLCanvasElement, { thumbnail: Thumbnail; page: number }>();
   #pinch: { distance: number; width: number } | null = null;
   #gestureWidth = 0;
-  #lastFilterCount = -1;
   #lastIndexUpdate = 0;
 
   constructor() {
@@ -160,7 +166,11 @@ export class SectileViewer extends LitElement {
     this._error = '';
     this._loadProgress = null;
     this._model = null;
-    this._tileWidth = readStoredZoom() ?? DEFAULT_TILE_WIDTH;
+    const stored = readStoredZoom();
+    this.#zoomChosen = stored !== null;
+    this.#wish = stored ?? DEFAULT_TILE_WIDTH;
+    this._tileWidth = this.#wish;
+    this.#renderWidth = this._tileWidth;
     this._rowWidth = 0;
     this._viewHeight = 0;
     this._scrollTop = 0;
@@ -169,6 +179,7 @@ export class SectileViewer extends LitElement {
     this._query = '';
     this._matches = null;
     this._indexProgress = 0;
+    this._structure = 1;
     this._tocOpen = false;
     this._lightbox = null;
     this._marked = null;
@@ -193,10 +204,21 @@ export class SectileViewer extends LitElement {
 
   /** Sets the zoom: a tile width in CSS pixels, or a number of columns that fill the row. */
   setZoom(zoom: number | { columns: number }): void {
-    const width = typeof zoom === 'number'
-      ? zoom
-      : fitWidth(Math.max(1, Math.round(zoom.columns)), this._rowWidth, this.#gap);
-    this.#applyZoom(width);
+    if (typeof zoom === 'number') {
+      if (Number.isFinite(zoom) && zoom > 0) this.#applyZoom(zoom);
+      return;
+    }
+    const columns = Math.round(zoom.columns);
+    if (!Number.isFinite(columns) || columns < 1) return;
+    if (this._rowWidth > 0) this.#applyZoom(fitWidth(columns, this._rowWidth, this.#gap));
+    else this.#wishColumns = columns; // applied once the width of the row is known
+  }
+
+  /** Moves keyboard focus into the grid, so that the zoom and search keys work. */
+  focus(options?: FocusOptions): void {
+    const scroller = this.#scroller;
+    if (scroller) scroller.focus(options);
+    else super.focus(options);
   }
 
   /** Opens the lightbox on a slide, without firing `select`. */
@@ -224,6 +246,12 @@ export class SectileViewer extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     window.addEventListener('hashchange', this.#onHashChange);
+    // Put back what disconnecting took away when the element is moved or re-added.
+    if (this.hasUpdated) {
+      this.#observe();
+      this.#measure();
+      void this.#load();
+    }
   }
 
   disconnectedCallback(): void {
@@ -236,14 +264,23 @@ export class SectileViewer extends LitElement {
     clearTimeout(this.#renderTimer);
     clearTimeout(this.#queryTimer);
     clearTimeout(this.#noteTimer);
+    this.#scrollFrame = 0;
+    this.#paintFrame = 0;
+    this._lightbox = null;
     this.#unload();
+  }
+
+  #observe(): void {
+    const scroller = this.#scroller;
+    if (!scroller || this.#resize) return;
+    this.#resize = new ResizeObserver(() => this.#measure());
+    this.#resize.observe(scroller);
+    this.#resize.observe(this);
   }
 
   protected firstUpdated(): void {
     const scroller = this.#scroller!;
-    this.#resize = new ResizeObserver(() => this.#measure());
-    this.#resize.observe(scroller);
-    this.#resize.observe(this);
+    this.#observe();
     scroller.addEventListener('wheel', this.#onWheel, { passive: false });
     scroller.addEventListener('touchstart', this.#onTouchStart, { passive: true });
     scroller.addEventListener('touchmove', this.#onTouchMove, { passive: false });
@@ -258,13 +295,34 @@ export class SectileViewer extends LitElement {
   protected willUpdate(changed: PropertyValues): void {
     if (changed.has('src') || changed.has('workerSrc')) void this.#load();
     if (changed.has('leafBookmarks') && this.#doc && !changed.has('src')) void this.#load();
-    if (changed.has('zoom') && this.zoom !== null && this.zoom > 0) {
-      this._tileWidth = this._rowWidth > 0 ? clampZoom(this.zoom, this._rowWidth, this.#gap) : this.zoom;
-      this.#renderWidth = this._tileWidth;
+    // A scroll the reader made since the last scroll event must not be undone below.
+    if (!this.#scrollOwned && !this.#pending) this.#syncScroll();
+
+    if (changed.has('zoom') && this.zoom !== null && Number.isFinite(this.zoom) && this.zoom > 0) {
+      this.#zoomChosen = true;
+      this.#wish = this.zoom;
+      if (this._rowWidth > 0) this._tileWidth = clampZoom(this.zoom, this._rowWidth, this.#gap);
     }
     if (changed.has('_rowWidth') && this._rowWidth > 0) {
-      this._tileWidth = clampZoom(this._tileWidth, this._rowWidth, this.#gap);
+      if (this.#wishColumns !== null) {
+        this.#zoomChosen = true;
+        this.#wish = fitWidth(this.#wishColumns, this._rowWidth, this.#gap);
+        this.#wishColumns = null;
+      } else if (!this.#zoomChosen) {
+        // No zoom level from the host or an earlier visit: fill the row with whole columns.
+        this.#zoomChosen = true;
+        const columns = Math.max(1, Math.round((this._rowWidth + this.#gap) / (DEFAULT_TILE_WIDTH + this.#gap)));
+        this.#wish = fitWidth(columns, this._rowWidth, this.#gap);
+      }
+      // The wish survives a narrow window: widening it again brings the tiles back.
+      this._tileWidth = clampZoom(this.#wish, this._rowWidth, this.#gap);
     }
+    // Outside a zoom gesture the previews are rendered at the size they are shown.
+    if (!this.#zooming) this.#renderWidth = this._tileWidth;
+
+    // Re-rendering rows can move the focused control in the DOM, which makes it lose focus.
+    const active = (this.renderRoot as ShadowRoot).activeElement;
+    this.#focusKey = active?.getAttribute('data-fk') ?? null;
 
     const layoutKeys = ['_model', '_tileWidth', '_rowWidth', '_collapsed', '_unfolded', '_matches', 'overlays'];
     if (!this.#layout || layoutKeys.some((key) => changed.has(key))) this.#relayout();
@@ -273,9 +331,15 @@ export class SectileViewer extends LitElement {
 
   protected updated(): void {
     const scroller = this.#scroller;
-    if (scroller && Math.abs(scroller.scrollTop - this._scrollTop) > 0.5) scroller.scrollTop = this._scrollTop;
+    if (scroller && this.#scrollOwned) {
+      this.#scrollOwned = false;
+      if (Math.abs(scroller.scrollTop - this._scrollTop) > 0.5) scroller.scrollTop = this._scrollTop;
+    }
     this.#requestThumbnails();
     this.#paint();
+    if (this.#focusKey !== null && !(this.renderRoot as ShadowRoot).activeElement) {
+      this.renderRoot.querySelector<HTMLElement>(`[data-fk="${this.#focusKey}"]`)?.focus({ preventScroll: true });
+    }
     if (this.#focusFrame !== null) {
       const frame = this.#focusFrame;
       this.#focusFrame = null;
@@ -288,6 +352,20 @@ export class SectileViewer extends LitElement {
   }
 
   #focusFrame: number | null = null;
+  #focusKey: string | null = null;
+  #zoomChosen = false;
+  /** The tile width asked for, before it is limited to what the row allows. */
+  #wish = DEFAULT_TILE_WIDTH;
+  #wishColumns: number | null = null;
+  #zooming = false;
+  /** True when `_scrollTop` was set by the viewer and must be written to the grid. */
+  #scrollOwned = false;
+  #lastQuery = '';
+
+  #setScroll(top: number): void {
+    this._scrollTop = top;
+    this.#scrollOwned = true;
+  }
 
   get #scroller(): HTMLElement | null {
     return this.renderRoot.querySelector<HTMLElement>('.scroller');
@@ -324,10 +402,12 @@ export class SectileViewer extends LitElement {
     this._marked = null;
     this._collapsed = new Set();
     this._unfolded = new Set();
-    this._scrollTop = 0;
+    this.#setScroll(0);
+    this.#pending = null;
+    this.#lastQuery = '';
     this._indexProgress = 0;
+    this._structure = 1;
     this.#layout = null;
-    this.#lastFilterCount = -1;
     if (!this.src) {
       this._status = 'idle';
       return;
@@ -343,8 +423,9 @@ export class SectileViewer extends LitElement {
         wasmUrl: resolveAsset(base, 'wasm/'),
         standardFontDataUrl: resolveAsset(base, 'standard_fonts/'),
         iccUrl: resolveAsset(base, 'iccs/'),
-        // Fewer, larger range requests: every request costs a round trip through the host.
-        rangeChunkSize: 262144,
+        // 64 KiB ranges. Measured through Moodle on a slow line: larger ranges fetch much that
+        // the running download delivers anyway and delay the headings.
+        rangeChunkSize: 65536,
       });
       this.#task = task;
       task.onProgress = ({ loaded, total }: { loaded: number; total: number }) => {
@@ -352,27 +433,59 @@ export class SectileViewer extends LitElement {
       };
       const doc = await task.promise;
       if (id !== this.#loadId) return;
-      const raw = await readRawDocument(doc as unknown as PdfDocumentLike);
+      const pdf = doc as unknown as PdfDocumentLike;
+      const { raw, skeleton } = await readSkeleton(pdf);
       const thumbs = await PdfThumbnailSource.create(doc);
       if (id !== this.#loadId) {
         thumbs.destroy();
         return;
       }
-      const model = buildModel(raw, { leafBookmarks: this.leafBookmarks });
       this.#doc = doc;
       this.#thumbs = thumbs;
       thumbs.onReady = () => this.#schedulePaint();
-      this.#index = new SearchIndex(model);
-      this._model = model;
+
+      // Slides first: frames need only the page labels. The headings follow as the targets
+      // of the bookmarks become known, which in a large file takes most of the download.
+      const frameCount = buildModel({ ...raw, outline: [] }).frames.length;
+      const leafBookmarks = resolveLeafMode(raw, frameCount, this.leafBookmarks);
+      const total = skeleton.flat.length;
+      const show = (resolved: number) => {
+        const outline = resolved >= total ? raw.outline : outlinePrefix(raw.outline, resolved);
+        const model = buildModel({ ...raw, outline }, { leafBookmarks });
+        if (this._model) this.#pending ??= this.#anchorAt(0);
+        this._model = model;
+        this.#index = new SearchIndex(model);
+        this._structure = total === 0 ? 1 : resolved / total;
+        if (this._query.trim() !== '') this.#runQuery();
+      };
+      show(0);
       this._status = 'ready';
+      this.dispatchEvent(new CustomEvent<ReadyDetail>('loaded', {
+        detail: { title: raw.title, frames: frameCount, pages: raw.numPages, model: this._model! },
+        bubbles: true, composed: true,
+      }));
+      if (this.deepLinks) this.#applyHash();
+
+      let shownAt = performance.now();
+      await resolveOutline(pdf, skeleton, (resolved) => {
+        if (id !== this.#loadId || resolved >= total) return;
+        const now = performance.now();
+        if (now - shownAt < 300) return;
+        shownAt = now;
+        show(resolved);
+      }, () => id !== this.#loadId);
+      if (id !== this.#loadId) return;
+      show(total);
+      const model = this._model!;
       this.dispatchEvent(new CustomEvent<ReadyDetail>('ready', {
         detail: { title: model.title, frames: model.frames.length, pages: model.numPages, model },
         bubbles: true, composed: true,
       }));
-      if (this.deepLinks) this.#applyHash();
       void this.#indexText(id, doc, model);
     } catch (error) {
       if (id !== this.#loadId) return;
+      this.#unload();
+      this._model = null;
       this._status = 'error';
       this._error = error instanceof Error ? error.message : String(error);
     }
@@ -380,6 +493,7 @@ export class SectileViewer extends LitElement {
 
   /** Reads the slide text in the background, giving way to preview rendering. */
   async #indexText(id: number, doc: PDFDocumentProxy, model: DocumentModel): Promise<void> {
+    if (model.frames.length === 0) this._indexProgress = 1;
     for (const frame of model.frames) {
       if (id !== this.#loadId) return;
       await this.#thumbs?.whenIdle();
@@ -434,6 +548,7 @@ export class SectileViewer extends LitElement {
       aspect: this.#thumbs.aspect,
       captionHeight: CAPTION_HEIGHT,
       headingHeights: HEADING_HEIGHTS,
+      breakHeight: BREAK_HEIGHT,
       collapsed: this._collapsed,
       unfolded: this._unfolded,
       expandAll: this.overlays === 'expand',
@@ -446,12 +561,23 @@ export class SectileViewer extends LitElement {
     return (this.#layout?.height ?? 0) + 2 * this.#padding;
   }
 
+  /**
+   * Takes over the scroll position of the grid. Scroll events arrive a frame late, so an
+   * action right after a scroll (a key press after focus moved) must not use the old value.
+   */
+  #syncScroll(): void {
+    const scroller = this.#scroller;
+    if (scroller && Math.abs(scroller.scrollTop - this._scrollTop) > 0.5) this._scrollTop = scroller.scrollTop;
+  }
+
   /** What is shown at this distance below the top of the grid, to keep it in place later. */
   #anchorAt(offset: number, clientX?: number): Pending | null {
+    this.#syncScroll();
     const layout = this.#layout;
     if (!layout || layout.rows.length === 0) return null;
     const y = this._scrollTop + offset - this.#padding;
-    const row = layout.rows[rowAt(layout.rows, y)];
+    const row = contentRow(layout.rows, rowAt(layout.rows, y));
+    if (!row) return null;
     const fraction = Math.min(1, Math.max(0, (y - row.top) / Math.max(1, row.height)));
     if (row.kind === 'heading') return { kind: 'heading', id: row.heading.id, align: 'anchor', fraction, offset };
     let column = 0;
@@ -476,18 +602,19 @@ export class SectileViewer extends LitElement {
         const row = layout.rows[index];
         const top = row.top + this.#padding;
         if (pending.align === 'anchor') {
-          this._scrollTop = top + (pending.fraction ?? 0) * row.height - (pending.offset ?? 0);
+          this.#setScroll(top + (pending.fraction ?? 0) * row.height - (pending.offset ?? 0));
         } else if (pending.align === 'top') {
-          this._scrollTop = top - 4;
+          this.#setScroll(top - 4);
         } else {
           const visible = top >= this._scrollTop && top + row.height <= this._scrollTop + this._viewHeight;
-          if (!visible) this._scrollTop = top - Math.max(8, (this._viewHeight - row.height) * 0.3);
+          if (!visible) this.#setScroll(top - Math.max(8, (this._viewHeight - row.height) * 0.3));
         }
         if (pending.kind === 'frame' && pending.focus) this.#focusFrame = pending.id;
       }
       this.#pending = null;
     }
-    this._scrollTop = Math.min(max, Math.max(0, this._scrollTop));
+    const clamped = Math.min(max, Math.max(0, this._scrollTop));
+    if (clamped !== this._scrollTop) this.#setScroll(clamped);
   }
 
   /** Tiles start at the left edge, in line with the headings. */
@@ -567,18 +694,25 @@ export class SectileViewer extends LitElement {
   // ---------------------------------------------------------------- zoom
 
   #applyZoom(width: number, anchorOffset?: number, clientX?: number): void {
+    if (!Number.isFinite(width) || width <= 0) return;
     if (this._rowWidth <= 0) {
+      this.#zoomChosen = true;
+      this.#wish = width;
       this._tileWidth = width;
       return;
     }
+    this.#zoomChosen = true;
     const next = clampZoom(width, this._rowWidth, this.#gap);
+    this.#wish = next;
     if (Math.abs(next - this._tileWidth) < 0.01) return;
     this.#pending = this.#anchorAt(anchorOffset ?? this._viewHeight / 2, clientX);
     this._tileWidth = next;
     storeZoom(next);
     // Render sharp previews once zooming has settled.
+    this.#zooming = true;
     clearTimeout(this.#renderTimer);
     this.#renderTimer = window.setTimeout(() => {
+      this.#zooming = false;
       this.#renderWidth = this._tileWidth;
       this.#requestThumbnails();
     }, 180);
@@ -645,14 +779,29 @@ export class SectileViewer extends LitElement {
     if (event.key === '+' || event.key === '=') this.#applyZoom(this._tileWidth * 1.2);
     else if (event.key === '-' || event.key === '_') this.#applyZoom(this._tileWidth / 1.2);
     else if (event.key === '/') this.renderRoot.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
-    else if (event.key === 'Escape' && this._tocOpen && this._narrow) this._tocOpen = false;
+    else if (event.key === 'Escape' && this._tocOpen) this.#toggleToc();
     else return;
     event.preventDefault();
   }
 
   // ---------------------------------------------------------------- sections
 
+  /** Opens or closes the table of contents; on opening, focus moves to the current entry. */
+  #toggleToc(): void {
+    this.#pending = this.#anchorAt(0);
+    this._tocOpen = !this._tocOpen;
+    const open = this._tocOpen;
+    void this.updateComplete.then(() => {
+      const target = open
+        ? this.renderRoot.querySelector<HTMLElement>('.toc-entry[aria-current]')
+          ?? this.renderRoot.querySelector<HTMLElement>('.toc-entry')
+        : this.renderRoot.querySelector<HTMLElement>('[data-testid="toc-toggle"]');
+      target?.focus({ preventScroll: !open });
+    });
+  }
+
   #toggleHeading(heading: Heading): void {
+    this.#syncScroll();
     const next = new Set(this._collapsed);
     if (next.has(heading.id)) next.delete(heading.id);
     else next.add(heading.id);
@@ -671,7 +820,7 @@ export class SectileViewer extends LitElement {
   #collapseAll(): void {
     if (!this._model) return;
     this._collapsed = new Set(this._model.headings.map((heading) => heading.id));
-    this._scrollTop = 0;
+    this.#setScroll(0);
   }
 
   #expandAll(): void {
@@ -703,6 +852,7 @@ export class SectileViewer extends LitElement {
   #reveal(frameIndex: number, options: { mark?: boolean; focus?: boolean } = {}): void {
     const model = this._model;
     if (!model) return;
+    this.#syncScroll();
     const frame = model.frames[frameIndex];
     const next = new Set(this._collapsed);
     for (let h = frame.heading; h; h = h.parent) next.delete(h.id);
@@ -733,18 +883,24 @@ export class SectileViewer extends LitElement {
     const same = matches === null
       ? this._matches === null
       : this._matches !== null && matches.size === this._matches.size && [...matches].every((i) => this._matches!.has(i));
+    const typed = this._query.trim() !== this.#lastQuery;
+    this.#lastQuery = this._query.trim();
     if (same) return;
-    if (this._matches === null || matches === null) this._scrollTop = 0;
-    else this.#pending = this.#anchorAt(0);
+    if (typed) {
+      // A new query starts at the top with every section open: a folded section must not
+      // hide a match. Results that only grow as slide text arrives keep the reader's place.
+      if (matches !== null && this._collapsed.size > 0) this._collapsed = new Set();
+      this.#pending = null;
+      this.#setScroll(0);
+    } else {
+      this.#pending = this.#anchorAt(0);
+    }
     this._matches = matches;
     const count = matches ? matches.size : model.frames.length;
-    if (count !== this.#lastFilterCount) {
-      this.#lastFilterCount = count;
-      this.dispatchEvent(new CustomEvent<FilterDetail>('filter', {
-        detail: { query: this._query.trim(), count, total: model.frames.length },
-        bubbles: true, composed: true,
-      }));
-    }
+    this.dispatchEvent(new CustomEvent<FilterDetail>('filter', {
+      detail: { query: this._query.trim(), count, total: model.frames.length },
+      bubbles: true, composed: true,
+    }));
   }
 
   // ---------------------------------------------------------------- selecting and lightbox
@@ -757,6 +913,7 @@ export class SectileViewer extends LitElement {
     });
     if (!this.dispatchEvent(event)) return;
     this._lightbox = { frame: frame.index, step };
+    if (this.deepLinks) this.#writeHash(frame.label);
   }
 
   #onNavigate(event: CustomEvent<LightboxPosition>): void {
@@ -814,7 +971,11 @@ export class SectileViewer extends LitElement {
       await navigator.clipboard.writeText(link);
       copied = true;
     } catch {
-      copied = legacyCopy(link);
+      // While the lightbox is open the rest of the page is inert: work inside the dialog.
+      const dialog = this._lightbox
+        ? this.renderRoot.querySelector('sectile-lightbox')?.renderRoot.querySelector('dialog')
+        : null;
+      copied = legacyCopy(link, dialog ?? document.body);
     }
     this.#say(copied ? `Link to slide ${frame.label} copied.` : link);
   }
@@ -841,24 +1002,27 @@ export class SectileViewer extends LitElement {
 
     return html`
       <div class="root ${this._narrow ? 'narrow' : ''}" @keydown=${this.#onKeyDown}>
-        <div class="bar" role="toolbar" aria-label="Viewer controls">
+        <div class="bar" role="group" aria-label="Viewer controls">
           ${hasHeadings ? html`
             <button class="tool" aria-label="Table of contents" title="Table of contents"
               aria-expanded=${this._tocOpen ? 'true' : 'false'} data-testid="toc-toggle"
-              @click=${() => { this.#pending = this.#anchorAt(0); this._tocOpen = !this._tocOpen; }}>
+              @click=${() => this.#toggleToc()}>
               ${icons.toc}
             </button>` : nothing}
-          <div class="crumbs" data-testid="crumbs" aria-label="Current section">
+          <nav class="crumbs" data-testid="crumbs" aria-label="Current section">
             ${crumbs.length === 0
               ? html`<span class="doc-title">${model?.title ?? ''}</span>`
               : crumbs.map((heading, i) => html`
                   ${i > 0 ? html`<span class="sep" aria-hidden="true">›</span>` : nothing}
                   <button class="crumb" @click=${() => this.#scrollToHeading(heading)}>${heading.title}</button>`)}
-          </div>
+            ${model && this._structure < 1 ? html`
+              <span class="pending" data-testid="structure-pending">reading sections
+                ${Math.round(this._structure * 100)}\u00a0%</span>` : nothing}
+          </nav>
           <div class="search">
             <input type="search" placeholder="Search slides" aria-label="Search slides" data-testid="search"
               .value=${this._query} @input=${this.#onSearchInput} ?disabled=${!model} />
-            <span class="search-status" data-testid="search-status" role="status">${this.#searchStatus()}</span>
+            <span class="search-status" data-testid="search-status">${this.#searchStatus()}</span>
           </div>
           <div class="zoom">
             <button class="tool" aria-label="Zoom out" title="Zoom out to the next full row" data-testid="zoom-out"
@@ -893,8 +1057,11 @@ export class SectileViewer extends LitElement {
         </div>
 
         <div class="body">
-          ${this._tocOpen && model ? this.#renderToc(model, current) : nothing}
-          <div class="scroller" tabindex="-1" @scroll=${this.#onScroll}>
+          ${this._tocOpen && model
+            ? guard([model, current, this.#shown], () => this.#renderToc(model, current))
+            : nothing}
+          <div class="scroller" tabindex="-1" @scroll=${this.#onScroll}
+            @pointerdown=${() => { if (this._narrow && this._tocOpen) this._tocOpen = false; }}>
             ${this._status === 'loading' ? html`
               <div class="message" role="status">Loading${this._loadProgress !== null
                 ? html` ${Math.round(this._loadProgress * 100)} %` : '…'}</div>` : nothing}
@@ -920,6 +1087,7 @@ export class SectileViewer extends LitElement {
           .order=${this._lightbox ? this.#stepOrder() : []}
           .position=${this._lightbox}
           .copyLinks=${this.deepLinks}
+          .note=${this._note}
           @navigate=${this.#onNavigate}
           @close=${this.#closeLightbox}
           @copy-link=${(event: CustomEvent<number>) => this.#copyLink(event.detail)}
@@ -930,6 +1098,8 @@ export class SectileViewer extends LitElement {
 
   #searchStatus(): string {
     if (!this._model) return '';
+    // Little room beside the typed words on a phone: the count only.
+    if (this._narrow) return this._matches ? `${this._matches.size}/${this._model.frames.length}` : '';
     if (this._matches) {
       const reading = this._indexProgress < 1 ? ` · reading ${Math.round(this._indexProgress * 100)} %` : '';
       return `${this._matches.size} of ${this._model.frames.length}${reading}`;
@@ -941,7 +1111,8 @@ export class SectileViewer extends LitElement {
   #crumbs(): Heading[] {
     const layout = this.#layout;
     if (!layout || layout.rows.length === 0) return [];
-    const row = layout.rows[rowAt(layout.rows, this._scrollTop - this.#padding + 12)];
+    const row = contentRow(layout.rows, rowAt(layout.rows, this._scrollTop - this.#padding + 12));
+    if (!row) return [];
     return headingPath(row.kind === 'heading' ? row.heading : row.tiles[0].frame.heading);
   }
 
@@ -966,7 +1137,7 @@ export class SectileViewer extends LitElement {
       const { heading } = row;
       const level = Math.min(6, heading.level);
       const button = html`
-        <button class="heading-button" aria-expanded=${row.collapsed ? 'false' : 'true'}
+        <button class="heading-button" data-fk="h${heading.id}" aria-expanded=${row.collapsed ? 'false' : 'true'}
           @click=${() => this.#toggleHeading(heading)}>
           <span class="chevron ${row.collapsed ? '' : 'open'}">${icons.chevron}</span>
           <span class="heading-text">${heading.title}</span>
@@ -982,6 +1153,10 @@ export class SectileViewer extends LitElement {
         default: return html`<h6 class=${attrs.cls} style=${attrs.style} data-heading=${attrs.id}>${button}</h6>`;
       }
     }
+    if (row.kind === 'break') {
+      return html`<div class="row break" role="separator"
+        style="top:${top}px;height:${row.height}px;left:${this.#padding}px;right:${this.#padding}px"></div>`;
+    }
     return html`
       <div class="row tiles" style="top:${top}px;left:${this.#padding + inset}px;gap:${this.#gap}px">
         ${repeat(row.tiles, (tile) => tileKey(tile), (tile) => this.#renderTile(tile))}
@@ -995,19 +1170,19 @@ export class SectileViewer extends LitElement {
     const width = this._tileWidth;
     const imageHeight = Math.round(width * (this.#thumbs?.aspect ?? 0.5625));
     const name = `Slide ${frame.label}${frame.title ? `: ${frame.title}` : ''}${whole ? '' : `, step ${step + 1} of ${steps}`}`;
-    const compact = width < 150;
+    const key = `${frame.index}-${step}`;
     return html`
       <div class="tile ${this._marked === frame.index ? 'marked' : ''}" style="width:${width}px"
         data-frame=${frame.index} data-label=${frame.label} data-step=${step}>
-        <button class="thumb" style="height:${imageHeight}px" aria-label=${name} title=${frame.title ?? frame.label}
+        <button class="thumb" data-fk="t${key}" style="height:${imageHeight}px" aria-label=${name} title=${frame.title ?? frame.label}
           @click=${() => this.#select(tile)}>
           <canvas class="preview" data-page=${page}></canvas>
         </button>
         <div class="caption" style="height:${CAPTION_HEIGHT}px">
           <span class="label">${frame.label}</span>
-          ${compact ? html`<span class="title"></span>` : html`<span class="title">${frame.title ?? ''}</span>`}
+          <span class="title">${frame.title ?? ''}</span>
           ${steps > 1 ? html`
-            <button class="badge" data-testid="steps-badge"
+            <button class="badge" data-fk="b${key}" data-testid="steps-badge"
               aria-label=${whole ? `Show the ${steps} steps of slide ${frame.label}` : `Hide the steps of slide ${frame.label}`}
               title=${whole ? `${steps} steps: show them` : 'Hide the steps'}
               aria-expanded=${whole ? 'false' : 'true'}
@@ -1015,8 +1190,8 @@ export class SectileViewer extends LitElement {
               @click=${() => this.#toggleUnfold(frame)}>
               ${whole ? steps : `${step + 1}/${steps}`}
             </button>` : nothing}
-          ${this.deepLinks && !compact ? html`
-            <button class="copy" aria-label="Copy link to slide ${frame.label}" title="Copy link to this slide"
+          ${this.deepLinks ? html`
+            <button class="copy" data-fk="c${key}" aria-label="Copy link to slide ${frame.label}" title="Copy link to this slide"
               @click=${() => this.#copyLink(frame.index)}>${icons.link}</button>` : nothing}
         </div>
       </div>`;
@@ -1026,7 +1201,20 @@ export class SectileViewer extends LitElement {
 }
 
 const rowKey = (row: Row): string =>
-  row.kind === 'heading' ? `h${row.heading.id}` : `t${tileKey(row.tiles[0])}`;
+  row.kind === 'heading' ? `h${row.heading.id}` : row.kind === 'break' ? `b${row.top}` : `t${tileKey(row.tiles[0])}`;
+
+/** The row at this index, or the nearest one that holds a heading or tiles. */
+function contentRow(rows: readonly Row[], index: number): Exclude<Row, { kind: 'break' }> | null {
+  for (let i = index; i < rows.length; i++) {
+    const row = rows[i];
+    if (row.kind !== 'break') return row;
+  }
+  for (let i = Math.min(index, rows.length) - 1; i >= 0; i--) {
+    const row = rows[i];
+    if (row.kind !== 'break') return row;
+  }
+  return null;
+}
 
 const tileKey = (tile: TileSpec): string => `${tile.frame.index}:${tile.whole ? 'w' : tile.step}`;
 
@@ -1051,12 +1239,12 @@ function storeZoom(width: number): void {
   }
 }
 
-function legacyCopy(text: string): boolean {
+function legacyCopy(text: string, container: Element): boolean {
   const area = document.createElement('textarea');
   area.value = text;
   area.style.position = 'fixed';
   area.style.opacity = '0';
-  document.body.append(area);
+  container.append(area);
   area.select();
   let done = false;
   try {

@@ -32,8 +32,10 @@ export class SectileLightbox extends LitElement {
     order: { attribute: false },
     position: { attribute: false },
     copyLinks: { type: Boolean },
+    note: { type: String },
     _links: { state: true },
     _size: { state: true },
+    _aspect: { state: true },
   };
 
   declare model: DocumentModel | null;
@@ -43,13 +45,18 @@ export class SectileLightbox extends LitElement {
   declare order: readonly number[];
   declare position: LightboxPosition | null;
   declare copyLinks: boolean;
+  /** A short message to show over the slide, such as "Link copied". */
+  declare note: string;
   declare _links: LinkBox[];
   declare _size: { width: number; height: number };
+  /** Height by width of the page shown; pages of one PDF may differ. */
+  declare _aspect: number | null;
 
   #render: { cancel(): void } | null = null;
   #renderedKey = '';
   #resize: ResizeObserver | null = null;
   #swipe: { id: number; x: number; y: number } | null = null;
+  #pointers = 0;
   #sharpTimer = 0;
 
   constructor() {
@@ -60,8 +67,10 @@ export class SectileLightbox extends LitElement {
     this.order = [];
     this.position = null;
     this.copyLinks = false;
+    this.note = '';
     this._links = [];
     this._size = { width: 0, height: 0 };
+    this._aspect = null;
   }
 
   get #dialog(): HTMLDialogElement | null {
@@ -72,20 +81,41 @@ export class SectileLightbox extends LitElement {
     return this.position && this.model ? (this.model.frames[this.position.frame] ?? null) : null;
   }
 
+  connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasUpdated) this.#observe();
+  }
+
   protected firstUpdated(): void {
+    this.#observe();
+  }
+
+  #observe(): void {
     const stage = this.renderRoot.querySelector('.stage');
-    if (stage) {
-      this.#resize = new ResizeObserver(() => this.#fit());
-      this.#resize.observe(stage);
-    }
+    if (!stage || this.#resize) return;
+    this.#resize = new ResizeObserver(() => this.#fit());
+    this.#resize.observe(stage);
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
     this.#resize?.disconnect();
     this.#resize = null;
+    this.#forget();
+    // A dialog removed while open keeps its "open" attribute and would come back non-modal.
+    const dialog = this.#dialog;
+    if (dialog?.open) dialog.close();
+  }
+
+  /** Drops what belongs to the slide shown, so nothing of it appears for the next one. */
+  #forget(): void {
     this.#render?.cancel();
+    this.#render = null;
     clearTimeout(this.#sharpTimer);
+    this.#renderedKey = '';
+    this.#swipe = null;
+    if (this._links.length) this._links = [];
+    if (this._aspect !== null) this._aspect = null;
   }
 
   protected updated(changed: PropertyValues): void {
@@ -97,6 +127,8 @@ export class SectileLightbox extends LitElement {
     } else if (!this.position && dialog.open) {
       dialog.close();
     }
+    if (changed.has('doc') || (changed.has('position') && !this.position)) this.#forget();
+    if (changed.has('_aspect')) this.#fit();
     if (changed.has('position') || changed.has('_size')) this.#show();
   }
 
@@ -107,7 +139,7 @@ export class SectileLightbox extends LitElement {
     const availableWidth = stage.clientWidth;
     const availableHeight = stage.clientHeight;
     if (availableWidth <= 0 || availableHeight <= 0) return;
-    const aspect = this.thumbs.aspect;
+    const aspect = this._aspect ?? this.thumbs.aspect;
     const width = Math.floor(Math.min(availableWidth, availableHeight / aspect));
     const height = Math.floor(width * aspect);
     if (width !== this._size.width || height !== this._size.height) this._size = { width, height };
@@ -156,6 +188,11 @@ export class SectileLightbox extends LitElement {
     try {
       const proxy = await this.doc.getPage(page + 1);
       const viewport = proxy.getViewport({ scale: 1 });
+      const shown = () => {
+        const frame = this.#frame;
+        return frame !== null && this.position !== null && frame.pages[this.position.step] === page;
+      };
+      if (shown() && viewport.width > 0) this._aspect = viewport.height / viewport.width;
       const annotations = (await proxy.getAnnotations()) as {
         subtype?: string; rect?: number[]; url?: string; dest?: string | unknown[] | null;
       }[];
@@ -174,8 +211,7 @@ export class SectileLightbox extends LitElement {
           dest: annotation.dest ?? null,
         });
       }
-      const frame = this.#frame;
-      if (frame && this.position && frame.pages[this.position.step] === page) this._links = boxes;
+      if (shown()) this._links = boxes;
     } catch {
       // A slide without readable links is still a slide.
     }
@@ -250,12 +286,17 @@ export class SectileLightbox extends LitElement {
 
   #onPointerDown(event: PointerEvent): void {
     if (event.pointerType === 'mouse') return;
-    this.#swipe = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    this.#pointers++;
+    // Two fingers are a pinch, not a swipe.
+    this.#swipe = this.#pointers === 1 ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
   }
 
   #onPointerUp(event: PointerEvent): void {
+    if (event.pointerType === 'mouse') return;
+    this.#pointers = Math.max(0, this.#pointers - 1);
     const start = this.#swipe;
     this.#swipe = null;
+    if (event.type === 'pointercancel') return;
     if (!start || start.id !== event.pointerId) return;
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
@@ -288,7 +329,7 @@ export class SectileLightbox extends LitElement {
         @keydown=${this.#onKey}
       >
         <header>
-          <div class="where">
+          <div class="where" aria-live="polite">
             <span class="label" data-testid="lightbox-label">${frame?.label ?? ''}</span>
             ${steps > 1 && position ? html`<span class="steps">${position.step + 1} / ${steps}</span>` : nothing}
             <span class="path" data-testid="lightbox-path">
@@ -303,9 +344,10 @@ export class SectileLightbox extends LitElement {
           <button class="tool" title="Close (Esc)" aria-label="Close" data-testid="lightbox-close"
             @click=${this.#requestClose}>${icons.close}</button>
         </header>
-        <div class="stage" @pointerdown=${this.#onPointerDown} @pointerup=${this.#onPointerUp}>
+        <div class="stage" @pointerdown=${this.#onPointerDown} @pointerup=${this.#onPointerUp}
+          @pointercancel=${this.#onPointerUp}>
           <div class="slide" style="width:${this._size.width}px;height:${this._size.height}px">
-            <canvas></canvas>
+            <canvas role="img" aria-label=${frame ? `Slide ${frame.label}${frame.title ? `: ${frame.title}` : ''}` : 'Slide'}></canvas>
             ${this._links.map((link) => {
               const style = `left:${link.left}%;top:${link.top}%;width:${link.width}%;height:${link.height}%`;
               return link.url
@@ -315,10 +357,11 @@ export class SectileLightbox extends LitElement {
                     @click=${(event: Event) => this.#followInternal(event, link.dest)}></a>`;
             })}
           </div>
-          <button class="nav prev" aria-label="Previous" ?disabled=${first}
+          <button class="nav prev" aria-label="Previous" aria-disabled=${first ? 'true' : 'false'}
             @click=${() => this.step(-1)}>${icons.prev}</button>
-          <button class="nav next" aria-label="Next" ?disabled=${last}
+          <button class="nav next" aria-label="Next" aria-disabled=${last ? 'true' : 'false'}
             @click=${() => this.step(1)}>${icons.next}</button>
+          <div class="note" role="status" data-testid="lightbox-note" ?hidden=${this.note === ''}>${this.note}</div>
         </div>
       </dialog>
     `;
@@ -389,7 +432,7 @@ export class SectileLightbox extends LitElement {
       height: 34px;
       flex: none;
     }
-    .tool:hover, .nav:hover:not(:disabled) {
+    .tool:hover, .nav:hover:not([aria-disabled='true']) {
       background: rgb(255 255 255 / 0.16);
     }
     .tool:focus-visible, .nav:focus-visible, .pdf-link:focus-visible {
@@ -416,6 +459,7 @@ export class SectileLightbox extends LitElement {
       display: block;
       width: 100%;
       height: 100%;
+      object-fit: contain;
     }
     .pdf-link {
       position: absolute;
@@ -436,12 +480,32 @@ export class SectileLightbox extends LitElement {
     }
     .nav.prev { left: 8px; }
     .nav.next { right: 8px; }
-    .nav:disabled {
+    .nav[aria-disabled='true'] {
       opacity: 0.25;
       cursor: default;
     }
     @media (hover: none) {
-      .nav { display: none; }
+      /* Touch readers swipe; the buttons stay for assistive technology. */
+      .nav:not(:focus-visible) {
+        opacity: 0;
+        pointer-events: none;
+      }
+    }
+    .note {
+      position: absolute;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      max-width: 90%;
+      padding: 8px 14px;
+      border-radius: 8px;
+      background: #f1f3f5;
+      color: #16181c;
+      box-shadow: 0 2px 12px rgb(0 0 0 / 0.4);
+      overflow-wrap: anywhere;
+    }
+    .note[hidden] {
+      display: none;
     }
   `];
 }

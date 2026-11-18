@@ -14,6 +14,8 @@ async function openDeck(page: Page, path = './'): Promise<void> {
   });
   await page.goto(path);
   await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
+  // The headings follow the slides; wait until the whole structure is there.
+  await expect.poll(() => page.evaluate(() => '__ready' in window)).toBe(true);
 }
 
 const tile = (page: Page, label: string): Locator => page.locator(`.tile[data-label="${label}"]`);
@@ -96,7 +98,13 @@ test.describe('zoom', () => {
 
   test('buttons step to widths that fill the row, and the level is remembered', async ({ page }) => {
     await openDeck(page);
+    // Without an earlier visit the grid starts with whole columns filling the row.
+    const first = await rowFit(page);
+    expect(first.off).toBeLessThan(0.005);
+    expect(Math.round(first.columns)).toBe(5);
+    await page.evaluate(() => (document.querySelector('sectile-viewer') as unknown as { setZoom(w: number): void }).setZoom(220));
     const before = await rowFit(page);
+    expect(before.width).toBeCloseTo(220, 0);
     expect(before.off).toBeGreaterThan(0.05); // free width: space left over in the row
 
     await page.getByTestId('zoom-in').click();
@@ -167,6 +175,7 @@ test.describe('lightbox', () => {
       .toHaveText('0. Organization › 1. Organization part 1 › Anchorage Models 0.1.2');
     await expect(page.locator('sectile-lightbox .steps')).toHaveText('1 / 3');
     await expect(page.locator('sectile-lightbox canvas[data-sharp="true"]')).toBeVisible();
+    expect(new URL(page.url()).hash).toBe('#p=0:03');
 
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('sectile-lightbox .steps')).toHaveText('2 / 3');
@@ -174,6 +183,9 @@ test.describe('lightbox', () => {
     await expect(page.locator('sectile-lightbox .steps')).toHaveText('3 / 3');
     await page.keyboard.press('ArrowRight');
     await expect(lightboxLabel(page)).toHaveText('0:04');
+    // The address follows the slide shown, without new history entries.
+    expect(new URL(page.url()).hash).toBe('#p=0:04');
+    expect(await page.evaluate(() => history.length)).toBeLessThanOrEqual(2);
     await page.keyboard.press('ArrowLeft');
     await expect(lightboxLabel(page)).toHaveText('0:03');
     await expect(page.locator('sectile-lightbox .steps')).toHaveText('3 / 3');
@@ -357,11 +369,111 @@ test.describe('search', () => {
     await openDeck(page);
     await textRead(page);
     await page.getByTestId('search').fill('signatures');
+    await expect(page.getByTestId('search-status')).toContainText('of 54');
     const labels = await page.locator('.tile').evaluateAll((tiles) => tiles.map((t) => t.getAttribute('data-label')));
     expect(labels.length).toBeGreaterThan(1);
     await page.locator('.tile .thumb').first().click();
     await page.keyboard.press('ArrowDown');
     await expect(lightboxLabel(page)).toHaveText(labels[1]!);
+  });
+});
+
+test.describe('robustness', () => {
+  test('finds matches inside collapsed sections', async ({ page }) => {
+    await openDeck(page);
+    await textRead(page);
+    await page.getByTestId('collapse-all').click();
+    await expect(page.locator('h2')).toHaveCount(0);
+    await page.getByTestId('search').fill('keelboat');
+    await expect(tile(page, '2:03')).toBeVisible();
+    await expect(page.locator('.tile')).toHaveCount(1);
+  });
+
+  test('announces every change of the search result', async ({ page }) => {
+    await openDeck(page);
+    const queries = ['signatures', 'exchange', 'zzzzqqqq', ''];
+    for (const query of queries) {
+      await page.getByTestId('search').fill(query);
+      await expect.poll(async () => {
+        const filters = await page.evaluate(() => (window as unknown as { __filters?: { query: string }[] }).__filters ?? []);
+        return filters[filters.length - 1]?.query;
+      }).toBe(query);
+    }
+    const filters = await page.evaluate(() => (window as unknown as { __filters: { query: string; count: number; total: number }[] }).__filters);
+    expect(filters.map((f) => f.query)).toEqual(queries);
+    expect(filters[2]).toEqual({ query: 'zzzzqqqq', count: 0, total: 54 });
+    expect(filters[3]).toEqual({ query: '', count: 54, total: 54 });
+  });
+
+  test('works again after the element was removed and added back', async ({ page }) => {
+    await openDeck(page);
+    await page.evaluate(() => {
+      const viewer = document.querySelector('sectile-viewer')!;
+      viewer.remove();
+      document.body.append(viewer);
+    });
+    await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
+    await tile(page, '0:02').locator('.thumb').click();
+    await expect(page.locator('sectile-lightbox canvas[data-sharp="true"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+    // Resizing is tracked again.
+    await page.setViewportSize({ width: 700, height: 800 });
+    await expect.poll(async () => (await page.locator('.row.tiles').nth(2).locator('.tile').count())).toBeLessThanOrEqual(3);
+  });
+
+  test('shows another PDF after the source changes, also in the lightbox', async ({ page }) => {
+    await openDeck(page, './?file=small.pdf');
+    await page.locator('.tile .thumb').first().click();
+    await expect(page.locator('sectile-lightbox canvas[data-sharp="true"]')).toBeVisible();
+    const before = await page.locator('sectile-lightbox canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL());
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => { (document.querySelector('sectile-viewer') as unknown as { src: string }).src = 'plain.pdf'; });
+    await expect(page.locator('.tile .label')).toHaveText(['1', '2', '3', '4', '5']);
+    await page.locator('.tile .thumb').first().click();
+    await expect(page.locator('sectile-lightbox canvas[data-sharp="true"]')).toBeVisible();
+    const after = await page.locator('sectile-lightbox canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL());
+    expect(after).not.toBe(before);
+    // plain.pdf is portrait: the slide box follows the page, not the first deck.
+    const box = (await page.locator('sectile-lightbox .slide').boundingBox())!;
+    expect(box.height).toBeGreaterThan(box.width);
+  });
+
+  test('renders previews sharp at a remembered zoom level', async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem('sectile.zoom', '600'));
+    await openDeck(page);
+    const first = page.locator('canvas.preview[data-ready]').first();
+    const css = (await first.boundingBox())!.width;
+    expect(css).toBeCloseTo(600, 0);
+    await expect.poll(() => first.evaluate((c: HTMLCanvasElement) => c.width)).toBeGreaterThanOrEqual(css * 0.9);
+  });
+
+  test('says in the lightbox that a link was copied', async ({ page, context, browserName }) => {
+    test.skip(browserName !== 'chromium', 'clipboard permission can only be granted in Chromium');
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await openDeck(page);
+    await tile(page, '0:04').locator('.thumb').click();
+    await page.getByRole('button', { name: 'Copy link to this slide' }).click();
+    await expect(page.getByTestId('lightbox-note')).toHaveText('Link to slide 0:04 copied.');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/#p=0:04$/);
+  });
+
+  test('keeps arrow keys working on the last slide', async ({ page }) => {
+    await openDeck(page, './?file=small.pdf');
+    await page.locator('.tile .thumb').last().click();
+    await page.locator('sectile-lightbox .nav.next').click({ force: true });
+    await expect(page.locator('sectile-lightbox .nav.next')).toHaveAttribute('aria-disabled', 'true');
+    await page.keyboard.press('ArrowLeft');
+    await expect(lightboxLabel(page)).toHaveText('d');
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).not.toHaveAttribute('open', '');
+  });
+
+  test('zoom keys work right after the page has loaded', async ({ page }) => {
+    await openDeck(page);
+    const width = async () => (await tile(page, '0:02').boundingBox())!.width;
+    const start = await width();
+    await page.keyboard.press('+');
+    await expect.poll(width).toBeGreaterThan(start);
   });
 });
 
@@ -408,9 +520,111 @@ test.describe('phone', () => {
   test('shows the grid and opens a slide on tap', async ({ page }) => {
     await openDeck(page);
     await expect(page.locator('h1').first()).toBeVisible();
+    // Two columns fill the narrow row on a first visit.
+    const first = (await tile(page, '1').boundingBox())!;
+    const second = (await tile(page, '2').boundingBox())!;
+    expect(second.y).toBe(first.y);
+    expect(second.x + second.width).toBeGreaterThan(390 - 10);
     await tile(page, '0:02').locator('.thumb').tap();
     await expect(dialog(page)).toHaveAttribute('open', '');
     await page.getByTestId('lightbox-close').tap();
     await expect(dialog(page)).not.toHaveAttribute('open', '');
+  });
+});
+
+test.describe('keyboard only', () => {
+  /** Presses Tab until the focused element matches, and fails after too many presses. */
+  async function tabTo(
+    page: Page, matches: (el: { tag: string; cls: string; label: string }) => boolean, key = 'Tab',
+  ): Promise<void> {
+    for (let i = 0; i < 60; i++) {
+      await page.keyboard.press(key);
+      const focused = await page.evaluate(() => {
+        let el: Element | null = document.activeElement;
+        while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+        return { tag: el?.tagName ?? '', cls: el?.className?.toString() ?? '', label: el?.getAttribute('aria-label') ?? el?.textContent?.trim() ?? '' };
+      });
+      if (matches(focused)) return;
+    }
+    throw new Error('focus never reached the wanted element');
+  }
+
+  test('reaches toolbar, table of contents, headings, tiles and the lightbox', async ({ page }) => {
+    await openDeck(page);
+
+    // Focus starts in the grid; the toolbar lies before it.
+    await tabTo(page, (el) => el.label === 'Table of contents', 'Shift+Tab');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('toc')).toBeVisible();
+    // Opening the table of contents moves focus into it.
+    await expect(page.getByTestId('toc').locator('.toc-entry').first()).toBeFocused();
+    await tabTo(page, (el) => el.cls.includes('toc-entry') && el.label === '1. Introduction');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('crumbs').locator('.crumb')).toHaveText(['1. Introduction']);
+
+    await tabTo(page, (el) => el.cls.includes('heading-button'));
+    const name = await page.evaluate(() => {
+      const root = document.querySelector('sectile-viewer')!.shadowRoot!;
+      return root.activeElement!.textContent!.trim();
+    });
+    await page.keyboard.press('Space');
+    await expect(heading(page, name).getByRole('button')).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('Space');
+    await expect(heading(page, name).getByRole('button')).toHaveAttribute('aria-expanded', 'true');
+
+    await tabTo(page, (el) => el.cls === 'thumb');
+    await tabTo(page, (el) => el.cls === 'badge');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.badge[aria-expanded="true"]').first()).toBeVisible();
+
+    await tabTo(page, (el) => el.cls === 'thumb');
+    await page.keyboard.press('Enter');
+    await expect(dialog(page)).toHaveAttribute('open', '');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).not.toHaveAttribute('open', '');
+    const back = await page.evaluate(() => {
+      const root = document.querySelector('sectile-viewer')!.shadowRoot!;
+      return root.activeElement?.className;
+    });
+    expect(back).toBe('thumb');
+  });
+
+  test('focuses the search box with the slash key', async ({ page }) => {
+    await openDeck(page);
+    await page.locator('.scroller').focus();
+    await page.keyboard.press('/');
+    await expect(page.getByTestId('search')).toBeFocused();
+  });
+});
+
+test.describe('embedded in a host page', () => {
+  test('two elements work side by side and host styles stay out', async ({ page }) => {
+    await page.goto('./embed.html');
+    const a = page.locator('#a');
+    const b = page.locator('#b');
+    await expect(a.locator('canvas.preview[data-ready]').first()).toBeVisible();
+    await expect(b.locator('canvas.preview[data-ready]').first()).toBeVisible();
+    await expect(page).toHaveTitle('Host page');
+
+    // Settings per element.
+    await expect(a.locator('.tile[data-label="c"] .title')).toHaveText('Frame c');
+    await expect(a.getByTestId('download')).toHaveCount(0);
+    await expect(b.getByTestId('download')).toHaveCount(1);
+    expect((await b.locator('.tile').first().boundingBox())!.width).toBeCloseTo(150, 0);
+    // No deep links unless asked for: no copy-link buttons, the address stays as it is.
+    await expect(a.locator('.copy')).toHaveCount(0);
+
+    // Host styles do not reach inside; custom properties do.
+    const heading = a.locator('h1').first();
+    expect(await heading.evaluate((el) => getComputedStyle(el).color)).not.toBe('rgb(220, 20, 60)');
+    const badge = a.getByTestId('steps-badge').first();
+    expect(await badge.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(0, 128, 0)');
+    expect(await badge.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('0px');
+
+    await a.locator('.tile .thumb').first().click();
+    await expect(a.locator('sectile-lightbox dialog')).toHaveAttribute('open', '');
+    await expect(b.locator('sectile-lightbox dialog')).not.toHaveAttribute('open', '');
+    expect(new URL(page.url()).hash).toBe('');
   });
 });

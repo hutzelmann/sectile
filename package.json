@@ -19,6 +19,10 @@
     "./core": {
       "types": "./dist/lib/core/index.d.ts",
       "default": "./dist/lib/core.js"
+    },
+    "./reader": {
+      "types": "./dist/lib/reader.d.ts",
+      "default": "./dist/lib/reader.js"
     }
   },
   "files": [
@@ -30,11 +34,12 @@
   "scripts": {
     "fixtures": "node test/fixtures/generate.mjs",
     "typecheck": "tsc --noEmit",
-    "build": "npm run typecheck && vite build && vite build --config vite.standalone.config.ts",
+    "build": "npm run typecheck && vite build && tsc -p tsconfig.build.json && vite build --config vite.standalone.config.ts",
     "pretest": "npm run fixtures",
     "test": "vitest run",
     "test:ui": "npm run fixtures && npm run build && playwright test",
-    "serve": "node test/serve.mjs"
+    "serve": "node test/serve.mjs",
+    "decks": "node test/decks.mjs"
   },
   "dependencies": {
     "lit": "^3.3.3",
@@ -47,5 +52,8 @@
     "typescript": "^7.0.2",
     "vite": "^8.3.8",
     "vitest": "^5.1.1"
+  },
+  "engines": {
+    "node": ">=22.13"
   }
 }

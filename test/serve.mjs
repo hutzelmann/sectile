@@ -1,6 +1,8 @@
 // Static file server for the smoke tests and for trying the viewer by hand.
 // Serves dist/standalone, and fixture PDFs from test/fixtures/out as if they lay beside it.
-// Supports HTTP range requests. Usage: node test/serve.mjs [port] [--no-range] [extra-dir]
+// Supports HTTP range requests.
+// Usage: node test/serve.mjs [port] [--no-range] [--only] [dir ...]
+// With --only, just the given folders are served.
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
@@ -11,7 +13,9 @@ const args = process.argv.slice(2);
 const port = Number(args.find((a) => /^\d+$/.test(a)) ?? 4173);
 const ranges = !args.includes('--no-range');
 const extra = args.filter((a) => !/^\d+$/.test(a) && !a.startsWith('--')).map((a) => resolve(a));
-const roots = [resolve(here, '../dist/standalone'), resolve(here, 'fixtures/out'), ...extra];
+const roots = args.includes('--only')
+  ? extra
+  : [resolve(here, '../dist/standalone'), resolve(here, 'fixtures/out'), resolve(here, 'smoke'), ...extra];
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript',

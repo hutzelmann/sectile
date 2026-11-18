@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildModel, findFrameByLabel, framesUnder, headingPath, type RawDocument, type RawOutlineItem,
+  buildModel, countOutline, findFrameByLabel, framesUnder, headingPath, outlinePrefix, resolveLeafMode,
+  type RawDocument, type RawOutlineItem,
 } from '../../src/core/model.js';
 import { rawFixture } from './helpers.js';
 
@@ -77,6 +78,16 @@ describe('heading tree', () => {
     expect(framesUnder(model.headings[0]).map((f) => f.label)).toEqual(['a', 'b']);
   });
 
+  it('gives no slide the title of a bookmark that points nowhere', () => {
+    const tree: RawOutlineItem[] = [
+      { title: 'Web link', page: null, children: [] },
+      { title: 'Chapter', page: 0, children: [leaf('A', 0), { title: 'Broken', page: 99, children: [] }, leaf('B', 1)] },
+    ];
+    const model = buildModel(raw(['a', 'b'], tree), { leafBookmarks: 'title' });
+    expect(model.frames.map((f) => f.title)).toEqual(['A', 'B']);
+    expect(model.frames.every((f) => f.heading?.title === 'Chapter')).toBe(true);
+  });
+
   it('survives an outline that points backwards or nowhere', () => {
     const tree: RawOutlineItem[] = [leaf('Late', 3), leaf('Early', 0), { title: 'Lost', page: null, children: [] }];
     const model = buildModel(raw(['a', 'b', 'c', 'd'], tree), { leafBookmarks: 'heading' });
@@ -113,6 +124,38 @@ describe('leaf bookmarks', () => {
   it('follows an explicit setting (scenario: Explicit setting)', () => {
     const model = buildModel(slides(20, 19), { leafBookmarks: 'heading' });
     expect(model.headings).toHaveLength(20);
+  });
+});
+
+describe('partly read outline', () => {
+  const outline: RawOutlineItem[] = [
+    { title: 'A', page: 0, children: [leaf('a1', 0), leaf('a2', 1)] },
+    { title: 'B', page: 2, children: [{ title: 'B1', page: 2, children: [leaf('b1', 2)] }, leaf('b2', 3)] },
+  ];
+  const doc = raw(['1', '2', '3', '4'], outline);
+
+  it('takes entries in document order and keeps branches as branches', () => {
+    expect(countOutline(outline)).toBe(7);
+    const prefix = outlinePrefix(outline, 4);
+    expect(prefix.map((i) => i.title)).toEqual(['A', 'B']);
+    expect(prefix[0].children.map((i) => i.title)).toEqual(['a1', 'a2']);
+    expect(prefix[1].children).toEqual([]);
+    expect(prefix[1].branch).toBe(true);
+    expect(countOutline(outlinePrefix(outline, 7))).toBe(7);
+    expect(outlinePrefix(outline, 0)).toEqual([]);
+  });
+
+  it('shows a branch without its children as a heading, not as a frame title', () => {
+    const mode = resolveLeafMode(doc, 4, 'auto');
+    expect(mode).toBe('title');
+    const partial = buildModel({ ...doc, outline: outlinePrefix(outline, 4) }, { leafBookmarks: mode });
+    expect(partial.headings.map((h) => h.title)).toEqual(['A', 'B']);
+    expect(partial.frames.map((f) => f.title)).toEqual(['a1', 'a2', null, null]);
+    expect(partial.frames[3].heading!.title).toBe('B');
+    // Heading ids are stable while the outline grows.
+    const full = buildModel(doc, { leafBookmarks: mode });
+    expect(full.headings.slice(0, 2).map((h) => h.id)).toEqual(partial.headings.map((h) => h.id));
+    expect(full.frames.map((f) => f.title)).toEqual(['a1', 'a2', 'b1', 'b2']);
   });
 });
 

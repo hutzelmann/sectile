@@ -1,0 +1,123 @@
+#!/usr/bin/env node
+// sectile command line. `sectile pack <pdf>` writes the zip to upload to Moodle.
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, extname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { crc32, deflateRawSync } from 'node:zlib';
+
+const USAGE = `Usage: sectile pack <deck.pdf> [more.pdf ...] [-o <out.zip>]
+
+Writes a zip with the standalone viewer and the PDF as deck.pdf. Upload the zip to a
+Moodle File resource, unzip it there and set index.html as main file, or unpack it on
+any web server.
+
+Further PDFs keep their names; open them with index.html?file=<name>.pdf.
+Without -o the zip is written beside the first PDF as <name>-sectile.zip.`;
+
+const fail = (message) => {
+  console.error(`sectile: ${message}`);
+  process.exit(1);
+};
+
+/** All files below a folder, as paths relative to it, sorted. */
+function listFiles(root, sub = '') {
+  const out = [];
+  for (const name of readdirSync(join(root, sub)).sort()) {
+    const rel = sub ? `${sub}/${name}` : name;
+    if (statSync(join(root, rel)).isDirectory()) out.push(...listFiles(root, rel));
+    else out.push(rel);
+  }
+  return out;
+}
+
+/** Builds a zip archive from named byte arrays. */
+export function zip(entries) {
+  const chunks = [];
+  const central = [];
+  let offset = 0;
+  // A fixed date keeps the archive identical for identical input.
+  const dosTime = 0;
+  const dosDate = ((2026 - 1980) << 9) | (1 << 5) | 1;
+  for (const { name, data } of entries) {
+    const nameBytes = Buffer.from(name, 'utf8');
+    const deflated = deflateRawSync(data, { level: 9 });
+    const stored = deflated.length >= data.length;
+    const body = stored ? data : deflated;
+    const head = Buffer.alloc(26);
+    head.writeUInt16LE(20, 0); // version needed
+    head.writeUInt16LE(0x0800, 2); // UTF-8 names
+    head.writeUInt16LE(stored ? 0 : 8, 4);
+    head.writeUInt16LE(dosTime, 6);
+    head.writeUInt16LE(dosDate, 8);
+    head.writeUInt32LE(crc32(data), 10);
+    head.writeUInt32LE(body.length, 14);
+    head.writeUInt32LE(data.length, 18);
+    head.writeUInt16LE(nameBytes.length, 22);
+    head.writeUInt16LE(0, 24);
+    const local = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), head, nameBytes, body]);
+    const entry = Buffer.alloc(46);
+    entry.writeUInt32LE(0x02014b50, 0);
+    entry.writeUInt16LE(20, 4); // version made by
+    head.copy(entry, 6);
+    entry.writeUInt32LE(offset, 42);
+    central.push(Buffer.concat([entry, nameBytes]));
+    chunks.push(local);
+    offset += local.length;
+  }
+  const directory = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(directory.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...chunks, directory, end]);
+}
+
+function pack(args) {
+  const pdfs = [];
+  let out = null;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '-o' || args[i] === '--output') out = args[++i] ?? fail('-o needs a file name');
+    else if (args[i].startsWith('-')) fail(`unknown option ${args[i]}\n\n${USAGE}`);
+    else pdfs.push(args[i]);
+  }
+  if (pdfs.length === 0) fail(`no PDF given\n\n${USAGE}`);
+
+  const standalone = resolve(dirname(fileURLToPath(import.meta.url)), '../dist/standalone');
+  if (!existsSync(join(standalone, 'index.html'))) {
+    fail(`the viewer is not built: ${standalone} is missing. Run "npm run build" first.`);
+  }
+
+  const entries = listFiles(standalone).map((name) => ({ name, data: readFileSync(join(standalone, name)) }));
+  const taken = new Set(entries.map((entry) => entry.name.toLowerCase()));
+  pdfs.forEach((path, i) => {
+    if (!existsSync(path) || !statSync(path).isFile()) fail(`no such file: ${path}`);
+    if (extname(path).toLowerCase() !== '.pdf') fail(`not a PDF file: ${path}`);
+    const data = readFileSync(path);
+    if (data.subarray(0, 5).toString('latin1') !== '%PDF-') fail(`not a PDF file: ${path}`);
+    const name = i === 0 ? 'deck.pdf' : basename(path);
+    // The same rule as the viewer's ?file= parameter, so that every packed PDF can be opened.
+    if (!/^[^/\\:?#%\u0000-\u001f]+\.pdf$/i.test(name) || name.startsWith('.')) {
+      fail(`${name} cannot be opened with ?file=; rename it (no ":", "?", "#", "%" and no leading dot)`);
+    }
+    if (taken.has(name.toLowerCase())) fail(`two files would be named ${name} in the zip`);
+    taken.add(name.toLowerCase());
+    entries.push({ name, data });
+  });
+
+  const target = resolve(out ?? join(dirname(pdfs[0]), `${basename(pdfs[0], extname(pdfs[0]))}-sectile.zip`));
+  const same = (a, b) => existsSync(a) && existsSync(b) && realpathSync(a) === realpathSync(b);
+  if (pdfs.some((path) => same(path, target))) fail(`the output ${target} is one of the PDFs; it would be overwritten`);
+  const bytes = zip(entries);
+  writeFileSync(target, bytes);
+  console.log(`${target}  (${entries.length} files, ${(bytes.length / 1e6).toFixed(1)} MB)`);
+}
+
+// Run only when called as a program (also through the npm bin symlink), not when imported.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [command, ...rest] = process.argv.slice(2);
+  if (command === 'pack') pack(rest);
+  else if (command === undefined || command === '-h' || command === '--help' || command === 'help') console.log(USAGE);
+  else fail(`unknown command ${command}\n\n${USAGE}`);
+}

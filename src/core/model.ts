@@ -8,6 +8,11 @@ export interface RawOutlineItem {
   title: string;
   page: number | null;
   children: RawOutlineItem[];
+  /**
+   * True when the entry has children in the PDF even if `children` is empty here, as in an
+   * outline that is only partly read (see {@link outlinePrefix}).
+   */
+  branch?: boolean;
 }
 
 /** What the model needs from a PDF. */
@@ -95,7 +100,7 @@ function groupFrames(raw: RawDocument): { frames: Frame[]; frameOfPage: number[]
 
 function countLeaves(items: readonly RawOutlineItem[]): number {
   let n = 0;
-  for (const item of items) n += item.children.length ? countLeaves(item.children) : 1;
+  for (const item of items) n += item.children.length ? countLeaves(item.children) : item.branch ? 0 : 1;
   return n;
 }
 
@@ -118,12 +123,15 @@ export function buildModel(raw: RawDocument, settings: ModelSettings = {}): Docu
 
   const walk = (items: readonly RawOutlineItem[], parent: Heading | null, level: number) => {
     for (const item of items) {
-      if (item.page !== null && item.page >= 0 && item.page < raw.numPages) {
+      const resolved = item.page !== null && item.page >= 0 && item.page < raw.numPages;
+      if (resolved) {
         // An outline that jumps backwards keeps its place in reading order.
-        position = Math.max(position, frameOfPage[item.page]);
+        position = Math.max(position, frameOfPage[item.page!]);
       }
-      const isLeaf = item.children.length === 0;
+      const isLeaf = item.children.length === 0 && item.branch !== true;
       if (isLeaf && leafMode === 'title') {
+        // A bookmark that points nowhere (a web link, a broken target) names no slide.
+        if (!resolved) continue;
         const frame = frames[position];
         if (frame && frame.title === null) frame.title = item.title;
         events.push({ frameIndex: position, owner: parent });
@@ -159,6 +167,33 @@ export function buildModel(raw: RawDocument, settings: ModelSettings = {}): Docu
   while (nextHeading < headings.length) flow.push({ kind: 'heading', heading: headings[nextHeading++] });
 
   return { title: raw.title, numPages: raw.numPages, frames, headings, roots, flow, leafBookmarks: leafMode, frameOfPage };
+}
+
+/** Number of entries in an outline, counting all levels. */
+export function countOutline(items: readonly RawOutlineItem[]): number {
+  let n = 0;
+  for (const item of items) n += 1 + countOutline(item.children);
+  return n;
+}
+
+/**
+ * The first `count` entries of an outline in document order, as a tree. Entries that lose
+ * their children this way keep counting as branches. Used to show the structure of a PDF
+ * while the targets of its later bookmarks are still being read.
+ */
+export function outlinePrefix(items: readonly RawOutlineItem[], count: number): RawOutlineItem[] {
+  let left = count;
+  const take = (list: readonly RawOutlineItem[]): RawOutlineItem[] => {
+    const out: RawOutlineItem[] = [];
+    for (const item of list) {
+      if (left <= 0) break;
+      left--;
+      const children = take(item.children);
+      out.push({ ...item, children, branch: item.branch === true || item.children.length > 0 });
+    }
+    return out;
+  };
+  return take(items);
 }
 
 /** Headings from the outermost to the one the frame is listed under. */

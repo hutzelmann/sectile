@@ -1,0 +1,10 @@
+/**
+ * Reading a PDF's structure and text through PDF.js without any user interface.
+ * Works in a browser and in Node (with `pdfjs-dist/legacy/build/pdf.mjs`).
+ */
+export * from './core/index.js';
+export {
+  readRawDocument, readSkeleton, resolveDestination, resolveOutline,
+  type OutlineSkeleton, type PdfDocumentLike, type PdfOutlineNode,
+} from './pdf/load.js';
+export { extractFrameText, extractPageText, type PdfTextSource } from './pdf/text.js';

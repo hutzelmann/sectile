@@ -37,6 +37,9 @@ describe('zoom arithmetic', () => {
     expect(snapZoom(fitWidth(3, W, GAP), W, GAP, 'out')).toBeCloseTo(fitWidth(4, W, GAP));
     const { min } = zoomRange(W, GAP);
     expect(snapZoom(min, W, GAP, 'out')).toBe(min);
+    // Just above the smallest tile no fit width is left: the button still reaches the smallest.
+    const wide = zoomRange(1920, GAP);
+    expect(snapZoom(wide.min + 2, 1920, GAP, 'out')).toBe(wide.min);
   });
 
   it('maps the slider both ways', () => {

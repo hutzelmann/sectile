@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Host page</title>
+    <style>
+      body { margin: 0; font-family: serif; background: #fdf6e3; }
+      h1 { font-size: 40px; color: crimson; }
+      button { background: hotpink; border: 4px solid black; }
+      .frame { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; height: 500px; }
+      sectile-viewer { --sectile-accent: #008000; }
+    </style>
+    <script type="module" src="./sectile.js"></script>
+  </head>
+  <body>
+    <h1>A host page with its own styles</h1>
+    <div class="frame">
+      <sectile-viewer id="a" src="small.pdf" leaf-bookmarks="title" no-download></sectile-viewer>
+      <sectile-viewer id="b" src="sheet.pdf" zoom="150"></sectile-viewer>
+    </div>
+  </body>
+</html>

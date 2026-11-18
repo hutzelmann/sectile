@@ -52,7 +52,10 @@ export class SearchIndex {
     const doc = this.#docs[frameIndex];
     if (!doc) return;
     const next = { ...doc, text };
-    this.#index.replace(next);
+    // remove() takes the document out at once. replace() and discard() only mark it and
+    // clean up later in the background, which fails when further changes arrive meanwhile.
+    this.#index.remove(doc);
+    this.#index.add(next);
     this.#docs[frameIndex] = next;
     if (!this.#hasText[frameIndex]) {
       this.#hasText[frameIndex] = true;
