@@ -1,0 +1,63 @@
+// Static file server for the smoke tests and for trying the viewer by hand.
+// Serves dist/standalone, and fixture PDFs from test/fixtures/out as if they lay beside it.
+// Supports HTTP range requests. Usage: node test/serve.mjs [port] [--no-range] [extra-dir]
+import { createReadStream, statSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, join, normalize, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = fileURLToPath(new URL('.', import.meta.url));
+const args = process.argv.slice(2);
+const port = Number(args.find((a) => /^\d+$/.test(a)) ?? 4173);
+const ranges = !args.includes('--no-range');
+const extra = args.filter((a) => !/^\d+$/.test(a) && !a.startsWith('--')).map((a) => resolve(a));
+const roots = [resolve(here, '../dist/standalone'), resolve(here, 'fixtures/out'), ...extra];
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript',
+  '.pdf': 'application/pdf', '.wasm': 'application/wasm', '.css': 'text/css', '.json': 'application/json',
+};
+
+const find = (path) => {
+  for (const root of roots) {
+    const file = join(root, path);
+    if (!file.startsWith(root)) continue;
+    try {
+      const stat = statSync(file);
+      if (stat.isFile()) return { file, size: stat.size };
+    } catch { /* next root */ }
+  }
+  return null;
+};
+
+createServer((req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  let path = normalize(decodeURIComponent(url.pathname));
+  if (path.endsWith('/')) path += 'index.html';
+  const hit = find(path);
+  if (!hit) {
+    res.writeHead(404).end('not found');
+    return;
+  }
+  const headers = {
+    'Content-Type': TYPES[extname(hit.file)] ?? 'application/octet-stream',
+    'Cache-Control': 'no-store',
+  };
+  if (ranges) headers['Accept-Ranges'] = 'bytes';
+  const match = ranges ? /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '') : null;
+  if (match && (match[1] !== '' || match[2] !== '')) {
+    const start = match[1] === '' ? Math.max(0, hit.size - Number(match[2])) : Number(match[1]);
+    const end = match[1] === '' || match[2] === '' ? hit.size - 1 : Math.min(hit.size - 1, Number(match[2]));
+    if (start > end || start >= hit.size) {
+      res.writeHead(416, { 'Content-Range': `bytes */${hit.size}` }).end();
+      return;
+    }
+    res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${hit.size}`, 'Content-Length': end - start + 1 });
+    if (req.method === 'HEAD') res.end();
+    else createReadStream(hit.file, { start, end }).pipe(res);
+    return;
+  }
+  res.writeHead(200, { ...headers, 'Content-Length': hit.size });
+  if (req.method === 'HEAD') res.end();
+  else createReadStream(hit.file).pipe(res);
+}).listen(port, '127.0.0.1', () => console.log(`sectile test server on http://127.0.0.1:${port}/`));

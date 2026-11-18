@@ -1,0 +1,181 @@
+/**
+ * Document model: frames, their overlay steps and the heading tree.
+ * Pure data in, pure data out. Nothing here touches the DOM or PDF.js.
+ */
+
+/** One outline entry as read from the PDF. `page` is 0-based, or null when unresolved. */
+export interface RawOutlineItem {
+  title: string;
+  page: number | null;
+  children: RawOutlineItem[];
+}
+
+/** What the model needs from a PDF. */
+export interface RawDocument {
+  numPages: number;
+  /** One label per page, or null when the PDF has no page labels. */
+  labels: readonly string[] | null;
+  outline: readonly RawOutlineItem[];
+  title: string | null;
+}
+
+export type LeafBookmarks = 'auto' | 'title' | 'heading';
+
+export interface ModelSettings {
+  leafBookmarks?: LeafBookmarks;
+}
+
+/** A slide: one or more consecutive pages that share a page label. */
+export interface Frame {
+  index: number;
+  /** PDF page label. This is the name of the slide everywhere. */
+  label: string;
+  /** 0-based page indices of the overlay steps, in order. */
+  pages: number[];
+  title: string | null;
+  /** The heading this frame is listed under, or null for the leading group. */
+  heading: Heading | null;
+}
+
+export interface Heading {
+  id: number;
+  /** Outline depth, starting at 1. */
+  level: number;
+  title: string;
+  parent: Heading | null;
+  children: Heading[];
+  /** Index of the frame this heading points at; the heading is shown before that frame. */
+  frameIndex: number;
+  /** Frames listed directly under this heading, in order. */
+  frames: Frame[];
+}
+
+export type FlowItem =
+  | { kind: 'heading'; heading: Heading }
+  | { kind: 'frame'; frame: Frame };
+
+export interface DocumentModel {
+  title: string | null;
+  numPages: number;
+  frames: Frame[];
+  /** All headings in document order. */
+  headings: Heading[];
+  roots: Heading[];
+  /** Headings and frames in reading order. */
+  flow: FlowItem[];
+  /** The mode that was applied; `auto` is resolved to one of the two. */
+  leafBookmarks: 'title' | 'heading';
+  /** Frame index for each page. */
+  frameOfPage: number[];
+}
+
+/** Leaf bookmarks per frame at or below which `auto` treats leaves as frame titles. */
+export const AUTO_TITLE_MAX_RATIO = 1.5;
+/** Leaf bookmarks per frame below which `auto` treats leaves as headings of longer sections. */
+export const AUTO_TITLE_MIN_RATIO = 0.5;
+
+function groupFrames(raw: RawDocument): { frames: Frame[]; frameOfPage: number[] } {
+  const frames: Frame[] = [];
+  const frameOfPage: number[] = [];
+  const usable = raw.labels !== null && raw.labels.length === raw.numPages;
+  for (let page = 0; page < raw.numPages; page++) {
+    const given = usable ? raw.labels![page] : '';
+    const label = given !== '' && given !== undefined ? given : String(page + 1);
+    const last = frames[frames.length - 1];
+    // Pages without a label of their own never merge.
+    if (last && given !== '' && last.label === label) {
+      last.pages.push(page);
+    } else {
+      frames.push({ index: frames.length, label, pages: [page], title: null, heading: null });
+    }
+    frameOfPage.push(frames.length - 1);
+  }
+  return { frames, frameOfPage };
+}
+
+function countLeaves(items: readonly RawOutlineItem[]): number {
+  let n = 0;
+  for (const item of items) n += item.children.length ? countLeaves(item.children) : 1;
+  return n;
+}
+
+export function resolveLeafMode(raw: RawDocument, frameCount: number, setting: LeafBookmarks): 'title' | 'heading' {
+  if (setting !== 'auto') return setting;
+  if (frameCount === 0) return 'heading';
+  const ratio = countLeaves(raw.outline) / frameCount;
+  return ratio >= AUTO_TITLE_MIN_RATIO && ratio <= AUTO_TITLE_MAX_RATIO ? 'title' : 'heading';
+}
+
+export function buildModel(raw: RawDocument, settings: ModelSettings = {}): DocumentModel {
+  const { frames, frameOfPage } = groupFrames(raw);
+  const leafMode = resolveLeafMode(raw, frames.length, settings.leafBookmarks ?? 'auto');
+
+  const headings: Heading[] = [];
+  const roots: Heading[] = [];
+  // Events in outline order. Each sets the heading under which following frames are listed.
+  const events: { frameIndex: number; owner: Heading | null }[] = [];
+  let position = 0;
+
+  const walk = (items: readonly RawOutlineItem[], parent: Heading | null, level: number) => {
+    for (const item of items) {
+      if (item.page !== null && item.page >= 0 && item.page < raw.numPages) {
+        // An outline that jumps backwards keeps its place in reading order.
+        position = Math.max(position, frameOfPage[item.page]);
+      }
+      const isLeaf = item.children.length === 0;
+      if (isLeaf && leafMode === 'title') {
+        const frame = frames[position];
+        if (frame && frame.title === null) frame.title = item.title;
+        events.push({ frameIndex: position, owner: parent });
+        continue;
+      }
+      const heading: Heading = {
+        id: headings.length, level, title: item.title, parent, children: [], frameIndex: position, frames: [],
+      };
+      headings.push(heading);
+      (parent ? parent.children : roots).push(heading);
+      events.push({ frameIndex: position, owner: heading });
+      walk(item.children, heading, level + 1);
+    }
+  };
+  walk(raw.outline, null, 1);
+
+  const flow: FlowItem[] = [];
+  let nextHeading = 0;
+  let nextEvent = 0;
+  let owner: Heading | null = null;
+  for (const frame of frames) {
+    while (nextHeading < headings.length && headings[nextHeading].frameIndex <= frame.index) {
+      flow.push({ kind: 'heading', heading: headings[nextHeading++] });
+    }
+    while (nextEvent < events.length && events[nextEvent].frameIndex <= frame.index) {
+      owner = events[nextEvent++].owner;
+    }
+    frame.heading = owner;
+    if (owner) owner.frames.push(frame);
+    flow.push({ kind: 'frame', frame });
+  }
+  // Headings that point past the last frame (empty document or broken outline).
+  while (nextHeading < headings.length) flow.push({ kind: 'heading', heading: headings[nextHeading++] });
+
+  return { title: raw.title, numPages: raw.numPages, frames, headings, roots, flow, leafBookmarks: leafMode, frameOfPage };
+}
+
+/** Headings from the outermost to the one the frame is listed under. */
+export function headingPath(heading: Heading | null): Heading[] {
+  const path: Heading[] = [];
+  for (let h = heading; h; h = h.parent) path.unshift(h);
+  return path;
+}
+
+/** First frame with this page label, or null. */
+export function findFrameByLabel(model: DocumentModel, label: string): Frame | null {
+  return model.frames.find((frame) => frame.label === label) ?? null;
+}
+
+/** All frames under a heading, including those of its sub-headings. */
+export function framesUnder(heading: Heading): Frame[] {
+  const out = [...heading.frames];
+  for (const child of heading.children) out.push(...framesUnder(child));
+  return out.sort((a, b) => a.index - b.index);
+}

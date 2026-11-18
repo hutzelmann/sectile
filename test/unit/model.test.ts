@@ -1,0 +1,159 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildModel, findFrameByLabel, framesUnder, headingPath, type RawDocument, type RawOutlineItem,
+} from '../../src/core/model.js';
+import { rawFixture } from './helpers.js';
+
+const leaf = (title: string, page: number): RawOutlineItem => ({ title, page, children: [] });
+const raw = (labels: string[] | null, outline: RawOutlineItem[] = [], numPages = labels?.length ?? 0): RawDocument => ({
+  numPages, labels, outline, title: null,
+});
+
+describe('frames from page labels', () => {
+  it('groups overlay pages (scenario: Overlay pages)', () => {
+    const model = buildModel(raw(['1', '2', '2', '2', '3']));
+    expect(model.frames.map((f) => f.label)).toEqual(['1', '2', '3']);
+    expect(model.frames[1].pages).toEqual([1, 2, 3]);
+    expect(model.frameOfPage).toEqual([0, 1, 1, 1, 2]);
+  });
+
+  it('falls back to page numbers (scenario: No page labels)', () => {
+    const model = buildModel(raw(null, [], 5));
+    expect(model.frames.map((f) => f.label)).toEqual(['1', '2', '3', '4', '5']);
+    expect(model.frames.every((f) => f.pages.length === 1)).toBe(true);
+  });
+
+  it('does not merge equal labels that are not adjacent', () => {
+    const model = buildModel(raw(['1', '2', '1']));
+    expect(model.frames).toHaveLength(3);
+    expect(findFrameByLabel(model, '1')!.index).toBe(0);
+  });
+
+  it('names a slide by its label (scenario: Labelled deck)', () => {
+    const model = buildModel(raw(['1', '2', '3', '4', '0:01']));
+    expect(model.frames[4].label).toBe('0:01');
+  });
+});
+
+describe('heading tree', () => {
+  const outline: RawOutlineItem[] = [{
+    title: '1. Intro', page: 2,
+    children: [{ title: '1.1 Scope', page: 2, children: [leaf('A', 2), leaf('B', 3)] }],
+  }];
+
+  it('maps depth to level and lists frames under the preceding bookmark (scenario: Nested outline)', () => {
+    const model = buildModel(raw(['a', 'b', 'c', 'd', 'e'], outline), { leafBookmarks: 'title' });
+    const [intro, scope] = model.headings;
+    expect([intro.level, scope.level]).toEqual([1, 2]);
+    expect(scope.parent).toBe(intro);
+    expect(scope.frames.map((f) => f.label)).toEqual(['c', 'd', 'e']);
+    expect(headingPath(model.frames[4].heading).map((h) => h.title)).toEqual(['1. Intro', '1.1 Scope']);
+  });
+
+  it('keeps pages before the first bookmark in a leading group (scenario: Pages before the first bookmark)', () => {
+    const model = buildModel(raw(['a', 'b', 'c', 'd', 'e'], outline), { leafBookmarks: 'title' });
+    expect(model.frames[0].heading).toBeNull();
+    expect(model.frames[1].heading).toBeNull();
+    expect(model.flow.slice(0, 4).map((i) => i.kind)).toEqual(['frame', 'frame', 'heading', 'heading']);
+  });
+
+  it('yields one group without headings (scenario: No outline)', () => {
+    const model = buildModel(raw(['a', 'b']));
+    expect(model.headings).toHaveLength(0);
+    expect(model.flow.map((i) => i.kind)).toEqual(['frame', 'frame']);
+  });
+
+  it('lists a frame under the parent of its leaf bookmark, not under an earlier subsection', () => {
+    const tree: RawOutlineItem[] = [{
+      title: 'Chapter', page: 0,
+      children: [
+        { title: 'Sub', page: 0, children: [leaf('A', 0)] },
+        leaf('B', 1),
+      ],
+    }];
+    const model = buildModel(raw(['a', 'b'], tree), { leafBookmarks: 'title' });
+    expect(model.frames[0].heading!.title).toBe('Sub');
+    expect(model.frames[1].heading!.title).toBe('Chapter');
+    expect(framesUnder(model.headings[0]).map((f) => f.label)).toEqual(['a', 'b']);
+  });
+
+  it('survives an outline that points backwards or nowhere', () => {
+    const tree: RawOutlineItem[] = [leaf('Late', 3), leaf('Early', 0), { title: 'Lost', page: null, children: [] }];
+    const model = buildModel(raw(['a', 'b', 'c', 'd'], tree), { leafBookmarks: 'heading' });
+    expect(model.headings.map((h) => h.frameIndex)).toEqual([3, 3, 3]);
+    expect(model.flow.filter((i) => i.kind === 'frame')).toHaveLength(4);
+  });
+});
+
+describe('leaf bookmarks', () => {
+  const slides = (frames: number, leaves: number): RawDocument => {
+    const labels = Array.from({ length: frames }, (_, i) => String(i + 1));
+    const children = Array.from({ length: leaves }, (_, i) => leaf(`Frame ${i + 1}`, Math.min(i, frames - 1)));
+    return raw(labels, [{ title: 'Chapter', page: 0, children }]);
+  };
+
+  it('auto: leaves are frame titles in a slide deck (scenario: Slide deck)', () => {
+    const model = buildModel(slides(20, 19));
+    expect(model.leafBookmarks).toBe('title');
+    expect(model.headings.map((h) => h.title)).toEqual(['Chapter']);
+    expect(model.frames[3].title).toBe('Frame 4');
+  });
+
+  it('auto: all bookmarks are headings in a sheet (scenario: Exercise sheet)', () => {
+    const model = buildModel(slides(4, 12));
+    expect(model.leafBookmarks).toBe('heading');
+    expect(model.headings).toHaveLength(13);
+    expect(model.frames.every((f) => f.title === null)).toBe(true);
+  });
+
+  it('auto: few leaves over many pages are headings (scenario: Long sections)', () => {
+    expect(buildModel(slides(40, 6)).leafBookmarks).toBe('heading');
+  });
+
+  it('follows an explicit setting (scenario: Explicit setting)', () => {
+    const model = buildModel(slides(20, 19), { leafBookmarks: 'heading' });
+    expect(model.headings).toHaveLength(20);
+  });
+});
+
+describe('fixtures read through PDF.js (scenario: Headless use)', () => {
+  it('deck.pdf', async () => {
+    const data = await rawFixture('deck.pdf');
+    expect(data.title).toBe('Fixture Deck');
+    expect(data.numPages).toBe(90);
+    const model = buildModel(data);
+    expect(model.frames).toHaveLength(54);
+    expect(model.leafBookmarks).toBe('title');
+    expect(model.roots.map((h) => h.title)).toEqual(
+      ['0. Organization', '1. Introduction', '2. Tidal Modelling', '3. Cartography']);
+    expect(model.frames[1].title).toBe('Index of Chapters');
+    expect(model.frames[1].heading).toBeNull();
+    expect(Math.max(...model.headings.map((h) => h.level))).toBe(3);
+    const stepped = findFrameByLabel(model, '0:03')!;
+    expect(stepped.pages).toHaveLength(3);
+    expect(headingPath(stepped.heading).map((h) => h.title)).toEqual(['0. Organization', '1. Organization part 1']);
+  });
+
+  it('sheet.pdf', async () => {
+    const model = buildModel(await rawFixture('sheet.pdf'));
+    expect(model.frames).toHaveLength(4);
+    expect(model.leafBookmarks).toBe('heading');
+    expect(model.headings).toHaveLength(16);
+  });
+
+  it('plain.pdf', async () => {
+    const data = await rawFixture('plain.pdf');
+    expect(data.labels).toBeNull();
+    expect(data.title).toBeNull();
+    const model = buildModel(data);
+    expect(model.frames.map((f) => f.label)).toEqual(['1', '2', '3', '4', '5']);
+    expect(model.headings).toHaveLength(0);
+  });
+
+  it('small.pdf', async () => {
+    const model = buildModel(await rawFixture('small.pdf'), { leafBookmarks: 'title' });
+    expect(model.frames.map((f) => f.label)).toEqual(['a', 'b', 'c', 'd', 'e']);
+    expect(model.frames[2].title).toBe('Frame c');
+    expect(model.frames[0].heading).toBeNull();
+  });
+});

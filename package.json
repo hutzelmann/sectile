@@ -1,0 +1,51 @@
+{
+  "name": "sectile",
+  "version": "0.1.0",
+  "description": "Shows a large PDF as a zoomable grid of previews with its sections as headings",
+  "license": "MIT",
+  "author": "Thomas Hutzelmann",
+  "type": "module",
+  "bin": {
+    "sectile": "bin/sectile.mjs"
+  },
+  "main": "dist/lib/sectile.js",
+  "module": "dist/lib/sectile.js",
+  "types": "dist/lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/lib/index.d.ts",
+      "default": "./dist/lib/sectile.js"
+    },
+    "./core": {
+      "types": "./dist/lib/core/index.d.ts",
+      "default": "./dist/lib/core.js"
+    }
+  },
+  "files": [
+    "dist",
+    "bin",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "fixtures": "node test/fixtures/generate.mjs",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && vite build && vite build --config vite.standalone.config.ts",
+    "pretest": "npm run fixtures",
+    "test": "vitest run",
+    "test:ui": "npm run fixtures && npm run build && playwright test",
+    "serve": "node test/serve.mjs"
+  },
+  "dependencies": {
+    "lit": "^3.3.3",
+    "minisearch": "^7.2.0",
+    "pdfjs-dist": "^6.5.438"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1"
+  }
+}
