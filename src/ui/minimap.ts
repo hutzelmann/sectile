@@ -1,6 +1,7 @@
 import { LitElement, css, html, type PropertyValues } from 'lit';
 import type { Layout } from '../core/layout.js';
 import type { Relations } from '../core/links.js';
+import type { ChangeStatus } from '../core/diff.js';
 import { rowAt } from '../core/layout.js';
 import { theme } from './theme.js';
 
@@ -26,6 +27,11 @@ export interface MinimapGeometry {
   selected?: ReadonlySet<number>;
   /** What the selected frames link to and what links to them; drawn in their colours. */
   relations?: Relations;
+  /**
+   * What became of each frame against an earlier version, or null when that is not shown.
+   * Changed, new and moved slides are drawn in their colours, below selection and links.
+   */
+  changes?: readonly ChangeStatus[] | null;
 }
 
 /**
@@ -142,6 +148,7 @@ export class SectileMinimap extends LitElement {
     const accent = colour('accent');
     const linkTo = colour('link-to');
     const linkFrom = colour('link-from');
+    const changeColours = { changed: colour('changed'), added: colour('added'), moved: colour('moved') };
     const { x: sx, y: sy } = this.#scale;
     const left = g.padding * sx;
     const tile = Math.max(1, g.tileWidth * sx);
@@ -174,8 +181,12 @@ export class SectileMinimap extends LitElement {
           const chosen = g.selected?.has(index) === true;
           const to = g.relations?.to.has(index) === true;
           const from = g.relations?.from.has(index) === true;
-          context.globalAlpha = index === g.marked || chosen || to || from ? 1 : dimmed ? 0.22 : g.matches ? 1 : 0.82;
-          context.fillStyle = chosen ? accent : to ? linkTo : from ? linkFrom : index === g.marked ? mark : dimmed ? muted : slide;
+          const status = g.changes?.[index];
+          const change = status && status !== 'same' ? changeColours[status] : null;
+          context.globalAlpha = index === g.marked || chosen || to || from ? 1
+            : change ? (dimmed ? 0.5 : 1) : dimmed ? 0.22 : g.matches ? 1 : 0.82;
+          context.fillStyle = chosen ? accent : to ? linkTo : from ? linkFrom : index === g.marked ? mark
+            : change ?? (dimmed ? muted : slide);
           context.fillRect(left + column * pitch, top, Math.max(1, tile - 0.5), height);
           context.globalAlpha = 1;
         });
@@ -265,6 +276,7 @@ export class SectileMinimap extends LitElement {
         <span class="probe slide"></span><span class="probe heading"></span>
         <span class="probe muted"></span><span class="probe mark"></span><span class="probe accent"></span>
         <span class="probe link-to"></span><span class="probe link-from"></span>
+        <span class="probe changed"></span><span class="probe added"></span><span class="probe moved"></span>
         ${[0, 1, 2, 3, 4, 5].map((i) => html`<span class="probe c${i}" style="color:var(--_chapter-${i})"></span>`)}
       </div>
     `;
@@ -313,6 +325,9 @@ export class SectileMinimap extends LitElement {
     .probe.accent { color: var(--_accent); }
     .probe.link-to { color: var(--_link-to); }
     .probe.link-from { color: var(--_link-from); }
+    .probe.changed { color: var(--_change-changed); }
+    .probe.added { color: var(--_change-added); }
+    .probe.moved { color: var(--_change-moved); }
   `];
 }
 

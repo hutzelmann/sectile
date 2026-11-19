@@ -26,6 +26,13 @@ export class LinkGraph {
     return this.#count;
   }
 
+  /** Every link as a pair of frames, source first. */
+  edges(): [number, number][] {
+    const edges: [number, number][] = [];
+    for (const [from, targets] of this.#out) for (const to of targets) edges.push([from, to]);
+    return edges;
+  }
+
   /** Frames that this frame links to, in document order. */
   targets(frame: number): number[] {
     return [...(this.#out.get(frame) ?? [])].sort((a, b) => a - b);

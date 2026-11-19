@@ -22,6 +22,10 @@ sections as headings between them.
 - A map of the whole deck at the right edge: headings as bars, slides as boxes, the visible part
   framed. Click or drag in it to move. Under a search it keeps the whole deck and shades the
   slides that do not match.
+- Compare with an earlier version of the same PDF: slides that changed, are new or moved are
+  flagged, removed ones listed, and a changed slide can be seen before and after.
+- `sectile watch` shows a build folder, updates the page when a PDF is rebuilt and flags what
+  the build changed.
 - No build step per deck and no server code: a static folder with the PDF beside it.
 
 Status: first version. See [what is untested](#what-is-untested).
@@ -45,6 +49,72 @@ with `index.html?file=sheets.pdf`. Only PDFs in the same folder can be opened th
 The same folder works on any web server that serves static files. It does not work from
 `file://`.
 
+## Watch a build folder
+
+While you work on a deck, keep it open as an overview that follows your builds:
+
+```sh
+npm install
+npm run build
+node bin/sectile.mjs watch path/to/build-folder          # prints http://127.0.0.1:4178/
+node bin/sectile.mjs watch deck.pdf --port 4300 --open   # one file
+node bin/sectile.mjs watch build --base released         # also compare with released/<name>.pdf
+```
+
+The address shows the PDFs of the folder as cards with their first page, the one built last first; choose one, or "Latest
+build" (`/?follow`), which shows whichever PDF was built last and changes to the next one you
+build. The same choice sits in the changes bar of the viewer. When a PDF is rebuilt, the page takes the
+new version without a blank screen and keeps zoom, place, selection, search and folded sections.
+A note says what the build did ("Rebuilt 14:32: 3 changed, 1 new"), and the slides are flagged:
+a coloured strip and a word on the card, the same colours in the map, counts in a bar under the
+toolbar with "Only changes", previous and next change, "Select" (the page range of all changed
+slides, ready to copy) and the list of removed slides. Double-click a changed slide and press
+`B` to see it before and after.
+
+Choose in the bar what the slides are compared with:
+
+- **Previous build** (default): what the last rebuild changed.
+- **Start of session**: everything since `watch` was started.
+- **Pinned**: the state you pinned with "Pin this state". Pinning again moves the pin.
+
+With `--spotlight <program>` the lightbox dims what did not change on a changed slide, in
+Before and in After, so the change stands out; `S` or "Spotlight" turns that off. Places that
+only moved are lit half. sectile does not find these places itself: the program does, called as
+`<program> regions <before.pdf> <page> <page> <after.pdf> <page> <page>` and answering in JSON
+(see `sectile watch --help`). Any program with that interface works. An
+embedding page can do the same without the server: set `viewer.spotlight` to a function that
+returns the regions for a page pair.
+
+"Reset" forgets the earlier builds and the pin of the PDF shown: its current state becomes the
+start, and nothing counts as changed until the next build.
+- **Build of 14:27:10**, …: an older build that is still kept.
+- **Base folder** (default with `--base`): the PDF of the same name in that folder.
+
+This is a working view, not a history. The server keeps, for each PDF, the state at its start,
+the last 8 builds (`--keep N`) and the pinned state, as copies in a temporary folder; older
+builds fall out, and everything is deleted when the server stops. Your course repository's git
+is the history. A rebuild that writes the same bytes is no build. A PDF is taken up once it has
+not changed for half a second and ends like a PDF, so a file that is still being written is
+never shown.
+
+A build tool that runs the typesetter several times, such as latexmk, leaves a whole PDF after
+each pass, and an early pass can differ from the final one (TikZ pictures placed with `remember
+picture` jump, references are missing). Such a pass is not a build. Name the file the tool
+writes last and the server waits for it: `--done 'build/aux/{name}.fdb_latexmk'` for latexmk
+with `-auxdir=build/aux` (`{name}` is the PDF's name without `.pdf`). Without the option the
+server looks for `<name>.fdb_latexmk` beside the PDF. A build that is killed leaves its PDF
+newer than that file; it is then not shown until the next build ends.
+
+Slides are matched by their title and text, not by position or page label, so one inserted
+slide does not flag all that follow; the page labels printed on slides are left out of the
+comparison. Slides with equal text are compared by a small rendering, which finds a replaced
+figure. When more than a third of the slides changed, the bar says "Most of this deck changed"
+and cards and map carry no flags until you switch on "Only changes".
+
+The server listens on 127.0.0.1 only, serves nothing but the viewer and the PDFs of the folder,
+and never writes into the watched folder or the base folder. The copies take as much room as
+the PDFs: a folder of 100 MB needs 100 MB at the start and more with every rebuilt deck.
+
 ## Embed the element
 
 ```html
@@ -62,13 +132,15 @@ In a project with a bundler, `import 'sectile'` registers the element and uses y
 | Attribute | Values | Meaning |
 |---|---|---|
 | `src` | URL | The PDF. |
-| `leaf-bookmarks` | `auto` (default), `title`, `heading` | Bookmarks without children as tile titles or as headings. `auto` takes `title` when there is about one such bookmark per slide. |
+| `leaf-bookmarks` | `auto` (default), `title`, `heading`, `part` | Bookmarks without children as tile titles, as headings, or as parts of the page they point at. `auto` takes `title` when there is about one such bookmark per slide, `part` when there are more (an exercise sheet with several problems on a page: the page's card names them and the contents list them), `heading` when there are few. |
 | `overlays` | `collapse` (default), `expand` | One tile per slide, or one per page. |
 | `zoom` | number | Tile width in CSS pixels. Default: the level of the last visit, else columns that fill the row. |
 | `empty-sections` | `hide` (default), `keep` | What a search does with sections that hold no match: remove them, or keep their headings with a placeholder slide. |
 | `minimap` | `on`, `off` | Show or hide the map. Default: as on the last visit, else on (off in a narrow viewer). |
 | `plain-previews` | flag | Show small previews as rendered. By default they are sharpened and darkened a little, which makes their text easier to read but changes colours slightly. |
 | `related-only` | flag | While slides are selected, show only them and the slides linked with them. The reader switches it with "Only these" in the selection bar. |
+| `base` | URL | An earlier version of the same PDF. The viewer loads it in the background, after the slides are shown, and flags what changed. Without it nothing is compared and nothing is loaded. |
+| `changes-only` | flag | Show only the slides that changed, are new or moved against `base`. The reader switches it with "Only changes". |
 | `deep-links` | flag | Read `#p=<label>` from the address, keep it up to date, offer "copy link". |
 | `worker-src` | URL | The PDF.js worker script. Default: `pdf.worker.js` beside the script. |
 | `no-download` | flag | Hide the download button. |
@@ -80,11 +152,21 @@ In a project with a bundler, `import 'sectile'` registers the element and uses y
 | `select` | `{ frameIndex, step, pageIndex, pageLabel, title }` | A slide was opened (double click, Enter, tap). Cancel it (`preventDefault()`) to keep the lightbox closed and do something else. |
 | `filter` | `{ query, count, total }` | The search result changed. |
 | `selectionchange` | `{ labels, text, frames }` | The set of selected slides changed. `text` is the range text. |
+| `changes` | `{ counts, changed, added, moved, removed, base, complete, mostlyChanged }` | The comparison with `base` has a result. `changed`, `added`, `moved` are page labels; `removed` lists `{ label, title, after }` of the earlier version. It fires once for the comparison by text (`complete: false`) and again when the pictures are compared too. |
 
 Methods: `goTo(pageLabel)`, `setZoom(width | { columns })`, `open(pageLabel, step?)`, `close()`,
 `search(query)`, `focus()`. Property `selection`: the selected slides as range text, readable and
 writable (`viewer.selection = '0:02-0:05, 1:03'`). `linksOf(pageLabel)` gives `{ to, from }`: the
 labels of the slides a slide links to and of those that link to it.
+
+`reload(url?)` loads the PDF again and swaps the new version in: the old grid stays until the
+new one is ready, and zoom, place, selection, search, folded sections and an open lightbox are
+kept (a slide is found again by label and title, else by its title, else by its label). It
+resolves to `false` when the new version cannot be read; the old one then stays and a note says
+so. Pass a `url` when your server would answer the same address from a cache. `loaded` and
+`ready` fire again. Property `changes` (read-only) holds the detail of the last `changes` event,
+or `null`. `notify(text)` shows a short note. Elements with `slot="changes-actions"` appear at
+the end of the changes bar.
 
 Only the headings near the viewport are in the page, so heading navigation of a screen reader
 does not see the whole document. The table of contents lists all headings.
@@ -92,7 +174,8 @@ does not see the whole document. The table of contents lists all headings.
 Colours and spacing follow the system's light or dark setting and can be set with CSS custom
 properties on the element: `--sectile-bg`, `--sectile-card`, `--sectile-card-border`, `--sectile-radius`, `--sectile-fg`, `--sectile-muted`, `--sectile-bar-bg`,
 `--sectile-border`, `--sectile-accent`, `--sectile-accent-fg`, `--sectile-mark`, `--sectile-gap`,
-`--sectile-font`, `--sectile-lightbox-bg`, `--sectile-map-slide`, `--sectile-map-view`, `--sectile-link-to`, `--sectile-link-from`, and the
+`--sectile-font`, `--sectile-lightbox-bg`, `--sectile-map-slide`, `--sectile-map-view`, `--sectile-link-to`, `--sectile-link-from`, `--sectile-change-changed`,
+`--sectile-change-added`, `--sectile-change-moved`, `--sectile-change-removed`, and the
 six chapter backgrounds `--sectile-chapter-0` to `--sectile-chapter-5`.
 
 Search syntax, also explained in the panel at the search box:
@@ -102,6 +185,7 @@ Search syntax, also explained in the panel at the search box:
 | `rye bread` | slides with both words, in any order; small typos are fine |
 | `rye OR wheat`, `rye \| wheat` | slides with one of them; `OR` joins the terms next to it |
 | `-exam` | leaves out slides with this word (no typo tolerance) |
+| `4:19` | exactly that slide; a page label is never matched loosely |
 | `"rye bread"` | exactly these words, side by side |
 | `rye OR wheat flour -"old version"` | (rye or wheat) and flour, without that phrase |
 
@@ -110,7 +194,8 @@ with a finger opens. On a focused card: `Enter` opens, `Space` selects, `Shift+S
 `Ctrl+A` selects all slides shown, `Esc` clears the selection.
 
 Keys: `+` `-` zoom, `/` search, `Esc` clear search. In the lightbox: `←` `→` step, `↑` `↓`
-slide, `Home` `End`, `Esc` close. Ctrl+wheel and pinch zoom the grid.
+slide, `Home` `End`, `Esc` close, `B` before and after on a changed slide. Ctrl+wheel and pinch
+zoom the grid.
 
 ## Use the model without the viewer
 
@@ -126,6 +211,22 @@ model.frames;   // slides: label, pages (overlay steps), title, heading
 model.headings; // sections: level, title, parent, frames
 ```
 
+Two versions of a deck can be compared the same way:
+
+```js
+import { diffSlides, extractFrameText, slideSignatures, summarizeChanges } from 'sectile/reader';
+
+const texts = async (doc, model) => Promise.all(model.frames.map((frame) => extractFrameText(doc, frame.pages)));
+const diff = diffSlides(
+  slideSignatures(oldModel.frames, await texts(oldDoc, oldModel)),
+  slideSignatures(model.frames, await texts(doc, model)),
+);
+diff.status;                                             // per slide: same, changed, added, moved
+summarizeChanges(diff, model.frames, oldModel.frames);   // counts and page labels
+```
+
+This compares titles and text. The comparison of pictures needs a browser.
+
 `sectile/core` is the same without PDF.js: `buildModel` from plain data, layout, zoom arithmetic
 and the search index.
 
@@ -139,6 +240,7 @@ npm run serve       # http://127.0.0.1:4173/ with the fixture decks; ?file=sheet
 node test/serve.mjs 4173 <folder>   # also serve the PDFs of a folder, read-only
 node test/decks.mjs <file.pdf> ...  # how sectile reads real PDFs
 node test/perf.mjs <url>            # loading and scrolling times
+node test/diff.mjs <old.pdf> <new.pdf> --list   # what sectile sees as changed between two PDFs
 node test/serve.mjs 4180 --only test/lab node_modules/pdfjs-dist/build <folder with PDFs>
                                     # then /readability.html: ways of rendering previews, side by side
 ```
@@ -146,12 +248,13 @@ node test/serve.mjs 4180 --only test/lab node_modules/pdfjs-dist/build <folder w
 `test/moodle/` holds a local Moodle in podman and a script that checks the viewer inside it; see
 its README.
 
-Requirements, decisions and measurements live in OpenSpec: `openspec/changes/viewer-v1/`
+Requirements, decisions and measurements live in OpenSpec: `openspec/changes/viewer-v1/` and
+`openspec/changes/watch-and-changes/`
 (`proposal.md`, `design.md`, `specs/`, `tasks.md`).
 
 Layout: `src/core` (model, layout, zoom, search; no DOM, no PDF.js), `src/pdf` (PDF.js adapter:
 structure, text, previews), `src/ui` (Lit elements), `standalone/` (the page for Moodle),
-`bin/sectile.mjs` (pack).
+`bin/sectile.mjs` (pack), `bin/watch.mjs` and `standalone/watch.js` (watch: server and page).
 
 ## What is untested
 

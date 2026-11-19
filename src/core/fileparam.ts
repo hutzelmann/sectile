@@ -8,9 +8,14 @@ export type FileChoice =
 
 const PLAIN_NAME = /^[^/\\:?#%\u0000-\u001f]+\.pdf$/i;
 
+/** True for a plain PDF file name: no folder, no scheme, no leading dot. */
+export function isPlainPdfName(name: string): boolean {
+  return PLAIN_NAME.test(name) && !name.startsWith('.');
+}
+
 export function chooseFile(param: string | null, fallback = 'deck.pdf'): FileChoice {
   if (param === null || param === '') return { ok: true, file: fallback };
-  if (!PLAIN_NAME.test(param) || param.startsWith('.')) {
+  if (!isPlainPdfName(param)) {
     return { ok: false, reason: 'This file name is not allowed. Only a PDF in the same folder can be shown.' };
   }
   return { ok: true, file: param };

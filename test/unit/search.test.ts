@@ -65,6 +65,38 @@ describe('search', async () => {
     expect(index.query('elmwood keels')!.size).toBe(1);
   });
 
+  it('takes a page label exactly (scenario: Searching for a page)', () => {
+    const index = new SearchIndex(model);
+    // The fixture labels run 0:01 … 0:13, 1:01 … 3:13.
+    expect(labels(model, index.query('1:09'))).toEqual(['1:09']);
+    expect(labels(model, index.query('0:13'))).toEqual(['0:13']);
+    // Not fuzzy, not "contains the numbers 1 and 9".
+    expect(labels(model, index.query('1:9'))).toEqual([]);
+    expect(labels(model, index.query('9:19'))).toEqual([]);
+    // On the way to a label: the pages that begin like this, nothing else.
+    expect(labels(model, index.query('1:1'))).toEqual(['1:10', '1:11', '1:12', '1:13']);
+    expect(labels(model, index.query('2:'))).toHaveLength(13);
+  });
+
+  it('combines a page with the rest of the syntax', () => {
+    const index = new SearchIndex(model);
+    expect(labels(model, index.query('1:09 OR 3:02'))).toEqual(['1:09', '3:02']);
+    expect(labels(model, index.query('cartography -3:02')).includes('3:02')).toBe(false);
+    expect(index.query('cartography -3:02')!.size).toBe(12);
+    expect(labels(model, index.query('3:02 cartography'))).toEqual(['3:02']);
+    expect(labels(model, index.query('3:02 organization'))).toEqual([]);
+  });
+
+  it('finds a bare number as a page and as a word, without typos', async () => {
+    const index = new SearchIndex(model);
+    // "2" is the label of the second front page; nothing else carries a lone 2 before slide text is read.
+    expect(labels(model, index.query('2'))).toContain('2');
+    index.setFrameText(10, 'Released in 2023');
+    expect(labels(model, index.query('2023'))).toEqual([model.frames[10].label]);
+    expect(labels(model, index.query('2024'))).toEqual([]); // one digit off is another year
+    expect(labels(model, index.query('2032'))).toEqual([]);
+  });
+
   it('hides headings without a matching frame (scenario: Filtering)', () => {
     const index = new SearchIndex(model);
     const hits = index.query('index of chapters')!;
@@ -86,8 +118,15 @@ describe('search', async () => {
     expect(layout.rows.filter((row) => row.kind === 'heading')).toHaveLength(4);
   });
 
-  it('shows a heading that points at a matching page in a sheet', async () => {
+  it('finds a page of a sheet by the title of one of its parts', async () => {
     const sheet = buildModel(await rawFixture('sheet.pdf'));
+    const frame = sheet.frames.find((f) => f.label === '2')!;
+    expect(frame.parts).toContain('2.1: Problem 4');
+    expect(labels(sheet, new SearchIndex(sheet).query('"problem 4"')!)).toContain('2');
+  });
+
+  it('shows a heading that points at a matching page in a sheet', async () => {
+    const sheet = buildModel(await rawFixture('sheet.pdf'), { leafBookmarks: 'heading' });
     const index = new SearchIndex(sheet);
     const hits = index.query('problem 4')!;
     expect(labels(sheet, hits)).toContain('2');

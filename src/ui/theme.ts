@@ -16,6 +16,9 @@ export const theme = css`
     --_bar-bg: var(--sectile-bar-bg, light-dark(#fbfbfc, #17191d));
     --_card: var(--sectile-card, light-dark(#ffffff, #1e2126));
 
+    /* The label strip under a slide: a quiet step away from the card, so a white slide ends where its label begins. */
+    --_caption: var(--sectile-caption, light-dark(#eceff3, #2a2e35));
+
     --_fg: var(--sectile-fg, light-dark(#161a1f, #eceef1));
     --_muted: var(--sectile-muted, light-dark(#4d5661, #a0a8b3));
     --_border: var(--sectile-border, light-dark(rgb(22 26 31 / 0.14), rgb(255 255 255 / 0.13)));
@@ -28,6 +31,14 @@ export const theme = css`
     /* Relations of the selected slides: what they link to, and what links to them. */
     --_link-to: var(--sectile-link-to, light-dark(#0a7d5a, #4fd1a5));
     --_link-from: var(--sectile-link-from, light-dark(#8b3fc7, #c99bff));
+
+    /* Against an earlier version: changed, new, moved, gone. Hues the other marks do not use. */
+    --_change-changed: var(--sectile-change-changed, light-dark(#946200, #f5c211));
+    --_change-added: var(--sectile-change-added, light-dark(#c2255c, #ff8fb3));
+    --_change-moved: var(--sectile-change-moved, light-dark(#0b7285, #5fd4e6));
+    --_change-removed: var(--sectile-change-removed, light-dark(#c92a2a, #ff8787));
+    /* Text on these colours. */
+    --_change-fg: light-dark(#ffffff, #0b0c0f);
 
     /* Elevation: a hairline ring plus a soft shadow; cards rise a little on hover. */
     --_ring: 0 0 0 1px var(--_border);

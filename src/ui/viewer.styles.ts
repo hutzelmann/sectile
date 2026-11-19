@@ -87,6 +87,21 @@ export const viewerStyles = css`
     background: var(--_accent-soft);
     color: var(--_accent);
   }
+  /* A toolbar button that carries a number, such as the selection. */
+  .tool.counted {
+    width: auto;
+    gap: 5px;
+    padding: 0 9px 0 8px;
+    background: var(--_accent-soft);
+    color: var(--_accent);
+    font-size: 12px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+  .tool.counted[aria-expanded='false'] {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--_accent);
+  }
   .divider {
     flex: none;
     width: 1px;
@@ -244,23 +259,7 @@ export const viewerStyles = css`
     color: var(--_accent);
   }
   .search-panel {
-    position: absolute;
-    z-index: 6;
-    top: 42px;
-    right: 0;
-    width: min(460px, calc(100vw - 24px));
-    box-sizing: border-box;
-    padding: 16px;
-    border-radius: var(--_radius);
-    background: var(--_card);
-    box-shadow: var(--_ring), var(--_shadow-panel);
-  }
-  .narrow .search-panel {
-    position: fixed;
-    left: 8px;
-    right: 8px;
-    top: 52px;
-    width: auto;
+    width: min(440px, 100%);
   }
   .switch {
     display: flex;
@@ -388,6 +387,23 @@ export const viewerStyles = css`
   }
   .toc-entry.level-3, .toc-entry.level-4 {
     font-size: 12px;
+  }
+  /* A part of a page (an exercise on a sheet): no heading in the grid, but an entry here. */
+  .toc-entry.part {
+    display: flex;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .part-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .part-page {
+    flex: none;
+    opacity: 0.7;
+    font-variant-numeric: tabular-nums;
   }
   .toc-entry:hover {
     background: var(--_hover);
@@ -561,11 +577,26 @@ export const viewerStyles = css`
   .tile.selected {
     box-shadow: 0 0 0 3px var(--_accent), var(--_shadow);
   }
-  .tile.selected .caption {
-    background: var(--_accent-soft);
+  /*
+   * The caption is the card's label strip, and its colour tells the card's state: neutral
+   * when there is nothing to say, else a tint of the colour of the ring. --_state is that
+   * colour; the later rule wins, in the order of the rings.
+   */
+  .tile.selected { --_state: var(--_accent); }
+  .tile.link-to { --_state: var(--_link-to); }
+  .tile.link-from { --_state: var(--_link-from); }
+  .tile.marked { --_state: var(--_mark); }
+  .tile.selected .caption, .tile.link-to .caption, .tile.link-from .caption, .tile.marked .caption {
+    background: color-mix(in srgb, var(--_state) 15%, var(--_card));
+    border-top-color: color-mix(in srgb, var(--_state) 40%, var(--_card));
   }
-  .tile.selected .label {
-    color: var(--_accent);
+  .tile.link-to.link-from:not(.marked) .caption {
+    background: linear-gradient(90deg,
+      color-mix(in srgb, var(--_link-to) 15%, var(--_card)) 50%,
+      color-mix(in srgb, var(--_link-from) 15%, var(--_card)) 50%);
+  }
+  .tile.selected .label, .tile.link-to .label, .tile.link-from .label, .tile.marked .label {
+    color: var(--_state);
     font-weight: 650;
   }
   .tile {
@@ -636,6 +667,7 @@ export const viewerStyles = css`
     box-sizing: border-box;
     padding: 0 6px 0 9px;
     border-top: 1px solid var(--_border);
+    background: var(--_caption);
     white-space: nowrap;
     overflow: hidden;
   }
@@ -658,8 +690,11 @@ export const viewerStyles = css`
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .title[hidden] {
-    display: none;
+  .small .title {
+    font-size: 11px;
+  }
+  .small .label {
+    font-size: 10px;
   }
   .grow {
     flex: 1;
@@ -758,6 +793,183 @@ export const viewerStyles = css`
     overflow: hidden;
   }
 
+  /* ---------------------------------------------------------------- changes */
+  .changes {
+    position: relative;
+    z-index: 3;
+    flex: none;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    min-height: 38px;
+    box-sizing: border-box;
+    padding: 4px 12px 4px 16px;
+    background: var(--_bar-bg);
+    box-shadow: 0 1px 0 var(--_border);
+    font-size: 12.5px;
+  }
+  .changes[hidden] {
+    display: none;
+  }
+  .changes-summary {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    margin-right: 6px;
+  }
+  .changes-note {
+    color: var(--_muted);
+  }
+  .tally {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .tally .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    background: var(--_change);
+  }
+  .tally.changed, .chip.changed, .tile[data-change='changed'] { --_change: var(--_change-changed); }
+  .tally.added, .chip.added, .tile[data-change='added'] { --_change: var(--_change-added); }
+  .tally.moved, .chip.moved, .tile[data-change='moved'] { --_change: var(--_change-moved); }
+  .tally.removed { --_change: var(--_change-removed); }
+  button.tally {
+    height: 26px;
+    padding: 0 8px;
+    margin: 0 -8px;
+    border: 0;
+    border-radius: var(--_radius-small);
+    background: transparent;
+    cursor: pointer;
+  }
+  button.tally:hover, button.tally[aria-expanded='true'] {
+    background: var(--_hover);
+  }
+  .changes .tool {
+    width: 28px;
+    height: 28px;
+  }
+  .changes-toggle, ::slotted(button), ::slotted(select) {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 26px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--_hover);
+    color: var(--_fg);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .changes-toggle .icon {
+    width: 14px;
+    height: 14px;
+  }
+  .changes-toggle[aria-pressed='true'] {
+    background: var(--_fg);
+    color: var(--_bar-bg);
+  }
+  ::slotted(span) {
+    color: var(--_muted);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .removed-panel {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 12px;
+    z-index: 6;
+    width: min(460px, calc(100vw - 24px));
+    max-height: min(50vh, 420px);
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 6px;
+    border-radius: var(--_radius);
+    background: var(--_card);
+    box-shadow: 0 0 0 1px var(--_card-border), var(--_shadow-panel);
+  }
+  .removed-panel ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .removed-panel li {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 5px 8px;
+    border-left: 3px solid var(--_change-removed);
+  }
+  .removed-panel li + li {
+    margin-top: 2px;
+  }
+  .removed-title {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .removed-after {
+    flex: none;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--_muted);
+    font-size: 12px;
+  }
+  button.removed-after {
+    color: var(--_accent);
+    cursor: pointer;
+  }
+  button.removed-after:hover {
+    text-decoration: underline;
+  }
+  /* On a card: a strip along the top edge and a word in the caption. Rings mean other things. */
+  .tile[data-change]::before {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: var(--_change);
+    pointer-events: none;
+  }
+  .tile.small[data-change]::before {
+    height: 3px;
+  }
+  .chip {
+    flex: none;
+    padding: 1px 6px 2px;
+    border-radius: 999px;
+    background: var(--_change);
+    color: var(--_change-fg);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+  /* A small card has no room for the word: a dot in the same colour. */
+  .small .chip {
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    font-size: 0;
+  }
+
   /* ---------------------------------------------------------------- note */
   .note {
     position: absolute;
@@ -777,42 +989,84 @@ export const viewerStyles = css`
   .note[hidden] {
     display: none;
   }
-  .note.raised {
-    bottom: 72px;
-  }
 
   /* ---------------------------------------------------------------- selection bar */
-  .selection {
+  /*
+   * Panels that pop out of the toolbar (selection, search options) stand in one row at the
+   * top right of the grid: all the same distance below the toolbar, the same distance apart,
+   * the same surface. The newest opens to the left of those already there.
+   */
+  .popovers {
     position: absolute;
-    z-index: 5;
-    left: 50%;
-    bottom: 20px;
-    transform: translateX(-50%);
+    z-index: 6;
+    top: 8px;
+    right: 12px;
+    left: 12px;
     display: flex;
-    align-items: center;
-    gap: 10px;
-    max-width: min(720px, calc(100% - 32px));
+    flex-direction: row-reverse;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .popovers.beside-map {
+    right: 88px;
+  }
+  .narrow .popovers.beside-map {
+    right: 56px;
+  }
+  .popover {
     box-sizing: border-box;
-    padding: 6px 6px 6px 16px;
-    border-radius: 999px;
+    max-width: 100%;
+    padding: 12px;
+    border-radius: 8px;
     background: var(--_card);
     box-shadow: 0 0 0 1px var(--_card-border), var(--_shadow-panel);
-    white-space: nowrap;
+    pointer-events: auto;
+  }
+  .selection {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: min(320px, 100%);
+  }
+  .selection-head {
+    display: flex;
+    align-items: center;
+    gap: 2px;
   }
   .selection-count {
-    flex: none;
+    flex: 1;
     color: var(--_muted);
-    font-size: 12px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .selection-range {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
   }
   .selection-text {
     flex: 1;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    max-height: 4.6em;
+    overflow-y: auto;
+    padding: 5px 8px;
+    border-radius: 6px;
+    background: var(--_hover);
     font-family: var(--_mono);
     font-size: 12.5px;
     font-weight: 600;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
     user-select: all;
+  }
+  .selection-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
   }
   .relation {
     flex: none;
@@ -879,8 +1133,8 @@ export const viewerStyles = css`
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 30px;
-    height: 30px;
+    width: 26px;
+    height: 26px;
     border: 0;
     border-radius: 50%;
     background: transparent;

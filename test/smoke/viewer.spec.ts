@@ -245,6 +245,23 @@ test.describe('zoom', () => {
     await expect.poll(async () => (await rowFit(page)).gap).toBe(24);
   });
 
+  test('keeps the title on the smallest cards, cut short', async ({ page }) => {
+    await openDeck(page);
+    await page.getByTestId('zoom-slider').fill('0');
+    const card = tile(page, '0:02');
+    await expect.poll(async () => (await card.boundingBox())!.width).toBeLessThan(130);
+    const title = card.locator('.title');
+    await expect(title).toBeVisible();
+    await expect(title).toHaveText('Definition of Soundings 0.1.1');
+    // It has room for a few letters and ends in an ellipsis, on one line with the label.
+    const shape = await title.evaluate((el) => ({
+      width: el.getBoundingClientRect().width, cut: el.scrollWidth > el.clientWidth,
+      overflow: getComputedStyle(el).textOverflow, sameRow: Math.abs(el.getBoundingClientRect().top - el.previousElementSibling!.getBoundingClientRect().top) < 4,
+    }));
+    expect(shape.width).toBeGreaterThan(20);
+    expect(shape).toMatchObject({ cut: true, overflow: 'ellipsis', sameRow: true });
+  });
+
   test('zooms with the plus and minus keys and the slider', async ({ page }) => {
     await openDeck(page);
     const width = async () => (await tile(page, '0:02').boundingBox())!.width;
@@ -261,6 +278,30 @@ test.describe('zoom', () => {
 });
 
 test.describe('lightbox', () => {
+  test('changes to the next and the previous slide at once, sharp', async ({ page }) => {
+    await openDeck(page);
+    await tile(page, '0:05').locator('.thumb').dblclick();
+    await expect(page.locator('sectile-lightbox canvas[data-sharp="true"]')).toBeVisible();
+    await page.waitForTimeout(1200); // the neighbours are made ahead
+    // Within the update that the key press starts, no timer or frame later: the new label and a sharp picture, never a rough one.
+    const stepped = (key: string) => page.evaluate(async (pressed) => {
+      const viewer = document.querySelector('sectile-viewer')!;
+      const lightbox = viewer.shadowRoot!.querySelector('sectile-lightbox')!;
+      const canvas = lightbox.shadowRoot!.querySelector('canvas')!;
+      const before = canvas.toDataURL();
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: pressed, bubbles: true, cancelable: true }));
+      await viewer.updateComplete;
+      await lightbox.updateComplete;
+      return {
+        label: lightbox.shadowRoot!.querySelector('[data-testid=lightbox-label]')!.textContent,
+        sharp: canvas.dataset.sharp, changed: canvas.toDataURL() !== before, wide: canvas.width > 600,
+      };
+    }, key);
+    expect(await stepped('ArrowRight')).toEqual({ label: '0:06', sharp: 'true', changed: true, wide: true });
+    await page.waitForTimeout(1200);
+    expect(await stepped('ArrowLeft')).toEqual({ label: '0:05', sharp: 'true', changed: true, wide: true });
+  });
+
   test('shows path and label, steps through overlays, closes on the last frame', async ({ page }) => {
     await openDeck(page);
     await tile(page, '0:03').getByTestId('steps-badge').click();
@@ -634,6 +675,73 @@ test.describe('selecting slides', () => {
     await page.keyboard.press(`${mod}+a`);
     await expect(page.getByTestId('selection')).toContainText('13 slides');
     await expect(page.getByTestId('selection-text')).toHaveText('3:01-3:13');
+  });
+
+  test('shows the selection in a panel at the top right that can be hidden and brought back', async ({ page }) => {
+    await openDeck(page);
+    await expect(page.getByTestId('selection-toggle')).toHaveCount(0); // nothing selected: no button
+    await tile(page, '0:02').locator('.thumb').click();
+    await tile(page, '0:04').locator('.thumb').click({ modifiers: ['Shift'] });
+    const panel = page.getByTestId('selection');
+    const toggle = page.getByTestId('selection-toggle');
+    await expect(panel).toBeVisible();
+    await expect(toggle).toHaveText('3');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+    // Top right of the grid: below the toolbar, left of the map, not at the bottom.
+    const box = (await panel.boundingBox())!;
+    const bar = (await page.locator('.bar').boundingBox())!;
+    const map = (await page.getByTestId('minimap').boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+    expect(box.y).toBeLessThan(bar.y + bar.height + 40);
+    expect(box.x + box.width).toBeLessThanOrEqual(map.x);
+    expect(box.x).toBeGreaterThan(1280 / 2);
+
+    // Hidden, the selection stays and the button still tells how many slides it holds.
+    await page.getByTestId('selection-hide').click();
+    await expect(panel).toHaveCount(0);
+    await expect(toggle).toHaveText('3');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(tile(page, '0:03')).toHaveClass(/selected/);
+    await tile(page, '0:06').locator('.thumb').click({ modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] });
+    await expect(toggle).toHaveText('4');
+
+    // The choice is kept for the next visit; the button brings the panel back.
+    await page.reload();
+    await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
+    await expect(page.getByTestId('selection-toggle')).toHaveText('4');
+    await expect(page.getByTestId('selection')).toHaveCount(0);
+    await page.getByTestId('selection-toggle').click();
+    await expect(page.getByTestId('selection-text')).toHaveText('0:02-0:04, 0:06');
+    // Without the map the panel moves to the edge.
+    await page.getByTestId('minimap-toggle').click();
+    const edge = (await page.getByTestId('selection').boundingBox())!;
+    expect(1280 - (edge.x + edge.width)).toBeLessThan(40);
+  });
+
+  test('lines up the selection panel and the search options in one row', async ({ page }) => {
+    await openDeck(page);
+    await tile(page, '0:02').locator('.thumb').click();
+    await page.getByTestId('search-options').click();
+    const selection = (await page.getByTestId('selection').boundingBox())!;
+    const search = (await page.getByTestId('search-panel').boundingBox())!;
+    // Same top line, the search options to the left with a small gap, no overlap.
+    expect(Math.abs(selection.y - search.y)).toBeLessThan(1);
+    const gap = selection.x - (search.x + search.width);
+    expect(gap).toBeGreaterThanOrEqual(6);
+    expect(gap).toBeLessThanOrEqual(12);
+    const look = (id: string) => page.getByTestId(id).evaluate((el) => {
+      const style = getComputedStyle(el);
+      return [style.borderRadius, style.boxShadow, style.paddingTop];
+    });
+    expect(await look('selection')).toEqual(await look('search-panel'));
+
+    // Too little room for a row: the search options go below, right edges in line.
+    await page.setViewportSize({ width: 840, height: 720 });
+    const upper = (await page.getByTestId('selection').boundingBox())!;
+    const lower = (await page.getByTestId('search-panel').boundingBox())!;
+    expect(lower.y).toBeGreaterThanOrEqual(upper.y + upper.height + 6);
+    expect(Math.abs(upper.x + upper.width - (lower.x + lower.width))).toBeLessThan(1);
   });
 
   test('extends a range over the slides shown under a filter only', async ({ page }) => {
@@ -1157,7 +1265,15 @@ test.describe('standalone page', () => {
     await openDeck(page, './?file=sheet.pdf');
     await expect(page).toHaveTitle('Exercise Sheets');
     await expect(page.locator('h1').first()).toHaveText('1. Part 1');
-    await expect(page.locator('h2').first()).toHaveText('1.1: Problem 1');
+    // The problems share their pages: no headings over nothing, but named on the page's card
+    // and listed in the contents, which lead to the page.
+    await expect(page.locator('h2')).toHaveCount(0);
+    await expect(page.locator('.tile[data-label="1"] .title')).toHaveText(/^1\.1: Problem 1 · 1\.2: /);
+    await page.getByTestId('toc-toggle').click();
+    const part = page.getByTestId('toc-part').filter({ hasText: '2.1: Problem 4' });
+    await expect(part.locator('.part-page')).toHaveText('2');
+    await part.click();
+    await expect(page.locator('.tile[data-label="2"]')).toHaveClass(/marked/);
     await expect(page.getByTestId('download')).toHaveAttribute('href', 'sheet.pdf');
   });
 

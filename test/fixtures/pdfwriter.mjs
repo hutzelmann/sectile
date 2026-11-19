@@ -6,9 +6,11 @@ const esc = (s) => String(s).replace(/([\\()])/g, '\\$1');
 /**
  * @typedef {{ rect: number[], page?: number, name?: string, uri?: string }} Link
  * @typedef {{ label?: string, bg?: number[], lines?: {text: string, size?: number, x?: number, y?: number}[],
- *             links?: Link[], name?: string }} Page
+ *             links?: Link[], name?: string, rects?: {rect: number[], color: number[]}[] }} Page
  * @typedef {{ title: string, page?: number, name?: string, children?: Outline[] }} Outline
- * @param {{ size: number[], pages: Page[], outline?: Outline[], labels?: boolean, title?: string }} doc
+ * @param {{ size: number[], pages: Page[], outline?: Outline[], labels?: boolean, title?: string,
+ *           meta?: { producer?: string, created?: string, id?: string } }} doc
+ *   `meta` sets what a rebuild changes without touching a page: producer, creation date, document id.
  * @returns {Buffer}
  */
 export function writePdf(doc) {
@@ -28,7 +30,10 @@ export function writePdf(doc) {
 
   doc.pages.forEach((page, i) => {
     const [r, g, b] = page.bg ?? [1, 1, 1];
-    let stream = `${r} ${g} ${b} rg 0 0 ${w} ${h} re f\n0 0 0 rg\n`;
+    let stream = `${r} ${g} ${b} rg 0 0 ${w} ${h} re f\n`;
+    // Filled rectangles (x, y, width, height), as a stand-in for a figure.
+    for (const { rect, color } of page.rects ?? []) stream += `${color.join(' ')} rg ${rect.join(' ')} re f\n`;
+    stream += '0 0 0 rg\n';
     let y = h - 40;
     for (const line of page.lines ?? []) {
       const size = line.size ?? 14;
@@ -96,7 +101,11 @@ export function writePdf(doc) {
   }
 
   set(catalog, catalogBody + ' >>');
-  const info = doc.title !== undefined ? add(`<< /Title (${esc(doc.title)}) /Producer (sectile fixtures) >>`) : null;
+  const meta = doc.meta ?? {};
+  const info = doc.title !== undefined
+    ? add(`<< /Title (${esc(doc.title)}) /Producer (${esc(meta.producer ?? 'sectile fixtures')})` +
+      (meta.created ? ` /CreationDate (${esc(meta.created)})` : '') + ' >>')
+    : null;
 
   let out = '%PDF-1.5\n';
   const offsets = [];
@@ -107,7 +116,8 @@ export function writePdf(doc) {
   const xref = out.length;
   out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
   for (const off of offsets) out += `${String(off).padStart(10, '0')} 00000 n \n`;
-  out += `trailer\n<< /Size ${objs.length + 1} /Root ${catalog} 0 R` + (info ? ` /Info ${info} 0 R` : '') + ' >>\n';
+  out += `trailer\n<< /Size ${objs.length + 1} /Root ${catalog} 0 R` + (info ? ` /Info ${info} 0 R` : '') +
+    (meta.id ? ` /ID [<${meta.id}> <${meta.id}>]` : '') + ' >>\n';
   out += `startxref\n${xref}\n%%EOF\n`;
   return Buffer.from(out, 'latin1');
 }

@@ -3,7 +3,14 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { headingPath, type DocumentModel, type Frame } from '../core/model.js';
 import { resolveDestination, type PdfDocumentLike } from '../pdf/load.js';
 import type { ThumbnailSource } from '../pdf/thumbs.js';
+import {
+  SPOTLIGHT_DIM, SPOTLIGHT_GROW, SPOTLIGHT_MOVED_GROW, SPOTLIGHT_MOVED_LEVEL, SPOTLIGHT_MOVED_SOFT, SPOTLIGHT_SOFT,
+  type SpotlightBox, type SpotlightProvider, type SpotlightRegions,
+} from '../core/spotlight.js';
 import { icons } from './icons.js';
+
+const SPOT_STORAGE_KEY = 'sectile.spotlight';
+type PageSize = { width: number; height: number };
 import { theme } from './theme.js';
 
 interface LinkBox {
@@ -14,6 +21,9 @@ interface LinkBox {
   url: string | null;
   dest: string | unknown[] | null;
 }
+
+/** How long a sharp slide may stay while the next one is made, before a rough preview takes over. */
+const HOLD_MS = 140;
 
 export interface LightboxPosition {
   frame: number;
@@ -33,6 +43,13 @@ export class SectileLightbox extends LitElement {
     position: { attribute: false },
     copyLinks: { type: Boolean },
     note: { type: String },
+    baseThumbs: { attribute: false },
+    basePage: { attribute: false },
+    baseLabel: { type: String },
+    spotlight: { attribute: false },
+    _before: { state: true },
+    _spot: { state: true },
+    _spotOn: { state: true },
     _links: { state: true },
     _size: { state: true },
     _aspect: { state: true },
@@ -47,17 +64,39 @@ export class SectileLightbox extends LitElement {
   declare copyLinks: boolean;
   /** A short message to show over the slide, such as "Link copied". */
   declare note: string;
+  /** Renders the earlier version of the deck, when the slide shown changed against it. */
+  declare baseThumbs: ThumbnailSource | null;
+  /** Page (0-based) of the earlier version that holds the slide shown, or null when it has none. */
+  declare basePage: number | null;
+  /** Page label of that slide in the earlier version. */
+  declare baseLabel: string;
+  /** Tells where the slide shown differs from its earlier version; null: nothing is dimmed. */
+  declare spotlight: SpotlightProvider | null;
+  /** What differs on the slide shown, with the page sizes in points, once it is known. */
+  declare _spot: { key: string; regions: SpotlightRegions; before: PageSize; after: PageSize } | null;
+  /** Whether what did not change is dimmed. */
+  declare _spotOn: boolean;
+  /** True while the earlier version of the slide is shown. */
+  declare _before: boolean;
   declare _links: LinkBox[];
   declare _size: { width: number; height: number };
   /** Height by width of the page shown; pages of one PDF may differ. */
   declare _aspect: number | null;
 
-  #render: { cancel(): void } | null = null;
   #renderedKey = '';
   #resize: ResizeObserver | null = null;
   #swipe: { id: number; x: number; y: number } | null = null;
   #pointers = 0;
   #sharpTimer = 0;
+  /** Sharp pictures of the slide shown and its neighbours, newest last; key as #renderedKey. */
+  #sharp = new Map<string, HTMLCanvasElement>();
+  #pending = new Map<string, { done: Promise<HTMLCanvasElement | null>; cancel(): void }>();
+  /** True while the canvas holds a sharp picture, of this slide or of the one before. */
+  #holdsSharp = false;
+  /** Until when the slide before may stay while the sharp picture of this one is made. */
+  #holdUntil = 0;
+  #holdTimer = 0;
+  #direction: 1 | -1 = 1;
 
   constructor() {
     super();
@@ -68,6 +107,19 @@ export class SectileLightbox extends LitElement {
     this.position = null;
     this.copyLinks = false;
     this.note = '';
+    this.baseThumbs = null;
+    this.basePage = null;
+    this.baseLabel = '';
+    this.spotlight = null;
+    this._spot = null;
+    let spotOn = true;
+    try {
+      spotOn = window.localStorage.getItem(SPOT_STORAGE_KEY) !== '0';
+    } catch {
+      // No storage: the spotlight starts on.
+    }
+    this._spotOn = spotOn;
+    this._before = false;
     this._links = [];
     this._size = { width: 0, height: 0 };
     this._aspect = null;
@@ -110,13 +162,131 @@ export class SectileLightbox extends LitElement {
 
   /** Drops what belongs to the slide shown, so nothing of it appears for the next one. */
   #forget(): void {
-    this.#render?.cancel();
-    this.#render = null;
     clearTimeout(this.#sharpTimer);
+    clearTimeout(this.#holdTimer);
+    this.#dropSharp();
+    this.#holdsSharp = false;
+    this.#holdUntil = 0;
     this.#renderedKey = '';
     this.#swipe = null;
     if (this._links.length) this._links = [];
     if (this._aspect !== null) this._aspect = null;
+  }
+
+  /** True when the slide shown has an earlier version to look at. */
+  get #comparable(): boolean {
+    return this.baseThumbs !== null && this.basePage !== null;
+  }
+
+  protected willUpdate(changed: PropertyValues): void {
+    // Each slide opens in its current version.
+    const moved = changed.has('position')
+      && (changed.get('position') as LightboxPosition | null | undefined)?.frame !== this.position?.frame;
+    if (this._before && (moved || !this.#comparable)) this._before = false;
+  }
+
+  #spotKey = '';
+
+  /** Asks where the slide shown differs from its earlier version. */
+  #loadSpot(): void {
+    const frame = this.#frame;
+    const provider = this.spotlight;
+    const basePage = this.basePage;
+    const page = frame && this.position ? frame.pages[this.position.step] : null;
+    const key = provider && this.thumbs && this.baseThumbs && page !== null && page !== undefined && basePage !== null
+      ? `${page}:${basePage}` : '';
+    // The same pages of the same two versions, asked of the same tool: nothing new to learn.
+    const asked = [provider, this.thumbs, this.baseThumbs] as const;
+    if (key === this.#spotKey && asked.every((value, i) => value === this.#spotAsked[i])) return;
+    this.#spotKey = key;
+    this.#spotAsked = asked;
+    if (this._spot) this._spot = null;
+    if (key === '') return;
+    const thumbs = this.thumbs!;
+    const baseThumbs = this.baseThumbs!;
+    void Promise.all([
+      provider!({ page: page!, basePage: basePage! }),
+      thumbs.pageSize?.(page!) ?? null,
+      baseThumbs.pageSize?.(basePage!) ?? null,
+    ]).then(([regions, after, before]) => {
+      if (this.#spotKey !== key || !regions || !after || !before) return;
+      this._spot = { key, regions, before, after };
+    }).catch(() => {
+      // No answer: before and after show as they are.
+    });
+  }
+  #spotAsked: readonly unknown[] = [];
+
+  /** The side of the spotlight that belongs to the version shown, when there is something to dim. */
+  get #spotSide(): { boxes: readonly SpotlightBox[]; moved: readonly SpotlightBox[]; size: PageSize } | null {
+    const spot = this._spot;
+    if (!spot || !this.#comparable) return null;
+    const side = this._before ? spot.regions.before : spot.regions.after;
+    if (side.whole || side.boxes.length + side.moved.length === 0) return null;
+    return { boxes: side.boxes, moved: side.moved, size: this._before ? spot.before : spot.after };
+  }
+
+  /** Remarks of the spotlight tool on the version shown. */
+  get #spotNotes(): string {
+    const spot = this._spot;
+    if (!spot || !this._spotOn) return '';
+    return (this._before ? spot.regions.before : spot.regions.after).notes.join(' ');
+  }
+
+  /**
+   * Dims what did not change: a dark veil over the slide with soft-edged holes where it
+   * changed, and half-open ones where something only moved.
+   */
+  #drawSpot(): void {
+    const canvas = this.renderRoot.querySelector<HTMLCanvasElement>('canvas.spot');
+    if (!canvas) return;
+    const side = this._spotOn ? this.#spotSide : null;
+    const width = Math.round(this._size.width * Math.min(2, window.devicePixelRatio || 1));
+    const height = Math.round(this._size.height * Math.min(2, window.devicePixelRatio || 1));
+    const key = side ? `${this._spot!.key}:${this._before}:${width}x${height}` : '';
+    if (key === (canvas.dataset.key ?? '')) return;
+    canvas.dataset.key = key;
+    canvas.toggleAttribute('data-lit', side !== null);
+    const context = canvas.getContext('2d');
+    if (!side || !context || width === 0) {
+      canvas.width = canvas.height = 0;
+      return;
+    }
+    canvas.width = width;
+    canvas.height = height;
+    const scale = width / side.size.width;
+    context.fillStyle = `rgb(0 0 0 / ${1 - SPOTLIGHT_DIM})`;
+    context.fillRect(0, 0, width, height);
+    context.globalCompositeOperation = 'destination-out';
+    const open = (boxes: readonly SpotlightBox[], grow: number, soft: number, level: number): void => {
+      if (boxes.length === 0) return;
+      const g = grow * scale;
+      context.filter = `blur(${(soft * scale).toFixed(1)}px)`;
+      context.fillStyle = `rgb(0 0 0 / ${level})`;
+      // One path, so that areas that overlap are opened once.
+      context.beginPath();
+      for (const [x0, y0, x1, y1] of boxes) {
+        context.roundRect(x0 * scale - g, y0 * scale - g, (x1 - x0) * scale + 2 * g, (y1 - y0) * scale + 2 * g, g);
+      }
+      context.fill('nonzero');
+    };
+    open(side.moved, SPOTLIGHT_MOVED_GROW, SPOTLIGHT_MOVED_SOFT, SPOTLIGHT_MOVED_LEVEL);
+    open(side.boxes, SPOTLIGHT_GROW, SPOTLIGHT_SOFT, 1);
+    context.filter = 'none';
+    context.globalCompositeOperation = 'source-over';
+  }
+
+  #toggleSpot(): void {
+    this._spotOn = !this._spotOn;
+    try {
+      window.localStorage.setItem(SPOT_STORAGE_KEY, this._spotOn ? '1' : '0');
+    } catch {
+      // Not remembered, then.
+    }
+  }
+
+  #setBefore(before: boolean): void {
+    if (this.#comparable) this._before = before;
   }
 
   protected updated(changed: PropertyValues): void {
@@ -133,8 +303,16 @@ export class SectileLightbox extends LitElement {
     }
     if (!this.position) window.removeEventListener('keydown', this.#onWindowKey, true);
     if (changed.has('doc') || (changed.has('position') && !this.position)) this.#forget();
+    if (changed.has('thumbs') || changed.has('baseThumbs')) this.#dropSharp();
+    if (changed.has('position')) {
+      const old = changed.get('position') as LightboxPosition | null | undefined;
+      const now = this.position;
+      if (old && now) this.#direction = now.frame < old.frame || (now.frame === old.frame && now.step < old.step) ? -1 : 1;
+    }
     if (changed.has('_aspect')) this.#fit();
-    if (changed.has('position') || changed.has('_size')) this.#show();
+    if (changed.has('position') || changed.has('_size') || changed.has('_before') || changed.has('basePage')) this.#show();
+    if (changed.has('position') || changed.has('basePage') || changed.has('spotlight') || changed.has('baseThumbs')) this.#loadSpot();
+    this.#drawSpot();
   }
 
   /** Fits the slide into the stage, keeping the page's proportions. */
@@ -152,42 +330,162 @@ export class SectileLightbox extends LitElement {
     if (width !== this._size.width || height !== this._size.height) this._size = { width, height };
   }
 
+  /** Gives back the sharp pictures held and stops those being made. */
+  #dropSharp(): void {
+    for (const job of this.#pending.values()) job.cancel();
+    this.#pending.clear();
+    for (const canvas of this.#sharp.values()) canvas.width = canvas.height = 0;
+    this.#sharp.clear();
+  }
+
+  /** The sharp picture of a page, made once; null when stopped or failed. */
+  #sharpOf(key: string, thumbs: ThumbnailSource, page: number, pixels: number): Promise<HTMLCanvasElement | null> {
+    const held = this.#sharp.get(key);
+    if (held) {
+      this.#sharp.delete(key);
+      this.#sharp.set(key, held);
+      return Promise.resolve(held);
+    }
+    const waiting = this.#pending.get(key);
+    if (waiting) return waiting.done;
+    const canvas = document.createElement('canvas');
+    const job = thumbs.renderLarge(page, pixels, canvas);
+    const done = job.done.then((ok) => {
+      if (this.#pending.get(key)?.done === done) this.#pending.delete(key);
+      else return null; // dropped meanwhile
+      if (!ok) return null;
+      this.#sharp.set(key, canvas);
+      // Keep a handful: the slide shown, its neighbours and the last ones seen.
+      let pixelsHeld = 0;
+      for (const each of this.#sharp.values()) pixelsHeld += each.width * each.height;
+      for (const [oldKey, old] of this.#sharp) {
+        if (this.#sharp.size <= 6 && pixelsHeld <= 40_000_000) break;
+        if (oldKey === key || oldKey === this.#renderedKey) continue;
+        pixelsHeld -= old.width * old.height;
+        old.width = old.height = 0;
+        this.#sharp.delete(oldKey);
+      }
+      return canvas;
+    });
+    this.#pending.set(key, { done, cancel: () => job.cancel() });
+    return done;
+  }
+
+  /** Stops the pictures being made, except the one named. */
+  #cancelPending(except: string): void {
+    for (const [key, job] of this.#pending) {
+      if (key === except) continue;
+      job.cancel();
+      this.#pending.delete(key);
+    }
+  }
+
+  #paint(canvas: HTMLCanvasElement, image: CanvasImageSource & { width: number; height: number }): void {
+    canvas.width = image.width;
+    canvas.height = image.height;
+    canvas.getContext('2d')?.drawImage(image, 0, 0);
+  }
+
   #show(): void {
     const frame = this.#frame;
-    const canvas = this.renderRoot.querySelector<HTMLCanvasElement>('canvas');
+    const canvas = this.renderRoot.querySelector<HTMLCanvasElement>('canvas:not(.spot)');
     if (!frame || !canvas || !this.thumbs || !this.position || this._size.width === 0) return;
-    const page = frame.pages[this.position.step];
+    const before = this._before && this.baseThumbs !== null && this.basePage !== null;
+    const page = before ? this.basePage! : frame.pages[this.position.step];
     const pixels = Math.min(4096, Math.round(this._size.width * (window.devicePixelRatio || 1)));
-    const key = `${page}@${pixels}`;
+    const name = `${before ? 'before' : 'now'}:${page}`;
+    const key = `${name}@${pixels}`;
     if (key === this.#renderedKey) return;
-    const samePage = this.#renderedKey.startsWith(`${page}@`);
+    const samePage = this.#renderedKey.startsWith(`${name}@`);
     this.#renderedKey = key;
-    this.#render?.cancel();
     clearTimeout(this.#sharpTimer);
+    clearTimeout(this.#holdTimer);
+    this.#cancelPending(key);
+    const thumbs = before ? this.baseThumbs! : this.thumbs;
 
     if (!samePage) {
-      // Show the grid's preview at once; the sharp rendering replaces it.
-      const preview = this.thumbs.peek(page);
-      if (preview && preview.image.width > 0) {
-        canvas.width = preview.image.width;
-        canvas.height = preview.image.height;
-        canvas.getContext('2d')?.drawImage(preview.image, 0, 0);
-      } else {
-        canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
-      }
-      canvas.dataset.sharp = 'false';
       this._links = [];
-      void this.#loadLinks(page);
+      // Links belong to the current version; the earlier one is only looked at.
+      if (!before) void this.#loadLinks(page);
     }
-    const thumbs = this.thumbs;
-    // A short delay keeps fast stepping from rendering every slide passed.
-    this.#sharpTimer = window.setTimeout(() => {
-      const job = thumbs.renderLarge(page, pixels, canvas);
-      this.#render = job;
-      void job.done.then((done) => {
-        if (done && this.#renderedKey === key) canvas.dataset.sharp = 'true';
+    const ready = this.#sharp.get(key);
+    if (ready) {
+      // Made ahead: the slide changes at once, sharp.
+      this.#paint(canvas, ready);
+      canvas.dataset.sharp = 'true';
+      this.#holdsSharp = true;
+      this.#holdUntil = 0;
+      this.#ahead(key, pixels);
+      return;
+    }
+    canvas.dataset.sharp = 'false';
+    if (!samePage) {
+      // Not made yet. A sharp slide before stays for a moment rather than giving way to a
+      // blurred picture; without one, or when the moment is over, the grid's preview shows.
+      const rough = (): void => {
+        if (this.#renderedKey !== key) return;
+        const preview = before ? null : this.thumbs?.peek(page);
+        if (preview && preview.image.width > 0) this.#paint(canvas, preview.image as HTMLCanvasElement);
+        else canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
+        this.#holdsSharp = false;
+        this.#holdUntil = 0;
+      };
+      const now = performance.now();
+      if (this.#holdsSharp && this.#holdUntil === 0) this.#holdUntil = now + HOLD_MS;
+      if (!this.#holdsSharp || now >= this.#holdUntil) rough();
+      else this.#holdTimer = window.setTimeout(rough, this.#holdUntil - now);
+    }
+    const start = (): void => {
+      void this.#sharpOf(key, thumbs, page, pixels).then((sharp) => {
+        if (!sharp || this.#renderedKey !== key) return;
+        clearTimeout(this.#holdTimer);
+        this.#paint(canvas, sharp);
+        canvas.dataset.sharp = 'true';
+        this.#holdsSharp = true;
+        this.#holdUntil = 0;
+        this.#ahead(key, pixels);
       });
-    }, samePage ? 120 : 30);
+    };
+    // While the window is resized, wait until the size settles.
+    if (samePage) this.#sharpTimer = window.setTimeout(start, 120);
+    else start();
+  }
+
+  /**
+   * Makes the sharp pictures of the slides one step away, one after the other, the one in
+   * the direction of travel first: the next step then shows at once.
+   */
+  #ahead(key: string, pixels: number): void {
+    const frame = this.#frame;
+    if (!frame || !this.position || !this.model || !this.thumbs) return;
+    const jobs: [string, ThumbnailSource, number][] = [];
+    const toward = (direction: 1 | -1): void => {
+      const step = this.position!.step + direction;
+      let page: number | undefined;
+      if (step >= 0 && step < frame.pages.length) page = frame.pages[step];
+      else {
+        const other = this.#neighbour(frame.index, direction);
+        if (other !== null) {
+          const pages = this.model!.frames[other].pages;
+          page = pages[direction === 1 ? 0 : pages.length - 1];
+        }
+      }
+      if (page !== undefined) jobs.push([`now:${page}@${pixels}`, this.thumbs!, page]);
+    };
+    toward(this.#direction);
+    toward(this.#direction === 1 ? -1 : 1);
+    if (this.baseThumbs !== null && this.basePage !== null) {
+      jobs.push(this._before
+        ? [`now:${frame.pages[this.position.step]}@${pixels}`, this.thumbs, frame.pages[this.position.step]]
+        : [`before:${this.basePage}@${pixels}`, this.baseThumbs, this.basePage]);
+    }
+    const run = async (): Promise<void> => {
+      for (const [name, thumbs, page] of jobs) {
+        if (this.#renderedKey !== key) return;
+        await this.#sharpOf(name, thumbs, page, pixels);
+      }
+    };
+    void run();
   }
 
   async #loadLinks(page: number): Promise<void> {
@@ -292,6 +590,8 @@ export class SectileLightbox extends LitElement {
       case ' ': if (onButton) return; this.step(event.shiftKey ? -1 : 1); break;
       case 'ArrowDown': this.stepFrame(1); break;
       case 'ArrowUp': this.stepFrame(-1); break;
+      case 'b': case 'B': if (!this.#comparable) return; this.#setBefore(!this._before); break;
+      case 's': case 'S': if (!this.#comparable || !this.spotlight) return; this.#toggleSpot(); break;
       case 'Home': if (this.order.length) this.#go({ frame: this.order[0], step: 0 }); break;
       case 'End': {
         const last = this.order[this.order.length - 1];
@@ -354,6 +654,19 @@ export class SectileLightbox extends LitElement {
               ${[...path, ...(frame?.title ? [frame.title] : [])].join(' › ')}
             </span>
           </div>
+          ${this.#comparable ? html`
+            <div class="versions" role="group" aria-label="Version of this slide" data-testid="lightbox-versions">
+              <button aria-pressed=${this._before ? 'true' : 'false'} data-testid="lightbox-before"
+                title="Show this slide as it was (B)" @click=${() => this.#setBefore(true)}>Before</button>
+              <button aria-pressed=${this._before ? 'false' : 'true'} data-testid="lightbox-after"
+                title="Show this slide as it is now (B)" @click=${() => this.#setBefore(false)}>After</button>
+            </div>
+            ${this.spotlight ? html`
+              <div class="versions">
+                <button aria-pressed=${this._spotOn ? 'true' : 'false'} data-testid="lightbox-spotlight"
+                  title="Dim what did not change, so the change stands out (S)"
+                  @click=${() => this.#toggleSpot()}>Spotlight</button>
+              </div>` : nothing}` : nothing}
           ${this.copyLinks && frame ? html`
             <button class="tool" title="Copy link to this slide" aria-label="Copy link to this slide"
               @click=${() => this.dispatchEvent(new CustomEvent('copy-link', { detail: frame.index }))}>
@@ -364,9 +677,14 @@ export class SectileLightbox extends LitElement {
         </header>
         <div class="stage" @pointerdown=${this.#onPointerDown} @pointerup=${this.#onPointerUp}
           @pointercancel=${this.#onPointerUp}>
-          <div class="slide" style="width:${this._size.width}px;height:${this._size.height}px">
+          <div class="slide ${this.#comparable ? (this._before ? 'before' : 'after') : ''}"
+            style="width:${this._size.width}px;height:${this._size.height}px">
+            ${this.#comparable ? html`
+              <span class="version" data-testid="lightbox-version">${this._before
+                ? `Before${this.baseLabel ? ` · was ${this.baseLabel}` : ''}` : 'After · now'}${this.#spotNotes ? ` ${this.#spotNotes}` : ''}</span>` : nothing}
             <canvas role="img" aria-label=${frame ? `Slide ${frame.label}${frame.title ? `: ${frame.title}` : ''}` : 'Slide'}></canvas>
-            ${this._links.map((link) => {
+            ${this.spotlight ? html`<canvas class="spot" data-testid="lightbox-spot" aria-hidden="true"></canvas>` : nothing}
+            ${(this._before ? [] : this._links).map((link) => {
               const style = `left:${link.left}%;top:${link.top}%;width:${link.width}%;height:${link.height}%`;
               return link.url
                 ? html`<a class="pdf-link" style=${style} href=${link.url} target="_blank"
@@ -480,7 +798,7 @@ export class SectileLightbox extends LitElement {
       position: relative;
       flex: none;
       background: #fff;
-      border-radius: 6px;
+      /* Square, like the slide: rounded corners would cut off what is drawn into them. */
       overflow: hidden;
       box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 16px 48px rgb(0 0 0 / 0.6);
     }
@@ -489,6 +807,66 @@ export class SectileLightbox extends LitElement {
       width: 100%;
       height: 100%;
       object-fit: contain;
+    }
+    /* The veil of the spotlight lies over the slide and under its links. */
+    canvas.spot {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    canvas.spot:not([data-lit]) {
+      display: none;
+    }
+    /* Before and after: a switch in the header, and a frame and a tag on the slide itself. */
+    .versions {
+      flex: none;
+      display: inline-flex;
+      margin-right: 6px;
+      border-radius: 8px;
+      box-shadow: 0 0 0 1px rgb(255 255 255 / 0.25);
+      overflow: hidden;
+    }
+    .versions button {
+      height: 30px;
+      padding: 0 12px;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .versions button:hover {
+      background: rgb(255 255 255 / 0.16);
+    }
+    .versions button[aria-pressed='true'] {
+      background: #f1f3f5;
+      color: #16181c;
+    }
+    .versions button:focus-visible {
+      outline: 2px solid var(--_accent);
+      outline-offset: -2px;
+    }
+    .slide.after {
+      box-shadow: 0 0 0 3px var(--_change-changed), 0 16px 48px rgb(0 0 0 / 0.6);
+    }
+    .slide.before {
+      box-shadow: 0 0 0 3px var(--_change-removed), 0 16px 48px rgb(0 0 0 / 0.6);
+    }
+    .version {
+      position: absolute;
+      z-index: 1;
+      top: 0;
+      left: 0;
+      padding: 3px 10px 4px;
+      background: var(--_change-changed);
+      color: var(--_change-fg);
+      font-size: 12px;
+      font-weight: 700;
+      pointer-events: none;
+    }
+    .before .version {
+      background: var(--_change-removed);
     }
     .pdf-link {
       position: absolute;

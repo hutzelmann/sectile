@@ -26,6 +26,8 @@ export interface ThumbnailSource {
   onReady: ((page: number) => void) | null;
   /** Resolves when no preview is being rendered or waiting. */
   whenIdle(): Promise<void>;
+  /** Width and height of a page (0-based) in PDF points, or null when it cannot be read. */
+  pageSize?(page: number): Promise<{ width: number; height: number } | null>;
   /** Renders one page large, outside the cache. The returned handle can be cancelled. */
   renderLarge(page: number, width: number, target: HTMLCanvasElement): { done: Promise<boolean>; cancel(): void };
   destroy(): void;
@@ -94,6 +96,15 @@ export class PdfThumbnailSource implements ThumbnailSource {
   whenIdle(): Promise<void> {
     if (!this.#busy && this.#next() === null) return Promise.resolve();
     return new Promise((resolve) => this.#idleWaiters.push(resolve));
+  }
+
+  async pageSize(page: number): Promise<{ width: number; height: number } | null> {
+    try {
+      const viewport = (await this.#doc.getPage(page + 1)).getViewport({ scale: 1 });
+      return viewport.width > 0 ? { width: viewport.width, height: viewport.height } : null;
+    } catch {
+      return null;
+    }
   }
 
   renderLarge(page: number, width: number, target: HTMLCanvasElement) {

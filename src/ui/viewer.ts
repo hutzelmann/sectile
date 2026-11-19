@@ -12,10 +12,16 @@ import { clampZoom, fitWidth, gapFor, sliderToZoom, snapZoom, zoomRange, zoomToS
 import { formatHash, parseHash } from '../core/fileparam.js';
 import { clickSelection, formatRanges, parseRanges } from '../core/selection.js';
 import { LinkGraph, NO_RELATIONS, type Relations } from '../core/links.js';
+import {
+  carryOver, diffSlides, picturesDiffer, slideSignatures, summarizeChanges, withVisualChanges,
+  type ChangeStatus, type ChangesSummary, type DeckDiff,
+} from '../core/diff.js';
+import { renderPictureSignature } from '../pdf/picture.js';
 import { extractPageLinks, type PdfLinkSource } from '../pdf/links.js';
-import { readSkeleton, resolveOutline, type PdfDocumentLike } from '../pdf/load.js';
+import { readRawDocument, readSkeleton, resolveOutline, type PdfDocumentLike } from '../pdf/load.js';
 import { extractFrameText } from '../pdf/text.js';
 import { PdfThumbnailSource, type Thumbnail, type ThumbnailSource } from '../pdf/thumbs.js';
+import type { SpotlightProvider } from '../core/spotlight.js';
 import { icons } from './icons.js';
 import { theme } from './theme.js';
 import { viewerStyles } from './viewer.styles.js';
@@ -28,7 +34,7 @@ const BREAK_HEIGHT = 20;
 
 /**
  * Height of a card's caption: one row with page label, title and step badge. A small card
- * has no room for the title and gets a lower row.
+ * gets a lower row with smaller type; its title is cut short but stays.
  */
 function captionHeightFor(tileWidth: number, titled: boolean): number {
   return titled && tileWidth >= 132 ? 32 : 26;
@@ -39,6 +45,60 @@ const HEADING_HEIGHTS = [76, 52, 42, 36, 34, 34] as const;
 const DEFAULT_TILE_WIDTH = 220;
 const ZOOM_STORAGE_KEY = 'sectile.zoom';
 const MAP_STORAGE_KEY = 'sectile.minimap';
+const SELECTION_STORAGE_KEY = 'sectile.selection';
+const CHANGES_STORAGE_KEY = 'sectile.changes';
+
+/**
+ * Compare the pictures of slides whose text is unchanged, to find a replaced figure. Runs
+ * after the comparison by text is shown, behind the rendering of previews.
+ */
+const COMPARE_PICTURES = true;
+/** Slides whose pictures are rendered side by side; a rendering takes at least one animation frame. */
+const PICTURE_BATCH = 3;
+/**
+ * Share of the slides above which a comparison says "most of this deck changed". Flags on
+ * two cards in three are no information; the viewer then holds them back.
+ */
+export const MOSTLY_CHANGED = 1 / 3;
+const CHANGE_WORDS: Record<Exclude<ChangeStatus, 'same'>, string> = { changed: 'changed', added: 'new', moved: 'moved' };
+const CHANGE_TITLES: Record<Exclude<ChangeStatus, 'same'>, string> = {
+  changed: 'Changed against the earlier version',
+  added: 'New: not in the earlier version',
+  moved: 'Moved: stood elsewhere in the earlier version',
+};
+
+/** Another version of the deck, held to compare with: its document, slides and their text. */
+interface OtherDeck {
+  /** Absolute URL it was loaded from. */
+  url: string;
+  task: PDFDocumentLoadingTask;
+  doc: PDFDocumentProxy;
+  model: DocumentModel;
+  /** Text of each frame, as far as it is read. */
+  texts: string[];
+  /** True when `texts` is complete. */
+  read: boolean;
+  /** Renders its slides large for the lightbox. */
+  thumbs: ThumbnailSource | null;
+  /** Picture signatures by page, as far as they were needed. */
+  pictures: Map<number, Uint8Array | null>;
+}
+
+function discard(deck: OtherDeck | null): void {
+  if (!deck) return;
+  deck.thumbs?.destroy();
+  void deck.task.destroy().catch(() => {});
+}
+
+/** Detail of the `changes` event, and the value of the `changes` property. */
+export interface ChangesDetail extends ChangesSummary {
+  /** URL of the version compared with, as given in `base`. */
+  base: string;
+  /** False while the pictures of slides with unchanged text are still being compared. */
+  complete: boolean;
+  /** True when more than a third of the slides changed; cards and map then carry no flags. */
+  mostlyChanged: boolean;
+}
 
 /** Detail of the `select` event: the slide the reader activated. */
 export interface SelectDetail {
@@ -93,6 +153,9 @@ type Pending =
  *   Detail: {@link SelectDetail}.
  * @fires selectionchange - The set of selected slides changed. Detail: {@link SelectionDetail}.
  * @fires filter - The search result changed. Detail: {@link FilterDetail}.
+ * @fires changes - The comparison with `base` has a result. Detail: {@link ChangesDetail}.
+ *
+ * @slot changes-actions - Controls of the host page, shown at the end of the changes bar.
  */
 export class SectileViewer extends LitElement {
   static properties = {
@@ -107,9 +170,19 @@ export class SectileViewer extends LitElement {
     plainPreviews: { type: Boolean, attribute: 'plain-previews' },
     relatedOnly: { type: Boolean, attribute: 'related-only' },
     minimap: { type: String },
+    base: { type: String },
+    spotlight: { attribute: false },
+    changesOnly: { type: Boolean, attribute: 'changes-only' },
+    _diff: { state: true },
+    _compare: { state: true },
+    _compareProgress: { state: true },
+    _removedOpen: { state: true },
+    _actions: { state: true },
     _map: { state: true },
     _options: { state: true },
     _selected: { state: true },
+    _selectionOpen: { state: true },
+    _changesOpen: { state: true },
     _linkCount: { state: true },
     _status: { state: true },
     _error: { state: true },
@@ -163,10 +236,36 @@ export class SectileViewer extends LitElement {
   declare relatedOnly: boolean;
   /** `on` or `off` shows or hides the map at the right edge. Default: as last time, else on. */
   declare minimap: 'on' | 'off' | null;
+  /**
+   * URL of an earlier version of the same PDF. When set, the viewer compares the two in
+   * the background and shows which slides changed, are new, moved or are gone.
+   */
+  declare base: string | null;
+  /**
+   * Tells where a changed slide differs from its earlier version, for the lightbox to dim
+   * the rest. Set by a host that has a tool for it (`sectile watch --spotlight`); null: the
+   * lightbox shows before and after as they are.
+   */
+  declare spotlight: SpotlightProvider | null;
+  /** Show only the slides that changed against `base`. */
+  declare changesOnly: boolean;
+  /** The comparison with `base`; null until there is one. */
+  declare _diff: DeckDiff | null;
+  declare _compare: 'off' | 'waiting' | 'reading' | 'pictures' | 'done' | 'failed';
+  /** Share of the comparison's current pass that is done, 0..1. */
+  declare _compareProgress: number;
+  /** True while the list of removed slides is open. */
+  declare _removedOpen: boolean;
+  /** True when the host page put controls into the changes bar. */
+  declare _actions: boolean;
   declare _map: boolean;
   declare _options: boolean;
   /** Indices of the selected frames. */
   declare _selected: ReadonlySet<number>;
+  /** Whether the panel with the selected range is shown; the toolbar button toggles it. */
+  declare _selectionOpen: boolean;
+  /** True while the changes bar is shown; the toolbar button hides it. */
+  declare _changesOpen: boolean;
   /** Number of links between slides found so far; grows while the PDF is read. */
   declare _linkCount: number;
 
@@ -200,6 +299,8 @@ export class SectileViewer extends LitElement {
   #shown: Set<number> | null = null;
   #pending: Pending | null = null;
   #resize: ResizeObserver | null = null;
+  /** Distance of the grid from the top of the element, as last measured. */
+  #gridOffset: number | null = null;
   #scrollFrame = 0;
   #paintFrame = 0;
   #renderWidth = DEFAULT_TILE_WIDTH;
@@ -214,6 +315,7 @@ export class SectileViewer extends LitElement {
   constructor() {
     super();
     this.src = null;
+    this.spotlight = null;
     this.leafBookmarks = 'auto';
     this.overlays = 'collapse';
     this.zoom = null;
@@ -224,11 +326,20 @@ export class SectileViewer extends LitElement {
     this.plainPreviews = false;
     this.relatedOnly = false;
     this.minimap = null;
+    this.base = null;
+    this.changesOnly = false;
+    this._diff = null;
+    this._compare = 'off';
+    this._compareProgress = 0;
+    this._removedOpen = false;
+    this._actions = false;
     const map = readStoredFlag(MAP_STORAGE_KEY);
     this.#mapChosen = map !== null;
     this._map = map ?? true;
     this._options = false;
     this._selected = new Set();
+    this._selectionOpen = readStoredFlag(SELECTION_STORAGE_KEY) ?? true;
+    this._changesOpen = readStoredFlag(CHANGES_STORAGE_KEY) ?? true;
     this._linkCount = 0;
     this._status = 'idle';
     this._error = '';
@@ -332,6 +443,41 @@ export class SectileViewer extends LitElement {
     this.#runQuery();
   }
 
+  /**
+   * Loads the PDF again and swaps the new version in, keeping zoom, place, selection,
+   * search and folded sections. The grid stays as it is until the new version is ready.
+   * `url` names where to load from, for a host whose server would answer the same address
+   * from a cache; `src` stays what it is. Resolves to false when the new version could not
+   * be read; the old one then stays.
+   */
+  async reload(url?: string): Promise<boolean> {
+    if (url !== undefined) this.#url = url;
+    if (!this.#url || !this.isConnected) return false;
+    if (!this._model || !this.#doc || this._status !== 'ready' || this._structure < 1) {
+      // Nothing complete to keep: load as on the first time.
+      await this.#load();
+      return this._status === 'ready';
+    }
+    return this.#swap();
+  }
+
+  /**
+   * The result of the comparison with `base`: counts and the page labels of the slides
+   * that changed, are new, moved or are gone. Null without `base` and while comparing.
+   */
+  get changes(): ChangesDetail | null {
+    const model = this._model;
+    const diff = this._diff;
+    if (!model || !diff || !this.base || this.#diffStale) return null;
+    const summary = summarizeChanges(diff, model.frames, this.#baseDeck?.model.frames ?? model.frames);
+    return { ...summary, base: this.base, complete: this.#diffComplete, mostlyChanged: this.#mostlyChanged };
+  }
+
+  /** Shows a short note at the bottom of the viewer for a few seconds. */
+  notify(note: string): void {
+    this.#say(note);
+  }
+
   // ---------------------------------------------------------------- lifecycle
 
   connectedCallback(): void {
@@ -361,6 +507,12 @@ export class SectileViewer extends LitElement {
     this.#paintFrame = 0;
     this._lightbox = null;
     this.#unload();
+    this.#compareId++;
+    this.#swapId++;
+    discard(this.#baseDeck);
+    this.#baseDeck = null;
+    discard(this.#spare);
+    this.#spare = null;
   }
 
   /**
@@ -401,6 +553,8 @@ export class SectileViewer extends LitElement {
   }
 
   protected willUpdate(changed: PropertyValues): void {
+    if (changed.has('src')) this.#url = this.src;
+    if (changed.has('base')) this.#onBaseChange();
     if (changed.has('src') || changed.has('workerSrc') || (changed.has('plainPreviews') && this.#doc)) void this.#load();
     if (changed.has('leafBookmarks') && this.#doc && !changed.has('src')) void this.#load();
     // A scroll the reader made since the last scroll event must not be undone below.
@@ -447,9 +601,17 @@ export class SectileViewer extends LitElement {
       this.#relationCursor = { to: -1, from: -1 };
       refiltered = this.#applyFilter();
     }
+    if (changed.has('_diff') || changed.has('changesOnly') || changed.has('_model')) {
+      const status = this._diff?.status ?? [];
+      this.#flagged = [];
+      status.forEach((kind, index) => { if (kind !== 'same') this.#flagged.push(index); });
+      this.#mostlyChanged = this.#flagged.length > status.length * MOSTLY_CHANGED;
+      refiltered = this.#applyFilter() || refiltered;
+    }
     const relaid = !this.#layout || refiltered || layoutKeys.some((key) => changed.has(key));
     if (relaid) this.#relayout();
-    if (relaid || changed.has('_marked') || changed.has('_map') || changed.has('_selected') || changed.has('_linkCount')) {
+    if (relaid || changed.has('_marked') || changed.has('_map') || changed.has('_selected') || changed.has('_linkCount')
+      || changed.has('_diff') || changed.has('changesOnly')) {
       // Under a search the map keeps the whole deck and shades what does not match, so the
       // reader sees where in the lecture the matches lie.
       this.#mapLayout = this.#layout && this._matches && this._map ? this.#computeLayout(null) : this.#layout;
@@ -457,6 +619,7 @@ export class SectileViewer extends LitElement {
         layout: this.#mapLayout, rowWidth: this._rowWidth, tileWidth: this._tileWidth, gap: this.#gap,
         padding: this.#padding, captionHeight: this.#captionHeight, marked: this._marked, matches: this._matches,
         selected: this._selected, relations: this.#relations,
+        changes: this.#showFlags ? this._diff!.status : null,
       } : null;
     }
     this.#applyPending();
@@ -515,6 +678,36 @@ export class SectileViewer extends LitElement {
   /** True when `_scrollTop` was set by the viewer and must be written to the grid. */
   #scrollOwned = false;
   #lastQuery = '';
+  /** Where the PDF is loaded from: `src`, or the address last given to `reload()`. */
+  #url: string | null = null;
+  /** Absolute URL of the PDF that is shown. */
+  #shownUrl = '';
+  /** Text of each frame of the PDF shown, as far as it is read. */
+  #texts: string[] = [];
+  #textsDone = false;
+  #swapId = 0;
+  #compareId = 0;
+  /** The version named by `base`, once it is loaded. */
+  #baseDeck: OtherDeck | null = null;
+  /** The version shown before the last reload; a host often asks to compare with just that. */
+  #spare: OtherDeck | null = null;
+  /** True while `_diff` is carried over from before a reload or a change of `base`. */
+  #diffStale = false;
+  #diffComplete = false;
+  /** Frames that changed, are new or moved, in document order. */
+  #flagged: number[] = [];
+  #mostlyChanged = false;
+  /** The slide the reader last stepped to with "next change". */
+  #changeCursor: number | null = null;
+
+  /** True when cards and map show which slides changed. */
+  get #showFlags(): boolean {
+    return this._diff !== null && (!this.#mostlyChanged || this.changesOnly);
+  }
+
+  #resolve(url: string): string {
+    return new URL(url, document.baseURI).href;
+  }
 
   #setScroll(top: number): void {
     this._scrollTop = top;
@@ -591,25 +784,26 @@ export class SectileViewer extends LitElement {
     this._indexProgress = 0;
     this._structure = 1;
     this.#layout = null;
-    if (!this.src) {
+    this.#texts = [];
+    this.#textsDone = false;
+    this.#swapId++;
+    this.#compareId++;
+    this._diff = null;
+    this.#diffStale = false;
+    this.#changeCursor = null;
+    this._removedOpen = false;
+    this._compare = this.base ? 'waiting' : 'off';
+    discard(this.#spare);
+    this.#spare = null;
+    const url = this.#url;
+    if (!url) {
       this._status = 'idle';
       return;
     }
     this._status = 'loading';
     this._loadProgress = null;
     try {
-      const base = scriptBase();
-      if (this.workerSrc) GlobalWorkerOptions.workerSrc = this.workerSrc;
-      else if (!GlobalWorkerOptions.workerSrc) GlobalWorkerOptions.workerSrc = resolveAsset(base, 'pdf.worker.js');
-      const task = getDocument({
-        url: new URL(this.src, document.baseURI).href,
-        wasmUrl: resolveAsset(base, 'wasm/'),
-        standardFontDataUrl: resolveAsset(base, 'standard_fonts/'),
-        iccUrl: resolveAsset(base, 'iccs/'),
-        // 64 KiB ranges. Measured through Moodle on a slow line: larger ranges fetch much that
-        // the running download delivers anyway and delay the headings.
-        rangeChunkSize: 65536,
-      });
+      const task = getDocument(this.#documentParams(url));
       this.#task = task;
       task.onProgress = ({ loaded, total }: { loaded: number; total: number }) => {
         if (id === this.#loadId && total > 0) this._loadProgress = Math.min(1, loaded / total);
@@ -625,6 +819,7 @@ export class SectileViewer extends LitElement {
       }
       this.#doc = doc;
       this.#thumbs = thumbs;
+      this.#shownUrl = this.#resolve(url);
       thumbs.onReady = () => this.#schedulePaint();
 
       // Slides first: frames need only the page labels. The headings follow as the targets
@@ -682,6 +877,22 @@ export class SectileViewer extends LitElement {
     }
   }
 
+  /** What PDF.js needs to load a PDF from this address. */
+  #documentParams(url: string) {
+    const base = scriptBase();
+    if (this.workerSrc) GlobalWorkerOptions.workerSrc = this.workerSrc;
+    else if (!GlobalWorkerOptions.workerSrc) GlobalWorkerOptions.workerSrc = resolveAsset(base, 'pdf.worker.js');
+    return {
+      url: this.#resolve(url),
+      wasmUrl: resolveAsset(base, 'wasm/'),
+      standardFontDataUrl: resolveAsset(base, 'standard_fonts/'),
+      iccUrl: resolveAsset(base, 'iccs/'),
+      // 64 KiB ranges. Measured through Moodle on a slow line: larger ranges fetch much that
+      // the running download delivers anyway and delay the headings.
+      rangeChunkSize: 65536,
+    };
+  }
+
   /** Reads the slide text in the background, giving way to preview rendering. */
   async #indexText(id: number, doc: PDFDocumentProxy, model: DocumentModel): Promise<void> {
     if (model.frames.length === 0) this._indexProgress = 1;
@@ -697,6 +908,7 @@ export class SectileViewer extends LitElement {
       }
       if (id !== this.#loadId || !this.#index) return;
       this.#index.setFrameText(frame.index, text);
+      this.#texts[frame.index] = text;
       // The same pass collects the links between slides.
       try {
         for (const page of frame.pages) {
@@ -719,6 +931,396 @@ export class SectileViewer extends LitElement {
         await new Promise((resolve) => setTimeout(resolve, 0));
       }
     }
+    if (id !== this.#loadId) return;
+    this.#textsDone = true;
+    if (this.base) {
+      void this.#compare();
+    } else {
+      // Nobody asked to compare with the version shown before.
+      discard(this.#spare);
+      this.#spare = null;
+    }
+  }
+
+  // ---------------------------------------------------------------- reloading
+
+  /**
+   * Loads the PDF anew beside the one shown and swaps it in when its slides and headings
+   * are known and the previews in view are rendered. Until then, and if it fails, the old
+   * version stays.
+   */
+  async #swap(): Promise<boolean> {
+    const swapId = ++this.#swapId;
+    const loadId = this.#loadId;
+    const live = () => swapId === this.#swapId && loadId === this.#loadId && this.isConnected;
+    const url = this.#url!;
+    let task: PDFDocumentLoadingTask | null = null;
+    let thumbs: PdfThumbnailSource | null = null;
+    try {
+      task = getDocument(this.#documentParams(url));
+      const doc = await task.promise;
+      const raw = await readRawDocument(doc as unknown as PdfDocumentLike);
+      if (raw.numPages === 0) throw new Error('The PDF has no pages.');
+      // A file cut off while it was written may still open; its last page is then missing.
+      await doc.getPage(raw.numPages);
+      const frameCount = buildModel({ ...raw, outline: [] }).frames.length;
+      const model = buildModel(raw, { leafBookmarks: resolveLeafMode(raw, frameCount, this.leafBookmarks) });
+      thumbs = await PdfThumbnailSource.create(doc, { enhance: !this.plainPreviews });
+      if (live()) await this.#prewarm(thumbs, model);
+      if (!live()) throw new Error('Another load took over.');
+      this.#adopt(task, doc, thumbs, model, url);
+      return true;
+    } catch {
+      thumbs?.destroy();
+      if (task) void task.destroy().catch(() => {});
+      // A build may still be writing the file; the next notice brings another try.
+      if (live()) this.#say('The new version could not be read. The last one stays.');
+      return false;
+    }
+  }
+
+  /** Renders the previews that will be in view after the swap, so that it shows no gaps. */
+  async #prewarm(thumbs: PdfThumbnailSource, model: DocumentModel): Promise<void> {
+    const old = this._model;
+    if (!old || model.frames.length === 0) return;
+    const target = carryOver(old.frames, model.frames);
+    const width = Math.round(this.#renderWidth * pixelRatio());
+    const wanted = new Map<number, number>();
+    for (const row of this.#visibleRows().rows) {
+      if (row.kind !== 'tiles') continue;
+      for (const tile of row.tiles) {
+        const index = target[tile.frame.index] >= 0 ? target[tile.frame.index] : Math.min(tile.frame.index, model.frames.length - 1);
+        const frame = model.frames[index];
+        wanted.set(frame.pages[frame.pages.length - 1], width);
+      }
+    }
+    if (wanted.size === 0) return;
+    thumbs.want(wanted);
+    await Promise.race([thumbs.whenIdle(), new Promise((resolve) => setTimeout(resolve, 1500))]);
+  }
+
+  /**
+   * Puts a new version of the PDF in the place of the one shown. What the reader had set up
+   * goes along: each slide is looked up in the new version (see `carryOver`), headings by
+   * their path of titles.
+   */
+  #adopt(task: PDFDocumentLoadingTask, doc: PDFDocumentProxy, thumbs: PdfThumbnailSource, model: DocumentModel, url: string): void {
+    const old = this._model!;
+    const target = carryOver(old.frames, model.frames);
+    const move = (index: number): number => target[index] ?? -1;
+    const moveAll = (frames: Iterable<number>): Set<number> => {
+      const moved = new Set<number>();
+      for (const index of frames) if (move(index) >= 0) moved.add(move(index));
+      return moved;
+    };
+    const pathOf = (heading: Heading): string => headingPath(heading).map((h) => h.title).join('\u0000');
+    const headings = new Map<string, number>();
+    for (const heading of model.headings) if (!headings.has(pathOf(heading))) headings.set(pathOf(heading), heading.id);
+    const moveHeading = (id: number): number => headings.get(pathOf(old.headings[id])) ?? -1;
+
+    // The place in the grid: the slide at the top, else the nearest one that is still there.
+    const anchor = this.#anchorAt(0);
+    let pending: Pending | null = null;
+    if (anchor?.kind === 'frame') {
+      let id = move(anchor.id);
+      for (let i = anchor.id - 1; id < 0 && i >= 0; i--) id = move(i);
+      for (let i = anchor.id + 1; id < 0 && i < old.frames.length; i++) id = move(i);
+      if (id >= 0) pending = { ...anchor, id };
+    } else if (anchor?.kind === 'heading') {
+      const id = moveHeading(anchor.id);
+      const frame = move(old.headings[anchor.id].frameIndex);
+      if (id >= 0) pending = { ...anchor, id };
+      else if (frame >= 0) pending = { kind: 'frame', id: frame, align: 'anchor', fraction: 0, offset: anchor.offset };
+    }
+
+    const selectionBefore = this.selection;
+    const collapsed = new Set<number>();
+    for (const id of this._collapsed) if (moveHeading(id) >= 0) collapsed.add(moveHeading(id));
+    const position = this._lightbox;
+    const shown = position ? move(position.frame) : -1;
+
+    // Text and links of the slides that stay, so that search and relations do not flicker
+    // while the new version is read.
+    const index = new SearchIndex(model);
+    const texts: string[] = [];
+    this.#texts.forEach((text, i) => {
+      if (move(i) < 0) return;
+      texts[move(i)] = text;
+      index.setFrameText(move(i), text);
+    });
+    const graph = new LinkGraph();
+    for (const [from, to] of this.#graph.edges()) if (move(from) >= 0 && move(to) >= 0) graph.add(move(from), move(to));
+
+    // The comparison too, until the new one is there.
+    let diff: DeckDiff | null = null;
+    if (this._diff) {
+      diff = {
+        status: model.frames.map(() => 'same' as ChangeStatus),
+        baseOf: model.frames.map(() => -1),
+        removed: this._diff.removed.map((slide) => ({ base: slide.base, after: slide.after >= 0 ? move(slide.after) : -1 })),
+      };
+      for (let i = 0; i < old.frames.length; i++) {
+        if (move(i) < 0) continue;
+        diff.status[move(i)] = this._diff.status[i];
+        diff.baseOf[move(i)] = this._diff.baseOf[i];
+      }
+    }
+
+    // The version shown so far may be what the host compares with next.
+    this.#thumbs?.destroy();
+    discard(this.#spare);
+    this.#spare = this.#task && this.#doc ? {
+      url: this.#shownUrl, task: this.#task, doc: this.#doc, model: old, texts: this.#texts, read: this.#textsDone,
+      thumbs: null, pictures: new Map(),
+    } : null;
+
+    const id = ++this.#loadId;
+    this.#compareId++;
+    this.#task = task;
+    this.#doc = doc;
+    this.#thumbs = thumbs;
+    this.#shownUrl = this.#resolve(url);
+    thumbs.onReady = () => this.#schedulePaint();
+    this.#pending = pending;
+    this.#follow = null;
+    this.#titled = model.frames.some((frame) => frame.title !== null);
+    this.#counts = countFrames(model);
+    this.#index = index;
+    this.#texts = texts;
+    this.#textsDone = false;
+    this.#graph = graph;
+    this._linkCount = graph.size;
+    this._collapsed = collapsed;
+    this._unfolded = moveAll(this._unfolded);
+    this._marked = this._marked !== null && move(this._marked) >= 0 ? move(this._marked) : null;
+    this._lightbox = position && shown >= 0
+      ? { frame: shown, step: Math.min(position.step, model.frames[shown].pages.length - 1) } : null;
+    this._selected = moveAll(this._selected);
+    this.#selectionAnchor = this.#selectionAnchor !== null && move(this.#selectionAnchor) >= 0 ? move(this.#selectionAnchor) : null;
+    this.#changeCursor = this.#changeCursor !== null && move(this.#changeCursor) >= 0 ? move(this.#changeCursor) : null;
+    this.#searchMatches = index.query(this._query);
+    this._diff = diff;
+    this.#diffStale = diff !== null;
+    this._compare = this.base ? 'waiting' : 'off';
+    this._removedOpen = false;
+    this._structure = 1;
+    this._indexProgress = index.progress;
+    this.#layout = null;
+    this._model = model;
+
+    const detail: ReadyDetail = { title: model.title, frames: model.frames.length, pages: model.numPages, model };
+    this.dispatchEvent(new CustomEvent<ReadyDetail>('loaded', { detail, bubbles: true, composed: true }));
+    this.dispatchEvent(new CustomEvent<ReadyDetail>('ready', { detail, bubbles: true, composed: true }));
+    if (this.selection !== selectionBefore) this.#announceSelection();
+    if (this.deepLinks && position && shown < 0) this.#writeHash({ slide: null });
+    void this.#indexText(id, doc, model);
+  }
+
+  // ---------------------------------------------------------------- comparing
+
+  #onBaseChange(): void {
+    this.#compareId++;
+    this._removedOpen = false;
+    if (!this.base) {
+      discard(this.#baseDeck);
+      this.#baseDeck = null;
+      this._diff = null;
+      this.#diffStale = false;
+      this._compare = 'off';
+      return;
+    }
+    // What is flagged stays until the new comparison is there, marked as out of date.
+    this.#diffStale = this._diff !== null;
+    this._compare = 'waiting';
+    void this.#compare();
+  }
+
+  /**
+   * Compares the PDF shown with the version named by `base`: by slide text first, then by
+   * the pictures of the slides whose text is equal. Runs when the text of the PDF shown
+   * has been read; until then it returns at once and is called again.
+   */
+  async #compare(): Promise<void> {
+    const id = ++this.#compareId;
+    const loadId = this.#loadId;
+    const live = () => id === this.#compareId && loadId === this.#loadId;
+    const model = this._model;
+    const doc = this.#doc;
+    if (!this.base || !model || !doc || !this.#textsDone) return;
+    const url = this.#resolve(this.base);
+    this._compare = 'reading';
+    this._compareProgress = 0;
+    try {
+      if (url === this.#shownUrl) {
+        // Compared with itself: nothing to read.
+        discard(this.#baseDeck);
+        this.#baseDeck = null;
+        this.#setDiff({ status: model.frames.map(() => 'same'), baseOf: model.frames.map((_, i) => i), removed: [] }, true);
+        this._compare = 'done';
+        return;
+      }
+      const base = await this.#openBase(url, model, live);
+      if (!base || !live()) return;
+      const byText = diffSlides(slideSignatures(base.model.frames, base.texts), slideSignatures(model.frames, this.#texts));
+      this.#setDiff(byText, !COMPARE_PICTURES);
+      if (COMPARE_PICTURES) {
+        this._compare = 'pictures';
+        this._compareProgress = 0;
+        await this.#comparePictures(base, doc, model, byText, live);
+      }
+      if (live()) this._compare = 'done';
+    } catch {
+      if (!live()) return;
+      this._diff = null;
+      this.#diffStale = false;
+      this._compare = 'failed';
+    }
+  }
+
+  /** The base version with the text of its slides: the one held, the one shown before, or loaded now. */
+  async #openBase(url: string, model: DocumentModel, live: () => boolean): Promise<OtherDeck | null> {
+    let deck = this.#baseDeck?.url === url ? this.#baseDeck : null;
+    if (!deck) {
+      if (this.#spare?.url === url) {
+        deck = this.#spare;
+        this.#spare = null;
+      } else {
+        const task = getDocument(this.#documentParams(url));
+        try {
+          const doc = await task.promise;
+          const raw = await readRawDocument(doc as unknown as PdfDocumentLike);
+          // Titles are compared, so both versions read their bookmarks the same way.
+          deck = {
+            url, task, doc, model: buildModel(raw, { leafBookmarks: model.leafBookmarks }),
+            texts: [], read: false, thumbs: null, pictures: new Map(),
+          };
+        } catch (error) {
+          void task.destroy().catch(() => {});
+          throw error;
+        }
+      }
+      if (!live()) {
+        discard(deck);
+        return null;
+      }
+      discard(this.#baseDeck);
+      this.#baseDeck = deck;
+    }
+    let shownAt = performance.now();
+    for (const frame of deck.read ? [] : deck.model.frames) {
+      if (deck.texts[frame.index] !== undefined) continue;
+      await this.#thumbs?.whenIdle();
+      let text = '';
+      try {
+        text = await extractFrameText(deck.doc, frame.pages);
+      } catch {
+        // A page without readable text is compared by its title and its picture.
+      }
+      if (!live()) return null;
+      deck.texts[frame.index] = text;
+      const now = performance.now();
+      if (now - shownAt > 400) {
+        shownAt = now;
+        this._compareProgress = (frame.index + 1) / deck.model.frames.length;
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        if (!live()) return null;
+      }
+    }
+    deck.read = true;
+    deck.thumbs ??= await PdfThumbnailSource.create(deck.doc, { enhance: false });
+    return live() ? deck : null;
+  }
+
+  /**
+   * Looks at the slides whose text is unchanged: a small rendering of each, in both
+   * versions, reduced to a coarse grid. Slides whose grids differ become `changed`.
+   */
+  async #comparePictures(
+    base: OtherDeck, doc: PDFDocumentProxy, model: DocumentModel, byText: DeckDiff, live: () => boolean,
+  ): Promise<void> {
+    const queue = model.frames.filter((frame) => byText.status[frame.index] === 'same' && byText.baseOf[frame.index] >= 0);
+    const found: number[] = [];
+    let shown = 0;
+    let shownAt = performance.now();
+    for (let at = 0; at < queue.length; at += PICTURE_BATCH) {
+      // Previews for the grid come first.
+      await this.#thumbs?.whenIdle();
+      if (!live()) return;
+      await Promise.all(queue.slice(at, at + PICTURE_BATCH).map(async (frame) => {
+        const old = base.model.frames[byText.baseOf[frame.index]];
+        const oldPage = old.pages[old.pages.length - 1];
+        const known = base.pictures.get(oldPage);
+        const [before, after] = await Promise.all([
+          known !== undefined ? known : renderPictureSignature(base.doc, oldPage),
+          renderPictureSignature(doc, frame.pages[frame.pages.length - 1]),
+        ]);
+        base.pictures.set(oldPage, before);
+        if (before && after && picturesDiffer(before, after)) found.push(frame.index);
+      }));
+      if (!live()) return;
+      const now = performance.now();
+      if (now - shownAt > 500) {
+        shownAt = now;
+        this._compareProgress = Math.min(1, (at + PICTURE_BATCH) / queue.length);
+        if (found.length > shown) {
+          shown = found.length;
+          this.#setDiff(withVisualChanges(byText, found), false);
+        }
+      }
+    }
+    this.#setDiff(withVisualChanges(byText, found), true);
+  }
+
+  #setDiff(diff: DeckDiff, complete: boolean): void {
+    // With "only changes" the grid holds other slides afterwards: keep the place.
+    if (this.changesOnly) this.#pending ??= this.#anchorAt(0);
+    this.#diffStale = false;
+    this.#diffComplete = complete;
+    this._diff = diff;
+    // Counts for the event come from the new comparison, not from the last render.
+    this.#flagged = [];
+    diff.status.forEach((kind, index) => { if (kind !== 'same') this.#flagged.push(index); });
+    this.#mostlyChanged = this.#flagged.length > diff.status.length * MOSTLY_CHANGED;
+    const detail = this.changes;
+    if (detail) this.dispatchEvent(new CustomEvent<ChangesDetail>('changes', { detail, bubbles: true, composed: true }));
+  }
+
+  #toggleChangesOnly(): void {
+    const on = !this.changesOnly;
+    if (on && this.#flagged.length > 0) {
+      // Go on from the first change at or after what is in view.
+      const anchor = this.#anchorAt(0);
+      const from = anchor?.kind === 'frame' ? anchor.id : anchor ? this._model!.headings[anchor.id].frameIndex : 0;
+      this.#setScroll(0);
+      this.#pending = { kind: 'frame', id: this.#flagged.find((index) => index >= from) ?? this.#flagged[this.#flagged.length - 1], align: 'reveal' };
+    } else {
+      this.#pending = this.#anchorAt(0);
+    }
+    this.changesOnly = on;
+  }
+
+  /** Goes to the next or the previous slide that changed, round and round. */
+  #stepChange(direction: 1 | -1): void {
+    const model = this._model;
+    const frames = this.#flagged.filter((index) => !this._matches || this._matches.has(index));
+    if (!model || frames.length === 0) return;
+    let from = this.#changeCursor;
+    if (from === null) {
+      // Start from what is in view.
+      const anchor = this.#anchorAt(0);
+      const top = anchor?.kind === 'frame' ? anchor.id : anchor ? model.headings[anchor.id].frameIndex : 0;
+      from = direction === 1 ? top - 1 : top;
+    }
+    const start = from;
+    const next = direction === 1
+      ? frames.find((index) => index > start) ?? frames[0]
+      : frames.findLast((index) => index < start) ?? frames[frames.length - 1];
+    this.#reveal(next, { mark: true, centre: true });
+    this.#changeCursor = next;
+  }
+
+  #selectChanges(): void {
+    this.#setSelection(new Set(this.#flagged), null);
   }
 
   // ---------------------------------------------------------------- layout and scrolling
@@ -744,6 +1346,13 @@ export class SectileViewer extends LitElement {
       this._rowWidth = rowWidth;
     }
     if (scroller.clientHeight !== this._viewHeight) this._viewHeight = scroller.clientHeight;
+    // A bar above the grid that grows or shrinks (the changes bar taking a second line)
+    // pushes the grid down or up. Scroll by as much, so the slides stay where they are on
+    // the screen. At the very top there is nothing to hold.
+    const offset = scroller.getBoundingClientRect().top - this.getBoundingClientRect().top;
+    const shift = this.#gridOffset === null ? 0 : offset - this.#gridOffset;
+    this.#gridOffset = offset;
+    if (Math.abs(shift) >= 1 && this._scrollTop > 0 && !this.#pending) this.#setScroll(Math.max(0, this._scrollTop + shift));
   }
 
   #relayout(): void {
@@ -968,6 +1577,7 @@ export class SectileViewer extends LitElement {
 
   #onWheel = (event: WheelEvent): void => {
     this.#follow = null;
+    this.#changeCursor = null;
     if (!event.ctrlKey && !event.metaKey) return;
     event.preventDefault();
     const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
@@ -1009,8 +1619,9 @@ export class SectileViewer extends LitElement {
     this.#follow = null;
     const target = event.composedPath()[0];
     const typing = target instanceof HTMLInputElement && target.type !== 'range';
-    if (event.key === 'Escape' && this._options) {
+    if (event.key === 'Escape' && (this._options || this._removedOpen)) {
       this._options = false;
+      this._removedOpen = false;
       event.preventDefault();
       return;
     }
@@ -1117,14 +1728,16 @@ export class SectileViewer extends LitElement {
     for (let h = frame.heading; h; h = h.parent) next.delete(h.id);
     if (next.size !== this._collapsed.size) this._collapsed = next;
     if (this._matches && !this._matches.has(frameIndex)) {
-      // Hidden: by "related only", by the search, or by both. Lift what hides it.
+      // Hidden: by "related only", by "only changes", by the search, or by several. Lift what hides it.
       if (this.relatedOnly) this.relatedOnly = false;
+      if (this.changesOnly && this._diff && this._diff.status[frameIndex] === 'same') this.changesOnly = false;
       if (this.#searchMatches && !this.#searchMatches.has(frameIndex)) {
         this._query = '';
         this.#runQuery();
       }
       this.#applyFilter();
     }
+    this.#changeCursor = null;
     if (options.mark) this._marked = frameIndex;
     if (this._structure < 1) this.#follow = frameIndex;
     this.#pending = { kind: 'frame', id: frameIndex, align: options.centre ? 'centre' : 'reveal', focus: options.focus };
@@ -1181,6 +1794,11 @@ export class SectileViewer extends LitElement {
       const circle = new Set([...this._selected, ...this.#relations.to, ...this.#relations.from]);
       if (shown) for (const index of circle) if (!shown.has(index)) circle.delete(index);
       shown = circle;
+    }
+    if (this.changesOnly && this._diff) {
+      const flagged = new Set(this.#flagged);
+      if (shown) for (const index of flagged) if (!shown.has(index)) flagged.delete(index);
+      shown = flagged;
     }
     const before = this._matches;
     const same = shown === null
@@ -1239,9 +1857,14 @@ export class SectileViewer extends LitElement {
     if (selected.size === 0 && this.relatedOnly) this.relatedOnly = false;
     // The mark of a slide reached by link has done its work once the reader starts selecting.
     this._marked = null;
+    this.#announceSelection();
+  }
+
+  /** Tells the address and the host page which slides are selected now. */
+  #announceSelection(): void {
     const model = this._model;
     if (!model) return;
-    const frames = [...selected].sort((a, b) => a - b);
+    const frames = [...this._selected].sort((a, b) => a - b);
     if (this.deepLinks) this.#writeHash({ selection: formatRanges(model.frames.map((f) => f.label), frames, ',') });
     this.dispatchEvent(new CustomEvent<SelectionDetail>('selectionchange', {
       detail: { labels: frames.map((index) => model.frames[index].label), text: this.selection, frames },
@@ -1264,6 +1887,19 @@ export class SectileViewer extends LitElement {
     this.#reveal(frames[next], { centre: true });
     // The cursor is reset whenever the relations are worked out anew; set it after that.
     void this.updateComplete.then(() => { this.#relationCursor[kind] = next; });
+  }
+
+  #toggleChangesBar(): void {
+    // The bar takes height from the grid: keep what is in view where it is.
+    this.#pending = this.#anchorAt(0);
+    this._changesOpen = !this._changesOpen;
+    this._removedOpen = false;
+    storeFlag(CHANGES_STORAGE_KEY, this._changesOpen);
+  }
+
+  #toggleSelectionPanel(): void {
+    this._selectionOpen = !this._selectionOpen;
+    storeFlag(SELECTION_STORAGE_KEY, this._selectionOpen);
   }
 
   async #copySelection(): Promise<void> {
@@ -1393,6 +2029,7 @@ export class SectileViewer extends LitElement {
     const inset = layout ? this.#rowInset(layout) : 0;
     const mapView = this.#mapView();
     const allCollapsed = hasHeadings && model!.roots.every((heading) => this._collapsed.has(heading.id));
+    const before = this.#beforeOf(this._lightbox);
 
     return html`
       <div class="root ${this._narrow ? 'narrow' : ''}" @keydown=${this.#onKeyDown}>
@@ -1421,7 +2058,6 @@ export class SectileViewer extends LitElement {
             <button class="search-options" data-testid="search-options" aria-label="Search options and syntax"
               title="Search options and syntax" aria-expanded=${this._options ? 'true' : 'false'}
               @click=${() => { this._options = !this._options; }}>${icons.options}</button>
-            ${this._options ? this.#renderOptions() : nothing}
           </div>
           <div class="zoom">
             <button class="tool" aria-label="Zoom out" title="Zoom out to the next full row" data-testid="zoom-out"
@@ -1445,6 +2081,17 @@ export class SectileViewer extends LitElement {
               @click=${() => (allCollapsed ? this.#expandAll() : this.#collapseAll())}>
               ${allCollapsed ? icons.expand : icons.collapse}
             </button>` : nothing}
+          ${this._selected.size > 0 ? html`
+            <button class="tool counted" data-testid="selection-toggle" aria-expanded=${this._selectionOpen ? 'true' : 'false'}
+              aria-label="Selection: ${this._selected.size} ${this._selected.size === 1 ? 'slide' : 'slides'}"
+              title="${this._selected.size} ${this._selected.size === 1 ? 'slide' : 'slides'} selected: show or hide the panel"
+              @click=${() => this.#toggleSelectionPanel()}>${icons.selection}<span class="count">${this._selected.size}</span></button>` : nothing}
+          ${this.base || this._actions ? html`
+            <button class="tool counted" data-testid="changes-toggle" aria-expanded=${this._changesOpen ? 'true' : 'false'}
+              aria-label="Changes against the earlier version: show or hide the bar"
+              title="Changes against the earlier version: show or hide the bar"
+              @click=${() => this.#toggleChangesBar()}>${icons.changes}${this.base && this._diff
+                ? html`<span class="count">${this.#flagged.length + this._diff.removed.length}</span>` : nothing}</button>` : nothing}
           <button class="tool" data-testid="minimap-toggle" aria-pressed=${this._map ? 'true' : 'false'}
             aria-label="Map of the deck" title="Map of the deck" ?disabled=${!layout}
             @click=${() => this.#toggleMap()}>${icons.map}</button>
@@ -1459,6 +2106,8 @@ export class SectileViewer extends LitElement {
               data-testid="download">${icons.download}</a>` : nothing}
         </div>
 
+        ${this.#renderChanges(model)}
+
         <div class="body">
           ${this._tocOpen && model
             ? guard([model, current, this.#shown], () => this.#renderToc(model, current))
@@ -1469,6 +2118,7 @@ export class SectileViewer extends LitElement {
               this.#follow = null;
               if (this._narrow && this._tocOpen) this._tocOpen = false;
               if (this._options) this._options = false;
+              if (this._removedOpen) this._removedOpen = false;
             }}>
             ${this._status === 'loading' ? html`
               <div class="message" role="status">Loading${this._loadProgress !== null
@@ -1477,8 +2127,10 @@ export class SectileViewer extends LitElement {
               <div class="message error" role="alert">This PDF could not be shown. ${this._error}</div>` : nothing}
             ${layout && layout.rows.length === 0 && this._matches && this._matches.size === 0 ? html`
               <div class="message" role="status" data-testid="empty">
-                No slide matches “${this._query.trim()}”.
-                ${this._indexProgress < 1 ? ' Slide text is still being read.' : ''}
+                ${this._query.trim() === '' && this.changesOnly
+                  ? 'No slide changed against the earlier version.'
+                  : html`No slide matches “${this._query.trim()}”.
+                    ${this._indexProgress < 1 ? ' Slide text is still being read.' : ''}`}
               </div>` : nothing}
             <div class="sheet" style="height:${this.#contentHeight}px">
               ${this.#visibleBands().map((band) => html`
@@ -1494,33 +2146,46 @@ export class SectileViewer extends LitElement {
               .viewHeight=${mapView.height}
               @seek=${(event: CustomEvent<number>) => this.#onMapSeek(event.detail)}
             ></sectile-minimap>` : nothing}
+          <!-- Panels that pop out of the toolbar share one row at the top right of the grid:
+               same distance from the toolbar, same gap, never on top of each other. -->
+          <div class="popovers ${this._map ? 'beside-map' : ''}">
+          ${this._selected.size > 0 && model && this._selectionOpen ? html`
+            <div class="popover selection" data-testid="selection" role="group" aria-label="Selected slides">
+              <div class="selection-head">
+                <span class="selection-count">${this._selected.size} ${this._selected.size === 1 ? 'slide' : 'slides'} selected</span>
+                <button class="selection-clear" data-testid="selection-hide" aria-label="Hide the selection panel"
+                  title="Hide this panel; the button in the toolbar brings it back"
+                  @click=${() => this.#toggleSelectionPanel()}>${icons.minus}</button>
+                <button class="selection-clear" data-testid="selection-clear" aria-label="Clear the selection"
+                  title="Clear the selection (Esc)" @click=${() => this.#setSelection(new Set(), null)}>${icons.close}</button>
+              </div>
+              <div class="selection-range">
+                <span class="selection-text" data-testid="selection-text" title=${this.selection}>${this.selection}</span>
+                <button class="selection-button" data-testid="selection-copy" @click=${() => this.#copySelection()}>Copy</button>
+              </div>
+              ${this.#relations.to.size + this.#relations.from.size > 0 || this.relatedOnly ? html`
+                <div class="selection-links">
+                  ${this.#relations.to.size > 0 ? html`
+                    <button class="relation to" data-testid="links-to"
+                      title="The selection links to ${this.#relations.to.size} other ${this.#relations.to.size === 1 ? 'slide' : 'slides'}. Click to go through them, Shift+click to select them."
+                      @click=${(event: MouseEvent) => this.#followRelation('to', event.shiftKey)}>
+                      ${icons.arrowOut}<span>links to ${this.#relations.to.size}</span></button>` : nothing}
+                  ${this.#relations.from.size > 0 ? html`
+                    <button class="relation from" data-testid="linked-from"
+                      title="${this.#relations.from.size} other ${this.#relations.from.size === 1 ? 'slide links' : 'slides link'} to the selection. Click to go through them, Shift+click to select them."
+                      @click=${(event: MouseEvent) => this.#followRelation('from', event.shiftKey)}>
+                      ${icons.arrowIn}<span>linked from ${this.#relations.from.size}</span></button>` : nothing}
+                  <button class="selection-toggle" data-testid="related-only" aria-pressed=${this.relatedOnly ? 'true' : 'false'}
+                    title="Show only the selected slides and the slides they are linked with"
+                    @click=${() => this.#toggleRelatedOnly()}>${icons.focus}<span>Only these</span></button>
+                </div>` : nothing}
+            </div>` : nothing}
+          ${this._options ? this.#renderOptions() : nothing}
+          </div>
         </div>
 
 
-        ${this._selected.size > 0 && model ? html`
-          <div class="selection" data-testid="selection" role="group" aria-label="Selected slides">
-            <span class="selection-count">${this._selected.size} ${this._selected.size === 1 ? 'slide' : 'slides'}</span>
-            <span class="selection-text" data-testid="selection-text" title=${this.selection}>${this.selection}</span>
-            ${this.#relations.to.size > 0 ? html`
-              <button class="relation to" data-testid="links-to"
-                title="The selection links to ${this.#relations.to.size} other ${this.#relations.to.size === 1 ? 'slide' : 'slides'}. Click to go through them, Shift+click to select them."
-                @click=${(event: MouseEvent) => this.#followRelation('to', event.shiftKey)}>
-                ${icons.arrowOut}<span>links to ${this.#relations.to.size}</span></button>` : nothing}
-            ${this.#relations.from.size > 0 ? html`
-              <button class="relation from" data-testid="linked-from"
-                title="${this.#relations.from.size} other ${this.#relations.from.size === 1 ? 'slide links' : 'slides link'} to the selection. Click to go through them, Shift+click to select them."
-                @click=${(event: MouseEvent) => this.#followRelation('from', event.shiftKey)}>
-                ${icons.arrowIn}<span>linked from ${this.#relations.from.size}</span></button>` : nothing}
-            ${this.#relations.to.size + this.#relations.from.size > 0 || this.relatedOnly ? html`
-              <button class="selection-toggle" data-testid="related-only" aria-pressed=${this.relatedOnly ? 'true' : 'false'}
-                title="Show only the selected slides and the slides they are linked with"
-                @click=${() => this.#toggleRelatedOnly()}>${icons.focus}<span>Only these</span></button>` : nothing}
-            <button class="selection-button" data-testid="selection-copy" @click=${() => this.#copySelection()}>Copy</button>
-            <button class="selection-clear" data-testid="selection-clear" aria-label="Clear the selection"
-              title="Clear the selection (Esc)" @click=${() => this.#setSelection(new Set(), null)}>${icons.close}</button>
-          </div>` : nothing}
-
-        <div class="note ${this._selected.size > 0 ? 'raised' : ''}" role="status" data-testid="note" ?hidden=${this._note === ''}>${this._note}</div>
+        <div class="note" role="status" data-testid="note" ?hidden=${this._note === ''}>${this._note}</div>
 
         <sectile-lightbox
           .model=${model}
@@ -1530,12 +2195,97 @@ export class SectileViewer extends LitElement {
           .position=${this._lightbox}
           .copyLinks=${this.deepLinks}
           .note=${this._note}
+          .baseThumbs=${before ? this.#baseDeck!.thumbs : null}
+          .basePage=${before ? before.pages[Math.min(this._lightbox!.step, before.pages.length - 1)] : null}
+          .baseLabel=${before?.label ?? ''}
+          .spotlight=${this.spotlight}
           @navigate=${this.#onNavigate}
           @close=${this.#closeLightbox}
           @copy-link=${(event: CustomEvent<number>) => this.#copyLink(event.detail)}
         ></sectile-lightbox>
       </div>
     `;
+  }
+
+  /** The earlier version of the slide in the lightbox, when that slide changed. */
+  #beforeOf(position: LightboxPosition | null): Frame | null {
+    const diff = this._diff;
+    const base = this.#baseDeck;
+    if (!position || !diff || !base?.thumbs || this.#diffStale) return null;
+    if (diff.status[position.frame] !== 'changed') return null;
+    return base.model.frames[diff.baseOf[position.frame]] ?? null;
+  }
+
+  /**
+   * The bar below the toolbar that says what changed against `base`. It also holds the
+   * controls a host page adds (slot `changes-actions`), so it shows when either is there.
+   */
+  #renderChanges(model: DocumentModel | null): TemplateResult {
+    const diff = this.base ? this._diff : null;
+    const removed = diff?.removed.length ?? 0;
+    const count = (kind: ChangeStatus): number => diff?.status.reduce((n, status) => n + (status === kind ? 1 : 0), 0) ?? 0;
+    const counts = { changed: count('changed'), added: count('added'), moved: count('moved') };
+    const busy = this.#diffStale || this._compare === 'waiting' || this._compare === 'reading';
+    const percent = this._compareProgress > 0 ? ` ${Math.round(this._compareProgress * 100)}\u00a0%` : '';
+    const part = (kind: 'changed' | 'added' | 'moved', n: number) => n === 0 ? nothing : html`
+      <span class="tally ${kind}" data-testid="count-${kind}"><i class="dot"></i>${n} ${CHANGE_WORDS[kind]}</span>`;
+    return html`
+      <div class="changes" data-testid="changes" role="group" aria-label="Changes against the earlier version"
+        ?hidden=${!this._changesOpen || (!this.base && !this._actions)}>
+        ${!this.base ? nothing : html`
+          <span class="changes-summary" data-testid="changes-summary" role="status">
+            ${this._compare === 'failed' ? html`<span class="changes-note">The earlier version could not be read.</span>`
+              : !diff ? html`<span class="changes-note">Comparing with the earlier version…${percent}</span>`
+              : html`
+                ${this.#mostlyChanged ? html`<span class="changes-note" data-testid="mostly-changed">Most of this deck changed:</span>` : nothing}
+                ${this.#flagged.length + removed === 0 ? html`<span class="changes-note">No changes</span>` : nothing}
+                ${part('changed', counts.changed)}${part('added', counts.added)}${part('moved', counts.moved)}
+                ${removed > 0 ? html`
+                  <button class="tally removed" data-testid="count-removed" aria-expanded=${this._removedOpen ? 'true' : 'false'}
+                    title="Slides of the earlier version that are gone"
+                    @click=${() => { this._removedOpen = !this._removedOpen; }}><i class="dot"></i>${removed} removed</button>` : nothing}
+                ${busy ? html`<span class="changes-note">updating…</span>`
+                  : this._compare === 'pictures' ? html`<span class="changes-note" data-testid="changes-pictures">checking pictures${percent}</span>` : nothing}`}
+          </span>
+          ${diff && this.#flagged.length > 0 ? html`
+            <button class="changes-toggle" data-testid="changes-only" aria-pressed=${this.changesOnly ? 'true' : 'false'}
+              title="Show only the slides that changed, are new or moved"
+              @click=${() => this.#toggleChangesOnly()}>${icons.focus}<span>Only changes</span></button>
+            <button class="tool" data-testid="change-prev" aria-label="Previous change" title="Previous change"
+              @click=${() => this.#stepChange(-1)}>${icons.prev}</button>
+            <button class="tool" data-testid="change-next" aria-label="Next change" title="Next change"
+              @click=${() => this.#stepChange(1)}>${icons.next}</button>
+            <button class="changes-toggle" data-testid="changes-select"
+              title="Select the slides that changed, are new or moved"
+              @click=${() => this.#selectChanges()}>Select</button>` : nothing}
+          ${diff && this._removedOpen && model ? this.#renderRemoved(model, diff) : nothing}`}
+        <span class="grow"></span>
+        <slot name="changes-actions" @slotchange=${(event: Event) => {
+          this._actions = (event.target as HTMLSlotElement).assignedElements().length > 0;
+        }}></slot>
+      </div>`;
+  }
+
+  /** The slides that are gone, with where they stood. */
+  #renderRemoved(model: DocumentModel, diff: DeckDiff): TemplateResult {
+    const base = this.#baseDeck?.model.frames ?? [];
+    return html`
+      <div class="removed-panel" data-testid="removed-list" role="group" aria-label="Removed slides">
+        <ul>
+          ${diff.removed.map((slide) => {
+            const after = slide.after >= 0 ? model.frames[slide.after] : null;
+            return html`
+              <li>
+                <span class="label">${base[slide.base]?.label ?? ''}</span>
+                <span class="removed-title">${base[slide.base]?.title ?? 'Untitled slide'}</span>
+                ${after ? html`
+                  <button class="removed-after" title="Go to the slide it followed"
+                    @click=${() => { this._removedOpen = false; this.#reveal(after.index, { mark: true, centre: true }); }}>after ${after.label}</button>`
+                  : html`<span class="removed-after">at the start</span>`}
+              </li>`;
+          })}
+        </ul>
+      </div>`;
   }
 
   /**
@@ -1568,6 +2318,7 @@ export class SectileViewer extends LitElement {
   /** The reader pointed at a place in the map: `position` is a scroll position in the map's layout. */
   #onMapSeek(position: number): void {
     this.#follow = null;
+    this.#changeCursor = null;
     const layout = this.#layout;
     const map = this.#mapLayout;
     if (!layout || !map || map === layout || !this._matches) {
@@ -1603,7 +2354,7 @@ export class SectileViewer extends LitElement {
   /** The panel below the search box: what to do with empty sections, and the syntax. */
   #renderOptions(): TemplateResult {
     return html`
-      <div class="search-panel" data-testid="search-panel" role="group" aria-label="Search options">
+      <div class="popover search-panel" data-testid="search-panel" role="group" aria-label="Search options">
         <label class="switch">
           <input type="checkbox" data-testid="keep-empty" .checked=${this.emptySections === 'keep'}
             @change=${(event: Event) => {
@@ -1655,7 +2406,15 @@ export class SectileViewer extends LitElement {
                 style="padding-left:${12 + (heading.level - 1) * 14}px;border-left-color:var(--_chapter-strong-${chapterIndex(model, heading) % CHAPTER_COLOURS})"
                 aria-current=${heading === current ? 'location' : nothing}
                 @click=${() => this.#scrollToHeading(heading)}>${heading.title}</button>
-            </li>`)}
+            </li>
+            ${model.leafBookmarks === 'part' ? heading.frames.flatMap((frame) => frame.parts.map((part) => html`
+              <li>
+                <button class="toc-entry part ${this._matches && !this._matches.has(frame.index) ? 'dim' : ''}" data-testid="toc-part"
+                  style="padding-left:${12 + heading.level * 14}px;border-left-color:var(--_chapter-strong-${chapterIndex(model, heading) % CHAPTER_COLOURS})"
+                  title="${part} (page ${frame.label})"
+                  @click=${() => { this.#reveal(frame.index, { mark: true }); if (this._narrow) this._tocOpen = false; }}>
+                  <span class="part-title">${part}</span><span class="part-page">${frame.label}</span></button>
+              </li>`)) : nothing}`)}
         </ul>
       </nav>`;
   }
@@ -1716,9 +2475,11 @@ export class SectileViewer extends LitElement {
     const linkFrom = this.#relations.from.has(frame.index);
     // Small cards show the page label only; the title is in the tooltip.
     const size = caption <= 26 ? 'small' : 'large';
+    const status = this.#showFlags ? this._diff!.status[frame.index] : undefined;
+    const change = status && status !== 'same' ? status : null;
     return html`
       <div class="tile ${size} ${this._marked === frame.index ? 'marked' : ''} ${selected ? 'selected' : ''} ${linkTo ? 'link-to' : ''} ${linkFrom ? 'link-from' : ''}" style="width:${width}px"
-        data-frame=${frame.index} data-label=${frame.label} data-step=${step}>
+        data-frame=${frame.index} data-label=${frame.label} data-step=${step} data-change=${change ?? nothing}>
         <button class="thumb" data-fk="t${key}" style="height:${imageHeight}px" aria-label=${name} title=${frame.title ?? frame.label}
           aria-pressed=${selected ? 'true' : 'false'}
           @click=${(event: MouseEvent) => this.#onTileClick(event, tile)}
@@ -1732,8 +2493,8 @@ export class SectileViewer extends LitElement {
             @click=${() => this.#copyLink(frame.index)}>${icons.link}</button>` : nothing}
         <div class="caption" style="height:${caption}px">
           <span class="label">${frame.label}</span>
-          <span class="title" title=${frame.title ?? ''} ?hidden=${size === 'small'}>${frame.title ?? ''}</span>
-          ${size === 'small' ? html`<span class="grow"></span>` : nothing}
+          <span class="title" title=${frame.parts.length > 1 ? frame.parts.join('\n') : frame.title ?? ''}>${frame.title ?? ''}</span>
+          ${change ? html`<span class="chip ${change}" data-testid="change-chip" title=${CHANGE_TITLES[change]}>${CHANGE_WORDS[change]}</span>` : nothing}
           ${linkTo ? html`<span class="tag to" data-testid="tag-to" title="The selection links to this slide">${icons.arrowOut}</span>` : nothing}
           ${linkFrom ? html`<span class="tag from" data-testid="tag-from" title="This slide links to the selection">${icons.arrowIn}</span>` : nothing}
           ${steps > 1 ? html`

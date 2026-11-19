@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// sectile command line. `sectile pack <pdf>` writes the zip to upload to Moodle.
+// sectile command line. `sectile pack <pdf>` writes the zip to upload to Moodle;
+// `sectile watch <folder>` shows a build folder and follows its rebuilds (see watch.mjs).
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +13,12 @@ Moodle File resource, unzip it there and set index.html as main file, or unpack 
 any web server.
 
 Further PDFs keep their names; open them with index.html?file=<name>.pdf.
-Without -o the zip is written beside the first PDF as <name>-sectile.zip.`;
+Without -o the zip is written beside the first PDF as <name>-sectile.zip.
+
+       sectile watch <folder-or-pdf> [--port N] [--base <folder>] [--keep N] [--done <file>] [--spotlight <program>] [--open]
+
+Shows the PDFs of a build folder in the viewer on a local address, updates the page when
+a PDF is rebuilt and flags what changed. See "sectile watch --help".`;
 
 const fail = (message) => {
   console.error(`sectile: ${message}`);
@@ -118,6 +124,7 @@ function pack(args) {
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [command, ...rest] = process.argv.slice(2);
   if (command === 'pack') pack(rest);
+  else if (command === 'watch') await (await import('./watch.mjs')).watchCommand(rest, fail);
   else if (command === undefined || command === '-h' || command === '--help' || command === 'help') console.log(USAGE);
   else fail(`unknown command ${command}\n\n${USAGE}`);
 }

@@ -110,11 +110,21 @@ describe('leaf bookmarks', () => {
     expect(model.frames[3].title).toBe('Frame 4');
   });
 
-  it('auto: all bookmarks are headings in a sheet (scenario: Exercise sheet)', () => {
+  it('auto: leaves that share pages are parts of them in a sheet (scenario: Exercise sheet)', () => {
     const model = buildModel(slides(4, 12));
-    expect(model.leafBookmarks).toBe('heading');
-    expect(model.headings).toHaveLength(13);
-    expect(model.frames.every((f) => f.title === null)).toBe(true);
+    expect(model.leafBookmarks).toBe('part');
+    // No heading stands over nothing: only the chapter is one, and it holds all pages.
+    expect(model.headings.map((h) => h.title)).toEqual(['Chapter']);
+    expect(model.headings[0].frames).toHaveLength(4);
+    expect(model.frames[0].parts).toEqual(['Frame 1']);
+    expect(model.frames[3].parts).toEqual(Array.from({ length: 9 }, (_, i) => `Frame ${i + 4}`));
+    expect(model.frames[3].title).toBe(model.frames[3].parts.join(' · '));
+  });
+
+  it('title: a second bookmark on a slide is kept as a part, the first names it', () => {
+    const model = buildModel(raw(['a', 'b'], [{ title: 'C', page: 0, children: [leaf('One', 0), leaf('Two', 0), leaf('Three', 1)] }]), { leafBookmarks: 'title' });
+    expect(model.frames[0].title).toBe('One');
+    expect(model.frames[0].parts).toEqual(['One', 'Two']);
   });
 
   it('auto: few leaves over many pages are headings (scenario: Long sections)', () => {
@@ -180,8 +190,13 @@ describe('fixtures read through PDF.js (scenario: Headless use)', () => {
   it('sheet.pdf', async () => {
     const model = buildModel(await rawFixture('sheet.pdf'));
     expect(model.frames).toHaveLength(4);
-    expect(model.leafBookmarks).toBe('heading');
-    expect(model.headings).toHaveLength(16);
+    expect(model.leafBookmarks).toBe('part');
+    // The problems share pages: they are parts of them, and only the sheets are headings.
+    expect(model.headings.every((h) => h.level === 1)).toBe(true);
+    expect(model.headings.length + model.frames.reduce((n, f) => n + f.parts.length, 0)).toBe(16);
+    expect(model.headings.every((h) => h.frames.length > 0)).toBe(true);
+    // As headings, as before, on request.
+    expect(buildModel(await rawFixture('sheet.pdf'), { leafBookmarks: 'heading' }).headings).toHaveLength(16);
   });
 
   it('plain.pdf', async () => {

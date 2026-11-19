@@ -24,7 +24,12 @@ export interface RawDocument {
   title: string | null;
 }
 
-export type LeafBookmarks = 'auto' | 'title' | 'heading';
+/**
+ * What bookmarks without children are: the `title` of the slide they point at (a slide deck),
+ * a `heading` over the pages up to the next bookmark (long sections), or a `part` of the page
+ * they point at, where several share a page (an exercise sheet).
+ */
+export type LeafBookmarks = 'auto' | 'title' | 'heading' | 'part';
 
 export interface ModelSettings {
   leafBookmarks?: LeafBookmarks;
@@ -38,6 +43,11 @@ export interface Frame {
   /** 0-based page indices of the overlay steps, in order. */
   pages: number[];
   title: string | null;
+  /**
+   * Titles of the leaf bookmarks that point at this frame, in order, unless they are headings.
+   * With `part` they name what is on the page, and `title` joins them.
+   */
+  parts: string[];
   /** The heading this frame is listed under, or null for the leading group. */
   heading: Heading | null;
 }
@@ -69,7 +79,7 @@ export interface DocumentModel {
   /** Headings and frames in reading order. */
   flow: FlowItem[];
   /** The mode that was applied; `auto` is resolved to one of the two. */
-  leafBookmarks: 'title' | 'heading';
+  leafBookmarks: 'title' | 'heading' | 'part';
   /** Frame index for each page. */
   frameOfPage: number[];
 }
@@ -91,7 +101,7 @@ function groupFrames(raw: RawDocument): { frames: Frame[]; frameOfPage: number[]
     if (last && given !== '' && last.label === label) {
       last.pages.push(page);
     } else {
-      frames.push({ index: frames.length, label, pages: [page], title: null, heading: null });
+      frames.push({ index: frames.length, label, pages: [page], title: null, parts: [], heading: null });
     }
     frameOfPage.push(frames.length - 1);
   }
@@ -104,12 +114,20 @@ function countLeaves(items: readonly RawOutlineItem[]): number {
   return n;
 }
 
-export function resolveLeafMode(raw: RawDocument, frameCount: number, setting: LeafBookmarks): 'title' | 'heading' {
+export function resolveLeafMode(
+  raw: RawDocument, frameCount: number, setting: LeafBookmarks,
+): 'title' | 'heading' | 'part' {
   if (setting !== 'auto') return setting;
   if (frameCount === 0) return 'heading';
   const ratio = countLeaves(raw.outline) / frameCount;
-  return ratio >= AUTO_TITLE_MIN_RATIO && ratio <= AUTO_TITLE_MAX_RATIO ? 'title' : 'heading';
+  if (ratio < AUTO_TITLE_MIN_RATIO) return 'heading';
+  // More leaves than frames: several share a page. As headings all but the last of a page
+  // would stand over nothing.
+  return ratio <= AUTO_TITLE_MAX_RATIO ? 'title' : 'part';
 }
+
+/** Joins the parts of a page into its title. */
+export const PART_SEPARATOR = ' · ';
 
 export function buildModel(raw: RawDocument, settings: ModelSettings = {}): DocumentModel {
   const { frames, frameOfPage } = groupFrames(raw);
@@ -129,11 +147,15 @@ export function buildModel(raw: RawDocument, settings: ModelSettings = {}): Docu
         position = Math.max(position, frameOfPage[item.page!]);
       }
       const isLeaf = item.children.length === 0 && item.branch !== true;
-      if (isLeaf && leafMode === 'title') {
+      if (isLeaf && leafMode !== 'heading') {
         // A bookmark that points nowhere (a web link, a broken target) names no slide.
         if (!resolved) continue;
         const frame = frames[position];
-        if (frame && frame.title === null) frame.title = item.title;
+        if (frame) {
+          frame.parts.push(item.title);
+          if (leafMode === 'part') frame.title = frame.parts.join(PART_SEPARATOR);
+          else if (frame.title === null) frame.title = item.title;
+        }
         events.push({ frameIndex: position, owner: parent });
         continue;
       }

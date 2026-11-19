@@ -8,6 +8,8 @@ export const icons = {
   arrowOut: icon(svg`<path d="M5 12h13M13 6l6 6-6 6"/>`),
   arrowIn: icon(svg`<path d="M19 12H6M11 6l-6 6 6 6"/>`),
   focus: icon(svg`<path d="M4 6h16M7 12h10M10 18h4"/>`),
+  changes: icon(svg`<path d="M12 4v16M4 12h16" transform="translate(-4 -4) scale(0.75)"/><path d="M13 17h7"/><path d="M5 20L20 5" stroke-width="1.2"/>`),
+  selection: icon(svg`<rect x="4" y="5" width="16" height="14" rx="1" stroke-dasharray="3 2.5"/><path d="M9 12l2.2 2.2L15 10"/>`),
   search: icon(svg`<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>`),
   toc: icon(svg`<path d="M4 6h16M4 12h16M4 18h10"/>`),
   plus: icon(svg`<path d="M12 5v14M5 12h14"/>`),

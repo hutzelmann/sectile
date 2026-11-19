@@ -1,6 +1,6 @@
 // Generates the fixture PDFs used by the unit and smoke tests.
 // Usage: node test/fixtures/generate.mjs [--big]
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writePdf } from './pdfwriter.mjs';
@@ -136,6 +136,93 @@ export function small() {
   return { size: SLIDE, pages, outline, title: 'Small Deck' };
 }
 
+/**
+ * A later version of a deck from {@link deck}, with one edit of each kind:
+ * - a slide inserted after `1:03`, so the labels after it shift (new `1:04`),
+ * - another line of text on `0:04`,
+ * - a rectangle drawn on `2:06`, with its text unchanged,
+ * - the slide `3:04` removed,
+ * - the slide `3:12` moved up to follow `3:07` (new `3:07`).
+ * Labels are numbered anew, as a rebuild does, and so are the labels printed on the slides.
+ */
+export function revise(doc) {
+  // Work on frames (pages that share a label) and on bookmarks that hold their page itself.
+  const frames = [];
+  for (const page of doc.pages) {
+    const last = frames[frames.length - 1];
+    if (last && last[0].label === page.label) last.push({ ...page, lines: page.lines.map((line) => ({ ...line })) });
+    else frames.push([{ ...page, lines: page.lines.map((line) => ({ ...line })) }]);
+  }
+  const copies = new Map(frames.flat().map((page, i) => [i, page]));
+  const bind = (items) => items.map((item) => ({
+    ...item, page: item.page === undefined ? undefined : copies.get(item.page),
+    children: item.children ? bind(item.children) : undefined,
+  }));
+  const outline = bind(doc.outline);
+  const frameOf = (name) => frames.findIndex((frame) => frame[0].name === name);
+  /** The list that holds the bookmark of a frame, and its place in it. */
+  const bookmark = (frame, items = outline) => {
+    for (let i = 0; i < items.length; i++) {
+      if (!items[i].children?.length && items[i].page === frame[0]) return { list: items, at: i };
+      const below = items[i].children ? bookmark(frame, items[i].children) : null;
+      if (below) return below;
+    }
+    return null;
+  };
+
+  // Changed text and a changed picture.
+  frames[frameOf('frame-0-1-3')][0].lines.push({ text: 'This line is new in the second version', size: 12 });
+  frames[frameOf('frame-2-2-1')][0].rects = [{ rect: [150, 40, 150, 100], color: [0.1, 0.2, 0.6] }];
+
+  // An inserted slide.
+  const before = frames[frameOf('frame-1-1-2')];
+  const inserted = [{
+    label: before[0].label, bg: before[0].bg,
+    lines: [{ text: 'An Inserted Slide', size: 20 }, { text: 'Zero tide networks verify every request', size: 12 }],
+  }];
+  frames.splice(frameOf('frame-1-1-2') + 1, 0, inserted);
+  const place = bookmark(before);
+  place.list.splice(place.at + 1, 0, { title: 'An Inserted Slide', page: inserted[0] });
+
+  // A removed slide.
+  const gone = frames[frameOf('frame-3-1-3')];
+  const goneAt = bookmark(gone);
+  goneAt.list.splice(goneAt.at, 1);
+  frames.splice(frames.indexOf(gone), 1);
+
+  // A moved slide, with its bookmark.
+  const moved = frames[frameOf('frame-3-3-3')];
+  const movedAt = bookmark(moved);
+  const [entry] = movedAt.list.splice(movedAt.at, 1);
+  frames.splice(frames.indexOf(moved), 1);
+  const target = frames[frameOf('frame-3-2-2')];
+  frames.splice(frames.indexOf(target) + 1, 0, moved);
+  const targetAt = bookmark(target);
+  targetAt.list.splice(targetAt.at + 1, 0, entry);
+
+  // Number the slides of each chapter anew, also where a slide prints its own label.
+  const counters = new Map();
+  for (const frame of frames) {
+    const old = frame[0].label;
+    if (!old.includes(':')) continue;
+    const chapter = old.split(':')[0];
+    const count = (counters.get(chapter) ?? 0) + 1;
+    counters.set(chapter, count);
+    const label = `${chapter}:${pad(count)}`;
+    for (const page of frame) {
+      page.label = label;
+      for (const line of page.lines) line.text = line.text.replace(`Slide ${old},`, `Slide ${label},`);
+    }
+  }
+
+  const pages = frames.flat();
+  const unbind = (items) => items.map((item) => ({
+    ...item, page: item.page === undefined ? undefined : pages.indexOf(item.page),
+    children: item.children ? unbind(item.children) : undefined,
+  }));
+  return { ...doc, pages, outline: unbind(outline) };
+}
+
 const write = (name, doc) => {
   const bytes = writePdf(doc);
   writeFileSync(join(out, name), bytes);
@@ -143,7 +230,18 @@ const write = (name, doc) => {
 };
 
 const CHAPTERS = ['Organization', 'Introduction', 'Tidal Modelling', 'Cartography'];
-write('deck.pdf', deck({ chapters: CHAPTERS, sections: 3, frames: 4, title: 'Fixture Deck' }));
+const fixtureDeck = deck({ chapters: CHAPTERS, sections: 3, frames: 4, title: 'Fixture Deck' });
+write('deck.pdf', fixtureDeck);
+write('deck-v2.pdf', revise(fixtureDeck));
+// A build caught half-way: the first half of the deck's bytes.
+const whole = readFileSync(join(out, 'deck-v2.pdf'));
+writeFileSync(join(out, 'cut.pdf'), whole.subarray(0, whole.length >> 1));
+console.log(`cut.pdf: ${whole.length >> 1} bytes of deck-v2.pdf`);
+// The same slides from another build: only producer, creation date and document id differ.
+write('deck-meta.pdf', {
+  ...fixtureDeck,
+  meta: { producer: 'sectile fixtures, built again', created: 'D:20261119120000Z', id: '5ec711e0000000000000000000000002' },
+});
 write('handout.pdf', deck({ chapters: CHAPTERS.slice(0, 2), sections: 2, frames: 4, title: 'Fixture Handout' }));
 write('sheet.pdf', sheet());
 write('plain.pdf', plain());

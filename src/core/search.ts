@@ -18,6 +18,8 @@ export class SearchIndex {
   #docs: FrameDoc[];
   #withText = 0;
   #hasText: boolean[];
+  /** Frames by page label, for queries that name a page. */
+  #byLabel = new Map<string, number[]>();
 
   constructor(readonly model: DocumentModel) {
     this.#index = new MiniSearch<FrameDoc>({
@@ -44,6 +46,11 @@ export class SearchIndex {
       text: '',
     }));
     this.#hasText = model.frames.map(() => false);
+    for (const frame of model.frames) {
+      const list = this.#byLabel.get(frame.label);
+      if (list) list.push(frame.index);
+      else this.#byLabel.set(frame.label, [frame.index]);
+    }
     this.#index.addAll(this.#docs);
   }
 
@@ -99,8 +106,34 @@ export class SearchIndex {
     return result;
   }
 
+  /**
+   * A word that names a page means that page, exactly: `4:19` is slide 4:19 and neither
+   * 4:9 nor a slide that mentions 4:19. Returns null when the word is no page.
+   *
+   * A word shaped like a page label that matches none completely finds the pages whose label
+   * begins with it, so `4:1` on the way to `4:19` shows 4:10 to 4:19; never anything else.
+   * A bare number such as `3` may be a page or a word on a slide: that is left to the
+   * ordinary search, with the page added.
+   */
+  #findPage(word: string): number[] | null {
+    const exact = this.#byLabel.get(word);
+    if (looksLikeLabel(word)) {
+      if (exact) return exact;
+      const begins: number[] = [];
+      for (const [label, frames] of this.#byLabel) if (label.startsWith(word)) begins.push(...frames);
+      return begins;
+    }
+    if (!exact) return null;
+    const mentions = this.#index.search(word, { prefix: false, fuzzy: 0 }).map((hit) => hit.id as number);
+    return [...new Set([...exact, ...mentions])];
+  }
+
   /** Frames that contain one term. */
   #find(term: Term, tolerant: boolean): number[] {
+    if (!term.phrase) {
+      const pages = this.#findPage(term.text);
+      if (pages) return pages;
+    }
     const options = tolerant ? undefined : { fuzzy: 0 as const };
     const hits = this.#index.search(term.text, term.phrase ? { prefix: false, fuzzy: 0 } : options)
       .map((hit) => hit.id as number);
@@ -114,9 +147,18 @@ export class SearchIndex {
   }
 }
 
-/** No typos in very short words, one in medium ones, two in long ones. */
+/**
+ * No typos in very short words, one in medium ones, two in long ones. And none in anything
+ * with a digit: 2023 is not 2024, and a page number is meant exactly.
+ */
 function typos(term: string): number {
+  if (/\d/.test(term)) return 0;
   return term.length <= 3 ? 0 : term.length <= 7 ? 1 : 2;
+}
+
+/** True for a word shaped like a page label such as 4:19, A-3 or 2.1: a digit and a mark between. */
+function looksLikeLabel(term: string): boolean {
+  return /\d/.test(term) && /[^\p{L}\p{N}]/u.test(term);
 }
 
 /** Lower case with every run of characters that are not letters or digits as one space. */

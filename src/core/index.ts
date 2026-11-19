@@ -6,3 +6,6 @@ export * from './layout.js';
 export * from './fileparam.js';
 export * from './selection.js';
 export * from './links.js';
+export * from './diff.js';
+export * from './watch.js';
+export * from './spotlight.js';

@@ -14,7 +14,7 @@ export default defineConfig({
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
-    // The packed folder is the same files again; one browser is enough for it.
-    { name: 'firefox', testIgnore: /pack\.spec/, use: { ...devices['Desktop Firefox'], viewport: { width: 1280, height: 800 } } },
+    // The packed folder is the same files again, and the watch server is tested for itself: one browser is enough.
+    { name: 'firefox', testIgnore: /(pack|watch)\.spec/, use: { ...devices['Desktop Firefox'], viewport: { width: 1280, height: 800 } } },
   ],
 });
