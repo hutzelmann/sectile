@@ -15,13 +15,21 @@ const short = (url) => url.replace(/.*\/content\/\d+\//, '');
 
 const browser = await (engine === 'firefox' ? firefox : chromium).launch();
 const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
-await page.goto(`${base}/login/index.php`);
-await page.fill('#username', 'student');
-await page.fill('#password', 'Sectile-test1!');
-await Promise.all([
-  page.waitForURL((url) => !url.pathname.startsWith('/login/'), { timeout: 60000 }),
-  page.click('#loginbtn'),
-]);
+// Moodle now and then answers "Invalid login" to the first attempt of a fresh session
+// (seen in Firefox); a second attempt in the same session succeeds.
+const onLoginPage = () => new URL(page.url()).pathname.startsWith('/login/');
+for (let attempt = 1; attempt <= 3; attempt++) {
+  await page.goto(`${base}/login/index.php`);
+  await page.fill('#username', 'student');
+  await page.fill('#password', 'Sectile-test1!');
+  await page.click('#loginbtn');
+  await page.waitForTimeout(300);
+  for (let i = 0; i < 100 && onLoginPage() && !(await page.locator('#loginerrormessage').count()); i++) {
+    await page.waitForTimeout(100);
+  }
+  if (!onLoginPage()) break;
+  if (attempt === 3) throw new Error('login as student failed three times');
+}
 
 if (process.env.SECTILE_THROTTLE && engine !== 'firefox') {
   const bytesPerSecond = (Number(process.env.SECTILE_THROTTLE) * 1e6) / 8;
@@ -69,7 +77,7 @@ const partial = pdf.filter((r) => r.status === 206).length;
 check('PDF fetched by range requests', partial > 0,
   `${pdf.filter((r) => r.status === 200).length}x 200, ${partial}x 206`);
 
-await page.locator('sectile-viewer .tile .thumb').nth(5).click();
+await page.locator('sectile-viewer .tile .thumb').nth(5).dblclick();
 await page.waitForTimeout(100);
 await page.locator('sectile-lightbox canvas[data-sharp="true"]').waitFor({ timeout: 30000 });
 check('lightbox renders a slide', true, await page.getByTestId('lightbox-label').textContent());

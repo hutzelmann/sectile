@@ -26,7 +26,8 @@ const layout = (over: Partial<LayoutInput> = {}) => computeLayout({
   matches: null, shownHeadings: null, ...over,
 });
 const describeRows = (rows: Row[]) => rows.map((row) =>
-  row.kind === 'heading' ? `H:${row.heading.title}` : row.kind === 'break' ? '--' : row.tiles.map((t) => t.frame.label + (t.whole ? '' : `.${t.step}`)).join(' '));
+  row.kind === 'heading' ? `H:${row.heading.title}` : row.kind === 'break' ? '--'
+    : row.kind === 'ghost' ? `(none in ${row.heading.title})` : row.tiles.map((t) => t.frame.label + (t.whole ? '' : `.${t.step}`)).join(' '));
 
 describe('layout', () => {
   it('places headings and tiles in reading order with exact positions', () => {
@@ -77,6 +78,53 @@ describe('layout', () => {
     const result = layout({ matches: new Set([6]), shownHeadings: new Set([b.id]) });
     expect(describeRows(result.rows)).toEqual(['H:B', '7']);
     expect(layout({ matches: new Set(), shownHeadings: new Set() }).rows).toEqual([]);
+  });
+
+  it('keeps empty sections with a placeholder when asked (scenario: Sections kept)', () => {
+    // Slide 7 (index 6) of chapter B matches; nothing in A1, A2 or A itself does.
+    const result = layout({ matches: new Set([6]), shownHeadings: new Set(), keepEmptySections: true });
+    expect(describeRows(result.rows)).toEqual([
+      'H:A', 'H:A1', '(none in A1)', 'H:A2', '(none in A2)', '--', '(none in A)', 'H:B', '7',
+    ]);
+    const ghost = result.rows[2];
+    expect(ghost.height).toBe(result.tileHeight);
+    expect(result.rows[3].top).toBe(ghost.top + result.tileHeight + 10);
+    // A section with one matching slide of its own gets no placeholder; slide 6 is just hidden.
+    expect(describeRows(result.rows).filter((r) => r.includes('none in B'))).toEqual([]);
+  });
+
+  it('gives a kept section one placeholder, not one per slide, and none when collapsed', () => {
+    const none = layout({ matches: new Set(), shownHeadings: new Set(), keepEmptySections: true });
+    expect(describeRows(none.rows)).toEqual([
+      'H:A', 'H:A1', '(none in A1)', 'H:A2', '(none in A2)', '--', '(none in A)', 'H:B', '(none in B)',
+    ]);
+    const a1 = model.headings.find((h) => h.title === 'A1')!;
+    const folded = layout({ matches: new Set(), shownHeadings: new Set(), keepEmptySections: true, collapsed: new Set([a1.id]) });
+    expect(describeRows(folded.rows).slice(0, 4)).toEqual(['H:A', 'H:A1', 'H:A2', '(none in A2)']);
+    // Without a filter the option changes nothing.
+    expect(describeRows(layout({ keepEmptySections: true }).rows)).toEqual(describeRows(layout().rows));
+  });
+
+  it('gives each chapter one band from its heading to the next chapter (scenario: Chapter sizes)', () => {
+    const result = layout();
+    // Rows: H:A H:A1 [1 2 3] H:A2 [4] -- [5] H:B [6 7] -- [8]
+    expect(result.bands.map((b) => [b.chapter.title, b.index, b.top, b.height])).toEqual([
+      ['A', 0, 0, 350],   // up to the heading of B, the divider before slide 5 included
+      ['B', 1, 350, 120], // ends at the divider before the top-level slide 8
+    ]);
+    // Slide 8 belongs to no chapter: nothing covers it.
+    expect(result.bands[1].top + result.bands[1].height).toBe(result.rows[9].top);
+  });
+
+  it('keeps the colour index of a chapter under a filter and when folded', () => {
+    const b = model.headings.find((h) => h.title === 'B')!;
+    const filtered = layout({ matches: new Set([6]), shownHeadings: new Set([b.id]) });
+    expect(filtered.bands.map((band) => [band.chapter.title, band.index])).toEqual([['B', 1]]);
+    expect(filtered.bands[0]).toMatchObject({ top: 0, height: filtered.height });
+    const a = model.headings.find((h) => h.title === 'A')!;
+    const folded = layout({ collapsed: new Set([a.id]) });
+    expect(folded.bands[0]).toMatchObject({ top: 0, height: 40, index: 0 });
+    expect(layout({ model: buildModel({ numPages: 2, labels: null, outline: [], title: null }) }).bands).toEqual([]);
   });
 
   it('finds the row at a height', () => {

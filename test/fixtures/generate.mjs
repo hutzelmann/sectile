@@ -79,6 +79,17 @@ export function deck({ chapters, sections, frames, title }) {
               { rect: [236, 52, 380, 78], uri: 'https://example.org/' },
             ];
           }
+          // A small web of links between slides, to test relations:
+          // 2:02 links to 0:02 and to the title slide of chapter 3; 0:06 and 3:02 link to 2:02.
+          const link = (text, name, x) => {
+            lines.push({ text, size: 12, x, y: 30 });
+            (page.links ??= []).push({ rect: [x - 4, 22, x + 150, 48], name });
+          };
+          if (c === 2 && s === 1 && f === 1) {
+            link('See slide 0:02', 'frame-0-1-1', 24);
+            link('Go to chapter 3', 'chapter-3', 240);
+          }
+          if ((c === 0 && s === 2 && f === 1) || (c === 3 && s === 1 && f === 1)) link('See slide 2:02', 'frame-2-1-1', 24);
           const num = push(page);
           if (step === 1) first = num;
         }

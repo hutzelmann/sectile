@@ -1,4 +1,5 @@
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
+import { enhance, enhanceStrength } from './enhance.js';
 
 /** A rendered preview of one page. */
 export interface Thumbnail {
@@ -33,6 +34,11 @@ export interface ThumbnailSource {
 export interface PdfThumbnailOptions {
   /** Upper bound for the pixels held in the cache. */
   maxPixels?: number;
+  /**
+   * Sharpen and darken small previews so that their text is easier to read (default).
+   * `false` shows them as rendered, true to the colours of the PDF.
+   */
+  enhance?: boolean;
 }
 
 /** Renders previews with PDF.js, on demand, and keeps a bounded cache of them. */
@@ -44,6 +50,7 @@ export class PdfThumbnailSource implements ThumbnailSource {
   #cache = new Map<number, Thumbnail>();
   #pixels = 0;
   #maxPixels: number;
+  #enhance: boolean;
   #wanted: ReadonlyMap<number, number> = new Map();
   #busy = false;
   #destroyed = false;
@@ -54,6 +61,7 @@ export class PdfThumbnailSource implements ThumbnailSource {
     this.#doc = doc;
     this.aspect = aspect;
     this.#maxPixels = options.maxPixels ?? defaultMaxPixels();
+    this.#enhance = options.enhance ?? true;
   }
 
   /** Reads the aspect ratio of the first page and creates the source. */
@@ -149,7 +157,10 @@ export class PdfThumbnailSource implements ThumbnailSource {
     for (const [page, wish] of this.#wanted) {
       const width = Math.max(1, Math.round(wish));
       const hit = this.#cache.get(page);
-      if (!hit || hit.width < width * 0.8 || hit.width > width * 2.5 + 1) return { page, width };
+      // Only a preview of exactly the wanted width is shown pixel for pixel. A stretched one
+      // is blurred, a squeezed one rough, so any other width is rendered anew; until then
+      // the old preview stays on screen.
+      if (!hit || Math.abs(hit.width - width) > 1) return { page, width };
     }
     return null;
   }
@@ -184,13 +195,38 @@ export class PdfThumbnailSource implements ThumbnailSource {
     try {
       const proxy = await this.#doc.getPage(page + 1);
       const base = proxy.getViewport({ scale: 1 });
-      const viewport = proxy.getViewport({ scale: width / base.width });
-      const image = document.createElement('canvas');
-      image.width = Math.max(1, Math.round(viewport.width));
-      image.height = Math.max(1, Math.round(viewport.height));
-      await proxy.render({ canvas: image, viewport, background: '#fff' }).promise;
+      const height = Math.max(1, Math.round((width * base.height) / base.width));
+      // Small previews are rendered larger and scaled down. Drawn directly at a few pixels
+      // per letter, text comes out with uneven spacing and broken shapes; scaled down from
+      // a larger rendering it stays legible.
+      const factor = oversampling(width);
+      const viewport = proxy.getViewport({ scale: (width * factor) / base.width });
+      const drawn = document.createElement('canvas');
+      drawn.width = Math.max(1, Math.round(viewport.width));
+      drawn.height = Math.max(1, Math.round(viewport.height));
+      await proxy.render({ canvas: drawn, viewport, background: '#fff' }).promise;
       proxy.cleanup();
       if (this.#destroyed) return true;
+      let image = drawn;
+      if (factor > 1) {
+        image = document.createElement('canvas');
+        image.width = width;
+        image.height = height;
+        const treat = this.#enhance && enhanceStrength(width) > 0;
+        const context = image.getContext('2d', { willReadFrequently: treat });
+        if (context) {
+          context.imageSmoothingEnabled = true;
+          context.imageSmoothingQuality = 'high';
+          context.drawImage(drawn, 0, 0, width, height);
+          if (treat) {
+            const pixels = context.getImageData(0, 0, width, height);
+            pixels.data.set(enhance(pixels.data, width, height));
+            context.putImageData(pixels, 0, 0);
+          }
+        }
+        drawn.width = 0;
+        drawn.height = 0;
+      }
       this.#store(page, { image, width: image.width });
       return true;
     } catch {
@@ -225,6 +261,15 @@ export class PdfThumbnailSource implements ThumbnailSource {
   get cachedPixels(): number {
     return this.#pixels;
   }
+}
+
+/**
+ * How much larger than shown a preview is rendered before it is scaled down. Twice for
+ * small previews, where it matters; not at all for large ones, where letters have enough
+ * pixels and the cost would be high.
+ */
+export function oversampling(width: number): number {
+  return width < 700 ? 2 : width < 1100 ? 1.5 : 1;
 }
 
 function blank(width: number, aspect: number): HTMLCanvasElement {

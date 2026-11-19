@@ -99,6 +99,7 @@ export class SectileLightbox extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    window.removeEventListener('keydown', this.#onWindowKey, true);
     this.#resize?.disconnect();
     this.#resize = null;
     this.#forget();
@@ -124,9 +125,13 @@ export class SectileLightbox extends LitElement {
     if (this.position && !dialog.open) {
       dialog.showModal();
       this.#fit();
+      // Keys are taken from the whole window while the lightbox is open. Not every browser
+      // moves focus into a dialog when it opens, and the reader may click outside it.
+      window.addEventListener('keydown', this.#onWindowKey, true);
     } else if (!this.position && dialog.open) {
       dialog.close();
     }
+    if (!this.position) window.removeEventListener('keydown', this.#onWindowKey, true);
     if (changed.has('doc') || (changed.has('position') && !this.position)) this.#forget();
     if (changed.has('_aspect')) this.#fit();
     if (changed.has('position') || changed.has('_size')) this.#show();
@@ -136,8 +141,10 @@ export class SectileLightbox extends LitElement {
   #fit(): void {
     const stage = this.renderRoot.querySelector<HTMLElement>('.stage');
     if (!stage || !this.thumbs) return;
-    const availableWidth = stage.clientWidth;
-    const availableHeight = stage.clientHeight;
+    // The space inside the stage's padding.
+    const style = getComputedStyle(stage);
+    const availableWidth = stage.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const availableHeight = stage.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
     if (availableWidth <= 0 || availableHeight <= 0) return;
     const aspect = this._aspect ?? this.thumbs.aspect;
     const width = Math.floor(Math.min(availableWidth, availableHeight / aspect));
@@ -263,6 +270,18 @@ export class SectileLightbox extends LitElement {
     if (other !== null) this.#go({ frame: other, step: this.model.frames[other].pages.length - 1 });
   }
 
+  #onWindowKey = (event: KeyboardEvent): void => {
+    if (!this.position) return;
+    this.#onKey(event);
+    // Escape closes also where the browser's own handling of the dialog does not get it.
+    if (event.key === 'Escape' && !event.defaultPrevented) {
+      event.preventDefault();
+      this.#requestClose();
+    }
+    // Handled here; the page behind must not act on the same key.
+    if (event.defaultPrevented) event.stopPropagation();
+  };
+
   #onKey(event: KeyboardEvent): void {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const target = event.composedPath()[0];
@@ -326,7 +345,6 @@ export class SectileLightbox extends LitElement {
         aria-label=${frame ? `Slide ${frame.label}` : 'Slide'}
         @cancel=${(event: Event) => { event.preventDefault(); this.#requestClose(); }}
         @click=${this.#onDialogClick}
-        @keydown=${this.#onKey}
       >
         <header>
           <div class="where" aria-live="polite">
@@ -391,9 +409,9 @@ export class SectileLightbox extends LitElement {
     header {
       display: flex;
       align-items: center;
-      gap: 8px;
-      padding: 6px 10px;
-      min-height: 40px;
+      gap: 6px;
+      padding: 8px 12px 8px 20px;
+      min-height: 52px;
       box-sizing: border-box;
     }
     .where {
@@ -405,6 +423,10 @@ export class SectileLightbox extends LitElement {
       white-space: nowrap;
     }
     .label {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgb(255 255 255 / 0.14);
+      font-size: 12px;
       font-weight: 600;
       font-variant-numeric: tabular-nums;
     }
@@ -428,9 +450,10 @@ export class SectileLightbox extends LitElement {
       cursor: pointer;
     }
     .tool {
-      width: 34px;
-      height: 34px;
+      width: 36px;
+      height: 36px;
       flex: none;
+      border-radius: 8px;
     }
     .tool:hover, .nav:hover:not([aria-disabled='true']) {
       background: rgb(255 255 255 / 0.16);
@@ -446,14 +469,20 @@ export class SectileLightbox extends LitElement {
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 0 8px 8px;
+      padding: 0 24px 24px;
       touch-action: pan-y pinch-zoom;
+    }
+    @media (max-width: 640px) {
+      .stage { padding: 0 8px 8px; }
+      header { padding-left: 12px; }
     }
     .slide {
       position: relative;
       flex: none;
       background: #fff;
-      box-shadow: 0 4px 30px rgb(0 0 0 / 0.5);
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 16px 48px rgb(0 0 0 / 0.6);
     }
     canvas {
       display: block;
@@ -473,13 +502,16 @@ export class SectileLightbox extends LitElement {
       position: absolute;
       top: 50%;
       width: 44px;
-      height: 64px;
-      margin-top: -32px;
-      background: rgb(0 0 0 / 0.35);
+      height: 44px;
+      margin-top: -22px;
+      border-radius: 50%;
+      background: rgb(20 22 26 / 0.6);
       color: #fff;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14);
     }
-    .nav.prev { left: 8px; }
-    .nav.next { right: 8px; }
+    .nav.prev { left: 34px; }
+    .nav.next { right: 34px; }
     .nav[aria-disabled='true'] {
       opacity: 0.25;
       cursor: default;

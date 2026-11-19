@@ -1,5 +1,6 @@
 import MiniSearch from 'minisearch';
 import { headingPath, type DocumentModel, type Heading } from './model.js';
+import { isEmptyQuery, parseQuery, type Term } from './query.js';
 
 interface FrameDoc {
   id: number;
@@ -24,8 +25,7 @@ export class SearchIndex {
       idField: 'id',
       searchOptions: {
         prefix: true,
-        // No typos in very short words, one in medium ones, two in long ones.
-        fuzzy: (term) => (term.length <= 3 ? 0 : term.length <= 7 ? 1 : 2),
+        fuzzy: typos,
         combineWith: 'AND',
       },
     });
@@ -72,12 +72,56 @@ export class SearchIndex {
     return this.#docs.length === 0 ? 1 : this.#withText / this.#docs.length;
   }
 
-  /** Indices of matching frames, or null when the query is empty (no filter). */
+  /**
+   * Indices of matching frames, or null when the query is empty (no filter).
+   * For the syntax see `query.ts`: words, `OR` or `|`, `-word`, `"a phrase"`.
+   */
   query(query: string): Set<number> | null {
-    const trimmed = query.trim();
-    if (trimmed === '') return null;
-    return new Set(this.#index.search(trimmed).map((hit) => hit.id as number));
+    const parsed = parseQuery(query);
+    if (isEmptyQuery(parsed)) return null;
+    let result: Set<number> | null = null;
+    for (const group of parsed.groups) {
+      const any = new Set<number>();
+      for (const term of group) for (const id of this.#find(term, true)) any.add(id);
+      if (result === null) {
+        result = any;
+      } else {
+        for (const id of result) if (!any.has(id)) result.delete(id);
+      }
+      if (result.size === 0) return result;
+    }
+    // Only exclusions: start from every frame.
+    result ??= new Set(this.#docs.map((doc) => doc.id));
+    for (const term of parsed.excluded) {
+      // Leaving out is strict: a typo-tolerant match would drop slides that merely look alike.
+      for (const id of this.#find(term, false)) result.delete(id);
+    }
+    return result;
   }
+
+  /** Frames that contain one term. */
+  #find(term: Term, tolerant: boolean): number[] {
+    const options = tolerant ? undefined : { fuzzy: 0 as const };
+    const hits = this.#index.search(term.text, term.phrase ? { prefix: false, fuzzy: 0 } : options)
+      .map((hit) => hit.id as number);
+    if (!term.phrase) return hits;
+    // The index knows that all words occur; the phrase also needs them side by side.
+    const wanted = normalize(term.text);
+    return hits.filter((id) => {
+      const doc = this.#docs[id];
+      return [doc.title, doc.path, doc.text].some((field) => normalize(field).includes(wanted));
+    });
+  }
+}
+
+/** No typos in very short words, one in medium ones, two in long ones. */
+function typos(term: string): number {
+  return term.length <= 3 ? 0 : term.length <= 7 ? 1 : 2;
+}
+
+/** Lower case with every run of characters that are not letters or digits as one space. */
+function normalize(text: string): string {
+  return ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
 }
 
 /** A heading is shown under a filter when a frame below it, or the frame it points at, is shown. */

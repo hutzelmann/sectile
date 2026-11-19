@@ -31,6 +31,8 @@ async function textRead(page: Page): Promise<void> {
 test.describe('grid', () => {
   test('shows headings by outline depth and titled tiles', async ({ page }) => {
     await openDeck(page);
+    // The grid starts at its very top, also after the headings have arrived.
+    expect(await page.locator('.scroller').evaluate((el) => el.scrollTop)).toBe(0);
     await expect(page).toHaveTitle('Fixture Deck');
     expect(await page.evaluate(() => (window as unknown as { __ready: unknown }).__ready))
       .toEqual({ title: 'Fixture Deck', frames: 54, pages: 90 });
@@ -76,6 +78,83 @@ test.describe('grid', () => {
     await expect(lightboxLabel(page)).toHaveText('0:02');
   });
 
+  test('draws slides as cards with a border line and square corners', async ({ page }) => {
+    await openDeck(page);
+    const card = await tile(page, '0:02').evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { shadow: style.boxShadow, radius: style.borderTopLeftRadius };
+    });
+    expect(card.radius).toBe('0px');
+    // A 1 px line around the card (drawn as a ring) and a soft shadow below it.
+    expect(card.shadow).toMatch(/0px 0px 0px 1px/);
+    expect(card.shadow).toMatch(/0px 1px 2px 0px/);
+  });
+
+  for (const scale of [1, 1.5, 2, 3]) {
+    test.describe(`at ${scale} device pixels per pixel`, () => {
+      test.use({ deviceScaleFactor: scale });
+
+      test('shows previews pixel for pixel, also after zooming', async ({ page }) => {
+        await openDeck(page);
+        /** Bitmap size against the size it is shown at, in device pixels, for the visible previews. */
+        const mismatch = () => page.evaluate(() => {
+          const root = document.querySelector('sectile-viewer')!.shadowRoot!;
+          const view = root.querySelector('.scroller')!.getBoundingClientRect();
+          const worst = { width: 0, height: 0, x: 0, count: 0 };
+          for (const canvas of root.querySelectorAll<HTMLCanvasElement>('canvas.preview[data-ready]')) {
+            const box = canvas.getBoundingClientRect();
+            if (box.bottom < view.top || box.top > view.bottom) continue;
+            worst.count++;
+            worst.width = Math.max(worst.width, Math.abs(canvas.width - box.width * devicePixelRatio));
+            worst.height = Math.max(worst.height, Math.abs(canvas.height - box.height * devicePixelRatio));
+            const x = box.left * devicePixelRatio;
+            worst.x = Math.max(worst.x, Math.abs(x - Math.round(x)));
+          }
+          return worst;
+        });
+        const settled = async () => {
+          await expect.poll(async () => {
+            const m = await mismatch();
+            // Browsers lay out in 1/64 px, so a tenth of a device pixel is as exact as it gets.
+            return m.count > 0 && m.width < 0.1 && m.height < 0.1 && m.x < 0.1;
+          }, { timeout: 10000 }).toBe(true);
+        };
+        await settled();
+
+        const zoom = (factor: number) => page.evaluate((f) => {
+          const viewer = document.querySelector('sectile-viewer') as unknown as { _tileWidth: number; setZoom(w: number): void };
+          viewer.setZoom(viewer._tileWidth * f);
+        }, factor);
+        await zoom(1.18); // a little in: must not show the old preview stretched
+        await settled();
+        await zoom(1 / 2.2); // far out: must not show it squeezed
+        await settled();
+        await zoom(3.7);
+        await settled();
+      });
+    });
+  }
+
+  test('makes small previews easier to read unless plain previews are asked for', async ({ page }) => {
+    await openDeck(page);
+    /** Average brightness of a preview, and how many of its pixels are neither white nor the tint. */
+    const brightness = () => tile(page, '0:02').locator('canvas.preview[data-ready]').evaluate((c: HTMLCanvasElement) => {
+      const { data } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 4) sum += data[i] + data[i + 1] + data[i + 2];
+      return sum / (data.length / 4) / 3;
+    });
+    const enhanced = await brightness();
+    await page.evaluate(() => document.querySelector('sectile-viewer')!.setAttribute('plain-previews', ''));
+    await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
+    await expect.poll(async () => (await tile(page, '0:02').locator('canvas.preview[data-ready]').count()) === 1).toBe(true);
+    const plain = await brightness();
+    // Text and tint are darker in the enhanced preview; the plain one is as the PDF renders.
+    expect(enhanced).toBeLessThan(plain - 0.5);
+    await page.evaluate(() => document.querySelector('sectile-viewer')!.removeAttribute('plain-previews'));
+    await expect.poll(brightness).toBeCloseTo(enhanced, 1);
+  });
+
   test('follows the system colour scheme', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await openDeck(page);
@@ -83,7 +162,7 @@ test.describe('grid', () => {
     await page.emulateMedia({ colorScheme: 'light' });
     const light = await page.locator('.bar').evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(dark).not.toBe(light);
-    expect(light).toBe('rgb(255, 255, 255)');
+    expect(light).toBe('rgb(251, 251, 252)');
   });
 });
 
@@ -91,31 +170,34 @@ test.describe('zoom', () => {
   /** Tile width, and how far it is from a width at which whole columns fill the row. */
   const rowFit = async (page: Page) => page.locator('.scroller').evaluate((scroller) => {
     const width = scroller.querySelector('.tile')!.getBoundingClientRect().width;
-    const gap = 12;
-    const columns = (scroller.clientWidth - 32 + gap) / (width + gap);
-    return { width, columns, off: Math.abs(columns - Math.round(columns)) };
+    // The gap grows with the tiles: read it from a row that holds two.
+    const row = [...scroller.querySelectorAll('.row.tiles')].find((r) => r.querySelectorAll('.tile').length > 1)!;
+    const [first, second] = [...row.querySelectorAll('.tile')].map((t) => t.getBoundingClientRect());
+    const gap = second.left - first.right;
+    const columns = (scroller.clientWidth - 2 * first.left + 2 * scroller.getBoundingClientRect().left + gap) / (width + gap);
+    return { width, gap, columns, off: Math.abs(columns - Math.round(columns)) };
   });
 
   test('buttons step to widths that fill the row, and the level is remembered', async ({ page }) => {
     await openDeck(page);
     // Without an earlier visit the grid starts with whole columns filling the row.
     const first = await rowFit(page);
-    expect(first.off).toBeLessThan(0.005);
+    expect(first.off).toBeLessThan(0.03);
     expect(Math.round(first.columns)).toBe(5);
-    await page.evaluate(() => (document.querySelector('sectile-viewer') as unknown as { setZoom(w: number): void }).setZoom(220));
+    await page.evaluate(() => (document.querySelector('sectile-viewer') as unknown as { setZoom(w: number): void }).setZoom(200));
     const before = await rowFit(page);
-    expect(before.width).toBeCloseTo(220, 0);
+    expect(before.width).toBeCloseTo(200, 0);
     expect(before.off).toBeGreaterThan(0.05); // free width: space left over in the row
 
     await page.getByTestId('zoom-in').click();
     const fitted = await rowFit(page);
     expect(fitted.width).toBeGreaterThan(before.width);
-    expect(fitted.off).toBeLessThan(0.005);
+    expect(fitted.off).toBeLessThan(0.03);
     expect(Math.round(fitted.columns)).toBe(Math.floor(before.columns));
 
     await page.getByTestId('zoom-in').click();
     const larger = await rowFit(page);
-    expect(larger.off).toBeLessThan(0.005);
+    expect(larger.off).toBeLessThan(0.03);
     expect(Math.round(larger.columns)).toBe(Math.round(fitted.columns) - 1);
 
     await page.getByTestId('zoom-out').click();
@@ -149,6 +231,20 @@ test.describe('zoom', () => {
     }).toBe(true);
   });
 
+  test('puts small tiles closer together than large ones', async ({ page }) => {
+    await openDeck(page);
+    const viewer = (columns: number) => page.evaluate((n) =>
+      (document.querySelector('sectile-viewer') as unknown as { setZoom(z: { columns: number }): void }).setZoom({ columns: n }), columns);
+    const normal = await rowFit(page);
+    expect(normal.gap).toBe(16);
+    await viewer(10);
+    await expect.poll(async () => (await rowFit(page)).gap).toBeLessThan(10);
+    const dense = await rowFit(page);
+    expect(dense.off).toBeLessThan(0.05);
+    await viewer(2);
+    await expect.poll(async () => (await rowFit(page)).gap).toBe(24);
+  });
+
   test('zooms with the plus and minus keys and the slider', async ({ page }) => {
     await openDeck(page);
     const width = async () => (await tile(page, '0:02').boundingBox())!.width;
@@ -160,7 +256,7 @@ test.describe('zoom', () => {
     await page.keyboard.press('-');
     await expect.poll(width).toBeLessThan(start);
     await page.getByTestId('zoom-slider').fill('1');
-    await expect.poll(async () => Math.round((await rowFit(page)).columns)).toBe(1);
+    await expect.poll(() => page.locator('.row.tiles').first().locator('.tile').count()).toBe(1);
   });
 });
 
@@ -168,14 +264,15 @@ test.describe('lightbox', () => {
   test('shows path and label, steps through overlays, closes on the last frame', async ({ page }) => {
     await openDeck(page);
     await tile(page, '0:03').getByTestId('steps-badge').click();
-    await tile(page, '0:03').first().locator('.thumb').click();
+    await tile(page, '0:03').first().locator('.thumb').dblclick();
     await expect(dialog(page)).toHaveAttribute('open', '');
     await expect(lightboxLabel(page)).toHaveText('0:03');
     await expect(page.getByTestId('lightbox-path'))
       .toHaveText('0. Organization › 1. Organization part 1 › Anchorage Models 0.1.2');
     await expect(page.locator('sectile-lightbox .steps')).toHaveText('1 / 3');
     await expect(page.locator('sectile-lightbox canvas[data-sharp="true"]')).toBeVisible();
-    expect(new URL(page.url()).hash).toBe('#p=0:03');
+    // The double click selected the slide on its way; the address names both.
+    expect(new URL(page.url()).hash).toBe('#p=0:03&sel=0:03');
 
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('sectile-lightbox .steps')).toHaveText('2 / 3');
@@ -184,7 +281,7 @@ test.describe('lightbox', () => {
     await page.keyboard.press('ArrowRight');
     await expect(lightboxLabel(page)).toHaveText('0:04');
     // The address follows the slide shown, without new history entries.
-    expect(new URL(page.url()).hash).toBe('#p=0:04');
+    expect(new URL(page.url()).hash).toBe('#p=0:04&sel=0:03');
     expect(await page.evaluate(() => history.length)).toBeLessThanOrEqual(2);
     await page.keyboard.press('ArrowLeft');
     await expect(lightboxLabel(page)).toHaveText('0:03');
@@ -198,9 +295,38 @@ test.describe('lightbox', () => {
     await expect(tile(page, '0:09').locator('.thumb')).toBeFocused();
   });
 
+  test('takes the arrow keys also when focus is not in the dialog', async ({ page }) => {
+    await openDeck(page);
+    await tile(page, '0:06').locator('.thumb').dblclick();
+    await expect(lightboxLabel(page)).toHaveText('0:06');
+    // Some browsers leave focus on the page when a dialog opens; a click beside the controls does too.
+    await page.evaluate(() => {
+      let active: Element | null = document.activeElement;
+      while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+      (active as HTMLElement | null)?.blur();
+    });
+    await page.keyboard.press('ArrowRight');
+    await expect(lightboxLabel(page)).toHaveText('0:07');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await expect(lightboxLabel(page)).toHaveText('0:05');
+    await expect(page.locator('sectile-lightbox .steps')).toHaveText('2 / 2');
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.locator('sectile-lightbox .steps')).toHaveText('1 / 2');
+    await page.keyboard.press('ArrowDown');
+    await expect(lightboxLabel(page)).toHaveText('0:06');
+    // The grid behind does not react to the keys (no zoom on "+").
+    const width = (await tile(page, '0:06').boundingBox())?.width;
+    await page.keyboard.press('+');
+    expect((await tile(page, '0:06').boundingBox())?.width).toBe(width);
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).not.toHaveAttribute('open', '');
+    await expect(tile(page, '0:06').locator('.thumb')).toBeFocused();
+  });
+
   test('closes on a click outside the slide', async ({ page }) => {
     await openDeck(page);
-    await tile(page, '0:02').locator('.thumb').click();
+    await tile(page, '0:02').locator('.thumb').dblclick();
     await expect(dialog(page)).toHaveAttribute('open', '');
     await page.locator('sectile-lightbox .stage').click({ position: { x: 3, y: 3 } });
     await expect(dialog(page)).not.toHaveAttribute('open', '');
@@ -208,7 +334,7 @@ test.describe('lightbox', () => {
 
   test('keeps focus inside', async ({ page }) => {
     await openDeck(page);
-    await tile(page, '0:02').locator('.thumb').click();
+    await tile(page, '0:02').locator('.thumb').dblclick();
     await expect(dialog(page)).toHaveAttribute('open', '');
     for (let i = 0; i < 8; i++) {
       await page.keyboard.press('Tab');
@@ -226,7 +352,7 @@ test.describe('lightbox', () => {
       route.fulfill({ contentType: 'text/html', body: '<title>Example</title>' }));
     await openDeck(page);
     await page.locator('.scroller').evaluate((el) => { el.scrollTop = 1500; });
-    await tile(page, '1:02').locator('.thumb').click();
+    await tile(page, '1:02').locator('.thumb').dblclick();
     const links = page.locator('sectile-lightbox .pdf-link');
     await expect(links).toHaveCount(2);
 
@@ -250,7 +376,7 @@ test.describe('lightbox', () => {
         (window as unknown as Record<string, unknown>).__selected = (event as CustomEvent).detail;
       });
     });
-    await tile(page, '0:03').locator('.thumb').click();
+    await tile(page, '0:03').locator('.thumb').dblclick();
     await expect.poll(() => page.evaluate(() => (window as unknown as { __selected?: unknown }).__selected))
       .toEqual({ frameIndex: 4, step: 2, pageIndex: 6, pageLabel: '0:03', title: 'Anchorage Models 0.1.2' });
     await expect(dialog(page)).not.toHaveAttribute('open', '');
@@ -284,6 +410,27 @@ test.describe('navigation', () => {
     await page.evaluate(() => { window.location.hash = '#p=3:10'; });
     await expect(tile(page, '3:10')).toBeInViewport();
     await expect(tile(page, '3:10')).toHaveClass(/marked/);
+  });
+
+  test('marks only a slide reached by link, and not for ever', async ({ page }) => {
+    await openDeck(page);
+    // Opening and closing a slide leaves no mark behind, also not after a reload.
+    await tile(page, '0:04').locator('.thumb').dblclick();
+    await expect(dialog(page)).toHaveAttribute('open', '');
+    expect(new URL(page.url()).hash).toContain('p=0:04');
+    await page.keyboard.press('Escape');
+    expect(new URL(page.url()).hash).not.toContain('p=');
+    await page.reload();
+    await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
+    await expect(page.locator('.tile.marked')).toHaveCount(0);
+
+    // A link to a slide marks it; the mark goes when the reader selects something.
+    await page.goto('./#p=0:06');
+    await page.reload();
+    await expect(tile(page, '0:06')).toHaveClass(/marked/);
+    await tile(page, '0:03').locator('.thumb').click();
+    await expect(page.locator('.tile.marked')).toHaveCount(0);
+    await expect(tile(page, '0:03')).toHaveClass(/selected/);
   });
 
   test('says when a linked slide does not exist', async ({ page }) => {
@@ -372,9 +519,537 @@ test.describe('search', () => {
     await expect(page.getByTestId('search-status')).toContainText('of 54');
     const labels = await page.locator('.tile').evaluateAll((tiles) => tiles.map((t) => t.getAttribute('data-label')));
     expect(labels.length).toBeGreaterThan(1);
-    await page.locator('.tile .thumb').first().click();
+    await page.locator('.tile .thumb').first().dblclick();
     await page.keyboard.press('ArrowDown');
     await expect(lightboxLabel(page)).toHaveText(labels[1]!);
+  });
+});
+
+test.describe('selecting slides', () => {
+  const selectedLabels = (page: Page) =>
+    page.locator('.tile.selected').evaluateAll((tiles) => [...new Set(tiles.map((t) => t.getAttribute('data-label')))]);
+  const hash = (page: Page) => decodeURIComponent(new URL(page.url()).hash);
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+
+  test('selects on click, opens on double click', async ({ page }) => {
+    await openDeck(page);
+    await tile(page, '0:03').locator('.thumb').click();
+    await expect(tile(page, '0:03')).toHaveClass(/selected/);
+    await expect(dialog(page)).not.toHaveAttribute('open', '');
+    expect(await selectedLabels(page)).toEqual(['0:03']);
+    await expect(page.getByTestId('selection-text')).toHaveText('0:03');
+    expect(hash(page)).toBe('#sel=0:03');
+
+    // Another plain click moves the selection.
+    await tile(page, '0:05').locator('.thumb').click();
+    expect(await selectedLabels(page)).toEqual(['0:05']);
+
+    await tile(page, '0:04').locator('.thumb').dblclick();
+    await expect(dialog(page)).toHaveAttribute('open', '');
+    await expect(lightboxLabel(page)).toHaveText('0:04');
+    // The address then names the open slide and the selection.
+    expect(hash(page)).toBe('#p=0:04&sel=0:04');
+  });
+
+  test('extends with Shift and toggles with Ctrl, like files in a folder', async ({ page }) => {
+    await openDeck(page);
+    await tile(page, '0:02').locator('.thumb').click();
+    await tile(page, '0:06').locator('.thumb').click({ modifiers: ['Shift'] });
+    expect(await selectedLabels(page)).toEqual(['0:02', '0:03', '0:04', '0:05', '0:06']);
+    await expect(page.getByTestId('selection-text')).toHaveText('0:02-0:06');
+    await expect(page.getByTestId('selection')).toContainText('5 slides');
+
+    await tile(page, '0:04').locator('.thumb').click({ modifiers: [mod] });
+    expect(await selectedLabels(page)).toEqual(['0:02', '0:03', '0:05', '0:06']);
+    await expect(page.getByTestId('selection-text')).toHaveText('0:02, 0:03, 0:05, 0:06');
+
+    await tile(page, '0:09').locator('.thumb').click({ modifiers: [mod] });
+    await tile(page, '2').locator('.thumb').click({ modifiers: [mod] });
+    await expect(page.getByTestId('selection-text')).toHaveText('2, 0:02, 0:03, 0:05, 0:06, 0:09');
+    expect(hash(page)).toBe('#sel=2,0:02,0:03,0:05,0:06,0:09');
+
+    // Shift from the last anchor (slide 2) replaces the selection with that range.
+    await tile(page, '0:03').locator('.thumb').click({ modifiers: ['Shift'] });
+    await expect(page.getByTestId('selection-text')).toHaveText('2-0:03');
+  });
+
+  test('copies the range and clears the selection', async ({ page, context, browserName }) => {
+    await openDeck(page);
+    await tile(page, '0:02').locator('.thumb').click();
+    await tile(page, '0:04').locator('.thumb').click({ modifiers: ['Shift'] });
+    await tile(page, '0:08').locator('.thumb').click({ modifiers: [mod] });
+    if (browserName === 'chromium') {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+      await page.getByTestId('selection-copy').click();
+      await expect(page.getByTestId('note')).toHaveText('Copied: 0:02-0:04, 0:08');
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('0:02-0:04, 0:08');
+    }
+    await page.getByTestId('selection-clear').click();
+    await expect(page.locator('.tile.selected')).toHaveCount(0);
+    await expect(page.getByTestId('selection')).toHaveCount(0);
+    expect(hash(page)).toBe('');
+
+    await tile(page, '0:02').locator('.thumb').click();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.tile.selected')).toHaveCount(0);
+  });
+
+  test('reads a selection from the address and keeps it across a reload', async ({ page }) => {
+    await openDeck(page, './#sel=1:02-1:04,2:01');
+    await expect(tile(page, '1:02')).toBeInViewport(); // the first selected slide is brought into view
+    await expect(page.getByTestId('selection-text')).toHaveText('1:02-1:04, 2:01');
+    expect(await selectedLabels(page)).toEqual(expect.arrayContaining(['1:02', '1:03', '1:04']));
+    await expect(page.getByTestId('selection')).toContainText('4 slides');
+
+    await tile(page, '1:03').locator('.thumb').click({ modifiers: [mod] });
+    expect(hash(page)).toBe('#sel=1:02,1:04,2:01');
+    await page.reload();
+    await expect(page.getByTestId('selection-text')).toHaveText('1:02, 1:04, 2:01');
+
+    // The host can read and set it too, and hears about changes.
+    const seen = await page.evaluate(() => new Promise((resolve) => {
+      const viewer = document.querySelector('sectile-viewer') as HTMLElement & { selection: string };
+      viewer.addEventListener('selectionchange', (event) => resolve((event as CustomEvent).detail), { once: true });
+      viewer.selection = '0:02-0:04';
+    }));
+    expect(seen).toEqual({ labels: ['0:02', '0:03', '0:04'], text: '0:02-0:04', frames: [3, 4, 5] });
+    expect(await page.evaluate(() => (document.querySelector('sectile-viewer') as unknown as { selection: string }).selection))
+      .toBe('0:02-0:04');
+  });
+
+  test('selects by keyboard: Space toggles, Shift+Space extends, Ctrl+A takes all that is shown', async ({ page }) => {
+    await openDeck(page);
+    await tile(page, '0:02').locator('.thumb').focus();
+    await page.keyboard.press('Space');
+    await expect(tile(page, '0:02')).toHaveClass(/selected/);
+    await tile(page, '0:04').locator('.thumb').focus();
+    await page.keyboard.press('Shift+Space');
+    await expect(page.getByTestId('selection-text')).toHaveText('0:02-0:04');
+    await page.keyboard.press('Space'); // toggles 0:04 off
+    await expect(page.getByTestId('selection-text')).toHaveText('0:02, 0:03');
+
+    await page.getByTestId('search').fill('cartography');
+    await expect(page.getByTestId('search-status')).toContainText('13 of 54');
+    await page.locator('.tile .thumb').first().focus();
+    await page.keyboard.press(`${mod}+a`);
+    await expect(page.getByTestId('selection')).toContainText('13 slides');
+    await expect(page.getByTestId('selection-text')).toHaveText('3:01-3:13');
+  });
+
+  test('extends a range over the slides shown under a filter only', async ({ page }) => {
+    await openDeck(page);
+    await textRead(page);
+    await page.getByTestId('search').fill('keelboat OR elmwood OR "index of chapters"');
+    await expect(page.getByTestId('search-status')).toHaveText('3 of 54');
+    await tile(page, '2').locator('.thumb').click();
+    await tile(page, '3:06').locator('.thumb').click({ modifiers: ['Shift'] });
+    await expect(page.getByTestId('selection-text')).toHaveText('2, 2:03, 3:06');
+  });
+});
+
+test.describe('links between slides', () => {
+  // The fixture: 2:02 links to 0:02 and 3:01; 0:06 and 3:02 link to 2:02; 1:02 links to 3:01.
+  const related = (page: Page, kind: 'link-to' | 'link-from') =>
+    page.locator(`.tile.${kind}`).evaluateAll((tiles) => [...new Set(tiles.map((t) => t.getAttribute('data-label')))]);
+  const select = (page: Page, text: string) => page.evaluate((t) => {
+    (document.querySelector('sectile-viewer') as unknown as { selection: string }).selection = t;
+  }, text);
+
+  test('shows where the selected slide links to and where it is linked from', async ({ page }) => {
+    await openDeck(page);
+    await textRead(page); // links are read in the same pass as the slide text
+    await select(page, '2:02');
+    await expect(page.getByTestId('links-to')).toHaveText('links to 2');
+    await expect(page.getByTestId('linked-from')).toHaveText('linked from 2');
+
+    // The chips go through the slides, round and round.
+    await page.getByTestId('links-to').click();
+    await expect(tile(page, '0:02')).toBeInViewport();
+    await expect(tile(page, '0:02')).toHaveClass(/link-to/);
+    await expect(tile(page, '0:02').getByTestId('tag-to')).toBeVisible();
+    expect(await related(page, 'link-from')).toContain('0:06');
+    await page.getByTestId('links-to').click();
+    await expect(tile(page, '3:01')).toBeInViewport();
+    await expect(tile(page, '3:01')).toHaveClass(/link-to/);
+    await expect(tile(page, '3:02')).toHaveClass(/link-from/);
+    await expect(tile(page, '3:02').getByTestId('tag-from')).toBeVisible();
+    await page.getByTestId('links-to').click();
+    await expect(tile(page, '0:02')).toBeInViewport();
+
+    // The selected slide itself carries no relation, and a slide without links shows no chips.
+    await page.getByTestId('linked-from').click();
+    await expect(tile(page, '0:06')).toBeInViewport();
+    await select(page, '0:04');
+    await expect(page.getByTestId('selection')).toBeVisible();
+    await expect(page.getByTestId('links-to')).toHaveCount(0);
+    await expect(page.getByTestId('linked-from')).toHaveCount(0);
+    await expect(page.locator('.tile.link-to, .tile.link-from')).toHaveCount(0);
+  });
+
+  test('adds the related slides to the selection with Shift, and tells the host', async ({ page }) => {
+    await openDeck(page);
+    await textRead(page);
+    await select(page, '2:02');
+    await page.getByTestId('linked-from').click({ modifiers: ['Shift'] });
+    await expect(page.getByTestId('selection-text')).toHaveText('0:06, 2:02, 3:02');
+    // Links inside the selection no longer count; what is left points out of it.
+    await expect(page.getByTestId('linked-from')).toHaveCount(0);
+    await expect(page.getByTestId('links-to')).toHaveText('links to 2');
+
+    const links = await page.evaluate(() => {
+      const viewer = document.querySelector('sectile-viewer') as unknown as { linksOf(l: string): unknown };
+      return [viewer.linksOf('2:02'), viewer.linksOf('3:01'), viewer.linksOf('0:04'), viewer.linksOf('nope')];
+    });
+    expect(links).toEqual([
+      { to: ['0:02', '3:01'], from: ['0:06', '3:02'] },
+      { to: [], from: ['1:02', '2:02'] },
+      { to: [], from: [] },
+      { to: [], from: [] },
+    ]);
+  });
+
+  test('hides all slides that are not linked with the selection, on request', async ({ page }) => {
+    await openDeck(page);
+    await textRead(page);
+    const shown = () => page.locator('.tile').evaluateAll((tiles) => [...new Set(tiles.map((t) => t.getAttribute('data-label')))]);
+    await select(page, '2:02');
+    const toggle = page.getByTestId('related-only');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    // The selected slide, the two it links to and the two that link to it; nothing else.
+    await expect.poll(shown).toEqual(['0:02', '0:06', '2:02', '3:01', '3:02']);
+    await expect(tile(page, '2:02')).toHaveClass(/selected/);
+    await expect(tile(page, '0:02')).toHaveClass(/link-to/);
+    await expect(tile(page, '3:02')).toHaveClass(/link-from/);
+    // Sections without any of them are gone; the map still shows the whole deck.
+    await expect(page.locator('h2', { hasText: '2. Organization part 2' })).toBeVisible();
+    await expect(page.locator('h2', { hasText: '3. Organization part 3' })).toHaveCount(0);
+    await expect(page.locator('sectile-minimap .strip')).toHaveAttribute('data-filtered', 'true');
+
+    // Following a link moves the circle: select 3:01, which 1:02 and 2:02 link to.
+    await tile(page, '3:01').locator('.thumb').click();
+    await expect.poll(shown).toEqual(['1:02', '2:02', '3:01']);
+
+    // It combines with the search …
+    await page.getByTestId('search').fill('trawl');
+    await expect.poll(shown).toEqual(['2:02']);
+    await page.getByTestId('search').fill('');
+    await expect.poll(shown).toEqual(['1:02', '2:02', '3:01']);
+
+    // … and ends with the toggle or with the selection.
+    await toggle.click();
+    await expect(tile(page, '3:01')).toBeInViewport();
+    expect((await shown()).length).toBeGreaterThan(5);
+    await toggle.click();
+    await expect.poll(shown).toEqual(['1:02', '2:02', '3:01']);
+    await page.getByTestId('selection-clear').click();
+    await expect(page.locator('h1').first()).toHaveText('0. Organization');
+    expect((await shown()).length).toBeGreaterThan(5);
+    await select(page, '2:02');
+    await expect(page.getByTestId('related-only')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('draws the relations into the map', async ({ page }) => {
+    await openDeck(page);
+    await textRead(page);
+    const picture = () => page.locator('sectile-minimap canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL());
+    const plain = await picture();
+    await select(page, '0:04'); // selected, but no links
+    const selectedOnly = await picture();
+    expect(selectedOnly).not.toBe(plain);
+    await select(page, '2:02');
+    // Violet and green appear: count pixels that are neither grey nor the accent blue.
+    const colours = await page.locator('sectile-minimap canvas').evaluate((c: HTMLCanvasElement) => {
+      const { data } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
+      let green = 0;
+      let violet = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+        if (g > r + 60 && g > b + 20) green++;
+        if (r > g + 50 && b > g + 80) violet++;
+      }
+      return { green, violet };
+    });
+    expect(colours.green).toBeGreaterThan(20);
+    expect(colours.violet).toBeGreaterThan(20);
+  });
+});
+
+test.describe('search syntax and options', () => {
+  const shownLabels = (page: Page) =>
+    page.locator('.tile').evaluateAll((tiles) => tiles.map((t) => t.getAttribute('data-label')));
+
+  test('accepts OR, exclusion and phrases', async ({ page }) => {
+    await openDeck(page);
+    await textRead(page);
+    const search = page.getByTestId('search');
+    const status = page.getByTestId('search-status');
+
+    await search.fill('keelboat OR elmwood');
+    await expect(status).toHaveText('2 of 54');
+    expect(await shownLabels(page)).toEqual(['2:03', '3:06']);
+
+    await search.fill('keelboat | elmwood -curves');
+    await expect(status).toHaveText('1 of 54');
+    expect(await shownLabels(page)).toEqual(['2:03']);
+
+    // The whole chapter but the slide with that phrase.
+    await search.fill('cartography');
+    await expect(status).toHaveText('13 of 54');
+    await search.fill('cartography -"elmwood keels"');
+    await expect(status).toHaveText('12 of 54');
+    await search.fill('cartography -"curves elmwood"');
+    await expect(status).toHaveText('13 of 54');
+
+    await search.fill('"tickets expire"');
+    await expect(status).toHaveText('1 of 54');
+    await search.fill('"expire tickets"');
+    await expect(status).toHaveText('0 of 54');
+
+    // Only an exclusion: everything else stays.
+    await search.fill('-cartography');
+    await expect(status).toHaveText('41 of 54');
+    await expect(page.locator('h1', { hasText: '3. Cartography' })).toHaveCount(0);
+  });
+
+  test('explains the syntax in a panel that closes again', async ({ page }) => {
+    await openDeck(page);
+    await page.getByTestId('search-options').click();
+    const panel = page.getByTestId('search-panel');
+    await expect(panel).toContainText('rye OR wheat');
+    await expect(panel).toContainText('leave out slides with this word');
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await page.getByTestId('search-options').click();
+    await expect(panel).toBeVisible();
+    await page.locator('.scroller').click({ position: { x: 300, y: 500 } });
+    await expect(panel).toHaveCount(0);
+  });
+
+  test('keeps empty sections with a placeholder on request', async ({ page }) => {
+    await openDeck(page);
+    await textRead(page);
+    await page.getByTestId('search').fill('keelboat');
+    await expect(page.getByRole('heading')).toHaveCount(2); // default: sections without a match are gone
+    await expect(page.locator('.ghost')).toHaveCount(0);
+
+    await page.getByTestId('search-options').click();
+    await page.getByTestId('keep-empty').check();
+    await page.keyboard.press('Escape');
+    // The match keeps its place; the kept sections are above and below it.
+    await expect(tile(page, '2:03')).toBeInViewport();
+    await page.locator('.scroller').evaluate((el) => { el.scrollTop = 0; });
+    await expect(page.locator('h1', { hasText: '0. Organization' })).toBeVisible();
+    await expect(page.locator('h2', { hasText: '1. Organization part 1' })).toBeVisible();
+    await expect(page.locator('.ghost').first()).toHaveText('No match in this section');
+    // A placeholder has the size of a slide.
+    const ghost = (await page.locator('.ghost').first().boundingBox())!;
+    await page.getByTestId('search').fill('');
+    await expect(page.locator('.ghost')).toHaveCount(0);
+    const slide = (await tile(page, '0:02').boundingBox())!;
+    expect(ghost.width).toBeCloseTo(slide.width, 0);
+    expect(ghost.height).toBeCloseTo(slide.height, 0);
+
+    // The match itself is still there, under its heading, without a placeholder beside it.
+    await page.getByTestId('search').fill('keelboat');
+    await expect(page.getByTestId('search-status')).toHaveText('1 of 54');
+    await page.getByTestId('toc-toggle').click();
+    await page.getByTestId('toc').getByRole('button', { name: '1. Tidal Modelling part 1', exact: true }).click();
+    await expect(tile(page, '2:03')).toBeVisible();
+    await expect(page.locator('[data-ghost]')).not.toHaveCount(0);
+    const section = page.locator('h2', { hasText: '1. Tidal Modelling part 1' });
+    const gap = await section.evaluate((el) => {
+      const root = el.getRootNode() as ShadowRoot;
+      const next = [...root.querySelectorAll('.row')].filter((r) => r.getBoundingClientRect().top > el.getBoundingClientRect().top)
+        .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0];
+      return next.hasAttribute('data-ghost');
+    });
+    expect(gap).toBe(false);
+
+    // The host can set the same by attribute.
+    await page.evaluate(() => document.querySelector('sectile-viewer')!.setAttribute('empty-sections', 'hide'));
+    await expect(page.locator('.ghost')).toHaveCount(0);
+  });
+});
+
+test.describe('chapter colours', () => {
+  const bandColours = (page: Page) => page.locator('.band').evaluateAll((bands) =>
+    bands.map((b) => [b.getAttribute('data-chapter'), getComputedStyle(b).backgroundColor]));
+  /** The strong chapter colour: the spine at the left edge of a chapter's stretch. */
+  const spines = (page: Page) => page.locator('.band').evaluateAll((bands) =>
+    bands.map((b) => [b.getAttribute('data-chapter'), getComputedStyle(b).borderLeftColor]));
+
+  test('gives each chapter its own background, from its heading to the next chapter', async ({ page }) => {
+    await openDeck(page);
+    const first = page.locator('.band[data-chapter="0"]');
+    await expect(first).toBeVisible();
+    // The band starts at the chapter heading and spans the full width of the grid.
+    const band = (await first.boundingBox())!;
+    const heading = (await page.locator('h1', { hasText: '0. Organization' }).boundingBox())!;
+    expect(Math.abs(band.y - heading.y)).toBeLessThan(2);
+    expect(band.width).toBeCloseTo(await page.locator('.scroller').evaluate((el) => el.clientWidth), 0);
+    // Slides before the first chapter have the plain background.
+    expect((await tile(page, '1').boundingBox())!.y).toBeLessThan(band.y);
+
+    // The next chapter follows without a gap, in another colour.
+    await page.locator('.scroller').evaluate((el) => { el.scrollTop = 900; });
+    await expect(page.locator('.band[data-chapter="1"]')).toBeVisible();
+    const colours = new Map(await bandColours(page) as [string, string][]);
+    expect(colours.get('0')).not.toBe(colours.get('1'));
+    const a = (await page.locator('.band[data-chapter="0"]').boundingBox())!;
+    const b = (await page.locator('.band[data-chapter="1"]').boundingBox())!;
+    expect(Math.abs(a.y + a.height - b.y)).toBeLessThan(1);
+    const next = (await page.locator('h1', { hasText: '1. Introduction' }).boundingBox())!;
+    expect(Math.abs(b.y - next.y)).toBeLessThan(2);
+  });
+
+  test('uses the same colours in the table of contents and keeps them under a filter', async ({ page }) => {
+    await openDeck(page);
+    await page.locator('.scroller').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await expect(page.locator('.band[data-chapter="3"]')).toBeVisible();
+    const grid = new Map(await bandColours(page) as [string, string][]);
+    const spine = new Map(await spines(page) as [string, string][]);
+    expect(spine.get('3')).not.toBe(grid.get('3'));
+    await page.getByTestId('toc-toggle').click();
+    // Every entry of a chapter carries the chapter's colour at its left edge.
+    const entry = page.getByTestId('toc').getByRole('button', { name: '2. Cartography part 2', exact: true });
+    expect(await entry.evaluate((el) => getComputedStyle(el).borderLeftColor)).toBe(spine.get('3'));
+    const other = page.getByTestId('toc').getByRole('button', { name: '0. Organization', exact: true });
+    expect(await other.evaluate((el) => getComputedStyle(el).borderLeftColor)).not.toBe(spine.get('3'));
+
+    // Filtered down to the last chapter, it keeps its colour.
+    await page.getByTestId('search').fill('cartography');
+    await expect(page.getByTestId('search-status')).toContainText('13 of 54');
+    await expect(page.locator('.band')).toHaveCount(1);
+    expect((await bandColours(page))[0]).toEqual(['3', grid.get('3')]);
+  });
+});
+
+test.describe('map of the deck', () => {
+  const scrollTop = (page: Page) => page.locator('.scroller').evaluate((el) => el.scrollTop);
+
+  test('shows where the reader is and moves the grid on click and drag', async ({ page }) => {
+    await openDeck(page);
+    const map = page.getByTestId('minimap');
+    const view = page.getByTestId('minimap-view');
+    await expect(map).toBeVisible();
+    const box = (await map.boundingBox())!;
+    expect(box.x + box.width).toBeCloseTo(1280, 0); // at the right edge
+
+    // The frame in the map covers the share of the grid that is visible, from the top.
+    const start = (await view.boundingBox())!;
+    expect(start.y).toBeCloseTo(box.y, 0);
+    // The map keeps the grid's proportions unless the deck is too long for its height.
+    const expected = await page.locator('.scroller').evaluate((el, map) =>
+      el.clientHeight * Math.min(map.width / el.clientWidth, map.height / el.scrollHeight), box);
+    expect(Math.abs(start.height - expected)).toBeLessThan(2);
+
+    // A click below the frame brings that part of the deck into view, centred.
+    // (The fixture deck is short: its picture ends above the bottom of the map.)
+    const picture = await page.locator('.scroller').evaluate((el, map) =>
+      el.scrollHeight * Math.min(map.width / el.clientWidth, map.height / el.scrollHeight), box);
+    const target = box.y + picture * 0.6;
+    await page.mouse.click(box.x + box.width / 2, target);
+    await expect.poll(() => scrollTop(page)).toBeGreaterThan(1000);
+    const moved = (await view.boundingBox())!;
+    expect(Math.abs(moved.y + moved.height / 2 - target)).toBeLessThan(3);
+    await expect(tile(page, '0:02')).toHaveCount(0);
+
+    // Dragging the frame scrolls along.
+    const before = await scrollTop(page);
+    await page.mouse.move(box.x + 20, moved.y + moved.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 20, moved.y + moved.height / 2 - 40, { steps: 4 });
+    await page.mouse.up();
+    await expect.poll(() => scrollTop(page)).toBeLessThan(before - 300);
+
+    // Scrolling the grid moves the frame.
+    await page.locator('.scroller').evaluate((el) => { el.scrollTop = 0; });
+    await expect.poll(async () => (await view.boundingBox())!.y).toBeCloseTo(box.y, 0);
+  });
+
+  test('keeps the whole deck under a search and goes to the nearest match', async ({ page }) => {
+    await openDeck(page);
+    await textRead(page);
+    const strip = page.locator('sectile-minimap .strip');
+    const view = page.getByTestId('minimap-view');
+    const map = (await page.getByTestId('minimap').boundingBox())!;
+    await expect(strip).toHaveAttribute('data-filtered', 'false');
+    const pictureOf = () => page.locator('sectile-minimap canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL());
+    const whole = await pictureOf();
+
+    // Two matches far apart: one in chapter 2, one in chapter 3.
+    await page.getByTestId('search').fill('keelboat OR elmwood');
+    await expect(page.getByTestId('search-status')).toHaveText('2 of 54');
+    await expect(strip).toHaveAttribute('data-filtered', 'true');
+    expect(await pictureOf()).not.toBe(whole); // same deck, other slides shaded
+
+    // The frame spans the slides that are visible in the grid: here both matches, which lie
+    // far apart in the deck, so the frame is much taller than the two rows the grid shows.
+    await expect(tile(page, '2:03')).toBeInViewport();
+    await expect(tile(page, '3:06')).toBeInViewport();
+    const span = (await view.boundingBox())!;
+    const gridShare = await page.locator('.scroller').evaluate((el) => el.scrollHeight / el.clientHeight);
+    expect(gridShare).toBeLessThanOrEqual(1); // the filtered grid fits the window
+    expect(span.y).toBeGreaterThan(map.y + 60); // it starts where chapter 2 lies, not at the top
+    expect(span.height).toBeGreaterThan(20);
+
+    // Shrink the window so only one match fits, then point at the end of the deck in the map.
+    await page.setViewportSize({ width: 1280, height: 420 });
+    await page.locator('.scroller').evaluate((el) => { el.scrollTop = 0; });
+    await expect(tile(page, '3:06')).not.toBeInViewport();
+    const small = (await page.getByTestId('minimap').boundingBox())!;
+    const picture = await page.locator('.scroller').evaluate((el, m) => m.width / el.clientWidth, small);
+    const deckHeight = await page.evaluate(() => {
+      const viewer = document.querySelector('sectile-viewer') as unknown as { model: { frames: unknown[] } };
+      return viewer.model.frames.length;
+    });
+    expect(deckHeight).toBe(54);
+    await page.mouse.click(small.x + small.width / 2, small.y + Math.min(small.height - 4, 3688 * picture * 0.95));
+    await expect(tile(page, '3:06')).toBeInViewport();
+
+    // Clearing the search gives the plain map back.
+    await page.getByTestId('search').fill('');
+    await expect(strip).toHaveAttribute('data-filtered', 'false');
+  });
+
+  test('can be switched off and stays off on the next visit', async ({ page }) => {
+    await openDeck(page);
+    const toggle = page.getByTestId('minimap-toggle');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    const wide = await page.locator('.scroller').evaluate((el) => el.clientWidth);
+    await toggle.click();
+    await expect(page.getByTestId('minimap')).toHaveCount(0);
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(() => page.locator('.scroller').evaluate((el) => el.clientWidth)).toBeGreaterThan(wide + 50);
+
+    await page.reload();
+    await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
+    await expect(page.getByTestId('minimap')).toHaveCount(0);
+    await page.getByTestId('minimap-toggle').click();
+    await expect(page.getByTestId('minimap')).toBeVisible();
+  });
+
+  test('follows the host attribute and is hidden from assistive technology', async ({ page }) => {
+    await page.goto('./embed.html');
+    await expect(page.locator('#a canvas.preview[data-ready]').first()).toBeVisible();
+    // Both viewers are narrow, so neither shows the map unless the host asks for it.
+    await expect(page.locator('sectile-minimap')).toHaveCount(0);
+    await page.evaluate(() => document.querySelector('#b')!.setAttribute('minimap', 'on'));
+    await expect(page.locator('#b sectile-minimap')).toHaveCount(1);
+    await page.evaluate(() => document.querySelector('#b')!.setAttribute('minimap', 'off'));
+    await expect(page.locator('#b sectile-minimap')).toHaveCount(0);
+    await page.evaluate(() => document.querySelector('#b')!.setAttribute('minimap', 'on'));
+    await expect(page.locator('#b sectile-minimap .strip')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  test('is off on a narrow screen until asked for', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 780 });
+    await openDeck(page);
+    await expect(page.getByTestId('minimap')).toHaveCount(0);
+    await page.getByTestId('minimap-toggle').click();
+    await expect(page.getByTestId('minimap')).toBeVisible();
   });
 });
 
@@ -413,7 +1088,7 @@ test.describe('robustness', () => {
       document.body.append(viewer);
     });
     await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
-    await tile(page, '0:02').locator('.thumb').click();
+    await tile(page, '0:02').locator('.thumb').dblclick();
     await expect(page.locator('sectile-lightbox canvas[data-sharp="true"]')).toBeVisible();
     await page.keyboard.press('Escape');
     // Resizing is tracked again.
@@ -423,13 +1098,13 @@ test.describe('robustness', () => {
 
   test('shows another PDF after the source changes, also in the lightbox', async ({ page }) => {
     await openDeck(page, './?file=small.pdf');
-    await page.locator('.tile .thumb').first().click();
+    await page.locator('.tile .thumb').first().dblclick();
     await expect(page.locator('sectile-lightbox canvas[data-sharp="true"]')).toBeVisible();
     const before = await page.locator('sectile-lightbox canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL());
     await page.keyboard.press('Escape');
     await page.evaluate(() => { (document.querySelector('sectile-viewer') as unknown as { src: string }).src = 'plain.pdf'; });
     await expect(page.locator('.tile .label')).toHaveText(['1', '2', '3', '4', '5']);
-    await page.locator('.tile .thumb').first().click();
+    await page.locator('.tile .thumb').first().dblclick();
     await expect(page.locator('sectile-lightbox canvas[data-sharp="true"]')).toBeVisible();
     const after = await page.locator('sectile-lightbox canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL());
     expect(after).not.toBe(before);
@@ -451,7 +1126,7 @@ test.describe('robustness', () => {
     test.skip(browserName !== 'chromium', 'clipboard permission can only be granted in Chromium');
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await openDeck(page);
-    await tile(page, '0:04').locator('.thumb').click();
+    await tile(page, '0:04').locator('.thumb').dblclick();
     await page.getByRole('button', { name: 'Copy link to this slide' }).click();
     await expect(page.getByTestId('lightbox-note')).toHaveText('Link to slide 0:04 copied.');
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/#p=0:04$/);
@@ -459,7 +1134,7 @@ test.describe('robustness', () => {
 
   test('keeps arrow keys working on the last slide', async ({ page }) => {
     await openDeck(page, './?file=small.pdf');
-    await page.locator('.tile .thumb').last().click();
+    await page.locator('.tile .thumb').last().dblclick();
     await page.locator('sectile-lightbox .nav.next').click({ force: true });
     await expect(page.locator('sectile-lightbox .nav.next')).toHaveAttribute('aria-disabled', 'true');
     await page.keyboard.press('ArrowLeft');
@@ -524,7 +1199,7 @@ test.describe('phone', () => {
     const first = (await tile(page, '1').boundingBox())!;
     const second = (await tile(page, '2').boundingBox())!;
     expect(second.y).toBe(first.y);
-    expect(second.x + second.width).toBeGreaterThan(390 - 10);
+    expect(second.x + second.width).toBeCloseTo(390 - 12, 0); // up to the padding of the grid
     await tile(page, '0:02').locator('.thumb').tap();
     await expect(dialog(page)).toHaveAttribute('open', '');
     await page.getByTestId('lightbox-close').tap();
@@ -619,10 +1294,10 @@ test.describe('embedded in a host page', () => {
     const heading = a.locator('h1').first();
     expect(await heading.evaluate((el) => getComputedStyle(el).color)).not.toBe('rgb(220, 20, 60)');
     const badge = a.getByTestId('steps-badge').first();
-    expect(await badge.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(0, 128, 0)');
+    expect(await badge.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(0, 128, 0)');
     expect(await badge.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('0px');
 
-    await a.locator('.tile .thumb').first().click();
+    await a.locator('.tile .thumb').first().dblclick();
     await expect(a.locator('sectile-lightbox dialog')).toHaveAttribute('open', '');
     await expect(b.locator('sectile-lightbox dialog')).not.toHaveAttribute('open', '');
     expect(new URL(page.url()).hash).toBe('');

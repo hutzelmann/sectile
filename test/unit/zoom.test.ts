@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampZoom, columnsFor, fitWidth, sliderToZoom, snapZoom, zoomRange, zoomToSlider } from '../../src/core/zoom.js';
+import { clampZoom, columnsFor, fitWidth, gapFor, sliderToZoom, snapZoom, zoomRange, zoomToSlider } from '../../src/core/zoom.js';
 
 const W = 1000;
 const GAP = 10;
@@ -47,5 +47,26 @@ describe('zoom arithmetic', () => {
     expect(zoomToSlider(range.min, range)).toBeCloseTo(0);
     expect(zoomToSlider(range.max, range)).toBeCloseTo(1);
     expect(sliderToZoom(zoomToSlider(333, range), range)).toBeCloseTo(333);
+  });
+
+  it('spaces tiles in proportion to their width (scenario: Dense overview)', () => {
+    expect(gapFor(220)).toBe(16);
+    expect(gapFor(110)).toBe(8);
+    expect(gapFor(56)).toBe(4);
+    expect(gapFor(30)).toBe(4); // never touching
+    expect(gapFor(600)).toBe(24); // and never lost in space
+    expect(gapFor(600, 12)).toBe(12);
+  });
+
+  it('fills the row exactly when the gap depends on the width', () => {
+    for (const n of [1, 2, 3, 5, 8, 10]) {
+      const width = fitWidth(n, 1164, gapFor);
+      expect(n * width + (n - 1) * gapFor(width)).toBeCloseTo(1164, 1);
+      expect(columnsFor(width, 1164, gapFor)).toBe(n);
+    }
+    // Smaller tiles, smaller gaps: ten columns stand closer than three.
+    expect(gapFor(fitWidth(10, 1164, gapFor))).toBeLessThan(gapFor(fitWidth(3, 1164, gapFor)));
+    expect(snapZoom(fitWidth(5, 1164, gapFor), 1164, gapFor, 'in')).toBeCloseTo(fitWidth(4, 1164, gapFor), 1);
+    expect(snapZoom(fitWidth(5, 1164, gapFor), 1164, gapFor, 'out')).toBeCloseTo(fitWidth(6, 1164, gapFor), 1);
   });
 });

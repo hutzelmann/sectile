@@ -1,0 +1,325 @@
+import { LitElement, css, html, type PropertyValues } from 'lit';
+import type { Layout } from '../core/layout.js';
+import type { Relations } from '../core/links.js';
+import { rowAt } from '../core/layout.js';
+import { theme } from './theme.js';
+
+/** What the map needs to know about the grid, in the grid's own pixels. */
+export interface MinimapGeometry {
+  layout: Layout;
+  /** Width of a row of tiles. */
+  rowWidth: number;
+  tileWidth: number;
+  gap: number;
+  /** Space around the rows, on every side. */
+  padding: number;
+  /** Height of the caption below a tile; the map draws the slide only. */
+  captionHeight: number;
+  /** Index of the marked frame, or null. */
+  marked: number | null;
+  /**
+   * Frames that pass the search filter, or null without a filter. The layout given here
+   * is then the whole deck; frames outside this set are drawn as shades.
+   */
+  matches: ReadonlySet<number> | null;
+  /** Indices of the selected frames; drawn in the accent colour. */
+  selected?: ReadonlySet<number>;
+  /** What the selected frames link to and what links to them; drawn in their colours. */
+  relations?: Relations;
+}
+
+/**
+ * A narrow picture of the whole grid: bars for headings, small boxes for slides, and a
+ * frame for the part that is visible. Clicking or dragging moves the grid.
+ *
+ * The map shows shape only and repeats what scrolling does, so it is hidden from assistive
+ * technology and takes no keyboard focus.
+ *
+ * @fires seek - The reader wants this scroll position. Detail: number.
+ */
+export class SectileMinimap extends LitElement {
+  static properties = {
+    geometry: { attribute: false },
+    viewTop: { type: Number },
+    viewHeight: { type: Number },
+    _hover: { state: true },
+  };
+
+  declare geometry: MinimapGeometry | null;
+  /** Top of the visible part, in the pixels of the layout given in `geometry`. */
+  declare viewTop: number;
+  declare viewHeight: number;
+  declare _hover: string;
+
+  #resize: ResizeObserver | null = null;
+  #width = 0;
+  #height = 0;
+  #drag: { pointer: number; grab: number } | null = null;
+  #scheme: MediaQueryList | null = null;
+
+  constructor() {
+    super();
+    this.geometry = null;
+    this.viewTop = 0;
+    this.viewHeight = 0;
+    this._hover = '';
+  }
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    this.#resize = new ResizeObserver(() => this.#measure());
+    this.#resize.observe(this);
+    this.#scheme = window.matchMedia('(prefers-color-scheme: dark)');
+    this.#scheme.addEventListener('change', this.#redraw);
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.#resize?.disconnect();
+    this.#resize = null;
+    this.#scheme?.removeEventListener('change', this.#redraw);
+    this.#drag = null;
+  }
+
+  #redraw = (): void => {
+    // Colours come from the style sheet; wait until the new scheme has been applied.
+    requestAnimationFrame(() => this.#draw());
+  };
+
+  #measure(): void {
+    const width = this.clientWidth;
+    const height = this.clientHeight;
+    if (width === this.#width && height === this.#height) return;
+    this.#width = width;
+    this.#height = height;
+    this.#draw();
+    this.requestUpdate();
+  }
+
+  protected updated(changed: PropertyValues): void {
+    if (changed.has('geometry')) this.#draw();
+  }
+
+  /** Height of the grid's content, with its padding. */
+  get #contentHeight(): number {
+    const g = this.geometry;
+    return g ? g.layout.height + 2 * g.padding : 0;
+  }
+
+  /**
+   * Map pixels per grid pixel, across and down. The whole grid always fits the strip's
+   * height; a short grid is not stretched beyond its proportions.
+   */
+  get #scale(): { x: number; y: number } {
+    const g = this.geometry;
+    if (!g || this.#width <= 0 || this.#height <= 0) return { x: 0, y: 0 };
+    const x = this.#width / Math.max(1, g.rowWidth + 2 * g.padding);
+    const y = Math.min(x, this.#height / Math.max(1, this.#contentHeight));
+    return { x, y };
+  }
+
+  #draw(): void {
+    const canvas = this.renderRoot.querySelector('canvas');
+    const g = this.geometry;
+    if (!canvas) return;
+    const ratio = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.max(1, Math.round(this.#width * ratio));
+    canvas.height = Math.max(1, Math.round(this.#height * ratio));
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    context.clearRect(0, 0, this.#width, this.#height);
+    if (!g) return;
+
+    const colour = (name: string): string => {
+      const probe = this.renderRoot.querySelector<HTMLElement>(`.probe.${name}`);
+      return probe ? getComputedStyle(probe).color : '#888';
+    };
+    const slide = colour('slide');
+    const heading = colour('heading');
+    const muted = colour('muted');
+    const mark = colour('mark');
+    const accent = colour('accent');
+    const linkTo = colour('link-to');
+    const linkFrom = colour('link-from');
+    const { x: sx, y: sy } = this.#scale;
+    const left = g.padding * sx;
+    const tile = Math.max(1, g.tileWidth * sx);
+    const pitch = (g.tileWidth + g.gap) * sx;
+
+    // Chapter backgrounds first: how much of the deck each chapter takes.
+    for (const band of g.layout.bands) {
+      context.fillStyle = colour(`c${band.index % 6}`);
+      context.fillRect(0, (band.top + g.padding) * sy, this.#width, Math.max(1, band.height * sy));
+    }
+
+    for (const row of g.layout.rows) {
+      const top = (row.top + g.padding) * sy;
+      if (row.kind === 'heading') {
+        // Higher levels: longer, thicker and stronger bars.
+        const level = row.heading.level;
+        const thickness = Math.max(1, Math.min(level === 1 ? 3 : 2, row.height * sy));
+        context.globalAlpha = level === 1 ? 1 : level === 2 ? 0.75 : 0.5;
+        context.fillStyle = heading;
+        const width = (this.#width - 2 * left) * (level === 1 ? 1 : level === 2 ? 0.7 : 0.45);
+        context.fillRect(left, top + (row.height * sy - thickness), Math.max(4, width), thickness);
+        context.globalAlpha = 1;
+      } else if (row.kind === 'tiles') {
+        const height = Math.max(1, (row.height - g.captionHeight) * sy - 0.5);
+        row.tiles.forEach((spec, column) => {
+          // Slightly see-through, so the chapter colour behind stays readable. Under a
+          // search, slides that do not match are mere shades.
+          const dimmed = g.matches !== null && !g.matches.has(spec.frame.index);
+          const index = spec.frame.index;
+          const chosen = g.selected?.has(index) === true;
+          const to = g.relations?.to.has(index) === true;
+          const from = g.relations?.from.has(index) === true;
+          context.globalAlpha = index === g.marked || chosen || to || from ? 1 : dimmed ? 0.22 : g.matches ? 1 : 0.82;
+          context.fillStyle = chosen ? accent : to ? linkTo : from ? linkFrom : index === g.marked ? mark : dimmed ? muted : slide;
+          context.fillRect(left + column * pitch, top, Math.max(1, tile - 0.5), height);
+          context.globalAlpha = 1;
+        });
+      } else if (row.kind === 'ghost') {
+        const height = Math.max(1, (row.height - g.captionHeight) * sy - 0.5);
+        context.strokeStyle = muted;
+        context.lineWidth = 1;
+        context.setLineDash([2, 2]);
+        context.strokeRect(left + 0.5, top + 0.5, Math.max(1, tile - 1), Math.max(1, height - 1));
+        context.setLineDash([]);
+      }
+    }
+
+  }
+
+  /** Grid scroll position that puts the map position `y` in the middle of the visible part. */
+  #scrollFor(y: number, grab: number): number {
+    const { y: sy } = this.#scale;
+    if (sy <= 0) return 0;
+    return (y - grab) / sy;
+  }
+
+  #localY(event: PointerEvent): number {
+    return event.clientY - this.getBoundingClientRect().top;
+  }
+
+  #onPointerDown(event: PointerEvent): void {
+    if (event.button !== 0 || !this.geometry) return;
+    const { y: sy } = this.#scale;
+    const y = this.#localY(event);
+    const top = this.viewTop * sy;
+    const height = this.viewHeight * sy;
+    // On the frame: drag it from where it was taken. Elsewhere: the frame jumps there, centred.
+    const grab = y >= top && y <= top + height ? y - top : height / 2;
+    this.#drag = { pointer: event.pointerId, grab };
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    this.#seek(this.#scrollFor(y, grab));
+    event.preventDefault();
+  }
+
+  #onPointerMove(event: PointerEvent): void {
+    const y = this.#localY(event);
+    if (this.#drag && this.#drag.pointer === event.pointerId) {
+      this.#seek(this.#scrollFor(y, this.#drag.grab));
+      return;
+    }
+    this.#describe(y);
+  }
+
+  #onPointerUp(event: PointerEvent): void {
+    if (this.#drag?.pointer === event.pointerId) this.#drag = null;
+  }
+
+  /** Names the section under the pointer, as a tooltip. */
+  #describe(y: number): void {
+    const g = this.geometry;
+    const { y: sy } = this.#scale;
+    if (!g || sy <= 0 || g.layout.rows.length === 0) return;
+    const rows = g.layout.rows;
+    let index = rowAt(rows, y / sy - g.padding);
+    let name = '';
+    for (; index >= 0 && name === ''; index--) {
+      const row = rows[index];
+      if (row.kind === 'heading' || row.kind === 'ghost') name = row.heading.title;
+      else if (row.kind === 'tiles') name = row.tiles[0].frame.heading?.title ?? '';
+      if (row.kind === 'tiles') break;
+    }
+    if (name !== this._hover) this._hover = name;
+  }
+
+  #seek(scrollTop: number): void {
+    this.dispatchEvent(new CustomEvent<number>('seek', { detail: scrollTop }));
+  }
+
+  protected render() {
+    const { y: sy } = this.#scale;
+    const top = this.viewTop * sy;
+    const height = this.viewHeight > 0 ? Math.max(6, this.viewHeight * sy) : 0;
+    return html`
+      <div class="strip" title=${this._hover} aria-hidden="true"
+        data-filtered=${this.geometry?.matches ? 'true' : 'false'}
+        @pointerdown=${this.#onPointerDown} @pointermove=${this.#onPointerMove}
+        @pointerup=${this.#onPointerUp} @pointercancel=${this.#onPointerUp}>
+        <canvas></canvas>
+        <div class="view" data-testid="minimap-view" ?hidden=${height === 0}
+          style="top:${top}px;height:${height}px"></div>
+        <span class="probe slide"></span><span class="probe heading"></span>
+        <span class="probe muted"></span><span class="probe mark"></span><span class="probe accent"></span>
+        <span class="probe link-to"></span><span class="probe link-from"></span>
+        ${[0, 1, 2, 3, 4, 5].map((i) => html`<span class="probe c${i}" style="color:var(--_chapter-${i})"></span>`)}
+      </div>
+    `;
+  }
+
+  static styles = [theme, css`
+    :host {
+      display: block;
+      position: relative;
+      overflow: hidden;
+      background: var(--_bg);
+      border-left: 1px solid var(--_border);
+      touch-action: none;
+      user-select: none;
+    }
+    .strip {
+      position: absolute;
+      inset: 0;
+      cursor: pointer;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .view {
+      position: absolute;
+      left: 0;
+      right: 0;
+      box-sizing: border-box;
+      background: var(--_map-view);
+      border-top: 1px solid var(--_accent);
+      border-bottom: 1px solid var(--_accent);
+      pointer-events: none;
+    }
+    .view[hidden] {
+      display: none;
+    }
+    .probe {
+      display: none;
+    }
+    .probe.slide { color: var(--_map-slide); }
+    .probe.heading { color: var(--_fg); }
+    .probe.muted { color: var(--_muted); }
+    .probe.mark { color: var(--_mark); }
+    .probe.accent { color: var(--_accent); }
+    .probe.link-to { color: var(--_link-to); }
+    .probe.link-from { color: var(--_link-from); }
+  `];
+}
+
+customElements.define('sectile-minimap', SectileMinimap);
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'sectile-minimap': SectileMinimap;
+  }
+}

@@ -1,28 +1,73 @@
 import { css } from 'lit';
 
 /**
- * Colours and sizes. A host page overrides the `--sectile-*` properties; the `--_*`
+ * Colours, type and sizes. A host page overrides the `--sectile-*` properties; the `--_*`
  * properties are internal and fall back to a light or dark default by system setting.
+ *
+ * The palette is deliberately small: neutral surfaces, one accent for what can be acted on
+ * and for the current position, and six quiet chapter tints.
  */
 export const theme = css`
   :host {
     color-scheme: light dark;
-    --_bg: var(--sectile-bg, light-dark(#f4f5f7, #16181c));
-    --_fg: var(--sectile-fg, light-dark(#1b1f24, #e6e8eb));
-    --_muted: var(--sectile-muted, light-dark(#5c6670, #9aa3ad));
-    --_bar-bg: var(--sectile-bar-bg, light-dark(#ffffff, #1f2227));
-    --_border: var(--sectile-border, light-dark(#d5d9de, #353a41));
-    --_accent: var(--sectile-accent, light-dark(#0b62d6, #6aa9ff));
-    --_accent-fg: var(--sectile-accent-fg, light-dark(#ffffff, #0d1117));
-    --_hover: var(--sectile-hover, light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.09)));
-    --_tile-shadow: var(--sectile-tile-shadow, light-dark(0 1px 3px rgb(0 0 0 / 0.25), 0 1px 3px rgb(0 0 0 / 0.7)));
-    --_mark: var(--sectile-mark, light-dark(#e8590c, #ffa94d));
-    --_lightbox-bg: var(--sectile-lightbox-bg, rgb(12 13 16 / 0.96));
+
+    /* Surfaces, from back to front: canvas behind the cards, bars and panels, cards. */
+    --_bg: var(--sectile-bg, light-dark(#d3d8df, #0b0c0f));
+    --_bar-bg: var(--sectile-bar-bg, light-dark(#fbfbfc, #17191d));
+    --_card: var(--sectile-card, light-dark(#ffffff, #1e2126));
+
+    --_fg: var(--sectile-fg, light-dark(#161a1f, #eceef1));
+    --_muted: var(--sectile-muted, light-dark(#4d5661, #a0a8b3));
+    --_border: var(--sectile-border, light-dark(rgb(22 26 31 / 0.14), rgb(255 255 255 / 0.13)));
+    --_hover: var(--sectile-hover, light-dark(rgb(22 26 31 / 0.07), rgb(255 255 255 / 0.09)));
+
+    --_accent: var(--sectile-accent, light-dark(#0f5fd0, #74adff));
+    --_accent-fg: var(--sectile-accent-fg, light-dark(#ffffff, #0b0c0f));
+    --_accent-soft: color-mix(in srgb, var(--_accent) 13%, transparent);
+    --_mark: var(--sectile-mark, light-dark(#d9480f, #ffa94d));
+    /* Relations of the selected slides: what they link to, and what links to them. */
+    --_link-to: var(--sectile-link-to, light-dark(#0a7d5a, #4fd1a5));
+    --_link-from: var(--sectile-link-from, light-dark(#8b3fc7, #c99bff));
+
+    /* Elevation: a hairline ring plus a soft shadow; cards rise a little on hover. */
+    --_ring: 0 0 0 1px var(--_border);
+    /* The line around a card: a little stronger than other hairlines, so the card reads as an object. */
+    --_card-border: var(--sectile-card-border, light-dark(rgb(22 26 31 / 0.3), rgb(255 255 255 / 0.24)));
+    --_card-ring: 0 0 0 1px var(--_card-border);
+    /* light-dark() takes colours only, so it stands inside each shadow, not around it. */
+    --_shadow: var(--sectile-tile-shadow, 0 1px 2px light-dark(rgb(16 24 40 / 0.12), rgb(0 0 0 / 0.5)));
+    --_shadow-raised: 0 8px 20px -4px light-dark(rgb(16 24 40 / 0.24), rgb(0 0 0 / 0.75));
+    --_shadow-panel: 0 12px 32px -8px rgb(0 0 0 / 0.3), 0 2px 6px rgb(0 0 0 / 0.12);
+
+    --_lightbox-bg: var(--sectile-lightbox-bg, rgb(11 12 15 / 0.96));
     --_lightbox-fg: var(--sectile-lightbox-fg, #f1f3f5);
-    --_gap: var(--sectile-gap, 12px);
-    --_font: var(--sectile-font, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
+    --_map-slide: var(--sectile-map-slide, light-dark(#ffffff, #c9ced6));
+    --_map-view: var(--sectile-map-view, light-dark(rgb(15 95 208 / 0.2), rgb(116 173 255 / 0.25)));
+
+    /* Chapter backgrounds, in turn: the lightness of the canvas, different hues. */
+    --_chapter-0: var(--sectile-chapter-0, light-dark(hsl(214 36% 84%), hsl(214 34% 17%)));
+    --_chapter-1: var(--sectile-chapter-1, light-dark(hsl(36 42% 83%), hsl(36 30% 15%)));
+    --_chapter-2: var(--sectile-chapter-2, light-dark(hsl(152 26% 81%), hsl(152 26% 14%)));
+    --_chapter-3: var(--sectile-chapter-3, light-dark(hsl(340 34% 86%), hsl(340 26% 17%)));
+    --_chapter-4: var(--sectile-chapter-4, light-dark(hsl(266 32% 86%), hsl(266 26% 19%)));
+    --_chapter-5: var(--sectile-chapter-5, light-dark(hsl(184 28% 80%), hsl(184 30% 14%)));
+    /* The same hues, strong: the spine beside a chapter and its entries in the contents. */
+    --_chapter-strong-0: light-dark(hsl(214 62% 50%), hsl(214 70% 66%));
+    --_chapter-strong-1: light-dark(hsl(36 78% 45%), hsl(36 78% 60%));
+    --_chapter-strong-2: light-dark(hsl(152 50% 38%), hsl(152 46% 55%));
+    --_chapter-strong-3: light-dark(hsl(340 58% 52%), hsl(340 68% 68%));
+    --_chapter-strong-4: light-dark(hsl(266 50% 56%), hsl(266 68% 72%));
+    --_chapter-strong-5: light-dark(hsl(184 60% 34%), hsl(184 50% 52%));
+
+    /* Cards have square corners, like the slides they hold; panels and controls are rounded. */
+    --_card-radius: var(--sectile-radius, 0px);
+    --_radius: 8px;
+    --_radius-small: 7px;
+    --_gap: var(--sectile-gap, 16px);
+    --_font: var(--sectile-font, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif);
+    --_mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-family: var(--_font);
-    font-size: 14px;
+    font-size: 13px;
   }
   .icon {
     flex: none;

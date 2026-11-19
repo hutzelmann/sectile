@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>sectile – preview readability lab</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; font: 13px/1.4 system-ui, sans-serif; background: #d3d8df; color: #161a1f; }
+  header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 14px; align-items: center;
+    padding: 10px 16px; background: #fbfbfc; box-shadow: 0 1px 0 rgb(0 0 0 / .14); }
+  header label { display: inline-flex; gap: 6px; align-items: center; }
+  input[type=text] { width: 230px; }
+  input, select, button { font: inherit; }
+  main { padding: 16px; }
+  .legend { margin: 0 0 14px; padding: 10px 14px; background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / .2); max-width: 980px; }
+  .legend dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 6px 0 0; }
+  .legend dt { font-weight: 700; }
+  .legend dd { margin: 0; }
+  .slide { margin-bottom: 26px; }
+  .slide h2 { margin: 0 0 8px; font-size: 14px; }
+  .row { display: flex; flex-wrap: wrap; gap: 16px; }
+  figure { margin: 0; background: #fff; box-shadow: 0 0 0 1px rgb(22 26 31 / .3), 0 1px 2px rgb(16 24 40 / .12); }
+  figure canvas { display: block; }
+  figcaption { display: flex; gap: 8px; align-items: baseline; padding: 6px 9px; border-top: 1px solid rgb(0 0 0 / .14); }
+  figcaption b { font-size: 15px; }
+  figcaption span { color: #4d5661; font-size: 11px; }
+  figure.zoomed canvas { image-rendering: pixelated; }
+  #status { color: #4d5661; }
+</style>
+</head>
+<body>
+<header>
+  <label>PDF <select id="file"></select></label>
+  <label>Slides (page labels) <input id="labels" type="text" /></label>
+  <label>Card width <input id="width" type="range" min="110" max="420" step="1" value="220" /> <output id="widthOut"></output></label>
+  <label><input id="magnify" type="checkbox" /> magnify 3× (pixels enlarged, to inspect)</label>
+  <span id="status"></span>
+</header>
+<main>
+  <div class="legend">
+    <strong>Compare at normal size first</strong> (magnify off), at your usual viewing distance. Every picture
+    has exactly the pixels a card of that width gets on this screen. Tell me the letter you prefer.
+    <dl id="legend"></dl>
+  </div>
+  <div id="out"></div>
+</main>
+<script type="module">
+// A lab, not part of the viewer: renders the same slides in several ways to compare.
+import * as pdfjs from './pdf.mjs';
+pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.mjs';
+
+const FILES = ['crs-handout.pdf', 'crs-lab-handout.pdf', 'abc-handout.pdf', 'crs-presentation.pdf', 'deck.pdf'];
+const DEFAULT_LABELS = { 'crs-handout.pdf': '1:02, 2:03', 'deck.pdf': '0:02, 1:02' };
+
+// ---- image operations on ImageData -------------------------------------------------
+
+/** Darkens the in-between greys, which makes thin strokes heavier. gamma > 1 darkens. */
+function gamma(image, g) {
+  const lut = new Uint8ClampedArray(256);
+  for (let i = 0; i < 256; i++) lut[i] = Math.round(255 * Math.pow(i / 255, g));
+  const d = image.data;
+  for (let i = 0; i < d.length; i += 4) { d[i] = lut[d[i]]; d[i + 1] = lut[d[i + 1]]; d[i + 2] = lut[d[i + 2]]; }
+  return image;
+}
+
+/** Unsharp mask with a 3×3 blur: each pixel moves away from the average of its neighbourhood. */
+function sharpen(image, amount) {
+  const { width: w, height: h, data: src } = image;
+  const out = new Uint8ClampedArray(src);
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const i = (y * w + x) * 4;
+      for (let c = 0; c < 3; c++) {
+        let sum = 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) sum += src[i + (dy * w + dx) * 4 + c];
+        out[i + c] = src[i + c] + amount * (src[i + c] - sum / 9);
+      }
+    }
+  }
+  return new ImageData(out, w, h);
+}
+
+/** Scales down with a Lanczos-3 filter: sharper than the browser's own, at the price of faint halos. */
+function lanczos(source, width, height) {
+  const lobes = 3;
+  const kernel = (x) => {
+    if (x === 0) return 1;
+    if (Math.abs(x) >= lobes) return 0;
+    const p = Math.PI * x;
+    return (lobes * Math.sin(p) * Math.sin(p / lobes)) / (p * p);
+  };
+  const pass = (src, sw, sh, dw, dh, horizontal) => {
+    const dst = new Float32Array(dw * dh * 3);
+    const ratio = horizontal ? sw / dw : sh / dh;
+    const support = lobes * Math.max(1, ratio);
+    const n = horizontal ? dw : dh;
+    for (let o = 0; o < n; o++) {
+      const centre = (o + 0.5) * ratio;
+      const from = Math.max(0, Math.floor(centre - support));
+      const to = Math.min((horizontal ? sw : sh) - 1, Math.ceil(centre + support));
+      const weights = [];
+      let total = 0;
+      for (let s = from; s <= to; s++) { const k = kernel((s + 0.5 - centre) / Math.max(1, ratio)); weights.push(k); total += k; }
+      const lines = horizontal ? sh : sw;
+      for (let l = 0; l < lines; l++) {
+        let r = 0, g = 0, b = 0;
+        for (let s = from; s <= to; s++) {
+          const k = weights[s - from] / total;
+          const i = (horizontal ? l * sw + s : s * sw + l) * 3;
+          r += src[i] * k; g += src[i + 1] * k; b += src[i + 2] * k;
+        }
+        const j = (horizontal ? l * dw + o : o * dw + l) * 3;
+        dst[j] = r; dst[j + 1] = g; dst[j + 2] = b;
+      }
+    }
+    return dst;
+  };
+  const rgb = new Float32Array(source.width * source.height * 3);
+  for (let i = 0, j = 0; i < source.data.length; i += 4, j += 3) { rgb[j] = source.data[i]; rgb[j + 1] = source.data[i + 1]; rgb[j + 2] = source.data[i + 2]; }
+  const across = pass(rgb, source.width, source.height, width, source.height, true);
+  const down = pass(across, width, source.height, width, height, false);
+  const out = new ImageData(width, height);
+  for (let i = 0, j = 0; j < down.length; i += 4, j += 3) { out.data[i] = down[j]; out.data[i + 1] = down[j + 1]; out.data[i + 2] = down[j + 2]; out.data[i + 3] = 255; }
+  return out;
+}
+
+// ---- rendering ------------------------------------------------------------------------
+
+async function renderAt(page, width) {
+  const base = page.getViewport({ scale: 1 });
+  const viewport = page.getViewport({ scale: width / base.width });
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(viewport.width);
+  canvas.height = Math.round(viewport.height);
+  await page.render({ canvas, viewport, background: '#fff' }).promise;
+  return canvas;
+}
+
+/** Browser's own scaling with its best filter: what the viewer does today. */
+function browserDown(source, width, height) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width; canvas.height = height;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  context.imageSmoothingEnabled = true; context.imageSmoothingQuality = 'high';
+  context.drawImage(source, 0, 0, width, height);
+  return context.getImageData(0, 0, width, height);
+}
+const pixels = (canvas) => canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, canvas.width, canvas.height);
+
+const VARIANTS = [
+  { id: 'A', name: 'Plain', note: 'rendered at 2×, scaled down by the browser (the viewer with plain-previews)',
+    make: (s) => browserDown(s.x2, s.w, s.h) },
+  { id: 'B', name: 'Sharper', note: 'as A, then lightly sharpened',
+    make: (s) => sharpen(browserDown(s.x2, s.w, s.h), 0.6) },
+  { id: 'C', name: 'Much sharper', note: 'as A, then strongly sharpened',
+    make: (s) => sharpen(browserDown(s.x2, s.w, s.h), 1.3) },
+  { id: 'D', name: 'Bolder', note: 'as A, with thin strokes darkened',
+    make: (s) => gamma(browserDown(s.x2, s.w, s.h), 1.5) },
+  { id: 'E', name: 'Sharper + bolder', note: 'B and D together – what the viewer does by default',
+    make: (s) => gamma(sharpen(browserDown(s.x2, s.w, s.h), 0.6), 1.4) },
+  { id: 'F', name: 'Lanczos', note: 'rendered at 4×, scaled down with a sharper filter',
+    make: (s) => lanczos(pixels(s.x4), s.w, s.h) },
+  { id: 'G', name: 'Lanczos + bolder', note: 'F with thin strokes darkened',
+    make: (s) => gamma(lanczos(pixels(s.x4), s.w, s.h), 1.4) },
+  { id: 'Z', name: 'Direct', note: 'drawn directly at final size (the first version of the viewer), for reference',
+    make: (s) => pixels(s.x1) },
+];
+
+const $ = (id) => document.getElementById(id);
+$('legend').innerHTML = VARIANTS.map((v) => `<dt>${v.id} · ${v.name}</dt><dd>${v.note}</dd>`).join('');
+for (const file of FILES) $('file').add(new Option(file, file));
+const params = new URLSearchParams(location.search);
+if (params.get('file')) $('file').value = params.get('file');
+$('labels').value = params.get('labels') ?? DEFAULT_LABELS[$('file').value] ?? '';
+if (params.get('width')) $('width').value = params.get('width');
+
+let doc = null, loaded = '', run = 0;
+async function draw() {
+  const id = ++run;
+  const file = $('file').value;
+  const cssWidth = Number($('width').value);
+  const ratio = Math.min(3, window.devicePixelRatio || 1);
+  const w = Math.round(cssWidth * ratio);
+  $('widthOut').textContent = `${cssWidth} px (${w} device px at ${ratio}×)`;
+  $('status').textContent = 'rendering…';
+  try {
+    if (loaded !== file) { doc = await pdfjs.getDocument({ url: file }).promise; loaded = file; }
+  } catch (error) { $('status').textContent = `cannot load ${file}: ${error.message}`; return; }
+  const labels = (await doc.getPageLabels()) ?? Array.from({ length: doc.numPages }, (_, i) => String(i + 1));
+  let wanted = $('labels').value.split(',').map((t) => t.trim()).filter(Boolean);
+  if (wanted.length === 0) wanted = [labels[Math.floor(doc.numPages * 0.2)], labels[Math.floor(doc.numPages * 0.5)], labels[Math.floor(doc.numPages * 0.8)]];
+  const magnify = $('magnify').checked ? 3 : 1;
+  const out = document.createElement('div');
+  for (const label of wanted) {
+    const index = labels.indexOf(label);
+    const section = document.createElement('section');
+    section.className = 'slide';
+    section.innerHTML = `<h2>Slide ${label}${index < 0 ? ' – not found' : ''}</h2><div class="row"></div>`;
+    out.append(section);
+    if (index < 0) continue;
+    const page = await doc.getPage(index + 1);
+    const base = page.getViewport({ scale: 1 });
+    const h = Math.round((w * base.height) / base.width);
+    const source = { w, h, x1: await renderAt(page, w), x2: await renderAt(page, w * 2), x4: await renderAt(page, w * 4) };
+    if (id !== run) return;
+    for (const variant of VARIANTS) {
+      const started = performance.now();
+      const image = variant.make(source);
+      const cost = performance.now() - started;
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').putImageData(image, 0, 0);
+      canvas.style.width = `${(w / ratio) * magnify}px`;
+      canvas.style.height = `${(h / ratio) * magnify}px`;
+      const figure = document.createElement('figure');
+      if (magnify > 1) figure.className = 'zoomed';
+      figure.dataset.variant = variant.id;
+      figure.append(canvas);
+      const caption = document.createElement('figcaption');
+      caption.innerHTML = `<b>${variant.id}</b> ${variant.name} <span>${cost.toFixed(0)} ms extra</span>`;
+      figure.append(caption);
+      section.querySelector('.row').append(figure);
+    }
+  }
+  if (id !== run) return;
+  $('out').replaceChildren(out);
+  $('status').textContent = '';
+  document.body.dataset.done = String(id);
+}
+$('file').addEventListener('change', () => { $('labels').value = DEFAULT_LABELS[$('file').value] ?? ''; draw(); });
+for (const id of ['labels', 'width', 'magnify']) $(id).addEventListener('change', draw);
+$('width').addEventListener('input', () => { $('widthOut').textContent = `${$('width').value} px`; });
+draw();
+</script>
+</body>
+</html>

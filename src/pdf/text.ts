@@ -18,17 +18,22 @@ export async function extractPageText(doc: PdfTextSource, pageIndex: number): Pr
   return parts.join(' ');
 }
 
-/** Text of all steps of a frame, without repeating words that every step shares. */
+/**
+ * Text of all steps of a frame. The last step, the fully built slide, comes first and whole,
+ * so that phrases on it stay intact; earlier steps add only the words it does not have.
+ */
 export async function extractFrameText(doc: PdfTextSource, pages: readonly number[]): Promise<string> {
-  const seen = new Set<string>();
-  const words: string[] = [];
-  for (const pageIndex of pages) {
+  if (pages.length === 0) return '';
+  const full = await extractPageText(doc, pages[pages.length - 1]);
+  const seen = new Set(full.split(/\s+/));
+  const extra: string[] = [];
+  for (const pageIndex of pages.slice(0, -1)) {
     for (const word of (await extractPageText(doc, pageIndex)).split(/\s+/)) {
       if (word !== '' && !seen.has(word)) {
         seen.add(word);
-        words.push(word);
+        extra.push(word);
       }
     }
   }
-  return words.join(' ');
+  return extra.length ? `${full} ${extra.join(' ')}` : full;
 }

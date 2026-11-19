@@ -8,8 +8,11 @@ import {
 } from '../core/model.js';
 import { computeLayout, rowAt, type Layout, type Row, type TileSpec } from '../core/layout.js';
 import { SearchIndex, visibleHeadings } from '../core/search.js';
-import { clampZoom, fitWidth, sliderToZoom, snapZoom, zoomRange, zoomToSlider } from '../core/zoom.js';
-import { hashToLabel, labelToHash } from '../core/fileparam.js';
+import { clampZoom, fitWidth, gapFor, sliderToZoom, snapZoom, zoomRange, zoomToSlider } from '../core/zoom.js';
+import { formatHash, parseHash } from '../core/fileparam.js';
+import { clickSelection, formatRanges, parseRanges } from '../core/selection.js';
+import { LinkGraph, NO_RELATIONS, type Relations } from '../core/links.js';
+import { extractPageLinks, type PdfLinkSource } from '../pdf/links.js';
 import { readSkeleton, resolveOutline, type PdfDocumentLike } from '../pdf/load.js';
 import { extractFrameText } from '../pdf/text.js';
 import { PdfThumbnailSource, type Thumbnail, type ThumbnailSource } from '../pdf/thumbs.js';
@@ -17,13 +20,25 @@ import { icons } from './icons.js';
 import { theme } from './theme.js';
 import { viewerStyles } from './viewer.styles.js';
 import './lightbox.js';
+import './minimap.js';
+import type { MinimapGeometry } from './minimap.js';
 import type { LightboxPosition } from './lightbox.js';
 
-const CAPTION_HEIGHT = 24;
-const BREAK_HEIGHT = 14;
-const HEADING_HEIGHTS = [50, 42, 36, 32, 30, 30] as const;
+const BREAK_HEIGHT = 20;
+
+/**
+ * Height of a card's caption: one row with page label, title and step badge. A small card
+ * has no room for the title and gets a lower row.
+ */
+function captionHeightFor(tileWidth: number, titled: boolean): number {
+  return titled && tileWidth >= 132 ? 32 : 26;
+}
+/** Number of chapter background colours; chapters take them in turn. */
+export const CHAPTER_COLOURS = 6;
+const HEADING_HEIGHTS = [76, 52, 42, 36, 34, 34] as const;
 const DEFAULT_TILE_WIDTH = 220;
 const ZOOM_STORAGE_KEY = 'sectile.zoom';
+const MAP_STORAGE_KEY = 'sectile.minimap';
 
 /** Detail of the `select` event: the slide the reader activated. */
 export interface SelectDetail {
@@ -46,6 +61,16 @@ export interface ReadyDetail {
   model: DocumentModel;
 }
 
+/** Detail of the `selectionchange` event. */
+export interface SelectionDetail {
+  /** Page labels of the selected slides, in document order. */
+  labels: string[];
+  /** The same as text with ranges, e.g. `0:02-0:05, 1:03`. */
+  text: string;
+  /** Indices of the selected frames in the document model. */
+  frames: number[];
+}
+
 /** Detail of the `filter` event. */
 export interface FilterDetail {
   query: string;
@@ -55,7 +80,7 @@ export interface FilterDetail {
 }
 
 type Pending =
-  | { kind: 'frame'; id: number; align: 'reveal' | 'anchor'; focus?: boolean; fraction?: number; offset?: number }
+  | { kind: 'frame'; id: number; align: 'reveal' | 'anchor' | 'centre'; focus?: boolean; fraction?: number; offset?: number }
   | { kind: 'heading'; id: number; align: 'top' | 'anchor'; fraction?: number; offset?: number };
 
 /**
@@ -64,7 +89,9 @@ type Pending =
  *
  * @fires loaded - The slides are known and shown; headings may still follow. Detail: {@link ReadyDetail}.
  * @fires ready - The whole structure of the PDF is available. Detail: {@link ReadyDetail}.
- * @fires select - A slide was activated; cancel it to keep the lightbox closed. Detail: {@link SelectDetail}.
+ * @fires select - A slide was opened (double click, Enter); cancel it to keep the lightbox closed.
+ *   Detail: {@link SelectDetail}.
+ * @fires selectionchange - The set of selected slides changed. Detail: {@link SelectionDetail}.
  * @fires filter - The search result changed. Detail: {@link FilterDetail}.
  */
 export class SectileViewer extends LitElement {
@@ -76,6 +103,14 @@ export class SectileViewer extends LitElement {
     deepLinks: { type: Boolean, attribute: 'deep-links' },
     workerSrc: { type: String, attribute: 'worker-src' },
     noDownload: { type: Boolean, attribute: 'no-download' },
+    emptySections: { type: String, attribute: 'empty-sections' },
+    plainPreviews: { type: Boolean, attribute: 'plain-previews' },
+    relatedOnly: { type: Boolean, attribute: 'related-only' },
+    minimap: { type: String },
+    _map: { state: true },
+    _options: { state: true },
+    _selected: { state: true },
+    _linkCount: { state: true },
     _status: { state: true },
     _error: { state: true },
     _loadProgress: { state: true },
@@ -111,6 +146,29 @@ export class SectileViewer extends LitElement {
   declare workerSrc: string | null;
   /** Hide the download button. */
   declare noDownload: boolean;
+  /**
+   * What a search does with sections that hold no match: `hide` (default) removes them,
+   * `keep` leaves their headings and puts a placeholder where their slides were.
+   */
+  declare emptySections: 'hide' | 'keep';
+  /**
+   * Show small previews as rendered, true to the colours of the PDF. By default they are
+   * sharpened and darkened a little so that their text is easier to read.
+   */
+  declare plainPreviews: boolean;
+  /**
+   * While slides are selected, show only them and the slides related to them by links
+   * (those they link to and those that link to them); everything else is hidden.
+   */
+  declare relatedOnly: boolean;
+  /** `on` or `off` shows or hides the map at the right edge. Default: as last time, else on. */
+  declare minimap: 'on' | 'off' | null;
+  declare _map: boolean;
+  declare _options: boolean;
+  /** Indices of the selected frames. */
+  declare _selected: ReadonlySet<number>;
+  /** Number of links between slides found so far; grows while the PDF is read. */
+  declare _linkCount: number;
 
   declare _status: 'idle' | 'loading' | 'ready' | 'error';
   declare _error: string;
@@ -162,6 +220,16 @@ export class SectileViewer extends LitElement {
     this.deepLinks = false;
     this.workerSrc = null;
     this.noDownload = false;
+    this.emptySections = 'hide';
+    this.plainPreviews = false;
+    this.relatedOnly = false;
+    this.minimap = null;
+    const map = readStoredFlag(MAP_STORAGE_KEY);
+    this.#mapChosen = map !== null;
+    this._map = map ?? true;
+    this._options = false;
+    this._selected = new Set();
+    this._linkCount = 0;
     this._status = 'idle';
     this._error = '';
     this._loadProgress = null;
@@ -210,7 +278,7 @@ export class SectileViewer extends LitElement {
     }
     const columns = Math.round(zoom.columns);
     if (!Number.isFinite(columns) || columns < 1) return;
-    if (this._rowWidth > 0) this.#applyZoom(fitWidth(columns, this._rowWidth, this.#gap));
+    if (this._rowWidth > 0) this.#applyZoom(fitWidth(columns, this._rowWidth, this.#gapRule));
     else this.#wishColumns = columns; // applied once the width of the row is known
   }
 
@@ -219,6 +287,29 @@ export class SectileViewer extends LitElement {
     const scroller = this.#scroller;
     if (scroller) scroller.focus(options);
     else super.focus(options);
+  }
+
+  /** The selected slides as text with ranges of page labels, e.g. `0:02-0:05, 1:03`. */
+  get selection(): string {
+    return this._model ? formatRanges(this._model.frames.map((frame) => frame.label), this._selected) : '';
+  }
+
+  /** Selects the slides named by a range text; an empty text clears the selection. */
+  set selection(text: string) {
+    if (!this._model) return;
+    this.#setSelection(parseRanges(text, this._model.frames.map((frame) => frame.label)), null);
+  }
+
+  /**
+   * The slides a slide links to and the slides that link to it, as page labels. Complete
+   * once the PDF has been read through (when the search stops showing "reading").
+   */
+  linksOf(pageLabel: string): { to: string[]; from: string[] } {
+    const model = this._model;
+    const frame = model ? findFrameByLabel(model, pageLabel) : null;
+    if (!model || !frame) return { to: [], from: [] };
+    const label = (index: number) => model.frames[index].label;
+    return { to: this.#graph.targets(frame.index).map(label), from: this.#graph.sources(frame.index).map(label) };
   }
 
   /** Opens the lightbox on a slide, without firing `select`. */
@@ -246,6 +337,7 @@ export class SectileViewer extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     window.addEventListener('hashchange', this.#onHashChange);
+    window.addEventListener('resize', this.#onWindowResize);
     // Put back what disconnecting took away when the element is moved or re-added.
     if (this.hasUpdated) {
       this.#observe();
@@ -257,6 +349,7 @@ export class SectileViewer extends LitElement {
   disconnectedCallback(): void {
     super.disconnectedCallback();
     window.removeEventListener('hashchange', this.#onHashChange);
+    window.removeEventListener('resize', this.#onWindowResize);
     this.#resize?.disconnect();
     this.#resize = null;
     cancelAnimationFrame(this.#scrollFrame);
@@ -269,6 +362,21 @@ export class SectileViewer extends LitElement {
     this._lightbox = null;
     this.#unload();
   }
+
+  /**
+   * The window may have moved to a screen with another pixel density (or the browser zoom
+   * changed): sizes snapped to device pixels and the previews then need doing again.
+   */
+  #onWindowResize = (): void => {
+    const ratio = pixelRatio();
+    if (ratio === this.#ratio) return;
+    this.#ratio = ratio;
+    if (this._rowWidth <= 0) return;
+    this.#pending ??= this.#anchorAt(0);
+    this._tileWidth = snapToPixels(clampZoom(this.#wish, this._rowWidth, this.#gapRule));
+    this.#layout = null;
+    this.requestUpdate();
+  };
 
   #observe(): void {
     const scroller = this.#scroller;
@@ -293,29 +401,34 @@ export class SectileViewer extends LitElement {
   }
 
   protected willUpdate(changed: PropertyValues): void {
-    if (changed.has('src') || changed.has('workerSrc')) void this.#load();
+    if (changed.has('src') || changed.has('workerSrc') || (changed.has('plainPreviews') && this.#doc)) void this.#load();
     if (changed.has('leafBookmarks') && this.#doc && !changed.has('src')) void this.#load();
     // A scroll the reader made since the last scroll event must not be undone below.
     if (!this.#scrollOwned && !this.#pending) this.#syncScroll();
 
+    if (changed.has('minimap') && (this.minimap === 'on' || this.minimap === 'off')) {
+      this.#mapChosen = true;
+      this._map = this.minimap === 'on';
+    }
     if (changed.has('zoom') && this.zoom !== null && Number.isFinite(this.zoom) && this.zoom > 0) {
       this.#zoomChosen = true;
       this.#wish = this.zoom;
-      if (this._rowWidth > 0) this._tileWidth = clampZoom(this.zoom, this._rowWidth, this.#gap);
+      if (this._rowWidth > 0) this._tileWidth = snapToPixels(clampZoom(this.zoom, this._rowWidth, this.#gapRule));
     }
     if (changed.has('_rowWidth') && this._rowWidth > 0) {
       if (this.#wishColumns !== null) {
         this.#zoomChosen = true;
-        this.#wish = fitWidth(this.#wishColumns, this._rowWidth, this.#gap);
+        this.#wish = fitWidth(this.#wishColumns, this._rowWidth, this.#gapRule);
         this.#wishColumns = null;
       } else if (!this.#zoomChosen) {
         // No zoom level from the host or an earlier visit: fill the row with whole columns.
         this.#zoomChosen = true;
-        const columns = Math.max(1, Math.round((this._rowWidth + this.#gap) / (DEFAULT_TILE_WIDTH + this.#gap)));
-        this.#wish = fitWidth(columns, this._rowWidth, this.#gap);
+        const space = this.#gapRule(DEFAULT_TILE_WIDTH);
+        const columns = Math.max(1, Math.round((this._rowWidth + space) / (DEFAULT_TILE_WIDTH + space)));
+        this.#wish = fitWidth(columns, this._rowWidth, this.#gapRule);
       }
       // The wish survives a narrow window: widening it again brings the tiles back.
-      this._tileWidth = clampZoom(this.#wish, this._rowWidth, this.#gap);
+      this._tileWidth = snapToPixels(clampZoom(this.#wish, this._rowWidth, this.#gapRule));
     }
     // Outside a zoom gesture the previews are rendered at the size they are shown.
     if (!this.#zooming) this.#renderWidth = this._tileWidth;
@@ -324,8 +437,28 @@ export class SectileViewer extends LitElement {
     const active = (this.renderRoot as ShadowRoot).activeElement;
     this.#focusKey = active?.getAttribute('data-fk') ?? null;
 
-    const layoutKeys = ['_model', '_tileWidth', '_rowWidth', '_collapsed', '_unfolded', '_matches', 'overlays'];
-    if (!this.#layout || layoutKeys.some((key) => changed.has(key))) this.#relayout();
+    const layoutKeys = [
+      '_model', '_tileWidth', '_rowWidth', '_collapsed', '_unfolded', '_matches', 'overlays', 'emptySections',
+    ];
+    // Relations first: with "related only" they decide which slides the layout holds.
+    let refiltered = false;
+    if (changed.has('_selected') || changed.has('_linkCount') || changed.has('_model') || changed.has('relatedOnly')) {
+      this.#relations = this._selected.size > 0 ? this.#graph.related(this._selected) : NO_RELATIONS;
+      this.#relationCursor = { to: -1, from: -1 };
+      refiltered = this.#applyFilter();
+    }
+    const relaid = !this.#layout || refiltered || layoutKeys.some((key) => changed.has(key));
+    if (relaid) this.#relayout();
+    if (relaid || changed.has('_marked') || changed.has('_map') || changed.has('_selected') || changed.has('_linkCount')) {
+      // Under a search the map keeps the whole deck and shades what does not match, so the
+      // reader sees where in the lecture the matches lie.
+      this.#mapLayout = this.#layout && this._matches && this._map ? this.#computeLayout(null) : this.#layout;
+      this.#mapGeometry = this.#mapLayout ? {
+        layout: this.#mapLayout, rowWidth: this._rowWidth, tileWidth: this._tileWidth, gap: this.#gap,
+        padding: this.#padding, captionHeight: this.#captionHeight, marked: this._marked, matches: this._matches,
+        selected: this._selected, relations: this.#relations,
+      } : null;
+    }
     this.#applyPending();
   }
 
@@ -354,6 +487,27 @@ export class SectileViewer extends LitElement {
   #focusFrame: number | null = null;
   #focusKey: string | null = null;
   #zoomChosen = false;
+  #mapGeometry: MinimapGeometry | null = null;
+  /** The layout the map shows: the grid's own, or the whole deck while a search filters the grid. */
+  #mapLayout: Layout | null = null;
+  #mapChosen = false;
+  /** What the search alone lets through; `_matches` is that, narrowed by "related only". */
+  #searchMatches: Set<number> | null = null;
+  #graph = new LinkGraph();
+  /** Relations of the selected slides to the rest of the deck. */
+  #relations: Relations = NO_RELATIONS;
+  #relationCursor = { to: -1, from: -1 };
+  /** Where a Shift click extends the selection from. */
+  #selectionAnchor: number | null = null;
+  /** Kind of the last pointer that went down in the grid: a finger opens, a mouse selects. */
+  #pointer = 'mouse';
+  #ratio = pixelRatio();
+  /** True when slides have titles; cards then get room for them. */
+  #titled = false;
+  /** Number of slides under each heading, by heading id. */
+  #counts = new Map<number, number>();
+  /** Frame to keep in view until the structure is complete or the reader scrolls. */
+  #follow: number | null = null;
   /** The tile width asked for, before it is limited to what the row allows. */
   #wish = DEFAULT_TILE_WIDTH;
   #wishColumns: number | null = null;
@@ -371,12 +525,35 @@ export class SectileViewer extends LitElement {
     return this.renderRoot.querySelector<HTMLElement>('.scroller');
   }
 
+  /**
+   * Space between cards for a card width: in proportion to it, so an overview of small
+   * cards is dense and large cards get air. A whole number of device pixels, so cards stay
+   * on the pixel grid.
+   */
+  #gapRule = (tileWidth: number): number => {
+    const ratio = pixelRatio();
+    return Math.round(gapFor(tileWidth, this._narrow ? 12 : 24) * ratio) / ratio;
+  };
+
   get #gap(): number {
-    return this._narrow ? 8 : 12;
+    return this.#gapRule(this._tileWidth);
+  }
+
+  /**
+   * Height of the slide picture on a card, in CSS pixels: exactly the height of the rendered
+   * preview, so that the browser shows it pixel for pixel and does not resample it.
+   */
+  get #imageHeight(): number {
+    const ratio = pixelRatio();
+    return Math.max(1, Math.round(this._tileWidth * ratio * (this.#thumbs?.aspect ?? 0.5625))) / ratio;
+  }
+
+  get #captionHeight(): number {
+    return captionHeightFor(this._tileWidth, this.#titled);
   }
 
   get #padding(): number {
-    return this._narrow ? 8 : 16;
+    return this._narrow ? 12 : 20;
   }
 
   // ---------------------------------------------------------------- loading
@@ -397,6 +574,7 @@ export class SectileViewer extends LitElement {
     const id = this.#loadId;
     this._model = null;
     this._matches = null;
+    this.#searchMatches = null;
     this._query = '';
     this._lightbox = null;
     this._marked = null;
@@ -404,6 +582,11 @@ export class SectileViewer extends LitElement {
     this._unfolded = new Set();
     this.#setScroll(0);
     this.#pending = null;
+    this.#follow = null;
+    this._selected = new Set();
+    this.#selectionAnchor = null;
+    this.#graph = new LinkGraph();
+    this._linkCount = 0;
     this.#lastQuery = '';
     this._indexProgress = 0;
     this._structure = 1;
@@ -435,7 +618,7 @@ export class SectileViewer extends LitElement {
       if (id !== this.#loadId) return;
       const pdf = doc as unknown as PdfDocumentLike;
       const { raw, skeleton } = await readSkeleton(pdf);
-      const thumbs = await PdfThumbnailSource.create(doc);
+      const thumbs = await PdfThumbnailSource.create(doc, { enhance: !this.plainPreviews });
       if (id !== this.#loadId) {
         thumbs.destroy();
         return;
@@ -452,8 +635,15 @@ export class SectileViewer extends LitElement {
       const show = (resolved: number) => {
         const outline = resolved >= total ? raw.outline : outlinePrefix(raw.outline, resolved);
         const model = buildModel({ ...raw, outline }, { leafBookmarks });
-        if (this._model) this.#pending ??= this.#anchorAt(0);
+        if (this.#follow !== null) {
+          // A slide asked for by link stays in view while headings push in around it.
+          this.#pending = { kind: 'frame', id: this.#follow, align: 'reveal' };
+        } else if (this._model) {
+          this.#pending ??= this.#anchorAt(0);
+        }
         this._model = model;
+        this.#titled = model.frames.some((frame) => frame.title !== null);
+        this.#counts = countFrames(model);
         this.#index = new SearchIndex(model);
         this._structure = total === 0 ? 1 : resolved / total;
         if (this._query.trim() !== '') this.#runQuery();
@@ -476,6 +666,7 @@ export class SectileViewer extends LitElement {
       }, () => id !== this.#loadId);
       if (id !== this.#loadId) return;
       show(total);
+      this.#follow = null;
       const model = this._model!;
       this.dispatchEvent(new CustomEvent<ReadyDetail>('ready', {
         detail: { title: model.title, frames: model.frames.length, pages: model.numPages, model },
@@ -494,6 +685,7 @@ export class SectileViewer extends LitElement {
   /** Reads the slide text in the background, giving way to preview rendering. */
   async #indexText(id: number, doc: PDFDocumentProxy, model: DocumentModel): Promise<void> {
     if (model.frames.length === 0) this._indexProgress = 1;
+    const linkCache = new Map<string, number | null>();
     for (const frame of model.frames) {
       if (id !== this.#loadId) return;
       await this.#thumbs?.whenIdle();
@@ -505,11 +697,23 @@ export class SectileViewer extends LitElement {
       }
       if (id !== this.#loadId || !this.#index) return;
       this.#index.setFrameText(frame.index, text);
+      // The same pass collects the links between slides.
+      try {
+        for (const page of frame.pages) {
+          for (const target of await extractPageLinks(doc as unknown as PdfLinkSource, page, linkCache)) {
+            this.#graph.add(frame.index, model.frameOfPage[target]);
+          }
+        }
+      } catch {
+        // A page whose links cannot be read has none to show.
+      }
+      if (id !== this.#loadId) return;
       const now = performance.now();
       const done = frame.index === model.frames.length - 1;
       if (done || now - this.#lastIndexUpdate > 400) {
         this.#lastIndexUpdate = now;
         this._indexProgress = this.#index.progress;
+        this._linkCount = this.#graph.size;
         if (this._query.trim() !== '') this.#runQuery();
         // Let the browser handle input between batches.
         await new Promise((resolve) => setTimeout(resolve, 0));
@@ -524,7 +728,16 @@ export class SectileViewer extends LitElement {
     if (!scroller) return;
     const narrow = this.clientWidth < 640;
     if (narrow !== this._narrow) this._narrow = narrow;
-    const padding = narrow ? 8 : 16;
+    if (!this.#mapChosen && this.clientWidth > 0) {
+      // No choice from the host or an earlier visit: no map where room is scarce.
+      this.#mapChosen = true;
+      if (narrow && this._map) {
+        // Measure again once the map is gone; the width of the rows depends on it.
+        this._map = false;
+        return;
+      }
+    }
+    const padding = narrow ? 12 : 20;
     const rowWidth = Math.max(0, scroller.clientWidth - 2 * padding);
     if (Math.abs(rowWidth - this._rowWidth) >= 1) {
       if (!this.#pending) this.#pending = this.#anchorAt(0);
@@ -540,20 +753,27 @@ export class SectileViewer extends LitElement {
       return;
     }
     this.#shown = visibleHeadings(model, this._matches);
-    this.#layout = computeLayout({
-      model,
+    this.#layout = this.#computeLayout(this._matches);
+  }
+
+  /** The grid as it is laid out for these matches; `null` lays out the whole deck. */
+  #computeLayout(matches: ReadonlySet<number> | null): Layout {
+    return computeLayout({
+      model: this._model!,
       rowWidth: this._rowWidth,
       tileWidth: this._tileWidth,
       gap: this.#gap,
-      aspect: this.#thumbs.aspect,
-      captionHeight: CAPTION_HEIGHT,
+      aspect: this.#thumbs?.aspect ?? 0.5625,
+      imageHeight: this.#imageHeight,
+      captionHeight: this.#captionHeight,
       headingHeights: HEADING_HEIGHTS,
       breakHeight: BREAK_HEIGHT,
       collapsed: this._collapsed,
       unfolded: this._unfolded,
       expandAll: this.overlays === 'expand',
-      matches: this._matches,
-      shownHeadings: this.#shown,
+      matches,
+      shownHeadings: matches ? this.#shown : null,
+      keepEmptySections: this.emptySections === 'keep',
     });
   }
 
@@ -578,8 +798,16 @@ export class SectileViewer extends LitElement {
     const y = this._scrollTop + offset - this.#padding;
     const row = contentRow(layout.rows, rowAt(layout.rows, y));
     if (!row) return null;
-    const fraction = Math.min(1, Math.max(0, (y - row.top) / Math.max(1, row.height)));
+    // A point in the space around a row (the padding at the top, the gap below a row) is
+    // remembered as that row's edge plus the distance to it.
+    const inside = Math.min(row.top + row.height, Math.max(row.top, y));
+    const fraction = (inside - row.top) / Math.max(1, row.height);
+    offset -= y - inside;
     if (row.kind === 'heading') return { kind: 'heading', id: row.heading.id, align: 'anchor', fraction, offset };
+    // A placeholder stands for its section: keep that section's heading in place.
+    if (row.kind === 'ghost') {
+      return { kind: 'heading', id: row.heading.id, align: 'anchor', fraction: 1, offset: offset - fraction * row.height };
+    }
     let column = 0;
     if (clientX !== undefined) {
       const scroller = this.#scroller!;
@@ -605,6 +833,8 @@ export class SectileViewer extends LitElement {
           this.#setScroll(top + (pending.fraction ?? 0) * row.height - (pending.offset ?? 0));
         } else if (pending.align === 'top') {
           this.#setScroll(top - 4);
+        } else if (pending.align === 'centre') {
+          this.#setScroll(top - (this._viewHeight - row.height) / 2);
         } else {
           const visible = top >= this._scrollTop && top + row.height <= this._scrollTop + this._viewHeight;
           if (!visible) this.#setScroll(top - Math.max(8, (this._viewHeight - row.height) * 0.3));
@@ -631,6 +861,16 @@ export class SectileViewer extends LitElement {
     });
   };
 
+  /** Chapter backgrounds that reach into the rendered part of the grid. */
+  #visibleBands(): Layout['bands'] {
+    const layout = this.#layout;
+    if (!layout) return [];
+    const buffer = Math.max(200, this._viewHeight * 0.75);
+    const top = this._scrollTop - this.#padding - buffer;
+    const bottom = this._scrollTop - this.#padding + this._viewHeight + buffer;
+    return layout.bands.filter((band) => band.top < bottom && band.top + band.height > top);
+  }
+
   #visibleRows(): { rows: Row[]; first: number; last: number } {
     const layout = this.#layout;
     if (!layout || layout.rows.length === 0) return { rows: [], first: 0, last: -1 };
@@ -648,8 +888,7 @@ export class SectileViewer extends LitElement {
     const thumbs = this.#thumbs;
     if (!layout || !thumbs) return;
     const { rows } = this.#visibleRows();
-    const ratio = Math.min(2, window.devicePixelRatio || 1);
-    const width = Math.round(this.#renderWidth * ratio);
+    const width = Math.round(this.#renderWidth * pixelRatio());
     const top = this._scrollTop - this.#padding;
     const bottom = top + this._viewHeight;
     const inView: number[] = [];
@@ -702,11 +941,12 @@ export class SectileViewer extends LitElement {
       return;
     }
     this.#zoomChosen = true;
-    const next = clampZoom(width, this._rowWidth, this.#gap);
+    const next = clampZoom(width, this._rowWidth, this.#gapRule);
     this.#wish = next;
-    if (Math.abs(next - this._tileWidth) < 0.01) return;
+    const snapped = snapToPixels(next);
+    if (Math.abs(snapped - this._tileWidth) < 0.01) return;
     this.#pending = this.#anchorAt(anchorOffset ?? this._viewHeight / 2, clientX);
-    this._tileWidth = next;
+    this._tileWidth = snapped;
     storeZoom(next);
     // Render sharp previews once zooming has settled.
     this.#zooming = true;
@@ -719,7 +959,7 @@ export class SectileViewer extends LitElement {
   }
 
   #snap(direction: 'in' | 'out'): void {
-    this.#applyZoom(snapZoom(this._tileWidth, this._rowWidth, this.#gap, direction));
+    this.#applyZoom(snapZoom(this._tileWidth, this._rowWidth, this.#gapRule, direction));
   }
 
   #offsetOf(clientY: number): number {
@@ -727,6 +967,7 @@ export class SectileViewer extends LitElement {
   }
 
   #onWheel = (event: WheelEvent): void => {
+    this.#follow = null;
     if (!event.ctrlKey && !event.metaKey) return;
     event.preventDefault();
     const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
@@ -734,6 +975,7 @@ export class SectileViewer extends LitElement {
   };
 
   #onTouchStart = (event: TouchEvent): void => {
+    this.#follow = null;
     if (event.touches.length === 2) {
       this.#pinch = { distance: touchDistance(event.touches), width: this._tileWidth };
     }
@@ -764,9 +1006,14 @@ export class SectileViewer extends LitElement {
   };
 
   #onKeyDown(event: KeyboardEvent): void {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    this.#follow = null;
     const target = event.composedPath()[0];
     const typing = target instanceof HTMLInputElement && target.type !== 'range';
+    if (event.key === 'Escape' && this._options) {
+      this._options = false;
+      event.preventDefault();
+      return;
+    }
     if (typing) {
       if (event.key === 'Escape' && this._query !== '') {
         this._query = '';
@@ -776,6 +1023,18 @@ export class SectileViewer extends LitElement {
       return;
     }
     if (this._lightbox) return;
+    if ((event.key === 'a' || event.key === 'A') && (event.ctrlKey || event.metaKey) && !event.altKey && this._model) {
+      // Select everything that is shown, as in a file manager.
+      this.#setSelection(new Set(this.#stepOrder()), this.#selectionAnchor);
+      event.preventDefault();
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === 'Escape' && !this._tocOpen && this._selected.size > 0) {
+      this.#setSelection(new Set(), null);
+      event.preventDefault();
+      return;
+    }
     if (event.key === '+' || event.key === '=') this.#applyZoom(this._tileWidth * 1.2);
     else if (event.key === '-' || event.key === '_') this.#applyZoom(this._tileWidth / 1.2);
     else if (event.key === '/') this.renderRoot.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
@@ -849,7 +1108,7 @@ export class SectileViewer extends LitElement {
   }
 
   /** Makes a frame visible: opens collapsed sections, drops a filter that hides it, scrolls. */
-  #reveal(frameIndex: number, options: { mark?: boolean; focus?: boolean } = {}): void {
+  #reveal(frameIndex: number, options: { mark?: boolean; focus?: boolean; centre?: boolean } = {}): void {
     const model = this._model;
     if (!model) return;
     this.#syncScroll();
@@ -858,11 +1117,17 @@ export class SectileViewer extends LitElement {
     for (let h = frame.heading; h; h = h.parent) next.delete(h.id);
     if (next.size !== this._collapsed.size) this._collapsed = next;
     if (this._matches && !this._matches.has(frameIndex)) {
-      this._query = '';
-      this.#runQuery();
+      // Hidden: by "related only", by the search, or by both. Lift what hides it.
+      if (this.relatedOnly) this.relatedOnly = false;
+      if (this.#searchMatches && !this.#searchMatches.has(frameIndex)) {
+        this._query = '';
+        this.#runQuery();
+      }
+      this.#applyFilter();
     }
     if (options.mark) this._marked = frameIndex;
-    this.#pending = { kind: 'frame', id: frameIndex, align: 'reveal', focus: options.focus };
+    if (this._structure < 1) this.#follow = frameIndex;
+    this.#pending = { kind: 'frame', id: frameIndex, align: options.centre ? 'centre' : 'reveal', focus: options.focus };
     this.requestUpdate();
   }
 
@@ -880,9 +1145,10 @@ export class SectileViewer extends LitElement {
     const model = this._model;
     if (!index || !model) return;
     const matches = index.query(this._query);
+    const before = this.#searchMatches;
     const same = matches === null
-      ? this._matches === null
-      : this._matches !== null && matches.size === this._matches.size && [...matches].every((i) => this._matches!.has(i));
+      ? before === null
+      : before !== null && matches.size === before.size && [...matches].every((i) => before.has(i));
     const typed = this._query.trim() !== this.#lastQuery;
     this.#lastQuery = this._query.trim();
     if (same) return;
@@ -895,7 +1161,8 @@ export class SectileViewer extends LitElement {
     } else {
       this.#pending = this.#anchorAt(0);
     }
-    this._matches = matches;
+    this.#searchMatches = matches;
+    this.#applyFilter();
     const count = matches ? matches.size : model.frames.length;
     this.dispatchEvent(new CustomEvent<FilterDetail>('filter', {
       detail: { query: this._query.trim(), count, total: model.frames.length },
@@ -903,9 +1170,116 @@ export class SectileViewer extends LitElement {
     }));
   }
 
+  /**
+   * Works out which slides are shown: what the search lets through, and with "related
+   * only" among those just the selected slides and their relations. Returns true when that
+   * changed.
+   */
+  #applyFilter(): boolean {
+    let shown = this.#searchMatches;
+    if (this.relatedOnly && this._selected.size > 0) {
+      const circle = new Set([...this._selected, ...this.#relations.to, ...this.#relations.from]);
+      if (shown) for (const index of circle) if (!shown.has(index)) circle.delete(index);
+      shown = circle;
+    }
+    const before = this._matches;
+    const same = shown === null
+      ? before === null
+      : before !== null && shown.size === before.size && [...shown].every((i) => before.has(i));
+    if (same) return false;
+    this._matches = shown;
+    return true;
+  }
+
+  #toggleRelatedOnly(): void {
+    this.relatedOnly = !this.relatedOnly;
+    // Keep the selection in view while the grid shrinks or grows around it.
+    if (this._selected.size > 0) {
+      this.#pending = { kind: 'frame', id: Math.min(...this._selected), align: this.relatedOnly ? 'reveal' : 'centre' };
+      if (this.relatedOnly) this.#setScroll(0);
+    }
+  }
+
   // ---------------------------------------------------------------- selecting and lightbox
 
-  #select(tile: TileSpec): void {
+  /** A click on a card: selects, as in a file manager. A finger tap opens instead. */
+  #onTileClick(event: MouseEvent, tile: TileSpec): void {
+    if (this.#pointer === 'touch') {
+      this.#activate(tile);
+      return;
+    }
+    // The second click of a double click changes nothing more; the slide then opens.
+    if (event.detail > 1 && !event.ctrlKey && !event.metaKey && !event.shiftKey) return;
+    this.#clickSelect(tile.frame.index, event.ctrlKey || event.metaKey, event.shiftKey);
+  }
+
+  #onTileKey(event: KeyboardEvent, tile: TileSpec): void {
+    if (event.altKey || event.metaKey) return;
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      this.#activate(tile);
+    } else if (event.key === ' ') {
+      // Space selects without leaving the keyboard: alone it toggles, with Shift it extends.
+      event.preventDefault();
+      this.#clickSelect(tile.frame.index, !event.shiftKey, event.shiftKey);
+    }
+  }
+
+  #clickSelect(frameIndex: number, toggle: boolean, extend: boolean): void {
+    const next = clickSelection(this._selected, this.#selectionAnchor, frameIndex, { toggle, extend }, this.#stepOrder());
+    this.#setSelection(next.selected, next.anchor);
+  }
+
+  #setSelection(selected: Set<number>, anchor: number | null): void {
+    this.#selectionAnchor = anchor;
+    const same = selected.size === this._selected.size && [...selected].every((index) => this._selected.has(index));
+    if (same) return;
+    this._selected = selected;
+    // Without a selection there is nothing to be related to.
+    if (selected.size === 0 && this.relatedOnly) this.relatedOnly = false;
+    // The mark of a slide reached by link has done its work once the reader starts selecting.
+    this._marked = null;
+    const model = this._model;
+    if (!model) return;
+    const frames = [...selected].sort((a, b) => a - b);
+    if (this.deepLinks) this.#writeHash({ selection: formatRanges(model.frames.map((f) => f.label), frames, ',') });
+    this.dispatchEvent(new CustomEvent<SelectionDetail>('selectionchange', {
+      detail: { labels: frames.map((index) => model.frames[index].label), text: this.selection, frames },
+      bubbles: true, composed: true,
+    }));
+  }
+
+  /**
+   * A click on "links to" or "linked from": goes to the next of those slides, round and
+   * round. With Shift they all join the selection instead.
+   */
+  #followRelation(kind: 'to' | 'from', select: boolean): void {
+    const frames = [...this.#relations[kind]].sort((a, b) => a - b);
+    if (frames.length === 0) return;
+    if (select) {
+      this.#setSelection(new Set([...this._selected, ...frames]), this.#selectionAnchor);
+      return;
+    }
+    const next = (this.#relationCursor[kind] + 1) % frames.length;
+    this.#reveal(frames[next], { centre: true });
+    // The cursor is reset whenever the relations are worked out anew; set it after that.
+    void this.updateComplete.then(() => { this.#relationCursor[kind] = next; });
+  }
+
+  async #copySelection(): Promise<void> {
+    const text = this.selection;
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    } catch {
+      copied = legacyCopy(text, document.body);
+    }
+    this.#say(copied ? `Copied: ${text}` : text);
+  }
+
+  /** Opens a slide: fires `select` and, unless the host cancels it, shows the lightbox. */
+  #activate(tile: TileSpec): void {
     const { frame, step } = tile;
     const event = new CustomEvent<SelectDetail>('select', {
       detail: { frameIndex: frame.index, step, pageIndex: frame.pages[step], pageLabel: frame.label, title: frame.title },
@@ -913,18 +1287,20 @@ export class SectileViewer extends LitElement {
     });
     if (!this.dispatchEvent(event)) return;
     this._lightbox = { frame: frame.index, step };
-    if (this.deepLinks) this.#writeHash(frame.label);
+    if (this.deepLinks) this.#writeHash({ slide: frame.label });
   }
 
   #onNavigate(event: CustomEvent<LightboxPosition>): void {
     this._lightbox = event.detail;
-    if (this.deepLinks && this._model) this.#writeHash(this._model.frames[event.detail.frame].label);
+    if (this.deepLinks && this._model) this.#writeHash({ slide: this._model.frames[event.detail.frame].label });
   }
 
   #closeLightbox(): void {
     const position = this._lightbox;
     if (!position) return;
     this._lightbox = null;
+    // The address named the open slide; closed, it would only mark that slide on the next visit.
+    if (this.deepLinks) this.#writeHash({ slide: null });
     this.#reveal(position.frame, { focus: true });
   }
 
@@ -944,19 +1320,36 @@ export class SectileViewer extends LitElement {
   };
 
   #applyHash(): void {
-    const label = hashToLabel(window.location.hash);
-    if (label !== null && !this.goTo(label)) this.#say(`Slide ${label} was not found.`);
+    const model = this._model;
+    if (!model) return;
+    const { slide, selection } = parseHash(window.location.hash);
+    const selected = selection === null ? new Set<number>() : parseRanges(selection, model.frames.map((f) => f.label));
+    const same = selected.size === this._selected.size && [...selected].every((index) => this._selected.has(index));
+    if (!same) {
+      // From the address, not from a click: no need to write it back.
+      this._selected = selected;
+      this.#selectionAnchor = null;
+    }
+    if (slide !== null) {
+      if (!this.goTo(slide)) this.#say(`Slide ${slide} was not found.`);
+    } else if (selected.size > 0 && !same) {
+      this.#reveal(Math.min(...selected));
+    }
   }
 
+  /** Address of this page with a link to one slide, keeping the selection out of it. */
   #linkTo(label: string): string {
     const url = new URL(window.location.href);
-    url.hash = labelToHash(label);
+    url.hash = formatHash({ slide: label, selection: null });
     return url.href;
   }
 
-  #writeHash(label: string): void {
+  /** Changes the slide or the selection in the address, leaving the other part as it is. */
+  #writeHash(change: { slide?: string | null; selection?: string | null }): void {
     try {
-      history.replaceState(history.state, '', this.#linkTo(label));
+      const url = new URL(window.location.href);
+      url.hash = formatHash({ ...parseHash(url.hash), ...change });
+      history.replaceState(history.state, '', url.href);
     } catch {
       // Some embedding contexts forbid changing the address; the link button still works.
     }
@@ -996,8 +1389,9 @@ export class SectileViewer extends LitElement {
     const current = crumbs[crumbs.length - 1] ?? null;
     const hasOverlays = model?.frames.some((frame) => frame.pages.length > 1) ?? false;
     const hasHeadings = (model?.headings.length ?? 0) > 0;
-    const range = zoomRange(Math.max(1, this._rowWidth), this.#gap);
+    const range = zoomRange(Math.max(1, this._rowWidth), this.#gapRule);
     const inset = layout ? this.#rowInset(layout) : 0;
+    const mapView = this.#mapView();
     const allCollapsed = hasHeadings && model!.roots.every((heading) => this._collapsed.has(heading.id));
 
     return html`
@@ -1019,14 +1413,19 @@ export class SectileViewer extends LitElement {
               <span class="pending" data-testid="structure-pending">reading sections
                 ${Math.round(this._structure * 100)}\u00a0%</span>` : nothing}
           </nav>
-          <div class="search">
+          <div class="search ${this.#searchStatus() === '' ? '' : 'has-status'}">
+            <span class="search-icon" aria-hidden="true">${icons.search}</span>
             <input type="search" placeholder="Search slides" aria-label="Search slides" data-testid="search"
               .value=${this._query} @input=${this.#onSearchInput} ?disabled=${!model} />
             <span class="search-status" data-testid="search-status">${this.#searchStatus()}</span>
+            <button class="search-options" data-testid="search-options" aria-label="Search options and syntax"
+              title="Search options and syntax" aria-expanded=${this._options ? 'true' : 'false'}
+              @click=${() => { this._options = !this._options; }}>${icons.options}</button>
+            ${this._options ? this.#renderOptions() : nothing}
           </div>
           <div class="zoom">
             <button class="tool" aria-label="Zoom out" title="Zoom out to the next full row" data-testid="zoom-out"
-              ?disabled=${!layout || this._tileWidth <= range.min + 0.5} @click=${() => this.#snap('out')}>
+              ?disabled=${!layout || this._tileWidth <= range.min + 1} @click=${() => this.#snap('out')}>
               ${icons.minus}
             </button>
             <input type="range" min="0" max="1" step="0.001" aria-label="Zoom" data-testid="zoom-slider"
@@ -1034,10 +1433,11 @@ export class SectileViewer extends LitElement {
               @input=${(event: Event) =>
                 this.#applyZoom(sliderToZoom(Number((event.target as HTMLInputElement).value), range))} />
             <button class="tool" aria-label="Zoom in" title="Zoom in to the next full row" data-testid="zoom-in"
-              ?disabled=${!layout || this._tileWidth >= range.max - 0.5} @click=${() => this.#snap('in')}>
+              ?disabled=${!layout || this._tileWidth >= range.max - 1} @click=${() => this.#snap('in')}>
               ${icons.plus}
             </button>
           </div>
+          <span class="divider" aria-hidden="true"></span>
           ${hasHeadings ? html`
             <button class="tool" data-testid="collapse-all"
               aria-label=${allCollapsed ? 'Expand all sections' : 'Collapse all sections'}
@@ -1045,6 +1445,9 @@ export class SectileViewer extends LitElement {
               @click=${() => (allCollapsed ? this.#expandAll() : this.#collapseAll())}>
               ${allCollapsed ? icons.expand : icons.collapse}
             </button>` : nothing}
+          <button class="tool" data-testid="minimap-toggle" aria-pressed=${this._map ? 'true' : 'false'}
+            aria-label="Map of the deck" title="Map of the deck" ?disabled=${!layout}
+            @click=${() => this.#toggleMap()}>${icons.map}</button>
           ${hasOverlays ? html`
             <button class="tool" data-testid="overlays-toggle" aria-pressed=${this.overlays === 'expand' ? 'true' : 'false'}
               aria-label="Show every overlay step" title="Show every overlay step"
@@ -1061,24 +1464,63 @@ export class SectileViewer extends LitElement {
             ? guard([model, current, this.#shown], () => this.#renderToc(model, current))
             : nothing}
           <div class="scroller" tabindex="-1" @scroll=${this.#onScroll}
-            @pointerdown=${() => { if (this._narrow && this._tocOpen) this._tocOpen = false; }}>
+            @pointerdown=${(event: PointerEvent) => {
+              this.#pointer = event.pointerType || 'mouse';
+              this.#follow = null;
+              if (this._narrow && this._tocOpen) this._tocOpen = false;
+              if (this._options) this._options = false;
+            }}>
             ${this._status === 'loading' ? html`
               <div class="message" role="status">Loading${this._loadProgress !== null
                 ? html` ${Math.round(this._loadProgress * 100)} %` : '…'}</div>` : nothing}
             ${this._status === 'error' ? html`
               <div class="message error" role="alert">This PDF could not be shown. ${this._error}</div>` : nothing}
-            ${layout && this._matches && this._matches.size === 0 ? html`
+            ${layout && layout.rows.length === 0 && this._matches && this._matches.size === 0 ? html`
               <div class="message" role="status" data-testid="empty">
                 No slide matches “${this._query.trim()}”.
                 ${this._indexProgress < 1 ? ' Slide text is still being read.' : ''}
               </div>` : nothing}
             <div class="sheet" style="height:${this.#contentHeight}px">
+              ${this.#visibleBands().map((band) => html`
+                <div class="band" data-chapter=${band.index}
+                  style="top:${band.top + this.#padding}px;height:${band.height}px;background:var(--_chapter-${band.index % CHAPTER_COLOURS});border-left-color:var(--_chapter-strong-${band.index % CHAPTER_COLOURS})"></div>`)}
               ${repeat(rows, (row) => rowKey(row), (row) => this.#renderRow(row, inset))}
             </div>
           </div>
+          ${this._map ? html`
+            <sectile-minimap class="map" data-testid="minimap"
+              .geometry=${this.#mapGeometry}
+              .viewTop=${mapView.top}
+              .viewHeight=${mapView.height}
+              @seek=${(event: CustomEvent<number>) => this.#onMapSeek(event.detail)}
+            ></sectile-minimap>` : nothing}
         </div>
 
-        <div class="note" role="status" data-testid="note" ?hidden=${this._note === ''}>${this._note}</div>
+
+        ${this._selected.size > 0 && model ? html`
+          <div class="selection" data-testid="selection" role="group" aria-label="Selected slides">
+            <span class="selection-count">${this._selected.size} ${this._selected.size === 1 ? 'slide' : 'slides'}</span>
+            <span class="selection-text" data-testid="selection-text" title=${this.selection}>${this.selection}</span>
+            ${this.#relations.to.size > 0 ? html`
+              <button class="relation to" data-testid="links-to"
+                title="The selection links to ${this.#relations.to.size} other ${this.#relations.to.size === 1 ? 'slide' : 'slides'}. Click to go through them, Shift+click to select them."
+                @click=${(event: MouseEvent) => this.#followRelation('to', event.shiftKey)}>
+                ${icons.arrowOut}<span>links to ${this.#relations.to.size}</span></button>` : nothing}
+            ${this.#relations.from.size > 0 ? html`
+              <button class="relation from" data-testid="linked-from"
+                title="${this.#relations.from.size} other ${this.#relations.from.size === 1 ? 'slide links' : 'slides link'} to the selection. Click to go through them, Shift+click to select them."
+                @click=${(event: MouseEvent) => this.#followRelation('from', event.shiftKey)}>
+                ${icons.arrowIn}<span>linked from ${this.#relations.from.size}</span></button>` : nothing}
+            ${this.#relations.to.size + this.#relations.from.size > 0 || this.relatedOnly ? html`
+              <button class="selection-toggle" data-testid="related-only" aria-pressed=${this.relatedOnly ? 'true' : 'false'}
+                title="Show only the selected slides and the slides they are linked with"
+                @click=${() => this.#toggleRelatedOnly()}>${icons.focus}<span>Only these</span></button>` : nothing}
+            <button class="selection-button" data-testid="selection-copy" @click=${() => this.#copySelection()}>Copy</button>
+            <button class="selection-clear" data-testid="selection-clear" aria-label="Clear the selection"
+              title="Clear the selection (Esc)" @click=${() => this.#setSelection(new Set(), null)}>${icons.close}</button>
+          </div>` : nothing}
+
+        <div class="note ${this._selected.size > 0 ? 'raised' : ''}" role="status" data-testid="note" ?hidden=${this._note === ''}>${this._note}</div>
 
         <sectile-lightbox
           .model=${model}
@@ -1096,13 +1538,100 @@ export class SectileViewer extends LitElement {
     `;
   }
 
+  /**
+   * The visible part of the grid in the map's own layout. Without a search the two layouts
+   * are one. Under a search the map shows the whole deck: the frame then spans from the
+   * first to the last slide that is visible in the filtered grid.
+   */
+  #mapView(): { top: number; height: number } {
+    const layout = this.#layout;
+    const map = this.#mapLayout;
+    if (!layout || !map || map === layout) return { top: this._scrollTop, height: this._viewHeight };
+    const top = this._scrollTop - this.#padding;
+    const bottom = top + this._viewHeight;
+    let first = -1;
+    let last = -1;
+    for (let i = layout.rows.length ? rowAt(layout.rows, top) : 0; i < layout.rows.length; i++) {
+      const row = layout.rows[i];
+      if (row.top >= bottom) break;
+      if (row.kind !== 'tiles' || row.top + row.height <= top) continue;
+      if (first === -1) first = row.tiles[0].frame.index;
+      last = row.tiles[row.tiles.length - 1].frame.index;
+    }
+    const from = first >= 0 ? map.rowOfFrame[first] : -1;
+    const to = last >= 0 ? map.rowOfFrame[last] : -1;
+    if (from < 0 || to < 0) return { top: 0, height: 0 };
+    const start = map.rows[from].top + this.#padding;
+    return { top: start, height: map.rows[to].top + map.rows[to].height + this.#padding - start };
+  }
+
+  /** The reader pointed at a place in the map: `position` is a scroll position in the map's layout. */
+  #onMapSeek(position: number): void {
+    this.#follow = null;
+    const layout = this.#layout;
+    const map = this.#mapLayout;
+    if (!layout || !map || map === layout || !this._matches) {
+      this.#setScroll(position);
+      return;
+    }
+    // The map shows the whole deck, the grid only the matches: go to the match nearest to
+    // the slide in the middle of where the frame was put.
+    const middle = position + this.#mapView().height / 2 - this.#padding;
+    let wanted = -1;
+    for (let i = map.rows.length ? rowAt(map.rows, middle) : 0; i < map.rows.length && wanted < 0; i++) {
+      const row = map.rows[i];
+      if (row.kind === 'tiles') wanted = row.tiles[0].frame.index;
+    }
+    if (wanted < 0) wanted = this._model ? this._model.frames.length - 1 : 0;
+    let best = -1;
+    for (const index of this._matches) {
+      if (layout.rowOfFrame[index] < 0) continue;
+      if (best < 0 || Math.abs(index - wanted) < Math.abs(best - wanted)) best = index;
+    }
+    if (best < 0) return;
+    this.#pending = { kind: 'frame', id: best, align: 'centre' };
+    this.requestUpdate();
+  }
+
+  #toggleMap(): void {
+    this.#pending = this.#anchorAt(0);
+    this._map = !this._map;
+    this.#mapChosen = true;
+    storeFlag(MAP_STORAGE_KEY, this._map);
+  }
+
+  /** The panel below the search box: what to do with empty sections, and the syntax. */
+  #renderOptions(): TemplateResult {
+    return html`
+      <div class="search-panel" data-testid="search-panel" role="group" aria-label="Search options">
+        <label class="switch">
+          <input type="checkbox" data-testid="keep-empty" .checked=${this.emptySections === 'keep'}
+            @change=${(event: Event) => {
+              this.#pending = this.#anchorAt(0);
+              this.emptySections = (event.target as HTMLInputElement).checked ? 'keep' : 'hide';
+            }} />
+          <span>Keep sections without a match, with a placeholder slide</span>
+        </label>
+        <table class="syntax">
+          <caption>How to search</caption>
+          <tr><th><code>rye bread</code></th><td>both words, in any order; small typos are fine</td></tr>
+          <tr><th><code>rye OR wheat</code></th><td>one of them; <code>|</code> works too</td></tr>
+          <tr><th><code>-exam</code></th><td>leave out slides with this word</td></tr>
+          <tr><th><code>"rye bread"</code></th><td>exactly these words, side by side</td></tr>
+          <tr><th><code>rye OR wheat -"old version"</code></th><td>all of it together</td></tr>
+        </table>
+      </div>`;
+  }
+
   #searchStatus(): string {
     if (!this._model) return '';
+    // The count is that of the search, also while "related only" shows fewer slides.
+    const found = this.#searchMatches;
     // Little room beside the typed words on a phone: the count only.
-    if (this._narrow) return this._matches ? `${this._matches.size}/${this._model.frames.length}` : '';
-    if (this._matches) {
+    if (this._narrow) return found ? `${found.size}/${this._model.frames.length}` : '';
+    if (found) {
       const reading = this._indexProgress < 1 ? ` · reading ${Math.round(this._indexProgress * 100)} %` : '';
-      return `${this._matches.size} of ${this._model.frames.length}${reading}`;
+      return `${found.size} of ${this._model.frames.length}${reading}`;
     }
     return this._indexProgress < 1 ? `reading ${Math.round(this._indexProgress * 100)} %` : '';
   }
@@ -1113,7 +1642,7 @@ export class SectileViewer extends LitElement {
     if (!layout || layout.rows.length === 0) return [];
     const row = contentRow(layout.rows, rowAt(layout.rows, this._scrollTop - this.#padding + 12));
     if (!row) return [];
-    return headingPath(row.kind === 'heading' ? row.heading : row.tiles[0].frame.heading);
+    return headingPath(row.kind === 'tiles' ? row.tiles[0].frame.heading : row.heading);
   }
 
   #renderToc(model: DocumentModel, current: Heading | null): TemplateResult {
@@ -1122,8 +1651,8 @@ export class SectileViewer extends LitElement {
         <ul>
           ${model.headings.map((heading) => html`
             <li>
-              <button class="toc-entry ${this.#shown && !this.#shown.has(heading.id) ? 'dim' : ''}"
-                style="padding-left:${8 + (heading.level - 1) * 14}px"
+              <button class="toc-entry level-${Math.min(4, heading.level)} ${this.#shown && !this.#shown.has(heading.id) ? 'dim' : ''}"
+                style="padding-left:${12 + (heading.level - 1) * 14}px;border-left-color:var(--_chapter-strong-${chapterIndex(model, heading) % CHAPTER_COLOURS})"
                 aria-current=${heading === current ? 'location' : nothing}
                 @click=${() => this.#scrollToHeading(heading)}>${heading.title}</button>
             </li>`)}
@@ -1138,6 +1667,7 @@ export class SectileViewer extends LitElement {
       const level = Math.min(6, heading.level);
       const button = html`
         <button class="heading-button" data-fk="h${heading.id}" aria-expanded=${row.collapsed ? 'false' : 'true'}
+          data-count=${this.#counts.get(heading.id) ?? 0} aria-label=${heading.title}
           @click=${() => this.#toggleHeading(heading)}>
           <span class="chevron ${row.collapsed ? '' : 'open'}">${icons.chevron}</span>
           <span class="heading-text">${heading.title}</span>
@@ -1152,6 +1682,15 @@ export class SectileViewer extends LitElement {
         case 5: return html`<h5 class=${attrs.cls} style=${attrs.style} data-heading=${attrs.id}>${button}</h5>`;
         default: return html`<h6 class=${attrs.cls} style=${attrs.style} data-heading=${attrs.id}>${button}</h6>`;
       }
+    }
+    if (row.kind === 'ghost') {
+      const width = this._tileWidth;
+      return html`
+        <div class="row tiles" style="top:${top}px;left:${this.#padding + inset}px" data-ghost=${row.heading.id}>
+          <div class="ghost" style="width:${width}px;height:${row.height}px">
+            <span>No match in this section</span>
+          </div>
+        </div>`;
     }
     if (row.kind === 'break') {
       return html`<div class="row break" role="separator"
@@ -1168,31 +1707,42 @@ export class SectileViewer extends LitElement {
     const steps = frame.pages.length;
     const page = frame.pages[step];
     const width = this._tileWidth;
-    const imageHeight = Math.round(width * (this.#thumbs?.aspect ?? 0.5625));
+    const imageHeight = this.#imageHeight;
     const name = `Slide ${frame.label}${frame.title ? `: ${frame.title}` : ''}${whole ? '' : `, step ${step + 1} of ${steps}`}`;
     const key = `${frame.index}-${step}`;
+    const caption = this.#captionHeight;
+    const selected = this._selected.has(frame.index);
+    const linkTo = this.#relations.to.has(frame.index);
+    const linkFrom = this.#relations.from.has(frame.index);
+    // Small cards show the page label only; the title is in the tooltip.
+    const size = caption <= 26 ? 'small' : 'large';
     return html`
-      <div class="tile ${this._marked === frame.index ? 'marked' : ''}" style="width:${width}px"
+      <div class="tile ${size} ${this._marked === frame.index ? 'marked' : ''} ${selected ? 'selected' : ''} ${linkTo ? 'link-to' : ''} ${linkFrom ? 'link-from' : ''}" style="width:${width}px"
         data-frame=${frame.index} data-label=${frame.label} data-step=${step}>
         <button class="thumb" data-fk="t${key}" style="height:${imageHeight}px" aria-label=${name} title=${frame.title ?? frame.label}
-          @click=${() => this.#select(tile)}>
+          aria-pressed=${selected ? 'true' : 'false'}
+          @click=${(event: MouseEvent) => this.#onTileClick(event, tile)}
+          @dblclick=${() => { if (this.#pointer !== 'touch') this.#activate(tile); }}
+          @keydown=${(event: KeyboardEvent) => this.#onTileKey(event, tile)}
+          @mousedown=${(event: MouseEvent) => { if (event.shiftKey) event.preventDefault(); }}>
           <canvas class="preview" data-page=${page}></canvas>
         </button>
-        <div class="caption" style="height:${CAPTION_HEIGHT}px">
+        ${this.deepLinks ? html`
+          <button class="copy" data-fk="c${key}" aria-label="Copy link to slide ${frame.label}" title="Copy link to this slide"
+            @click=${() => this.#copyLink(frame.index)}>${icons.link}</button>` : nothing}
+        <div class="caption" style="height:${caption}px">
           <span class="label">${frame.label}</span>
-          <span class="title">${frame.title ?? ''}</span>
+          <span class="title" title=${frame.title ?? ''} ?hidden=${size === 'small'}>${frame.title ?? ''}</span>
+          ${size === 'small' ? html`<span class="grow"></span>` : nothing}
+          ${linkTo ? html`<span class="tag to" data-testid="tag-to" title="The selection links to this slide">${icons.arrowOut}</span>` : nothing}
+          ${linkFrom ? html`<span class="tag from" data-testid="tag-from" title="This slide links to the selection">${icons.arrowIn}</span>` : nothing}
           ${steps > 1 ? html`
             <button class="badge" data-fk="b${key}" data-testid="steps-badge"
               aria-label=${whole ? `Show the ${steps} steps of slide ${frame.label}` : `Hide the steps of slide ${frame.label}`}
               title=${whole ? `${steps} steps: show them` : 'Hide the steps'}
               aria-expanded=${whole ? 'false' : 'true'}
               ?disabled=${this.overlays === 'expand'}
-              @click=${() => this.#toggleUnfold(frame)}>
-              ${whole ? steps : `${step + 1}/${steps}`}
-            </button>` : nothing}
-          ${this.deepLinks ? html`
-            <button class="copy" data-fk="c${key}" aria-label="Copy link to slide ${frame.label}" title="Copy link to this slide"
-              @click=${() => this.#copyLink(frame.index)}>${icons.link}</button>` : nothing}
+              @click=${() => this.#toggleUnfold(frame)}>${icons.layers}${whole ? steps : `${step + 1}/${steps}`}</button>` : nothing}
         </div>
       </div>`;
   }
@@ -1201,7 +1751,29 @@ export class SectileViewer extends LitElement {
 }
 
 const rowKey = (row: Row): string =>
-  row.kind === 'heading' ? `h${row.heading.id}` : row.kind === 'break' ? `b${row.top}` : `t${tileKey(row.tiles[0])}`;
+  row.kind === 'heading' ? `h${row.heading.id}`
+    : row.kind === 'break' ? `b${row.top}`
+      : row.kind === 'ghost' ? `g${row.heading.id}` : `t${tileKey(row.tiles[0])}`;
+
+/** Number of slides under each heading, sub-headings included. */
+function countFrames(model: DocumentModel): Map<number, number> {
+  const counts = new Map<number, number>();
+  const count = (heading: Heading): number => {
+    let n = heading.frames.length;
+    for (const child of heading.children) n += count(child);
+    counts.set(heading.id, n);
+    return n;
+  };
+  for (const root of model.roots) count(root);
+  return counts;
+}
+
+/** Position of a heading's chapter among the top-level headings. */
+function chapterIndex(model: DocumentModel, heading: Heading): number {
+  let h = heading;
+  while (h.parent) h = h.parent;
+  return Math.max(0, model.roots.indexOf(h));
+}
 
 /** The row at this index, or the nearest one that holds a heading or tiles. */
 function contentRow(rows: readonly Row[], index: number): Exclude<Row, { kind: 'break' }> | null {
@@ -1218,6 +1790,20 @@ function contentRow(rows: readonly Row[], index: number): Exclude<Row, { kind: '
 
 const tileKey = (tile: TileSpec): string => `${tile.frame.index}:${tile.whole ? 'w' : tile.step}`;
 
+/** Device pixels per CSS pixel that previews are rendered for. Capped: beyond 3 nobody sees more. */
+function pixelRatio(): number {
+  return Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+}
+
+/**
+ * A tile width that is a whole number of device pixels, at most the given one. Previews are
+ * bitmaps of whole pixels; a tile of 235.8 px would make the browser resample every one.
+ */
+function snapToPixels(width: number): number {
+  const ratio = pixelRatio();
+  return Math.max(1, Math.floor(width * ratio + 1e-6)) / ratio;
+}
+
 function touchDistance(touches: TouchList): number {
   return Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
 }
@@ -1228,6 +1814,23 @@ function readStoredZoom(): number | null {
     return Number.isFinite(value) && value >= 40 ? value : null;
   } catch {
     return null;
+  }
+}
+
+function readStoredFlag(key: string): boolean | null {
+  try {
+    const value = window.localStorage.getItem(key);
+    return value === '1' ? true : value === '0' ? false : null;
+  } catch {
+    return null;
+  }
+}
+
+function storeFlag(key: string, value: boolean): void {
+  try {
+    window.localStorage.setItem(key, value ? '1' : '0');
+  } catch {
+    // No storage: the choice lasts for this visit.
   }
 }
 

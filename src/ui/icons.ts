@@ -5,6 +5,10 @@ const icon = (path: SVGTemplateResult) => svg`<svg class="icon" viewBox="0 0 24 
   aria-hidden="true">${path}</svg>`;
 
 export const icons = {
+  arrowOut: icon(svg`<path d="M5 12h13M13 6l6 6-6 6"/>`),
+  arrowIn: icon(svg`<path d="M19 12H6M11 6l-6 6 6 6"/>`),
+  focus: icon(svg`<path d="M4 6h16M7 12h10M10 18h4"/>`),
+  search: icon(svg`<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>`),
   toc: icon(svg`<path d="M4 6h16M4 12h16M4 18h10"/>`),
   plus: icon(svg`<path d="M12 5v14M5 12h14"/>`),
   minus: icon(svg`<path d="M5 12h14"/>`),
@@ -15,6 +19,8 @@ export const icons = {
   prev: icon(svg`<path d="M15 5l-7 7 7 7"/>`),
   next: icon(svg`<path d="M9 5l7 7-7 7"/>`),
   layers: icon(svg`<path d="M12 4l9 5-9 5-9-5 9-5z"/><path d="M3 14l9 5 9-5"/>`),
+  map: icon(svg`<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M8 7h8M8 11h5M8 15h8"/>`),
+  options: icon(svg`<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>`),
   collapse: icon(svg`<path d="M7 5l5 4 5-4M7 19l5-4 5 4"/>`),
   expand: icon(svg`<path d="M7 9l5-4 5 4M7 15l5 4 5-4"/>`),
 };
