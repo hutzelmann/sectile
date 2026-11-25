@@ -15,7 +15,7 @@ any web server.
 Further PDFs keep their names; open them with index.html?file=<name>.pdf.
 Without -o the zip is written beside the first PDF as <name>-sectile.zip.
 
-       sectile watch <folder-or-pdf> [--port N] [--base <folder>] [--keep N] [--done <file>] [--spotlight <program>] [--open]
+       sectile watch <folder-or-pdf> [--port N] [--base <folder>] [--keep N] [--done <file>] [--spotlight <program>] [--kinds <list>] [--title <name>] [--open]
 
 Shows the PDFs of a build folder in the viewer on a local address, updates the page when
 a PDF is rebuilt and flags what changed. See "sectile watch --help".`;

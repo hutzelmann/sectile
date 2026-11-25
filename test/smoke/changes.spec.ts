@@ -112,6 +112,22 @@ test.describe('changes against an earlier version', () => {
     await expect(tile(page, '3:06')).not.toHaveAttribute('data-change');
   });
 
+  test('lets the host page put words before the counts', async ({ page }) => {
+    await openDeck(page, './?file=deck-v2.pdf');
+    await compareWith(page, 'deck.pdf');
+    await page.evaluate(() => {
+      const words = document.createElement('span');
+      words.slot = 'changes-start';
+      words.id = 'words';
+      words.textContent = 'Changes';
+      document.querySelector('sectile-viewer')!.append(words);
+    });
+    const words = (await page.locator('#words').boundingBox())!;
+    const count = (await page.getByTestId('count-changed').boundingBox())!;
+    expect(words.x + words.width).toBeLessThan(count.x);
+    expect(Math.abs((words.y + words.height / 2) - (count.y + count.height / 2))).toBeLessThanOrEqual(2);
+  });
+
   test('shows a dot instead of the word on small cards', async ({ page }) => {
     await openDeck(page, './?file=deck-v2.pdf');
     await viewerDo(page, (viewer) => viewer.setZoom(90));

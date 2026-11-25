@@ -61,37 +61,71 @@ node bin/sectile.mjs watch deck.pdf --port 4300 --open   # one file
 node bin/sectile.mjs watch build --base released         # also compare with released/<name>.pdf
 ```
 
-The address shows the PDFs of the folder as cards with their first page, the one built last first; choose one, or "Latest
-build" (`/?follow`), which shows whichever PDF was built last and changes to the next one you
-build. The same choice sits in the changes bar of the viewer. When a PDF is rebuilt, the page takes the
+The address shows the PDFs of the folder on shelves, one per course, as cards with their first
+page. Each shelf is a tray, and trays stand side by side where they fit. A shelf holds the PDFs whose names share a prefix up to a `-` or `_`: `crs-handout.pdf`,
+`crs-sheets.pdf` and `crs-solutions.pdf` make the shelf "crs", and `crs-lab-sheets.pdf`
+with `crs-lab-handout.pdf` the shelf "crs-lab". The rest of the name is the kind, and the card
+says it ("Handout", "Instruction reference"). The shelf is named by the PDFs' Keywords (from
+`\hypersetup{pdfkeywords=…}`), with Title and Subject beside it; without Keywords by the prefix.
+Names that share nothing go on a last shelf, "Other PDFs". The list is named after the git
+repository that holds the folder ("course · PDFs" in the tab), or else after the folder;
+`--title <name>` names it yourself.
+
+The shelves keep their order, alphabetical by prefix, and a build moves nothing: a card built
+within the hour is tinted, and its shelf says "built 5 min ago". Within a shelf the kinds follow
+`presentation, handout, slides, notes, sheets, exercises, solutions`, then others alphabetically;
+`--kinds sheets,handout,…` sets your own order. A card is drawn as a pile of pages: the PDF with
+the most pages in the folder 14 px thick, the others by the cube root of their share (for 1083,
+502, 87 and 21 pages: 14, 11, 6 and 4 px), which also tells a presentation from its handout.
+
+Choose a PDF, or "Follow latest build" (`/?follow`), which shows whichever PDF was built last
+and changes to the next one you build. On the page of a PDF the toolbar begins with the way
+around the folder: the button with four cards leads back to the list, where the card of the PDF
+you came from is shown and outlined for a moment; then the PDF shown, by course and kind
+("CRS › Presentation"), a menu of the folder's PDFs by course with the switch "Follow
+builds"; then how long ago it was built, or "Following builds". The tab names the PDF the same
+way ("CRS Presentation"). When a PDF is rebuilt, the page takes the
 new version without a blank screen and keeps zoom, place, selection, search and folded sections.
-A note says what the build did ("Rebuilt 14:32: 3 changed, 1 new"), and the slides are flagged:
+A note says what the build did ("Rebuilt: 3 changed, 1 new"), and the slides are flagged:
 a coloured strip and a word on the card, the same colours in the map, counts in a bar under the
 toolbar with "Only changes", previous and next change, "Select" (the page range of all changed
 slides, ready to copy) and the list of removed slides. Double-click a changed slide and press
 `B` to see it before and after.
 
-Choose in the bar what the slides are compared with:
+The bar reads as a sentence: "Changes [in the last build ▾]: 2 changed, 1 new …". The menu
+says what the slides are measured against, each choice with its time:
 
-- **Previous build** (default): what the last rebuild changed.
-- **Start of session**: everything since `watch` was started.
-- **Pinned**: the state you pinned with "Pin this state". Pinning again moves the pin.
+- **in the last build** (default): what your last build changed. Before the first build of the
+  session the bar says "none yet".
+- **since you marked as seen**: "Mark as seen" at the end of the bar makes what you see the
+  point of comparison, like "mark as read" in mail. The flags clear, and later builds add up
+  until you mark again.
+- **since the start of the session**: everything since `watch` was started.
+- **since the build of 14:20**, …: an older build that is still kept.
+- **against the base folder** (default with `--base`): the PDF of the same name in that folder.
+
+The last line of the menu, "Forget earlier builds", forgets the earlier builds and the state
+marked as seen: what you see becomes the start, and nothing counts as changed until the next
+build. Your choice lasts through reloads in the same tab. Times are told roughly ("just now",
+"5 min ago", "8h ago", "3d ago"); the exact time is in the tooltip.
 
 With `--spotlight <program>` the lightbox dims what did not change on a changed slide, in
-Before and in After, so the change stands out; `S` or "Spotlight" turns that off. Places that
+Before and in After, so the change stands out; `S` or "Spotlight" turns that off until the page is loaded again. Places that
 only moved are lit half. sectile does not find these places itself: the program does, called as
 `<program> regions <before.pdf> <page> <page> <after.pdf> <page> <page>` and answering in JSON
 (see `sectile watch --help`). Any program with that interface works. An
 embedding page can do the same without the server: set `viewer.spotlight` to a function that
 returns the regions for a page pair.
 
-"Reset" forgets the earlier builds and the pin of the PDF shown: its current state becomes the
-start, and nothing counts as changed until the next build.
-- **Build of 14:27:10**, …: an older build that is still kept.
-- **Base folder** (default with `--base`): the PDF of the same name in that folder.
+The page keeps what it renders in the browser, under the SHA-256 of each PDF's bytes: first
+pages, previews, texts and links. Back on the list, or back in a deck, nothing that did not change
+is rendered again: on the reference folder the list takes 0.2 s instead of 3 s, and a deck of
+1083 pages is searchable after 0.4 s instead of 4 s. A deck also opens where you left it in the
+same tab. What is kept stays below 500 MB in the browser's profile; the PDFs used longest ago go
+first, and "clear site data" for the page's address empties it.
 
 This is a working view, not a history. The server keeps, for each PDF, the state at its start,
-the last 8 builds (`--keep N`) and the pinned state, as copies in a temporary folder; older
+the last 8 builds (`--keep N`) and the state marked as seen, as copies in a temporary folder; older
 builds fall out, and everything is deleted when the server stops. Your course repository's git
 is the history. A rebuild that writes the same bytes is no build. A PDF is taken up once it has
 not changed for half a second and ends like a PDF, so a file that is still being written is
@@ -142,6 +176,8 @@ In a project with a bundler, `import 'sectile'` registers the element and uses y
 | `base` | URL | An earlier version of the same PDF. The viewer loads it in the background, after the slides are shown, and flags what changed. Without it nothing is compared and nothing is loaded. |
 | `changes-only` | flag | Show only the slides that changed, are new or moved against `base`. The reader switches it with "Only changes". |
 | `deep-links` | flag | Read `#p=<label>` from the address, keep it up to date, offer "copy link". |
+| `cache-key` | text | Names the content of the PDF, such as a hash of its bytes. With a key, previews, the text and the links of the pages are kept in the browser (IndexedDB) and taken from there on a later visit with the same key: nothing is rendered or read twice. Without one nothing is kept. Change the key when the bytes change. |
+| `base-cache-key` | text | The same for the version in `base`, including the small pictures the comparison takes of its slides. |
 | `worker-src` | URL | The PDF.js worker script. Default: `pdf.worker.js` beside the script. |
 | `no-download` | flag | Hide the download button. |
 
@@ -156,7 +192,10 @@ In a project with a bundler, `import 'sectile'` registers the element and uses y
 
 Methods: `goTo(pageLabel)`, `setZoom(width | { columns })`, `open(pageLabel, step?)`, `close()`,
 `search(query)`, `focus()`. Property `selection`: the selected slides as range text, readable and
-writable (`viewer.selection = '0:02-0:05, 1:03'`). `linksOf(pageLabel)` gives `{ to, from }`: the
+writable (`viewer.selection = '0:02-0:05, 1:03'`). Property `place`: the slide at the top of the
+grid, `{ slide, fraction, offset }`, readable and writable, also before the PDF is read: set it,
+then `src`, and the grid opens there. Properties `previews` and `readings` count what was
+rendered and read and what came from the store. `linksOf(pageLabel)` gives `{ to, from }`: the
 labels of the slides a slide links to and of those that link to it.
 
 `reload(url?)` loads the PDF again and swaps the new version in: the old grid stays until the
@@ -165,8 +204,10 @@ kept (a slide is found again by label and title, else by its title, else by its 
 resolves to `false` when the new version cannot be read; the old one then stays and a note says
 so. Pass a `url` when your server would answer the same address from a cache. `loaded` and
 `ready` fire again. Property `changes` (read-only) holds the detail of the last `changes` event,
-or `null`. `notify(text)` shows a short note. Elements with `slot="changes-actions"` appear at
-the end of the changes bar.
+or `null`. `notify(text)` shows a short note. Elements with `slot="changes-start"` appear at
+the start of the changes bar, before the counts, and those with `slot="changes-actions"` at its
+end. Elements with `slot="toolbar-start"` appear at the start of the toolbar; links and buttons
+there look like its tools.
 
 Only the headings near the viewport are in the page, so heading navigation of a screen reader
 does not see the whole document. The table of contents lists all headings.
@@ -248,8 +289,8 @@ node test/serve.mjs 4180 --only test/lab node_modules/pdfjs-dist/build <folder w
 `test/moodle/` holds a local Moodle in podman and a script that checks the viewer inside it; see
 its README.
 
-Requirements, decisions and measurements live in OpenSpec: `openspec/changes/viewer-v1/` and
-`openspec/changes/watch-and-changes/`
+Requirements, decisions and measurements live in OpenSpec: `openspec/changes/viewer-v1/`,
+`openspec/changes/watch-and-changes/` and `openspec/changes/watch-shelves/`
 (`proposal.md`, `design.md`, `specs/`, `tasks.md`).
 
 Layout: `src/core` (model, layout, zoom, search; no DOM, no PDF.js), `src/pdf` (PDF.js adapter:

@@ -9,3 +9,5 @@ export * from './links.js';
 export * from './diff.js';
 export * from './watch.js';
 export * from './spotlight.js';
+export * from './shelves.js';
+export * from './keep.js';

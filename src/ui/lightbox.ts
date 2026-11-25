@@ -9,7 +9,6 @@ import {
 } from '../core/spotlight.js';
 import { icons } from './icons.js';
 
-const SPOT_STORAGE_KEY = 'sectile.spotlight';
 type PageSize = { width: number; height: number };
 import { theme } from './theme.js';
 
@@ -112,13 +111,9 @@ export class SectileLightbox extends LitElement {
     this.baseLabel = '';
     this.spotlight = null;
     this._spot = null;
-    let spotOn = true;
-    try {
-      spotOn = window.localStorage.getItem(SPOT_STORAGE_KEY) !== '0';
-    } catch {
-      // No storage: the spotlight starts on.
-    }
-    this._spotOn = spotOn;
+    // On whenever the page is opened: turning it off is for a look at the plain slide, not a
+    // setting. An "off" that outlived the visit would hide the feature.
+    this._spotOn = true;
     this._before = false;
     this._links = [];
     this._size = { width: 0, height: 0 };
@@ -278,11 +273,6 @@ export class SectileLightbox extends LitElement {
 
   #toggleSpot(): void {
     this._spotOn = !this._spotOn;
-    try {
-      window.localStorage.setItem(SPOT_STORAGE_KEY, this._spotOn ? '1' : '0');
-    } catch {
-      // Not remembered, then.
-    }
   }
 
   #setBefore(before: boolean): void {

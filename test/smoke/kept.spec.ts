@@ -1,0 +1,127 @@
+import { expect, test, type Page } from '@playwright/test';
+
+interface Counts { held: number; rendered: number; kept: number; frames: number }
+
+const counts = (page: Page) => page.evaluate(() => {
+  const viewer = document.querySelector('sectile-viewer') as unknown as {
+    previews: { held: number; rendered: number; kept: number }; model: { frames: unknown[] } | null;
+  };
+  return { ...viewer.previews, frames: viewer.model?.frames.length ?? -1 } as Counts;
+});
+
+/** Pictures in the store of this browser profile. */
+const keptPictures = (page: Page) => page.evaluate(() => new Promise<number>((resolve) => {
+  const request = indexedDB.open('sectile-kept');
+  request.onsuccess = () => {
+    const db = request.result;
+    if (!db.objectStoreNames.contains('pictures')) return resolve(0);
+    const count = db.transaction('pictures').objectStore('pictures').count();
+    count.onsuccess = () => { db.close(); resolve(count.result); };
+  };
+  request.onerror = () => resolve(-1);
+}));
+
+/** Pages whose text and whose picture signature are kept under a key. */
+const keptFacts = (page: Page, key: string) => page.evaluate((key) => new Promise<{ texts: number; pictures: number }>((resolve) => {
+  const request = indexedDB.open('sectile-kept');
+  request.onsuccess = () => {
+    const db = request.result;
+    if (!db.objectStoreNames.contains('facts')) return resolve({ texts: 0, pictures: 0 });
+    const get = db.transaction('facts').objectStore('facts').get(key);
+    get.onsuccess = () => {
+      db.close();
+      const record = get.result as { texts: unknown[]; pictures: unknown[] } | undefined;
+      resolve({
+        texts: record ? record.texts.filter((text) => typeof text === 'string').length : 0,
+        pictures: record ? record.pictures.filter((picture) => picture !== undefined).length : 0,
+      });
+    };
+  };
+  request.onerror = () => resolve({ texts: -1, pictures: -1 });
+}), key);
+
+const readings = (page: Page) => page.evaluate(() =>
+  (document.querySelector('sectile-viewer') as unknown as { readings: { read: number; kept: number; pictures: number; keptPictures: number } }).readings);
+const searchReady = (page: Page) => expect(page.getByTestId('search-status')).toHaveText('', { timeout: 20000 });
+const changesOf = (page: Page) => page.evaluate(() =>
+  (document.querySelector('sectile-viewer') as unknown as { changes: { counts: Record<string, number>; complete: boolean } | null }).changes);
+
+/** A digest of the pixels of a slide's preview in the grid. */
+const pixelsOf = (page: Page, label: string) => page.locator(`sectile-viewer .tile[data-label="${label}"] canvas.preview[data-ready]`)
+  .evaluate(async (canvas: HTMLCanvasElement) => {
+    const data = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+    const digest = await crypto.subtle.digest('SHA-256', data);
+    return `${canvas.width}x${canvas.height}:${[...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
+  });
+
+/** Opens a PDF and waits until every slide has its preview. */
+async function openAll(page: Page, url: string): Promise<Counts> {
+  await page.goto(url);
+  await expect(page.locator('sectile-viewer canvas.preview[data-ready]').first()).toBeVisible();
+  await expect.poll(async () => { const c = await counts(page); return c.frames > 0 && c.held >= c.frames; }, { timeout: 20000 }).toBe(true);
+  return counts(page);
+}
+
+test.describe('kept renderings', () => {
+  test('keeps nothing without a key', async ({ page }) => {
+    await openAll(page, './index.html?file=deck.pdf');
+    await page.waitForTimeout(500);
+    const names = await page.evaluate(async () => (await indexedDB.databases()).map((db) => db.name));
+    expect(names).not.toContain('sectile-kept');
+  });
+
+  test('takes the previews from the store on a second visit, pixel for pixel', async ({ page }) => {
+    const first = await openAll(page, './kept.html?file=deck.pdf&key=A');
+    expect(first.rendered).toBe(first.held);
+    expect(first.kept).toBe(0);
+    // Written to the store in the background.
+    await expect.poll(() => keptPictures(page), { timeout: 10000 }).toBe(first.rendered);
+    const before = await pixelsOf(page, '0:02');
+
+    const second = await openAll(page, './kept.html?file=deck.pdf&key=A');
+    expect(second.rendered).toBe(0);
+    expect(second.kept).toBe(second.frames);
+    expect(await pixelsOf(page, '0:02')).toBe(before);
+  });
+
+  test('takes text and links from the store on a second visit', async ({ page }) => {
+    await openAll(page, './kept.html?file=deck.pdf&key=A');
+    await searchReady(page);
+    const first = await readings(page);
+    expect(first.read).toBe(90);
+    expect(first.kept).toBe(0);
+    await expect.poll(async () => (await keptFacts(page, 'A')).texts, { timeout: 10000 }).toBe(90);
+
+    await openAll(page, './kept.html?file=deck.pdf&key=A');
+    await searchReady(page);
+    expect(await readings(page)).toMatchObject({ read: 0, kept: 90 });
+    await page.getByTestId('search').fill('"tickets expire"');
+    await expect(page.getByTestId('search-status')).toHaveText('1 of 54');
+    await expect(page.locator('sectile-viewer .tile[data-label="2:03"]')).toBeVisible();
+  });
+
+  test('compares at once with what is kept of both versions', async ({ page }) => {
+    const url = './kept.html?file=deck-v2.pdf&key=B&base=deck.pdf&basekey=A';
+    await openAll(page, url);
+    await expect.poll(async () => (await changesOf(page))?.complete, { timeout: 30000 }).toBe(true);
+    const first = await readings(page);
+    expect(first.read).toBeGreaterThan(0);
+    expect(first.pictures).toBeGreaterThan(0);
+    await expect.poll(async () => [(await keptFacts(page, 'A')).pictures > 0, (await keptFacts(page, 'B')).pictures > 0], { timeout: 10000 })
+      .toEqual([true, true]);
+
+    await openAll(page, url);
+    await expect.poll(async () => (await changesOf(page))?.complete, { timeout: 30000 }).toBe(true);
+    expect(await readings(page)).toMatchObject({ read: 0, pictures: 0 });
+    expect((await changesOf(page))!.counts).toMatchObject({ changed: 2, added: 1, moved: 1, removed: 1 });
+    await expect(page.getByTestId('count-changed')).toHaveText('2 changed');
+  });
+
+  test('renders anew under another key', async ({ page }) => {
+    const first = await openAll(page, './kept.html?file=deck.pdf&key=A');
+    await expect.poll(() => keptPictures(page), { timeout: 10000 }).toBe(first.rendered);
+    const other = await openAll(page, './kept.html?file=deck-v2.pdf&key=B');
+    expect(other.kept).toBe(0);
+    expect(other.rendered).toBe(other.held);
+  });
+});

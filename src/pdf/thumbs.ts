@@ -1,5 +1,12 @@
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import { enhance, enhanceStrength } from './enhance.js';
+import { decodePicture, encodePicture, type RenderStore } from './store.js';
+
+/**
+ * Version of the code that draws previews (rendering, oversampling, sharpening). Bump it with
+ * any change to how a preview looks: kept previews of another version are never shown.
+ */
+export const PREVIEW_VERSION = 1;
 
 /** A rendered preview of one page. */
 export interface Thumbnail {
@@ -20,8 +27,10 @@ export interface ThumbnailSource {
   /**
    * Declares which previews are wanted now, most important first, with their width in
    * device pixels. Replaces earlier wishes; previews no longer wanted are not rendered.
+   * `later` names previews to make ahead when nothing else is to do, most important first:
+   * one at a time, with pauses, and only as far as the cache has room for them.
    */
-  want(pages: ReadonlyMap<number, number>): void;
+  want(pages: ReadonlyMap<number, number>, later?: ReadonlyMap<number, number>): void;
   /** Called whenever a wanted preview has become available. */
   onReady: ((page: number) => void) | null;
   /** Resolves when no preview is being rendered or waiting. */
@@ -37,10 +46,17 @@ export interface PdfThumbnailOptions {
   /** Upper bound for the pixels held in the cache. */
   maxPixels?: number;
   /**
+   * Make the previews named as `later` in `want` ahead (default: yes, except on a small
+   * device, where they are made when they come into view, to spare battery and memory).
+   */
+  ahead?: boolean;
+  /**
    * Sharpen and darken small previews so that their text is easier to read (default).
    * `false` shows them as rendered, true to the colours of the PDF.
    */
   enhance?: boolean;
+  /** A store to take previews from and to keep them in, under a key that names the PDF's content. */
+  kept?: { store: RenderStore; key: string };
 }
 
 /** Renders previews with PDF.js, on demand, and keeps a bounded cache of them. */
@@ -54,16 +70,29 @@ export class PdfThumbnailSource implements ThumbnailSource {
   #maxPixels: number;
   #enhance: boolean;
   #wanted: ReadonlyMap<number, number> = new Map();
+  #later: ReadonlyMap<number, number> = new Map();
+  #ahead: boolean;
+  #filling = false;
+  #fillStep: Promise<boolean> | null = null;
   #busy = false;
   #destroyed = false;
   #idleWaiters: (() => void)[] = [];
   #large = new Set<RenderTask>();
+  #kept: { store: RenderStore; key: string; variant: string; release: () => void } | null = null;
+  /** Previews rendered with PDF.js, and previews taken from the store. */
+  renderedCount = 0;
+  keptCount = 0;
 
   constructor(doc: PDFDocumentProxy, aspect: number, options: PdfThumbnailOptions = {}) {
     this.#doc = doc;
     this.aspect = aspect;
     this.#maxPixels = options.maxPixels ?? defaultMaxPixels();
+    this.#ahead = options.ahead ?? !smallDevice();
     this.#enhance = options.enhance ?? true;
+    if (options.kept) {
+      const { store, key } = options.kept;
+      this.#kept = { store, key, variant: `v${PREVIEW_VERSION}${this.#enhance ? 'e' : 'p'}`, release: store.use(key) };
+    }
   }
 
   /** Reads the aspect ratio of the first page and creates the source. */
@@ -88,9 +117,54 @@ export class PdfThumbnailSource implements ThumbnailSource {
     return hit;
   }
 
-  want(pages: ReadonlyMap<number, number>): void {
+  want(pages: ReadonlyMap<number, number>, later: ReadonlyMap<number, number> = new Map()): void {
     this.#wanted = pages;
+    this.#later = this.#ahead ? later : new Map();
     void this.#pump();
+  }
+
+  /** The first preview to make ahead that is missing and fits into the cache, or null. */
+  #nextLater(): { page: number; width: number } | null {
+    for (const [page, wish] of this.#later) {
+      const width = Math.max(1, Math.round(wish));
+      const hit = this.#cache.get(page);
+      if (hit && Math.abs(hit.width - width) <= 1) continue;
+      // Made ahead, a preview must not push out one that is there: when the cache is
+      // full, that is all. A large zoom leaves room for the neighbourhood only.
+      const size = width * Math.max(1, Math.round(width * this.aspect));
+      const freed = hit ? hit.image.width * hit.image.height : 0;
+      return this.#pixels - freed + size <= this.#maxPixels * AHEAD_SHARE ? { page, width } : null;
+    }
+    return null;
+  }
+
+  /**
+   * Makes previews ahead while nothing is wanted: one, a pause, the next. Whatever is
+   * wanted meanwhile goes first; the preview in the making is finished before.
+   */
+  async #fill(): Promise<void> {
+    if (this.#filling || this.#destroyed) return;
+    this.#filling = true;
+    try {
+      for (;;) {
+        await pause();
+        if (this.#destroyed) return;
+        if (this.#busy || this.#next() !== null) {
+          await this.whenIdle();
+          continue;
+        }
+        const job = this.#nextLater();
+        if (!job) return;
+        this.#fillStep = this.#render(job.page, job.width);
+        const done = await this.#fillStep;
+        this.#fillStep = null;
+        if (this.#destroyed) return;
+        if (!done) this.#store(job.page, { image: blank(job.width, this.aspect), width: job.width });
+        this.onReady?.(job.page);
+      }
+    } finally {
+      this.#filling = false;
+    }
   }
 
   whenIdle(): Promise<void> {
@@ -152,7 +226,9 @@ export class PdfThumbnailSource implements ThumbnailSource {
 
   destroy(): void {
     this.#destroyed = true;
+    this.#kept?.release();
     this.#wanted = new Map();
+    this.#later = new Map();
     for (const task of this.#large) task.cancel();
     for (const { image } of this.#cache.values()) {
       image.width = 0;
@@ -180,6 +256,8 @@ export class PdfThumbnailSource implements ThumbnailSource {
     if (this.#busy || this.#destroyed) return;
     this.#busy = true;
     try {
+      // A preview made ahead that is in the making is finished first, not rendered beside.
+      if (this.#fillStep) await this.#fillStep;
       for (let job = this.#next(); job && !this.#destroyed; job = this.#next()) {
         const done = await this.#render(job.page, job.width);
         if (this.#destroyed) break;
@@ -192,6 +270,7 @@ export class PdfThumbnailSource implements ThumbnailSource {
     } finally {
       this.#busy = false;
       this.#settle();
+      if (this.#later.size > 0) void this.#fill();
     }
   }
 
@@ -203,6 +282,18 @@ export class PdfThumbnailSource implements ThumbnailSource {
   }
 
   async #render(page: number, width: number): Promise<boolean> {
+    const kept = this.#kept;
+    if (kept) {
+      // Kept for the same content, page and width: taken as it is, nothing rendered.
+      const blob = await kept.store.picture(kept.key, 'preview', page, width, kept.variant);
+      const image = blob ? await decodePicture(blob) : null;
+      if (this.#destroyed) return true;
+      if (image && image.width === width) {
+        this.keptCount++;
+        this.#store(page, { image, width });
+        return true;
+      }
+    }
     try {
       const proxy = await this.#doc.getPage(page + 1);
       const base = proxy.getViewport({ scale: 1 });
@@ -238,6 +329,11 @@ export class PdfThumbnailSource implements ThumbnailSource {
         drawn.width = 0;
         drawn.height = 0;
       }
+      this.renderedCount++;
+      // The bitmap is taken when encoding starts; the preview may go from the cache meanwhile.
+      if (kept) {
+        void encodePicture(image).then((blob) => blob && kept.store.putPicture(kept.key, 'preview', page, image.width, kept.variant, blob));
+      }
       this.#store(page, { image, width: image.width });
       return true;
     } catch {
@@ -257,6 +353,7 @@ export class PdfThumbnailSource implements ThumbnailSource {
     for (const [key, value] of this.#cache) {
       if (this.#pixels <= this.#maxPixels) break;
       if (key === page || this.#wanted.has(key)) continue;
+      // (Previews made ahead are not protected: what is wanted now may push them out.)
       this.#pixels -= value.image.width * value.image.height;
       value.image.width = 0;
       value.image.height = 0;
@@ -283,6 +380,17 @@ export function oversampling(width: number): number {
   return width < 700 ? 2 : width < 1100 ? 1.5 : 1;
 }
 
+/** Share of the cache that previews made ahead may fill; the rest stays free for what is looked at. */
+const AHEAD_SHARE = 0.9;
+
+/** A break between two previews made ahead, so that typing, scrolling and reading text go first. */
+function pause(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(() => resolve(), { timeout: 400 });
+    else setTimeout(resolve, 40);
+  });
+}
+
 function blank(width: number, aspect: number): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(width));
@@ -291,8 +399,18 @@ function blank(width: number, aspect: number): HTMLCanvasElement {
 }
 
 /** About 190 MB of bitmaps on a desktop, a third of that on small devices. */
-function defaultMaxPixels(): number {
+/** A phone, or a machine that says it has little memory: previews cost it more than they give. */
+function smallDevice(): boolean {
   const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
-  const small = (memory !== undefined && memory <= 4) || Math.min(screen.width, screen.height) < 600;
-  return small ? 16_000_000 : 48_000_000;
+  return (memory !== undefined && memory <= 4) || Math.min(screen.width, screen.height) < 600;
+}
+
+/**
+ * Pixels the cache may hold. A screen with two device pixels per pixel needs four times the
+ * pixels for the same cards; there the bound is higher, so that a long deck still fits at
+ * the starting zoom (500 slides, measured). 72 million pixels are about 290 MB.
+ */
+function defaultMaxPixels(): number {
+  if (smallDevice()) return 16_000_000;
+  return (window.devicePixelRatio || 1) >= 1.5 ? 72_000_000 : 48_000_000;
 }

@@ -87,6 +87,33 @@ export const viewerStyles = css`
     background: var(--_accent-soft);
     color: var(--_accent);
   }
+  /* Links and buttons of the host page at the start of the toolbar look like its tools. */
+  slot[name='toolbar-start']::slotted(a), slot[name='toolbar-start']::slotted(button) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    flex: none;
+    box-sizing: border-box;
+    padding: 0;
+    border: 0;
+    border-radius: var(--_radius-small);
+    background: transparent;
+    color: var(--_muted);
+    font: inherit;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background-color 0.12s, color 0.12s;
+  }
+  slot[name='toolbar-start']::slotted(a:hover), slot[name='toolbar-start']::slotted(button:hover) {
+    background: var(--_hover);
+    color: var(--_fg);
+  }
+  slot[name='toolbar-start']::slotted(a:focus-visible), slot[name='toolbar-start']::slotted(button:focus-visible) {
+    outline: 2px solid var(--_accent);
+    outline-offset: 2px;
+  }
   /* A toolbar button that carries a number, such as the selection. */
   .tool.counted {
     width: auto;
@@ -209,6 +236,42 @@ export const viewerStyles = css`
   }
   .narrow .search.has-status > input {
     padding-right: 88px;
+  }
+  /* A filled field has a cross to empty it, left of the options button. */
+  .search.filled > input {
+    padding-right: 60px;
+  }
+  .search.filled.has-status > input {
+    padding-right: 150px;
+  }
+  .narrow .search.filled.has-status > input {
+    padding-right: 114px;
+  }
+  .search.filled .search-status {
+    right: 62px;
+  }
+  .search-clear {
+    position: absolute;
+    right: 32px;
+    top: 4px;
+    width: 26px;
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--_muted);
+    cursor: pointer;
+  }
+  .search-clear .icon {
+    width: 14px;
+    height: 14px;
+  }
+  .search-clear:hover {
+    background: var(--_hover);
+    color: var(--_fg);
   }
   .search-icon {
     position: absolute;

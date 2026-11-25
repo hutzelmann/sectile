@@ -744,6 +744,32 @@ test.describe('selecting slides', () => {
     expect(Math.abs(upper.x + upper.width - (lower.x + lower.width))).toBeLessThan(1);
   });
 
+  test('a filled search field has a cross that empties it and takes the cursor', async ({ page }) => {
+    await openDeck(page);
+    const field = page.getByTestId('search');
+    const cross = page.getByTestId('search-clear');
+    await expect(cross).toHaveCount(0); // nothing to clear
+    await field.fill('anchorage');
+    await expect(page.getByTestId('search-status')).not.toHaveText('');
+    await expect(tile(page, '0:02')).toHaveCount(0); // filtered out
+    await expect(cross).toBeVisible();
+    // Beside the options button, not on top of it or of the count.
+    const [a, b, c] = await Promise.all([cross.boundingBox(), page.getByTestId('search-options').boundingBox(), page.getByTestId('search-status').boundingBox()]);
+    expect(a!.x + a!.width).toBeLessThanOrEqual(b!.x + 1);
+    expect(c!.x + c!.width).toBeLessThanOrEqual(a!.x + 1);
+
+    await page.getByTestId('zoom-slider').focus(); // focus elsewhere
+    await cross.click();
+    await expect(field).toHaveValue('');
+    await expect(field).toBeFocused();
+    await expect(cross).toHaveCount(0);
+    await expect(page.getByTestId('search-status')).toHaveText('');
+    await expect(tile(page, '0:02')).toBeVisible(); // the filter is gone
+    // Typing goes straight into the field.
+    await page.keyboard.type('trust');
+    await expect(field).toHaveValue('trust');
+  });
+
   test('extends a range over the slides shown under a filter only', async ({ page }) => {
     await openDeck(page);
     await textRead(page);
@@ -1161,6 +1187,46 @@ test.describe('map of the deck', () => {
   });
 });
 
+test.describe('place', () => {
+  type Viewer = { place: { slide: string; fraction?: number; offset?: number } | null };
+  const placeOf = (page: Page) => page.evaluate(() => (document.querySelector('sectile-viewer') as unknown as Viewer).place);
+  const setPlace = (page: Page, place: Viewer['place']) => page.evaluate((p) => {
+    (document.querySelector('sectile-viewer') as unknown as Viewer).place = p;
+  }, place);
+  // Far away while the tile is not there (tiles come and go as the grid is drawn), so that polling tries again.
+  const topOf = async (page: Page, label: string) => {
+    const scroller = await page.locator('.scroller').boundingBox();
+    const box = await tile(page, label).boundingBox({ timeout: 1000 }).catch(() => null);
+    return scroller && box ? box.y - scroller.y : Number.POSITIVE_INFINITY;
+  };
+
+  test('reads and sets the slide at the top of the grid, also before the slides are known', async ({ page }) => {
+    await openDeck(page);
+    expect((await placeOf(page))!.slide).toBe('1');
+    await setPlace(page, { slide: '2:07', fraction: 0, offset: 0 });
+    await expect.poll(async () => Math.round(await topOf(page, '2:07'))).toBeLessThanOrEqual(30);
+    // The place names the first slide of the row at the top: the row of 2:07.
+    const place = (await placeOf(page))!;
+    expect(Math.round(await topOf(page, place.slide))).toBe(Math.round(await topOf(page, '2:07')));
+
+    // Set again on a fresh page before its PDF is read: the grid opens there.
+    await page.evaluate(() => {
+      const old = document.querySelector('sectile-viewer')!;
+      const viewer = document.createElement('sectile-viewer') as HTMLElement & Viewer & { src: string };
+      viewer.style.height = '100vh';
+      old.replaceWith(viewer);
+      viewer.place = { slide: '1:06', fraction: 0, offset: 0 };
+      viewer.src = 'deck.pdf';
+    });
+    await expect(tile(page, '1:06')).toBeVisible();
+    await expect.poll(async () => Math.round(await topOf(page, '1:06'))).toBeLessThanOrEqual(30);
+    const there = (await placeOf(page))!.slide;
+    // A place that names no slide changes nothing.
+    await setPlace(page, { slide: 'nope' });
+    expect((await placeOf(page))!.slide).toBe(there);
+  });
+});
+
 test.describe('robustness', () => {
   test('finds matches inside collapsed sections', async ({ page }) => {
     await openDeck(page);
@@ -1219,6 +1285,28 @@ test.describe('robustness', () => {
     // plain.pdf is portrait: the slide box follows the page, not the first deck.
     const box = (await page.locator('sectile-lightbox .slide').boundingBox())!;
     expect(box.height).toBeGreaterThan(box.width);
+  });
+
+  test('makes the previews of the slides out of view ahead, once the page is idle', async ({ page }) => {
+    await openDeck(page);
+    const held = () => page.evaluate(() => (document.querySelector('sectile-viewer') as unknown as { previews: { held: number } }).previews.held);
+    const shown = await page.locator('.tile').count();
+    // Not all at once: first what is in view. Then, after the text is read, all others, one by one.
+    await expect.poll(held, { timeout: 30000 }).toBe(54);
+    expect(shown).toBeLessThan(54);
+    // A jump to the far end finds the previews there: painted in the very next frame.
+    const ready = await page.evaluate(async () => {
+      const root = document.querySelector('sectile-viewer')!.shadowRoot!;
+      const scroller = root.querySelector('.scroller')!;
+      scroller.scrollTop = scroller.scrollHeight;
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await (document.querySelector('sectile-viewer') as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const all = [...root.querySelectorAll<HTMLCanvasElement>('canvas.preview')];
+      return { all: all.length, ready: all.filter((canvas) => canvas.dataset.ready).length };
+    });
+    expect(ready.all).toBeGreaterThan(0);
+    expect(ready.ready).toBe(ready.all);
   });
 
   test('renders previews sharp at a remembered zoom level', async ({ page }) => {
@@ -1412,6 +1500,26 @@ test.describe('embedded in a host page', () => {
     const badge = a.getByTestId('steps-badge').first();
     expect(await badge.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(0, 128, 0)');
     expect(await badge.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('0px');
+
+    // A link of the host at the start of the toolbar: left of the contents button, as high as
+    // the tools, and the toolbar as high as without it.
+    const bar = a.locator('.bar');
+    const height = (await bar.boundingBox())!.height;
+    await a.evaluate((viewer) => {
+      const link = document.createElement('a');
+      link.slot = 'toolbar-start';
+      link.href = '#home';
+      link.id = 'home';
+      link.textContent = 'H';
+      viewer.append(link);
+    });
+    const home = (await page.locator('#home').boundingBox())!;
+    const contents = (await a.getByTestId('toc-toggle').boundingBox())!;
+    expect(home.x + home.width).toBeLessThanOrEqual(contents.x);
+    expect(Math.round(home.height)).toBe(Math.round(contents.height));
+    expect(Math.abs(home.y - contents.y)).toBeLessThanOrEqual(1);
+    expect((await bar.boundingBox())!.height).toBe(height);
+    expect(await page.locator('#home').evaluate((el) => getComputedStyle(el).textDecorationLine)).toBe('none');
 
     await a.locator('.tile .thumb').first().dblclick();
     await expect(a.locator('sectile-lightbox dialog')).toHaveAttribute('open', '');

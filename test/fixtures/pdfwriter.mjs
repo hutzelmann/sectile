@@ -9,8 +9,9 @@ const esc = (s) => String(s).replace(/([\\()])/g, '\\$1');
  *             links?: Link[], name?: string, rects?: {rect: number[], color: number[]}[] }} Page
  * @typedef {{ title: string, page?: number, name?: string, children?: Outline[] }} Outline
  * @param {{ size: number[], pages: Page[], outline?: Outline[], labels?: boolean, title?: string,
- *           meta?: { producer?: string, created?: string, id?: string } }} doc
- *   `meta` sets what a rebuild changes without touching a page: producer, creation date, document id.
+ *           meta?: { producer?: string, created?: string, id?: string, subject?: string, keywords?: string } }} doc
+ *   `meta` sets what a rebuild changes without touching a page: producer, creation date, document id;
+ *   and the Subject and Keywords of the Info dictionary.
  * @returns {Buffer}
  */
 export function writePdf(doc) {
@@ -104,7 +105,9 @@ export function writePdf(doc) {
   const meta = doc.meta ?? {};
   const info = doc.title !== undefined
     ? add(`<< /Title (${esc(doc.title)}) /Producer (${esc(meta.producer ?? 'sectile fixtures')})` +
-      (meta.created ? ` /CreationDate (${esc(meta.created)})` : '') + ' >>')
+      (meta.created ? ` /CreationDate (${esc(meta.created)})` : '') +
+      (meta.subject ? ` /Subject (${esc(meta.subject)})` : '') +
+      (meta.keywords ? ` /Keywords (${esc(meta.keywords)})` : '') + ' >>')
     : null;
 
   let out = '%PDF-1.5\n';

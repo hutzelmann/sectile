@@ -24,11 +24,20 @@ export async function extractPageText(doc: PdfTextSource, pageIndex: number): Pr
  */
 export async function extractFrameText(doc: PdfTextSource, pages: readonly number[]): Promise<string> {
   if (pages.length === 0) return '';
-  const full = await extractPageText(doc, pages[pages.length - 1]);
+  const last = await extractPageText(doc, pages[pages.length - 1]);
+  const texts: string[] = [];
+  for (const pageIndex of pages.slice(0, -1)) texts.push(await extractPageText(doc, pageIndex));
+  return combineFrameText([...texts, last]);
+}
+
+/** The text of a frame from the texts of its pages, in page order: see `extractFrameText`. */
+export function combineFrameText(texts: readonly string[]): string {
+  if (texts.length === 0) return '';
+  const full = texts[texts.length - 1];
   const seen = new Set(full.split(/\s+/));
   const extra: string[] = [];
-  for (const pageIndex of pages.slice(0, -1)) {
-    for (const word of (await extractPageText(doc, pageIndex)).split(/\s+/)) {
+  for (const text of texts.slice(0, -1)) {
+    for (const word of text.split(/\s+/)) {
       if (word !== '' && !seen.has(word)) {
         seen.add(word);
         extra.push(word);

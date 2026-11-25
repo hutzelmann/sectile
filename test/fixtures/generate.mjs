@@ -22,9 +22,10 @@ const TOPICS = [
 
 /**
  * A beamer-like deck: front pages, chapters with a title page, sections, frames with
- * overlay steps, one section with subsections.
+ * overlay steps, one section with subsections. Without `overlays` each frame is one page,
+ * as in a handout.
  */
-export function deck({ chapters, sections, frames, title }) {
+export function deck({ chapters, sections, frames, title, overlays = true, meta }) {
   const pages = [];
   const outline = [];
   const push = (page) => pages.push(page) - 1;
@@ -57,7 +58,7 @@ export function deck({ chapters, sections, frames, title }) {
           section.children.push(target);
         }
         const frameTitle = `${TOPICS[(c * 5 + s * 3 + f) % TOPICS.length]} ${c}.${s}.${f}`;
-        const steps = f === 2 ? 3 : f === 4 ? 2 : 1;
+        const steps = !overlays ? 1 : f === 2 ? 3 : f === 4 ? 2 : 1;
         const frameLabel = label();
         let first;
         for (let step = 1; step <= steps; step++) {
@@ -99,11 +100,11 @@ export function deck({ chapters, sections, frames, title }) {
       }
     }
   }
-  return { size: SLIDE, pages, outline, title };
+  return { size: SLIDE, pages, outline, title, ...(meta ? { meta } : {}) };
 }
 
 /** An exercise sheet: parts with tasks, several tasks per page. */
-export function sheet() {
+export function sheet({ title = 'Exercise Sheets', meta } = {}) {
   const pages = [];
   const outline = [];
   for (let p = 0; p < 4; p++) {
@@ -115,7 +116,7 @@ export function sheet() {
       children: [1, 2, 3].map((t) => ({ title: `${p + 1}.${t}: Problem ${p * 3 + t}`, page: p })),
     });
   }
-  return { size: A4, pages, outline, title: 'Exercise Sheets' };
+  return { size: A4, pages, outline, title, ...(meta ? { meta } : {}) };
 }
 
 /** Five pages, no outline, no page labels, no title. */
@@ -246,6 +247,18 @@ write('handout.pdf', deck({ chapters: CHAPTERS.slice(0, 2), sections: 2, frames:
 write('sheet.pdf', sheet());
 write('plain.pdf', plain());
 write('small.pdf', small());
+
+// A course as a build folder holds it: presentation and handout begin with the same title
+// page; the lab is a course of its own whose name continues the course's.
+const course = { keywords: 'CRS', subject: 'B.Sc. Fixtures' };
+const lab = { keywords: 'CRS-Lab', subject: 'B.Sc. Fixtures' };
+const COURSE = [...CHAPTERS, 'Harbour Pilotage'];
+write('crs-presentation.pdf', deck({ chapters: COURSE, sections: 3, frames: 4, title: 'Fixture Course', meta: course }));
+write('crs-handout.pdf', deck({ chapters: COURSE, sections: 3, frames: 4, title: 'Fixture Course', overlays: false, meta: course }));
+write('crs-sheets.pdf', sheet({ title: 'Fixture Course', meta: course }));
+write('crs-glossary-terms.pdf', { ...plain(), title: 'Fixture Course Glossary', meta: course });
+write('crs-lab-sheets.pdf', sheet({ title: 'Fixture Course Lab', meta: lab }));
+write('crs-lab-solutions.pdf', { ...small(), title: 'Fixture Course Lab', meta: lab });
 
 if (process.argv.includes('--big')) {
   const many = Array.from({ length: 12 }, (_, i) => `Chapter ${i}`);

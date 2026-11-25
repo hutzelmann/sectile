@@ -5,13 +5,13 @@
 import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
-import { copyFile, mkdir, open, readdir, rename, rm, stat } from 'node:fs/promises';
+import { copyFile, mkdir, open, readFile, readdir, rename, rm, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const WATCH_USAGE = `Usage: sectile watch <folder-or-pdf> [--port N] [--base <folder>] [--keep N] [--done <file>] [--spotlight <program>] [--open]
+export const WATCH_USAGE = `Usage: sectile watch <folder-or-pdf> [--port N] [--base <folder>] [--keep N] [--done <file>] [--spotlight <program>] [--kinds <list>] [--title <name>] [--open]
 
 Serves the viewer for the PDFs of a folder on http://127.0.0.1:<port>/ and updates open
 pages when a PDF is rebuilt. Slides that changed are flagged against an earlier state:
@@ -33,7 +33,15 @@ the previous build (default), the start of the session, or a state you pinned.
                    and one entry in "pages" with "boxes" and "moved" (left, top, right,
                    bottom in points from the top left), "mostly" and "extra".
                    A ".py" file is run with python3 -I, a ".js" or ".mjs" file with node.
+  --kinds <list>   order of the kinds on a shelf, comma-separated (default
+                   presentation,handout,slides,notes,sheets,exercises,solutions)
+  --title <name>   name of the list (default: the git repository that holds the folder,
+                   else the folder's name)
   --open           open the page in the browser
+
+The list of a folder puts its PDFs on shelves, one per prefix of their names that they
+share: crs-handout.pdf and crs-sheets.pdf go on the shelf "crs" as handout and sheets.
+A shelf is named by the Keywords of its PDFs, or else by the prefix.
 
 The earlier states are copies in a temporary folder. They are deleted when the server
 stops. Nothing is written into the watched folder or the base folder.`;
@@ -83,6 +91,24 @@ function fileSize(file) {
   }
 }
 
+/**
+ * Name of the git repository that holds a folder: the first folder upwards with a `.git`
+ * entry, a folder or, in a worktree, a file. Null outside a repository.
+ */
+export function repositoryName(folder) {
+  for (let dir = resolve(folder); ; dir = dirname(dir)) {
+    if (existsSync(join(dir, '.git'))) return basename(dir);
+    if (dirname(dir) === dir) return null;
+  }
+}
+
+/** A path as one writes it: inside the home folder from `~`. */
+export function homePath(path, home = homedir()) {
+  if (!home || home === sep) return path;
+  if (path === home) return '~';
+  return path.startsWith(home + sep) ? `~${sep}${path.slice(home.length + 1)}` : path;
+}
+
 /** The file below `root` that a URL path names, or null when the path leaves the root. */
 export function safeJoin(root, path) {
   const file = resolve(root, `.${sep}${path}`);
@@ -93,6 +119,30 @@ async function hashOf(file) {
   const hash = createHash('sha256');
   for await (const chunk of createReadStream(file)) hash.update(chunk);
   return hash.digest('hex');
+}
+
+/** PDF.js for Node, loaded the first time a PDF's fields are read. */
+let pdfjs = null;
+
+/**
+ * Title, Subject, Keywords and page count of a PDF, or null when it cannot be read. Reads the
+ * whole file: the copies in the store are whole by construction.
+ */
+async function readFields(file) {
+  pdfjs ??= import('pdfjs-dist/legacy/build/pdf.mjs');
+  const { getDocument } = await pdfjs;
+  let task = null;
+  try {
+    task = getDocument({ data: new Uint8Array(await readFile(file)), verbosity: 0, isEvalSupported: false, useSystemFonts: false });
+    const doc = await task.promise;
+    const { info } = await doc.getMetadata();
+    const text = (value) => (typeof value === 'string' && value.trim() ? value.trim() : null);
+    return { pages: doc.numPages, title: text(info?.Title), subject: text(info?.Subject), keywords: text(info?.Keywords) };
+  } catch {
+    return null;
+  } finally {
+    await task?.destroy().catch(() => {});
+  }
 }
 
 async function edges(file, size) {
@@ -110,10 +160,10 @@ async function edges(file, size) {
 
 /**
  * Starts the server. Resolves when it listens; the returned object stops it.
- * @param {{ target: string, port?: number, base?: string | null, keep?: number, log?: (line: string) => void }} options
+ * @param {{ target: string, port?: number, base?: string | null, keep?: number, kinds?: string | null, title?: string | null, log?: (line: string) => void }} options
  */
 export async function startWatch(options) {
-  const { SnapshotRing, isPlainPdfName, looksComplete, settle, DEFAULT_KEEP } = await import('../dist/lib/core.js');
+  const { SnapshotRing, isPlainPdfName, looksComplete, settle, DEFAULT_KEEP, DEFAULT_KINDS, parseKinds, shelve } = await import('../dist/lib/core.js');
   const log = options.log ?? console.log;
   const target = resolve(options.target);
   const single = statSync(target).isFile() ? basename(target) : null;
@@ -122,6 +172,9 @@ export async function startWatch(options) {
   const baseFolder = options.base ? resolve(options.base) : null;
   if (baseFolder && !statSync(baseFolder).isDirectory()) throw new Error(`${baseFolder} is not a folder`);
   const keep = options.keep ?? DEFAULT_KEEP;
+  const kinds = options.kinds ? parseKinds(options.kinds) : DEFAULT_KINDS;
+  const name = options.title?.trim() || repositoryName(folder) || basename(folder);
+  if (kinds.length === 0) throw new Error('--kinds needs at least one kind');
   // The file a build writes last, per PDF. A build tool that runs the typesetter several
   // times leaves a whole PDF after each pass; only the last one is the build.
   const doneFile = (name) => {
@@ -165,7 +218,7 @@ export async function startWatch(options) {
   const standalone = resolve(dirname(fileURLToPath(import.meta.url)), '../dist/standalone');
   const store = mkdtempSync(join(tmpdir(), 'sectile-watch-'));
 
-  /** @type {Map<string, { name: string, dir: string, ring: any, settling: any, busy: boolean, next: number }>} */
+  /** @type {Map<string, { name: string, dir: string, ring: any, settling: any, busy: boolean, next: number, fields: any }>} */
   const files = new Map();
   let dirs = 0;
   const clients = new Set();
@@ -179,7 +232,7 @@ export async function startWatch(options) {
     let entry = files.get(name);
     if (entry?.busy) return false;
     if (!entry) {
-      entry = { name, dir: join(store, String(dirs++)), ring: null, settling: undefined, busy: false, next: 0 };
+      entry = { name, dir: join(store, String(dirs++)), ring: null, settling: undefined, busy: false, next: 0, fields: null };
       await mkdir(entry.dir, { recursive: true });
       files.set(name, entry);
     }
@@ -199,6 +252,7 @@ export async function startWatch(options) {
         entry.next++;
         await rename(part, pathOf(entry, snapshot));
         broadcast('files', {});
+        learn(name);
         return true;
       }
       const { added, dropped } = entry.ring.add(snapshot);
@@ -209,6 +263,7 @@ export async function startWatch(options) {
       for (const old of dropped) await rm(pathOf(entry, old), { force: true });
       log(`rebuilt ${name}`);
       broadcast('change', { file: name, id: snapshot.id, time: snapshot.time });
+      learn(name);
       return true;
     } catch {
       return false;
@@ -216,6 +271,34 @@ export async function startWatch(options) {
       await rm(part, { force: true }).catch(() => {});
       entry.busy = false;
     }
+  }
+
+  // The fields of each PDF's current state, read one file at a time after its build was
+  // announced, so that a notice never waits for them. Pages learn of them by "files".
+  const toRead = new Set();
+  let readingFields = false;
+  let stopped = false;
+  function learn(name) {
+    toRead.add(name);
+    if (readingFields) return;
+    readingFields = true;
+    void (async () => {
+      let learnt = false;
+      while (toRead.size > 0 && !stopped) {
+        const [next] = toRead;
+        toRead.delete(next);
+        const entry = files.get(next);
+        if (!entry?.ring) continue;
+        const head = entry.ring.head;
+        const fields = await readFields(pathOf(entry, head));
+        // Read from a state that is still the current one, else its successor is queued.
+        if (!fields || entry.ring.head !== head) continue;
+        if (JSON.stringify(fields) !== JSON.stringify(entry.fields)) learnt = true;
+        entry.fields = fields;
+      }
+      readingFields = false;
+      if (learnt && !stopped) broadcast('files', {});
+    })();
   }
 
   async function names() {
@@ -260,7 +343,8 @@ export async function startWatch(options) {
   const pending = new Map();
 
   const stateOf = (entry) => {
-    const brief = (snapshot) => (snapshot ? { id: snapshot.id, time: snapshot.time } : null);
+    // The hash names the bytes: a page keeps what it renders of a state under it.
+    const brief = (snapshot) => (snapshot ? { id: snapshot.id, time: snapshot.time, hash: snapshot.hash } : null);
     const ring = entry.ring;
     return {
       file: entry.name, head: brief(ring.head), previous: brief(ring.previous), start: brief(ring.start),
@@ -278,7 +362,9 @@ export async function startWatch(options) {
 
   const page = () => {
     const html = readFileSync(join(standalone, 'index.html'), 'utf8');
-    const flag = `<script>window.__sectileWatch = ${JSON.stringify({ api: API.slice(1), file: single, spotlight: spotlight !== null })};</script>\n    `;
+    // "<" escaped: a name must not end the script.
+    const flags = JSON.stringify({ api: API.slice(1), file: single, spotlight: spotlight !== null, name }).replaceAll('<', '\\u003c');
+    const flag = `<script>window.__sectileWatch = ${flags};</script>\n    `;
     return html.replace('<script type="module"', `${flag}<script type="module"`);
   };
 
@@ -323,9 +409,11 @@ export async function startWatch(options) {
       }
       if (action === 'files' && rest.length === 0) {
         const list = [...files.values()].filter((item) => item.ring).map((item) => ({
-          name: item.name, time: item.ring.head.time, builds: item.ring.list().length - 1,
+          name: item.name, time: item.ring.head.time, builds: item.ring.list().length - 1, hash: item.ring.head.hash,
+          pages: item.fields?.pages ?? null, title: item.fields?.title ?? null,
+          subject: item.fields?.subject ?? null, keywords: item.fields?.keywords ?? null,
         })).sort((a, b) => (a.name < b.name ? -1 : 1));
-        return json(res, 200, { folder, files: list });
+        return json(res, 200, { folder, folderShown: homePath(folder), files: list, shelves: single ? [] : shelve(list, kinds) });
       }
       if (action === 'state' && rest.length === 0) {
         return entry ? json(res, 200, stateOf(entry)) : json(res, 404, { error: 'no such file' });
@@ -414,7 +502,6 @@ export async function startWatch(options) {
     throw error;
   });
 
-  let stopped = false;
   return {
     url: `http://127.0.0.1:${port}/${single ? `?file=${encodeURIComponent(single)}` : ''}`,
     store,
@@ -434,7 +521,7 @@ export async function startWatch(options) {
 /** The command: parses the arguments, starts the server and stops it on Ctrl+C. */
 export async function watchCommand(args, fail) {
   let target = null;
-  const options = { port: undefined, base: null, keep: undefined, done: null, spotlight: null };
+  const options = { port: undefined, base: null, keep: undefined, done: null, spotlight: null, kinds: null, title: null };
   let openPage = false;
   const number = (name, value) => {
     const n = Number(value);
@@ -446,6 +533,8 @@ export async function watchCommand(args, fail) {
     else if (args[i] === '--keep') options.keep = number('--keep', args[++i]);
     else if (args[i] === '--spotlight') options.spotlight = args[++i] ?? fail('--spotlight needs a program');
     else if (args[i] === '--done') options.done = args[++i] ?? fail('--done needs a file name');
+    else if (args[i] === '--kinds') options.kinds = args[++i] ?? fail('--kinds needs a list of kinds');
+    else if (args[i] === '--title') options.title = args[++i] ?? fail('--title needs a name');
     else if (args[i] === '--base') options.base = args[++i] ?? fail('--base needs a folder');
     else if (args[i] === '--open') openPage = true;
     else if (args[i] === '-h' || args[i] === '--help') return console.log(WATCH_USAGE);

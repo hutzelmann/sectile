@@ -12,7 +12,7 @@ export const theme = css`
     color-scheme: light dark;
 
     /* Surfaces, from back to front: canvas behind the cards, bars and panels, cards. */
-    --_bg: var(--sectile-bg, light-dark(#d3d8df, #0b0c0f));
+    --_bg: var(--sectile-bg, light-dark(oklch(0.935 0.004 250), #0b0c0f));
     --_bar-bg: var(--sectile-bar-bg, light-dark(#fbfbfc, #17191d));
     --_card: var(--sectile-card, light-dark(#ffffff, #1e2126));
 
@@ -55,13 +55,18 @@ export const theme = css`
     --_map-slide: var(--sectile-map-slide, light-dark(#ffffff, #c9ced6));
     --_map-view: var(--sectile-map-view, light-dark(rgb(15 95 208 / 0.2), rgb(116 173 255 / 0.25)));
 
-    /* Chapter backgrounds, in turn: the lightness of the canvas, different hues. */
-    --_chapter-0: var(--sectile-chapter-0, light-dark(hsl(214 36% 84%), hsl(214 34% 17%)));
-    --_chapter-1: var(--sectile-chapter-1, light-dark(hsl(36 42% 83%), hsl(36 30% 15%)));
-    --_chapter-2: var(--sectile-chapter-2, light-dark(hsl(152 26% 81%), hsl(152 26% 14%)));
-    --_chapter-3: var(--sectile-chapter-3, light-dark(hsl(340 34% 86%), hsl(340 26% 17%)));
-    --_chapter-4: var(--sectile-chapter-4, light-dark(hsl(266 32% 86%), hsl(266 26% 19%)));
-    --_chapter-5: var(--sectile-chapter-5, light-dark(hsl(184 28% 80%), hsl(184 30% 14%)));
+    /*
+     * Chapter backgrounds, in turn: whisper tints. All six have the same lightness and the
+     * same low strength (OKLCH, so they look equally light and equally coloured), a step
+     * off the neutral canvas. The colour is a hint; the slides carry the page, and the spine
+     * beside a chapter shows its colour at full strength.
+     */
+    --_chapter-0: var(--sectile-chapter-0, light-dark(oklch(0.94 0.018 250), oklch(0.235 0.022 250)));
+    --_chapter-1: var(--sectile-chapter-1, light-dark(oklch(0.94 0.018 70), oklch(0.235 0.022 70)));
+    --_chapter-2: var(--sectile-chapter-2, light-dark(oklch(0.94 0.018 160), oklch(0.235 0.022 160)));
+    --_chapter-3: var(--sectile-chapter-3, light-dark(oklch(0.94 0.018 0), oklch(0.235 0.022 0)));
+    --_chapter-4: var(--sectile-chapter-4, light-dark(oklch(0.94 0.018 300), oklch(0.235 0.022 300)));
+    --_chapter-5: var(--sectile-chapter-5, light-dark(oklch(0.94 0.018 200), oklch(0.235 0.022 200)));
     /* The same hues, strong: the spine beside a chapter and its entries in the contents. */
     --_chapter-strong-0: light-dark(hsl(214 62% 50%), hsl(214 70% 66%));
     --_chapter-strong-1: light-dark(hsl(36 78% 45%), hsl(36 78% 60%));

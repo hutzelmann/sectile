@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Kept renderings</title>
+    <style>
+      html, body { height: 100%; margin: 0; }
+      sectile-viewer { height: 100vh; }
+    </style>
+    <!-- A host page that names the content of what it shows: ?file=&key=&base=&basekey= -->
+    <script type="module">
+      import './sectile.js';
+      const query = new URLSearchParams(window.location.search);
+      const viewer = document.createElement('sectile-viewer');
+      for (const [param, attribute] of [['key', 'cache-key'], ['basekey', 'base-cache-key'], ['base', 'base']]) {
+        if (query.get(param)) viewer.setAttribute(attribute, query.get(param));
+      }
+      viewer.setAttribute('src', query.get('file'));
+      document.body.append(viewer);
+    </script>
+  </head>
+  <body></body>
+</html>

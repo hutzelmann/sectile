@@ -17,9 +17,10 @@ import {
   type ChangeStatus, type ChangesSummary, type DeckDiff,
 } from '../core/diff.js';
 import { renderPictureSignature } from '../pdf/picture.js';
-import { extractPageLinks, type PdfLinkSource } from '../pdf/links.js';
 import { readRawDocument, readSkeleton, resolveOutline, type PdfDocumentLike } from '../pdf/load.js';
 import { extractFrameText } from '../pdf/text.js';
+import { RenderStore } from '../pdf/store.js';
+import { PageFacts } from '../pdf/facts.js';
 import { PdfThumbnailSource, type Thumbnail, type ThumbnailSource } from '../pdf/thumbs.js';
 import type { SpotlightProvider } from '../core/spotlight.js';
 import { icons } from './icons.js';
@@ -82,12 +83,40 @@ interface OtherDeck {
   thumbs: ThumbnailSource | null;
   /** Picture signatures by page, as far as they were needed. */
   pictures: Map<number, Uint8Array | null>;
+  /** Text, links and pictures of its pages, kept under its key where it has one. */
+  facts: PageFacts | null;
+}
+
+/** How long a place that was set keeps its slide at the top while the grid settles, in ms. */
+const HOLD_MS = 1500;
+
+/** Where to scroll for a place, in this model; null when it names no slide of it. */
+function pendingFor(model: DocumentModel, place: Place): Pending | null {
+  const frame = findFrameByLabel(model, place.slide);
+  if (!frame) return null;
+  const number = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) ? n : 0);
+  return { kind: 'frame', id: frame.index, align: 'anchor', fraction: number(place.fraction), offset: number(place.offset) };
+}
+
+/** The store and the key to keep previews and readings under, or nothing without a key or store. */
+async function keptUnder(key: string | null | undefined): Promise<{ store: RenderStore; key: string } | undefined> {
+  if (!key) return undefined;
+  const store = await RenderStore.open();
+  return store ? { store, key } : undefined;
 }
 
 function discard(deck: OtherDeck | null): void {
   if (!deck) return;
+  deck.facts?.close();
   deck.thumbs?.destroy();
   void deck.task.destroy().catch(() => {});
+}
+
+/** A place in the grid, see `SectileViewer.place`. */
+export interface Place {
+  slide: string;
+  fraction?: number;
+  offset?: number;
 }
 
 /** Detail of the `changes` event, and the value of the `changes` property. */
@@ -155,7 +184,11 @@ type Pending =
  * @fires filter - The search result changed. Detail: {@link FilterDetail}.
  * @fires changes - The comparison with `base` has a result. Detail: {@link ChangesDetail}.
  *
+ * @slot changes-start - Controls or words of the host page at the start of the changes bar,
+ *   before the counts, such as what the slides are compared with.
  * @slot changes-actions - Controls of the host page, shown at the end of the changes bar.
+ * @slot toolbar-start - Controls of the host page at the start of the toolbar, such as a link
+ *   back to a list; links and buttons there look like the toolbar's own tools.
  */
 export class SectileViewer extends LitElement {
   static properties = {
@@ -164,6 +197,8 @@ export class SectileViewer extends LitElement {
     overlays: { type: String },
     zoom: { type: Number },
     deepLinks: { type: Boolean, attribute: 'deep-links' },
+    cacheKey: { attribute: 'cache-key' },
+    baseCacheKey: { attribute: 'base-cache-key' },
     workerSrc: { type: String, attribute: 'worker-src' },
     noDownload: { type: Boolean, attribute: 'no-download' },
     emptySections: { type: String, attribute: 'empty-sections' },
@@ -178,6 +213,7 @@ export class SectileViewer extends LitElement {
     _compareProgress: { state: true },
     _removedOpen: { state: true },
     _actions: { state: true },
+    _startActions: { state: true },
     _map: { state: true },
     _options: { state: true },
     _selected: { state: true },
@@ -215,6 +251,14 @@ export class SectileViewer extends LitElement {
   declare zoom: number | null;
   /** Read the slide to show from the page address (`#p=<label>`) and offer to copy links. */
   declare deepLinks: boolean;
+  /**
+   * Names the content of the PDF shown, such as a hash of its bytes. With a key, previews,
+   * texts and links are kept in the browser and taken from there on a later visit with the
+   * same key. Without one, nothing is kept beyond the page.
+   */
+  declare cacheKey: string | null;
+  /** Names the content of the version compared with (`base`), as `cacheKey` does for the one shown. */
+  declare baseCacheKey: string | null;
   /** URL of the PDF.js worker script. Defaults to `pdf.worker.js` beside the script. */
   declare workerSrc: string | null;
   /** Hide the download button. */
@@ -258,6 +302,8 @@ export class SectileViewer extends LitElement {
   declare _removedOpen: boolean;
   /** True when the host page put controls into the changes bar. */
   declare _actions: boolean;
+  /** True while the host page has put something at the start of the changes bar. */
+  declare _startActions: boolean;
   declare _map: boolean;
   declare _options: boolean;
   /** Indices of the selected frames. */
@@ -320,6 +366,8 @@ export class SectileViewer extends LitElement {
     this.overlays = 'collapse';
     this.zoom = null;
     this.deepLinks = false;
+    this.cacheKey = null;
+    this.baseCacheKey = null;
     this.workerSrc = null;
     this.noDownload = false;
     this.emptySections = 'hide';
@@ -333,6 +381,7 @@ export class SectileViewer extends LitElement {
     this._compareProgress = 0;
     this._removedOpen = false;
     this._actions = false;
+    this._startActions = false;
     const map = readStoredFlag(MAP_STORAGE_KEY);
     this.#mapChosen = map !== null;
     this._map = map ?? true;
@@ -373,12 +422,84 @@ export class SectileViewer extends LitElement {
     return this._model;
   }
 
+  /**
+   * The place in the grid: the slide at the top (by page label), how far it is scrolled past
+   * (`fraction` of its row) and how far below the top its row begins otherwise (`offset`, in
+   * pixels). Null before the grid is laid out. Setting it scrolls there; before the PDF is
+   * read, as soon as its slides are known.
+   */
+  get place(): Place | null {
+    const model = this._model;
+    const layout = this.#layout;
+    const anchor = this.#anchorAt(0);
+    if (!model || !layout || !anchor) return null;
+    if (anchor.kind === 'frame') return { slide: model.frames[anchor.id].label, fraction: anchor.fraction ?? 0, offset: anchor.offset ?? 0 };
+    // A heading at the top: the first slide below it, where it stands now.
+    for (let i = Math.max(0, rowAt(layout.rows, this._scrollTop - this.#padding)); i < layout.rows.length; i++) {
+      const row = layout.rows[i];
+      if (row.kind === 'tiles' && row.tiles.length > 0) {
+        return { slide: row.tiles[0].frame.label, fraction: 0, offset: row.top + this.#padding - this._scrollTop };
+      }
+    }
+    return null;
+  }
+
+  set place(value: Place | null) {
+    if (!value || typeof value.slide !== 'string') return;
+    if (!this._model) {
+      this.#wishPlace = value;
+      return;
+    }
+    const pending = pendingFor(this._model, value);
+    if (!pending) return;
+    this.#hold = { place: value, until: performance.now() + HOLD_MS };
+    this.#pending = pending;
+    this.requestUpdate();
+  }
+
+  /** Where the held place is in this model, or null when nothing holds (any more). */
+  #held(model: DocumentModel | null = this._model): Pending | null {
+    if (!this.#hold || !model || performance.now() > this.#hold.until) {
+      this.#hold = null;
+      return null;
+    }
+    return pendingFor(model, this.#hold.place);
+  }
+
+  /** What to keep in view through a change of the layout: a held place, else what is at the top. */
+  #keepAnchor(): Pending | null {
+    return this.#held() ?? this.#anchorAt(0);
+  }
+
   /** Scrolls to the slide with this page label and marks it. Returns false when there is none. */
   goTo(pageLabel: string): boolean {
     const frame = this._model ? findFrameByLabel(this._model, pageLabel) : null;
     if (!frame) return false;
     this.#reveal(frame.index, { mark: true });
     return true;
+  }
+
+  /**
+   * How many pages had their text read from the PDF and how many took it from the store, and
+   * how many small pictures for the comparison were rendered and taken from the store; the
+   * PDF shown and the one compared with together. For diagnostics and tests.
+   */
+  get readings(): { read: number; kept: number; pictures: number; keptPictures: number } {
+    const all = [this.#facts, this.#baseDeck?.facts].filter((facts): facts is PageFacts => !!facts);
+    const sum = (pick: (facts: PageFacts) => number) => all.reduce((total, facts) => total + pick(facts), 0);
+    return { read: sum((f) => f.read), kept: sum((f) => f.kept), pictures: sum((f) => f.rendered), keptPictures: sum((f) => f.keptPictures) };
+  }
+
+  /**
+   * How many previews are held ready and how many pixels they take, how many were rendered
+   * and how many taken from the store; for diagnostics and tests.
+   */
+  get previews(): { held: number; pixels: number; rendered: number; kept: number } {
+    const thumbs = this.#thumbs as (ThumbnailSource & { cachedCount?: number; cachedPixels?: number; renderedCount?: number; keptCount?: number }) | null;
+    return {
+      held: thumbs?.cachedCount ?? 0, pixels: thumbs?.cachedPixels ?? 0,
+      rendered: thumbs?.renderedCount ?? 0, kept: thumbs?.keptCount ?? 0,
+    };
   }
 
   /** Sets the zoom: a tile width in CSS pixels, or a number of columns that fill the row. */
@@ -524,7 +645,7 @@ export class SectileViewer extends LitElement {
     if (ratio === this.#ratio) return;
     this.#ratio = ratio;
     if (this._rowWidth <= 0) return;
-    this.#pending ??= this.#anchorAt(0);
+    this.#pending ??= this.#keepAnchor();
     this._tileWidth = snapToPixels(clampZoom(this.#wish, this._rowWidth, this.#gapRule));
     this.#layout = null;
     this.requestUpdate();
@@ -684,6 +805,15 @@ export class SectileViewer extends LitElement {
   #shownUrl = '';
   /** Text of each frame of the PDF shown, as far as it is read. */
   #texts: string[] = [];
+  /** Text, links and pictures of the pages of the PDF shown, kept under `cacheKey`. */
+  #facts: PageFacts | null = null;
+  /** A place set before the slides were known. */
+  #wishPlace: Place | null = null;
+  /**
+   * A place that was set and holds for a moment: the grid keeps that slide at the top while
+   * it settles (headings push in, a scroll bar appears), until the reader scrolls.
+   */
+  #hold: { place: Place; until: number } | null = null;
   #textsDone = false;
   #swapId = 0;
   #compareId = 0;
@@ -753,6 +883,8 @@ export class SectileViewer extends LitElement {
 
   #unload(): void {
     this.#loadId++;
+    this.#facts?.close();
+    this.#facts = null;
     this.#thumbs?.destroy();
     this.#thumbs = null;
     this.#index = null;
@@ -812,7 +944,7 @@ export class SectileViewer extends LitElement {
       if (id !== this.#loadId) return;
       const pdf = doc as unknown as PdfDocumentLike;
       const { raw, skeleton } = await readSkeleton(pdf);
-      const thumbs = await PdfThumbnailSource.create(doc, { enhance: !this.plainPreviews });
+      const thumbs = await PdfThumbnailSource.create(doc, { enhance: !this.plainPreviews, kept: await keptUnder(this.cacheKey) });
       if (id !== this.#loadId) {
         thumbs.destroy();
         return;
@@ -827,12 +959,19 @@ export class SectileViewer extends LitElement {
       const frameCount = buildModel({ ...raw, outline: [] }).frames.length;
       const leafBookmarks = resolveLeafMode(raw, frameCount, this.leafBookmarks);
       const total = skeleton.flat.length;
+      // A place set before the slides were known holds while the headings push in: each
+      // version of the grid is scrolled there anew, not to where the last one stood.
+      if (this.#wishPlace) this.#hold = { place: this.#wishPlace, until: Infinity };
+      this.#wishPlace = null;
       const show = (resolved: number) => {
         const outline = resolved >= total ? raw.outline : outlinePrefix(raw.outline, resolved);
         const model = buildModel({ ...raw, outline }, { leafBookmarks });
+        const held = this.#held(model);
         if (this.#follow !== null) {
           // A slide asked for by link stays in view while headings push in around it.
           this.#pending = { kind: 'frame', id: this.#follow, align: 'reveal' };
+        } else if (held) {
+          this.#pending = held;
         } else if (this._model) {
           this.#pending ??= this.#anchorAt(0);
         }
@@ -861,6 +1000,7 @@ export class SectileViewer extends LitElement {
       }, () => id !== this.#loadId);
       if (id !== this.#loadId) return;
       show(total);
+      if (this.#hold) this.#hold.until = performance.now() + HOLD_MS;
       this.#follow = null;
       const model = this._model!;
       this.dispatchEvent(new CustomEvent<ReadyDetail>('ready', {
@@ -897,12 +1037,19 @@ export class SectileViewer extends LitElement {
   async #indexText(id: number, doc: PDFDocumentProxy, model: DocumentModel): Promise<void> {
     if (model.frames.length === 0) this._indexProgress = 1;
     const linkCache = new Map<string, number | null>();
+    const facts = await PageFacts.open(this.cacheKey);
+    if (id !== this.#loadId) {
+      facts.close();
+      return;
+    }
+    this.#facts = facts;
     for (const frame of model.frames) {
       if (id !== this.#loadId) return;
-      await this.#thumbs?.whenIdle();
+      // Reading gives way to previews; what is kept is taken at once.
+      if (!facts.knows(frame.pages)) await this.#thumbs?.whenIdle();
       let text = '';
       try {
-        text = await extractFrameText(doc, frame.pages);
+        text = await facts.frameText(doc, frame.pages);
       } catch {
         // A page without readable text stays searchable by its title.
       }
@@ -912,7 +1059,7 @@ export class SectileViewer extends LitElement {
       // The same pass collects the links between slides.
       try {
         for (const page of frame.pages) {
-          for (const target of await extractPageLinks(doc as unknown as PdfLinkSource, page, linkCache)) {
+          for (const target of await facts.pageLinks(doc, page, linkCache)) {
             this.#graph.add(frame.index, model.frameOfPage[target]);
           }
         }
@@ -932,6 +1079,7 @@ export class SectileViewer extends LitElement {
       }
     }
     if (id !== this.#loadId) return;
+    facts.flush();
     this.#textsDone = true;
     if (this.base) {
       void this.#compare();
@@ -965,7 +1113,7 @@ export class SectileViewer extends LitElement {
       await doc.getPage(raw.numPages);
       const frameCount = buildModel({ ...raw, outline: [] }).frames.length;
       const model = buildModel(raw, { leafBookmarks: resolveLeafMode(raw, frameCount, this.leafBookmarks) });
-      thumbs = await PdfThumbnailSource.create(doc, { enhance: !this.plainPreviews });
+      thumbs = await PdfThumbnailSource.create(doc, { enhance: !this.plainPreviews, kept: await keptUnder(this.cacheKey) });
       if (live()) await this.#prewarm(thumbs, model);
       if (!live()) throw new Error('Another load took over.');
       this.#adopt(task, doc, thumbs, model, url);
@@ -1071,8 +1219,10 @@ export class SectileViewer extends LitElement {
     discard(this.#spare);
     this.#spare = this.#task && this.#doc ? {
       url: this.#shownUrl, task: this.#task, doc: this.#doc, model: old, texts: this.#texts, read: this.#textsDone,
-      thumbs: null, pictures: new Map(),
+      thumbs: null, pictures: new Map(), facts: this.#facts,
     } : null;
+    if (!this.#spare) this.#facts?.close();
+    this.#facts = null;
 
     const id = ++this.#loadId;
     this.#compareId++;
@@ -1192,7 +1342,7 @@ export class SectileViewer extends LitElement {
           // Titles are compared, so both versions read their bookmarks the same way.
           deck = {
             url, task, doc, model: buildModel(raw, { leafBookmarks: model.leafBookmarks }),
-            texts: [], read: false, thumbs: null, pictures: new Map(),
+            texts: [], read: false, thumbs: null, pictures: new Map(), facts: await PageFacts.open(this.baseCacheKey),
           };
         } catch (error) {
           void task.destroy().catch(() => {});
@@ -1209,10 +1359,10 @@ export class SectileViewer extends LitElement {
     let shownAt = performance.now();
     for (const frame of deck.read ? [] : deck.model.frames) {
       if (deck.texts[frame.index] !== undefined) continue;
-      await this.#thumbs?.whenIdle();
+      if (!deck.facts?.knows(frame.pages)) await this.#thumbs?.whenIdle();
       let text = '';
       try {
-        text = await extractFrameText(deck.doc, frame.pages);
+        text = deck.facts ? await deck.facts.frameText(deck.doc, frame.pages) : await extractFrameText(deck.doc, frame.pages);
       } catch {
         // A page without readable text is compared by its title and its picture.
       }
@@ -1227,6 +1377,7 @@ export class SectileViewer extends LitElement {
       }
     }
     deck.read = true;
+    deck.facts?.flush();
     deck.thumbs ??= await PdfThumbnailSource.create(deck.doc, { enhance: false });
     return live() ? deck : null;
   }
@@ -1250,9 +1401,10 @@ export class SectileViewer extends LitElement {
         const old = base.model.frames[byText.baseOf[frame.index]];
         const oldPage = old.pages[old.pages.length - 1];
         const known = base.pictures.get(oldPage);
+        const page = frame.pages[frame.pages.length - 1];
         const [before, after] = await Promise.all([
-          known !== undefined ? known : renderPictureSignature(base.doc, oldPage),
-          renderPictureSignature(doc, frame.pages[frame.pages.length - 1]),
+          known !== undefined ? known : base.facts ? base.facts.picture(base.doc, oldPage) : renderPictureSignature(base.doc, oldPage),
+          this.#facts ? this.#facts.picture(doc, page) : renderPictureSignature(doc, page),
         ]);
         base.pictures.set(oldPage, before);
         if (before && after && picturesDiffer(before, after)) found.push(frame.index);
@@ -1268,6 +1420,8 @@ export class SectileViewer extends LitElement {
         }
       }
     }
+    base.facts?.flush();
+    this.#facts?.flush();
     this.#setDiff(withVisualChanges(byText, found), true);
   }
 
@@ -1342,7 +1496,7 @@ export class SectileViewer extends LitElement {
     const padding = narrow ? 12 : 20;
     const rowWidth = Math.max(0, scroller.clientWidth - 2 * padding);
     if (Math.abs(rowWidth - this._rowWidth) >= 1) {
-      if (!this.#pending) this.#pending = this.#anchorAt(0);
+      if (!this.#pending) this.#pending = this.#keepAnchor();
       this._rowWidth = rowWidth;
     }
     if (scroller.clientHeight !== this._viewHeight) this._viewHeight = scroller.clientHeight;
@@ -1510,7 +1664,33 @@ export class SectileViewer extends LitElement {
     const wanted = new Map<number, number>();
     for (const page of inView) wanted.set(page, width);
     for (const page of nearby) if (!wanted.has(page)) wanted.set(page, width);
-    thumbs.want(wanted);
+    thumbs.want(wanted, this.#previewsAhead(wanted, width));
+  }
+
+  /**
+   * The previews of all other slides shown in the grid, nearest to the view first, to be
+   * made while the page is idle: a reader who comes back later finds them there. Not
+   * before the text is read and a comparison is done; those serve the search and the flags.
+   */
+  #previewsAhead(wanted: ReadonlyMap<number, number>, width: number): Map<number, number> {
+    const later = new Map<number, number>();
+    const layout = this.#layout;
+    const comparing = this._compare === 'waiting' || this._compare === 'reading' || this._compare === 'pictures';
+    if (!layout || this._indexProgress < 1 || comparing || this._structure < 1) return later;
+    const rows = layout.rows;
+    const centre = rowAt(rows, this._scrollTop - this.#padding + this._viewHeight / 2);
+    const add = (row: Row | undefined): void => {
+      if (row?.kind !== 'tiles') return;
+      for (const tile of row.tiles) {
+        const page = tile.frame.pages[tile.step];
+        if (!wanted.has(page)) later.set(page, width);
+      }
+    };
+    for (let distance = 0; centre - distance >= 0 || centre + distance < rows.length; distance++) {
+      add(rows[centre + distance]);
+      if (distance > 0) add(rows[centre - distance]);
+    }
+    return later;
   }
 
   #schedulePaint(): void {
@@ -1577,6 +1757,7 @@ export class SectileViewer extends LitElement {
 
   #onWheel = (event: WheelEvent): void => {
     this.#follow = null;
+    this.#hold = null;
     this.#changeCursor = null;
     if (!event.ctrlKey && !event.metaKey) return;
     event.preventDefault();
@@ -1585,6 +1766,7 @@ export class SectileViewer extends LitElement {
   };
 
   #onTouchStart = (event: TouchEvent): void => {
+    this.#hold = null;
     this.#follow = null;
     if (event.touches.length === 2) {
       this.#pinch = { distance: touchDistance(event.touches), width: this._tileWidth };
@@ -1616,6 +1798,8 @@ export class SectileViewer extends LitElement {
   };
 
   #onKeyDown(event: KeyboardEvent): void {
+    // The reader moves on: a place that was set holds no longer.
+    this.#hold = null;
     this.#follow = null;
     const target = event.composedPath()[0];
     const typing = target instanceof HTMLInputElement && target.type !== 'range';
@@ -1745,6 +1929,14 @@ export class SectileViewer extends LitElement {
   }
 
   // ---------------------------------------------------------------- search
+
+  /** Empties the search field and puts the cursor into it, for the next search. */
+  #clearSearch(): void {
+    window.clearTimeout(this.#queryTimer);
+    this._query = '';
+    this.#runQuery();
+    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLInputElement>('.search > input')?.focus());
+  }
 
   #onSearchInput(event: Event): void {
     this._query = (event.target as HTMLInputElement).value;
@@ -2034,6 +2226,7 @@ export class SectileViewer extends LitElement {
     return html`
       <div class="root ${this._narrow ? 'narrow' : ''}" @keydown=${this.#onKeyDown}>
         <div class="bar" role="group" aria-label="Viewer controls">
+          <slot name="toolbar-start"></slot>
           ${hasHeadings ? html`
             <button class="tool" aria-label="Table of contents" title="Table of contents"
               aria-expanded=${this._tocOpen ? 'true' : 'false'} data-testid="toc-toggle"
@@ -2050,11 +2243,14 @@ export class SectileViewer extends LitElement {
               <span class="pending" data-testid="structure-pending">reading sections
                 ${Math.round(this._structure * 100)}\u00a0%</span>` : nothing}
           </nav>
-          <div class="search ${this.#searchStatus() === '' ? '' : 'has-status'}">
+          <div class="search ${this.#searchStatus() === '' ? '' : 'has-status'} ${this._query === '' ? '' : 'filled'}">
             <span class="search-icon" aria-hidden="true">${icons.search}</span>
             <input type="search" placeholder="Search slides" aria-label="Search slides" data-testid="search"
               .value=${this._query} @input=${this.#onSearchInput} ?disabled=${!model} />
             <span class="search-status" data-testid="search-status">${this.#searchStatus()}</span>
+            ${this._query === '' ? nothing : html`
+              <button class="search-clear" data-testid="search-clear" aria-label="Clear the search"
+                title="Clear the search and type a new one" @click=${() => this.#clearSearch()}>${icons.close}</button>`}
             <button class="search-options" data-testid="search-options" aria-label="Search options and syntax"
               title="Search options and syntax" aria-expanded=${this._options ? 'true' : 'false'}
               @click=${() => { this._options = !this._options; }}>${icons.options}</button>
@@ -2086,7 +2282,7 @@ export class SectileViewer extends LitElement {
               aria-label="Selection: ${this._selected.size} ${this._selected.size === 1 ? 'slide' : 'slides'}"
               title="${this._selected.size} ${this._selected.size === 1 ? 'slide' : 'slides'} selected: show or hide the panel"
               @click=${() => this.#toggleSelectionPanel()}>${icons.selection}<span class="count">${this._selected.size}</span></button>` : nothing}
-          ${this.base || this._actions ? html`
+          ${this.base || this._actions || this._startActions ? html`
             <button class="tool counted" data-testid="changes-toggle" aria-expanded=${this._changesOpen ? 'true' : 'false'}
               aria-label="Changes against the earlier version: show or hide the bar"
               title="Changes against the earlier version: show or hide the bar"
@@ -2231,7 +2427,10 @@ export class SectileViewer extends LitElement {
       <span class="tally ${kind}" data-testid="count-${kind}"><i class="dot"></i>${n} ${CHANGE_WORDS[kind]}</span>`;
     return html`
       <div class="changes" data-testid="changes" role="group" aria-label="Changes against the earlier version"
-        ?hidden=${!this._changesOpen || (!this.base && !this._actions)}>
+        ?hidden=${!this._changesOpen || (!this.base && !this._actions && !this._startActions)}>
+        <slot name="changes-start" @slotchange=${(event: Event) => {
+          this._startActions = (event.target as HTMLSlotElement).assignedElements().length > 0;
+        }}></slot>
         ${!this.base ? nothing : html`
           <span class="changes-summary" data-testid="changes-summary" role="status">
             ${this._compare === 'failed' ? html`<span class="changes-note">The earlier version could not be read.</span>`

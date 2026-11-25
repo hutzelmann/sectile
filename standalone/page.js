@@ -31,7 +31,8 @@ if (watch && !param && !watch.file) {
     document.title = choice.file;
     // "loaded" comes with the first slides; the headings may follow much later on a slow line.
     viewer.addEventListener('loaded', (event) => {
-      document.title = event.detail.title ?? choice.file;
+      // The watch page may have named the tab by shelf and kind; that name stays.
+      document.title = viewer.dataset.tab || (event.detail.title ?? choice.file);
       // With focus in the grid the zoom and search keys work without a click first.
       if (document.activeElement === document.body) viewer.focus({ preventScroll: true });
     });
