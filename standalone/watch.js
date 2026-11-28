@@ -608,8 +608,9 @@ const GAP = 16;
  * first page, for a page opened without ?file=.
  * @param {{ api: string, name?: string }} watch
  * @param {(url: string, width: number, key?: string) => Promise<{ canvas: HTMLCanvasElement, pages: number, kept: boolean } | null>} [renderCover]
+ * @param {(bytes: number) => string} [formatSize] how the viewer writes the size of a file
  */
-export function showIndex(watch, renderCover) {
+export function showIndex(watch, renderCover, formatSize) {
   const { api } = watch;
   const name = watch.name || 'Watched PDFs';
   document.title = `${name} · PDFs`;
@@ -686,6 +687,7 @@ export function showIndex(watch, renderCover) {
     return [
       ago(file.time),
       pages ? `${pages} ${pages === 1 ? 'page' : 'pages'}` : '',
+      file.size && formatSize ? formatSize(file.size) : '',
       file.builds ? `${file.builds} ${file.builds === 1 ? 'rebuild' : 'rebuilds'}` : '',
     ].filter(Boolean).join(' · ');
   };

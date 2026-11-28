@@ -23,9 +23,9 @@ const TOPICS = [
 /**
  * A beamer-like deck: front pages, chapters with a title page, sections, frames with
  * overlay steps, one section with subsections. Without `overlays` each frame is one page,
- * as in a handout.
+ * as in a handout. Without `groups` that section holds its frames itself, like the others.
  */
-export function deck({ chapters, sections, frames, title, overlays = true, meta }) {
+export function deck({ chapters, sections, frames, title, overlays = true, groups = true, meta }) {
   const pages = [];
   const outline = [];
   const push = (page) => pages.push(page) - 1;
@@ -49,7 +49,7 @@ export function deck({ chapters, sections, frames, title, overlays = true, meta 
       const section = { title: `${s}. ${chapters[c]} part ${s}`, children: [] };
       chapter.children.push(section);
       // The last section of the second chapter holds subsections.
-      const withSubsections = c === 1 && s === sections;
+      const withSubsections = groups && c === 1 && s === sections;
       let target = section;
 
       for (let f = 1; f <= frames; f++) {
@@ -101,6 +101,56 @@ export function deck({ chapters, sections, frames, title, overlays = true, meta 
     }
   }
   return { size: SLIDE, pages, outline, title, ...(meta ? { meta } : {}) };
+}
+
+/**
+ * One chapter of a lecture that gives a few slides to each concept, as groups at depth 3:
+ * a section with four slides of its own and three groups of two, one with a long name; a
+ * section that is a group of twelve between two short ones; a section of six slides. Some
+ * slides hold a figure, a rectangle, so that a folded group has a slide worth showing.
+ */
+export function groups() {
+  const pages = [];
+  let counter = 0;
+  // A figure: a dark rectangle over whole cells of the 16 by 9 grid a picture signature has.
+  const cell = SLIDE[0] / 16;
+  const figure = (columns, rows) => [{ rect: [6 * cell, cell, columns * cell, rows * cell], color: [0.25, 0.4, 0.6] }];
+  const slide = (title, rects) => {
+    const label = `1:${pad(++counter)}`;
+    pages.push({ label, bg: TINTS[1], lines: [{ text: title, size: 20 }, { text: `Slide ${label}`, size: 12 }], ...(rects ? { rects } : {}) });
+    return { title, page: pages.length - 1 };
+  };
+  /** `figures` gives, by the number of a slide in the group, the columns and rows its figure covers. */
+  const group = (title, size, figures = {}) => {
+    const children = Array.from({ length: size }, (_, i) => slide(`${title} ${i + 1}`, figures[i + 1] && figure(...figures[i + 1])));
+    return { title, page: children[0].page, children };
+  };
+  /** `figures` gives, by the number of one of the section's own slides, the columns and rows its figure covers. */
+  const section = (title, own, parts, figures = {}) => {
+    const children = [
+      ...Array.from({ length: own }, (_, i) => slide(`${title}: slide ${i + 1}`, figures[i + 1] && figure(...figures[i + 1]))),
+      ...parts(),
+    ];
+    return { title, page: children[0].page, children };
+  };
+  const chapter = { title: '1. Principles', page: slide('1. Principles').page, children: [] };
+  // The chapter's title slide is a slide of the chapter, not a bookmark below it.
+  chapter.children.push(section('1.1 Docking Principles', 4, () => [
+    // The second slide holds a figure over three eighths of the slide: it goes on the pile.
+    group('Economy of movements', 2, { 2: [9, 6] }),
+    // Text only: the first slide stays.
+    group('Lengthy group name / one that has to wrap twice', 2),
+    // A figure on the first slide, a little larger one on the second: the first stays.
+    group('Open decks', 2, { 1: [8, 5], 2: [8, 6] }),
+  ]));
+  chapter.children.push(section('1.2 Case Studies', 0, () => [
+    // Two slides with the same figure: the earlier one goes on the pile.
+    group('Warm-up', 2), group('A long case study', 12, { 5: [9, 6], 9: [9, 6] }), group('Wrap-up', 1),
+  ]));
+  // Slides of its own and no groups. The third holds a figure over a third of the slide: it
+  // goes on the section's pile.
+  chapter.children.push(section('1.3 Summary', 6, () => [], { 3: [8, 6] }));
+  return { size: SLIDE, pages, outline: [chapter], title: 'Fixture Groups' };
 }
 
 /** An exercise sheet: parts with tasks, several tasks per page. */
@@ -244,6 +294,9 @@ write('deck-meta.pdf', {
   meta: { producer: 'sectile fixtures, built again', created: 'D:20261119120000Z', id: '5ec711e0000000000000000000000002' },
 });
 write('handout.pdf', deck({ chapters: CHAPTERS.slice(0, 2), sections: 2, frames: 4, title: 'Fixture Handout' }));
+// Chapters and sections, no groups.
+write('sections.pdf', deck({ chapters: CHAPTERS.slice(0, 2), sections: 2, frames: 4, title: 'Fixture Sections', groups: false }));
+write('groups.pdf', groups());
 write('sheet.pdf', sheet());
 write('plain.pdf', plain());
 write('small.pdf', small());

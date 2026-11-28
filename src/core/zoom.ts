@@ -22,17 +22,69 @@ export function columnsFor(tileWidth: number, rowWidth: number, gap: Gap): numbe
   return Math.max(1, Math.floor((rowWidth + space) / (tileWidth + space)));
 }
 
-/** The tile width at which `columns` tiles fill the row exactly. */
+/**
+ * The tile width at which `columns` tiles fill the row exactly. Where the gap is a whole
+ * number of pixels and no width fills the row exactly, the largest width at which the
+ * columns still fit.
+ */
 export function fitWidth(columns: number, rowWidth: number, gap: Gap): number {
   if (typeof gap === 'number') return (rowWidth - (columns - 1) * gap) / columns;
+  const fits = (width: number) => columns * width + (columns - 1) * gap(width) <= rowWidth + 1e-6;
   // The gap depends on the width and the width on the gap: a few rounds settle it.
   let width = rowWidth / columns;
+  let next = width;
   for (let round = 0; round < 8; round++) {
-    const next = (rowWidth - (columns - 1) * gap(width)) / columns;
-    if (Math.abs(next - width) < 0.01) return next;
+    next = (rowWidth - (columns - 1) * gap(width)) / columns;
+    if (Math.abs(next - width) < 0.01 && fits(next)) return next;
     width = next;
   }
-  return width;
+  // The gap jumps by a pixel between two widths, one too wide for the row, the other leaving
+  // space: the largest width that fits lies just below the jump.
+  let high = Math.max(width, next, (rowWidth - (columns - 1) * gap(width)) / columns);
+  if (fits(high)) return high;
+  let low = (rowWidth - (columns - 1) * gap(high)) / columns;
+  for (let round = 0; round < 40; round++) {
+    const mid = (low + high) / 2;
+    if (fits(mid)) low = mid;
+    else high = mid;
+  }
+  return low;
+}
+
+/**
+ * True when whole columns of this width fill the row: the width at which its own number of
+ * columns fills the row exactly is less than a pixel larger. The viewer snaps tiles to whole
+ * device pixels, so a filled row may be up to a pixel short.
+ */
+export function fills(tileWidth: number, rowWidth: number, gap: Gap): boolean {
+  const fit = fitWidth(columnsFor(tileWidth, rowWidth, gap), rowWidth, gap);
+  return fit - tileWidth < 1;
+}
+
+/**
+ * The tile width at which whole columns fill the row, with the number of columns whose
+ * tiles come closest to `wish`. Closeness is the factor between the two widths; a width
+ * below the wish counts `shrink` times, so with 2 large tiles lose a column rather than
+ * shrink. A number of columns whose tiles would be smaller than the smallest zoom is not
+ * taken.
+ */
+export function fillNearest(wish: number, rowWidth: number, gap: Gap, shrink = 1): number {
+  const { min } = zoomRange(rowWidth, gap);
+  const space = gapAt(gap, wish);
+  const ratio = (rowWidth + space) / (wish + space);
+  let best = rowWidth;
+  let distance = Infinity;
+  for (const columns of new Set([Math.max(1, Math.floor(ratio)), Math.max(1, Math.ceil(ratio))])) {
+    const width = fitWidth(columns, rowWidth, gap);
+    if (columns > 1 && width < min - 1e-6) continue;
+    const factor = Math.abs(Math.log(width / wish)) * (width < wish ? shrink : 1);
+    if (factor < distance) {
+      best = width;
+      distance = factor;
+    }
+  }
+  if (distance === Infinity) return fitWidth(columnsFor(min, rowWidth, gap), rowWidth, gap);
+  return best;
 }
 
 export interface ZoomRange {

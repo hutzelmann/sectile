@@ -2,7 +2,7 @@ import { LitElement, css, html, type PropertyValues } from 'lit';
 import type { Layout } from '../core/layout.js';
 import type { Relations } from '../core/links.js';
 import type { ChangeStatus } from '../core/diff.js';
-import { rowAt } from '../core/layout.js';
+import { cellOwner, rowAt } from '../core/layout.js';
 import { theme } from './theme.js';
 
 /** What the map needs to know about the grid, in the grid's own pixels. */
@@ -172,8 +172,30 @@ export class SectileMinimap extends LitElement {
         context.fillRect(left, top + (row.height * sy - thickness), Math.max(4, width), thickness);
         context.globalAlpha = 1;
       } else if (row.kind === 'tiles') {
-        const height = Math.max(1, (row.height - g.captionHeight) * sy - 0.5);
-        row.tiles.forEach((spec, column) => {
+        // The tiles stand below the lane for the names of groups, as in the grid.
+        const below = top + row.lane * sy;
+        const height = Math.max(1, (row.height - row.lane - g.captionHeight) * sy - 0.5);
+        for (const part of row.parts) {
+          // Where a group starts: a bar in the lane, as long as its tiles in this row and a
+          // little short of the next group's.
+          if (!part.first) continue;
+          const thickness = Math.max(1, Math.min(2, row.lane * sy));
+          context.globalAlpha = 0.5;
+          context.fillStyle = heading;
+          context.fillRect(left + part.from * pitch, below - thickness, Math.max(2, (part.to - part.from) * pitch + tile - 1.5), thickness);
+          context.globalAlpha = 1;
+        }
+        row.cells.forEach((cell, column) => {
+          if (cell.kind !== 'tile') {
+            // The stub of a folded group, the placeholder of an empty one: an outline.
+            context.strokeStyle = muted;
+            context.lineWidth = 1;
+            context.setLineDash([2, 2]);
+            context.strokeRect(left + column * pitch + 0.5, below + 0.5, Math.max(1, tile - 1), Math.max(1, height - 1));
+            context.setLineDash([]);
+            return;
+          }
+          const spec = cell.tile;
           // Slightly see-through, so the chapter colour behind stays readable. Under a
           // search, slides that do not match are mere shades.
           const dimmed = g.matches !== null && !g.matches.has(spec.frame.index);
@@ -187,7 +209,7 @@ export class SectileMinimap extends LitElement {
             : change ? (dimmed ? 0.5 : 1) : dimmed ? 0.22 : g.matches ? 1 : 0.82;
           context.fillStyle = chosen ? accent : to ? linkTo : from ? linkFrom : index === g.marked ? mark
             : change ?? (dimmed ? muted : slide);
-          context.fillRect(left + column * pitch, top, Math.max(1, tile - 0.5), height);
+          context.fillRect(left + column * pitch, below, Math.max(1, tile - 0.5), height);
           context.globalAlpha = 1;
         });
       } else if (row.kind === 'ghost') {
@@ -233,26 +255,29 @@ export class SectileMinimap extends LitElement {
       this.#seek(this.#scrollFor(y, this.#drag.grab));
       return;
     }
-    this.#describe(y);
+    this.#describe(event.clientX - this.getBoundingClientRect().left, y);
   }
 
   #onPointerUp(event: PointerEvent): void {
     if (this.#drag?.pointer === event.pointerId) this.#drag = null;
   }
 
-  /** Names the section under the pointer, as a tooltip. */
-  #describe(y: number): void {
+  /** Names the section or group under the pointer, as a tooltip. */
+  #describe(x: number, y: number): void {
     const g = this.geometry;
-    const { y: sy } = this.#scale;
-    if (!g || sy <= 0 || g.layout.rows.length === 0) return;
+    const { x: sx, y: sy } = this.#scale;
+    if (!g || sx <= 0 || sy <= 0 || g.layout.rows.length === 0) return;
     const rows = g.layout.rows;
-    let index = rowAt(rows, y / sy - g.padding);
+    const pointed = rowAt(rows, y / sy - g.padding);
     let name = '';
-    for (; index >= 0 && name === ''; index--) {
+    for (let index = pointed; index >= 0 && name === ''; index--) {
       const row = rows[index];
       if (row.kind === 'heading' || row.kind === 'ghost') name = row.heading.title;
-      else if (row.kind === 'tiles') name = row.tiles[0].frame.heading?.title ?? '';
-      if (row.kind === 'tiles') break;
+      if (row.kind !== 'tiles') continue;
+      // Groups stand side by side: in the row pointed at, the column says which one.
+      const column = index === pointed ? Math.floor((x / sx - g.padding) / (g.tileWidth + g.gap)) : 0;
+      name = cellOwner(row.cells[Math.min(row.cells.length - 1, Math.max(0, column))])?.title ?? '';
+      break;
     }
     if (name !== this._hover) this._hover = name;
   }

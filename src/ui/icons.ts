@@ -24,5 +24,8 @@ export const icons = {
   map: icon(svg`<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M8 7h8M8 11h5M8 15h8"/>`),
   options: icon(svg`<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>`),
   collapse: icon(svg`<path d="M7 5l5 4 5-4M7 19l5-4 5 4"/>`),
+  /** Folding the groups: the same arrows, closing on one card. */
+  foldGroups: icon(svg`<path d="M8.5 3.5l3.5 2.8 3.5-2.8M8.5 20.5l3.5-2.8 3.5 2.8"/><rect x="6" y="9.5" width="12" height="5" rx="1"/>`),
   expand: icon(svg`<path d="M7 9l5-4 5 4M7 15l5 4 5-4"/>`),
+  info: icon(svg`<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><path d="M12 7.6v.1"/>`),
 };

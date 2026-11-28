@@ -64,7 +64,7 @@ node test/moodle/viewer-check.mjs <view URL> [chromium|firefox] [screenshot.png]
 ```
 
 `viewer-check.mjs` logs in as the student, opens the resource and checks grid, previews, range
-requests, lightbox, address, search, deep link after reload and, with `SECTILE_SECOND=name.pdf`,
+requests, the size on the download button and in "About this PDF", lightbox, address, search, deep link after reload and, with `SECTILE_SECOND=name.pdf`,
 a second file. `SECTILE_THROTTLE=20` limits the line to 20 Mbit/s with 40 ms latency (Chromium
 only) and prints the loading times recorded in `openspec/changes/viewer-v1/design.md`.
 `SECTILE_QUERY` sets the search words; the default is only an example.

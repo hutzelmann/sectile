@@ -6,12 +6,19 @@ import {
   buildModel, findFrameByLabel, headingPath, outlinePrefix, resolveLeafMode,
   type DocumentModel, type Frame, type Heading, type LeafBookmarks,
 } from '../core/model.js';
-import { computeLayout, rowAt, type Layout, type Row, type TileSpec } from '../core/layout.js';
+import {
+  computeLayout, hasOwnPile, isGroup, rowAt, rowOwner, type Cell, type Layout, type Row, type TilesRow, type TileSpec, type TrayPart,
+} from '../core/layout.js';
+import { trayOutline, type TrayRect } from '../core/tray.js';
+import { coverOf, pictureShare } from '../core/cover.js';
 import { SearchIndex, visibleHeadings } from '../core/search.js';
-import { clampZoom, fitWidth, gapFor, sliderToZoom, snapZoom, zoomRange, zoomToSlider } from '../core/zoom.js';
+import {
+  clampZoom, fillNearest, fills, fitWidth, gapFor, sliderToZoom, snapZoom, zoomRange, zoomToSlider,
+} from '../core/zoom.js';
 import { formatHash, parseHash } from '../core/fileparam.js';
 import { clickSelection, formatRanges, parseRanges } from '../core/selection.js';
 import { LinkGraph, NO_RELATIONS, type Relations } from '../core/links.js';
+import { countName, deckStatistics, formatSize, outsideName, type StatisticsCounts } from '../core/statistics.js';
 import {
   carryOver, diffSlides, picturesDiffer, slideSignatures, summarizeChanges, withVisualChanges,
   type ChangeStatus, type ChangesSummary, type DeckDiff,
@@ -40,11 +47,26 @@ const BREAK_HEIGHT = 20;
 function captionHeightFor(tileWidth: number, titled: boolean): number {
   return titled && tileWidth >= 132 ? 32 : 26;
 }
+/** Height of the line the name of a group stands on, above its tiles; lower above small cards. */
+function nameHeightFor(tileWidth: number): number {
+  return tileWidth >= 132 ? 20 : 18;
+}
+/** Radius of the corners at the two ends of a tray. */
+const TRAY_RADIUS = 6;
+/** Width below which the name of a group shows no number of slides. */
+const NAME_COUNT_MIN_WIDTH = 120;
 /** Number of chapter background colours; chapters take them in turn. */
 export const CHAPTER_COLOURS = 6;
 const HEADING_HEIGHTS = [76, 52, 42, 36, 34, 34] as const;
 const DEFAULT_TILE_WIDTH = 220;
+/**
+ * How much worse tiles that get smaller are than tiles that get larger by the same factor,
+ * when a filled row changes width: large slides lose a column rather than shrink.
+ */
+const REFIT_SHRINK = 2;
 const ZOOM_STORAGE_KEY = 'sectile.zoom';
+/** Whether the remembered zoom level filled the row with whole columns. */
+const ZOOM_FILLS_STORAGE_KEY = 'sectile.zoom-fills';
 const MAP_STORAGE_KEY = 'sectile.minimap';
 const SELECTION_STORAGE_KEY = 'sectile.selection';
 const CHANGES_STORAGE_KEY = 'sectile.changes';
@@ -170,7 +192,9 @@ export interface FilterDetail {
 
 type Pending =
   | { kind: 'frame'; id: number; align: 'reveal' | 'anchor' | 'centre'; focus?: boolean; fraction?: number; offset?: number }
-  | { kind: 'heading'; id: number; align: 'top' | 'anchor'; fraction?: number; offset?: number };
+  | { kind: 'heading'; id: number; align: 'top' | 'anchor'; fraction?: number; offset?: number }
+  /** The pile of a heading's own slides; where it is gone, the first of those slides. */
+  | { kind: 'pile'; id: number; align: 'anchor'; fraction?: number; offset?: number };
 
 /**
  * `<sectile-viewer src="deck.pdf">` shows a PDF as a zoomable grid of slide previews with
@@ -216,6 +240,7 @@ export class SectileViewer extends LitElement {
     _startActions: { state: true },
     _map: { state: true },
     _options: { state: true },
+    _infoOpen: { state: true },
     _selected: { state: true },
     _selectionOpen: { state: true },
     _changesOpen: { state: true },
@@ -223,12 +248,14 @@ export class SectileViewer extends LitElement {
     _status: { state: true },
     _error: { state: true },
     _loadProgress: { state: true },
+    _bytes: { state: true },
     _model: { state: true },
     _tileWidth: { state: true },
     _rowWidth: { state: true },
     _viewHeight: { state: true },
     _scrollTop: { state: true },
     _collapsed: { state: true },
+    _piled: { state: true },
     _unfolded: { state: true },
     _query: { state: true },
     _matches: { state: true },
@@ -237,6 +264,7 @@ export class SectileViewer extends LitElement {
     _tocOpen: { state: true },
     _lightbox: { state: true },
     _marked: { state: true },
+    _ringed: { state: true },
     _note: { state: true },
     _narrow: { state: true },
   };
@@ -306,6 +334,8 @@ export class SectileViewer extends LitElement {
   declare _startActions: boolean;
   declare _map: boolean;
   declare _options: boolean;
+  /** The popover "About this PDF" is open. */
+  declare _infoOpen: boolean;
   /** Indices of the selected frames. */
   declare _selected: ReadonlySet<number>;
   /** Whether the panel with the selected range is shown; the toolbar button toggles it. */
@@ -318,12 +348,16 @@ export class SectileViewer extends LitElement {
   declare _status: 'idle' | 'loading' | 'ready' | 'error';
   declare _error: string;
   declare _loadProgress: number | null;
+  /** Length of the PDF shown, in bytes, as the server reported it; null while unknown. */
+  declare _bytes: number | null;
   declare _model: DocumentModel | null;
   declare _tileWidth: number;
   declare _rowWidth: number;
   declare _viewHeight: number;
   declare _scrollTop: number;
   declare _collapsed: ReadonlySet<number>;
+  /** Headings whose own slides lie in one pile without a name. Apart from `_collapsed`: folding a heading hides its pile, opening it shows the pile again. */
+  declare _piled: ReadonlySet<number>;
   declare _unfolded: ReadonlySet<number>;
   declare _query: string;
   declare _matches: Set<number> | null;
@@ -333,6 +367,8 @@ export class SectileViewer extends LitElement {
   declare _tocOpen: boolean;
   declare _lightbox: LightboxPosition | null;
   declare _marked: number | null;
+  /** Id of the group that was jumped to and is ringed for it, or null. */
+  declare _ringed: number | null;
   declare _note: string;
   declare _narrow: boolean;
 
@@ -386,6 +422,7 @@ export class SectileViewer extends LitElement {
     this.#mapChosen = map !== null;
     this._map = map ?? true;
     this._options = false;
+    this._infoOpen = false;
     this._selected = new Set();
     this._selectionOpen = readStoredFlag(SELECTION_STORAGE_KEY) ?? true;
     this._changesOpen = readStoredFlag(CHANGES_STORAGE_KEY) ?? true;
@@ -393,16 +430,19 @@ export class SectileViewer extends LitElement {
     this._status = 'idle';
     this._error = '';
     this._loadProgress = null;
+    this._bytes = null;
     this._model = null;
     const stored = readStoredZoom();
     this.#zoomChosen = stored !== null;
     this.#wish = stored ?? DEFAULT_TILE_WIDTH;
+    this.#fills = stored === null ? null : readStoredFlag(ZOOM_FILLS_STORAGE_KEY);
     this._tileWidth = this.#wish;
     this.#renderWidth = this._tileWidth;
     this._rowWidth = 0;
     this._viewHeight = 0;
     this._scrollTop = 0;
     this._collapsed = new Set();
+    this._piled = new Set();
     this._unfolded = new Set();
     this._query = '';
     this._matches = null;
@@ -411,6 +451,7 @@ export class SectileViewer extends LitElement {
     this._tocOpen = false;
     this._lightbox = null;
     this._marked = null;
+    this._ringed = null;
     this._note = '';
     this._narrow = false;
   }
@@ -622,6 +663,9 @@ export class SectileViewer extends LitElement {
     cancelAnimationFrame(this.#scrollFrame);
     cancelAnimationFrame(this.#paintFrame);
     clearTimeout(this.#renderTimer);
+    // A width still settling is the width to render at when the element comes back.
+    this.#zooming = false;
+    this.#renderWidth = this._tileWidth;
     clearTimeout(this.#queryTimer);
     clearTimeout(this.#noteTimer);
     this.#scrollFrame = 0;
@@ -646,7 +690,7 @@ export class SectileViewer extends LitElement {
     this.#ratio = ratio;
     if (this._rowWidth <= 0) return;
     this.#pending ??= this.#keepAnchor();
-    this._tileWidth = snapToPixels(clampZoom(this.#wish, this._rowWidth, this.#gapRule));
+    this._tileWidth = this.#shownWidth();
     this.#layout = null;
     this.requestUpdate();
   };
@@ -688,22 +732,31 @@ export class SectileViewer extends LitElement {
     if (changed.has('zoom') && this.zoom !== null && Number.isFinite(this.zoom) && this.zoom > 0) {
       this.#zoomChosen = true;
       this.#wish = this.zoom;
-      if (this._rowWidth > 0) this._tileWidth = snapToPixels(clampZoom(this.zoom, this._rowWidth, this.#gapRule));
+      this.#fills = this._rowWidth > 0 ? this.#fillsRow(this.zoom) : null;
+      if (this._rowWidth > 0) this._tileWidth = this.#shownWidth();
     }
     if (changed.has('_rowWidth') && this._rowWidth > 0) {
       if (this.#wishColumns !== null) {
         this.#zoomChosen = true;
         this.#wish = fitWidth(this.#wishColumns, this._rowWidth, this.#gapRule);
+        this.#fills = true;
         this.#wishColumns = null;
       } else if (!this.#zoomChosen) {
-        // No zoom level from the host or an earlier visit: fill the row with whole columns.
+        // No zoom level from the host or an earlier visit: whole columns fill the row, as
+        // many as come closest to the default width. The tiles the reader then sees are the
+        // size later rows come closest to.
         this.#zoomChosen = true;
-        const space = this.#gapRule(DEFAULT_TILE_WIDTH);
-        const columns = Math.max(1, Math.round((this._rowWidth + space) / (DEFAULT_TILE_WIDTH + space)));
-        this.#wish = fitWidth(columns, this._rowWidth, this.#gapRule);
+        this.#wish = fillNearest(DEFAULT_TILE_WIDTH, this._rowWidth, this.#gapRule);
+        this.#fills = true;
       }
-      // The wish survives a narrow window: widening it again brings the tiles back.
-      this._tileWidth = snapToPixels(clampZoom(this.#wish, this._rowWidth, this.#gapRule));
+      // A zoom level set before the row was known fills it or not by this first row.
+      this.#fills ??= this.#fillsRow(this.#wish);
+      // The wish survives a narrow window or an open panel: the old row brings the tiles back.
+      const before = this._tileWidth;
+      this._tileWidth = this.#shownWidth();
+      // A refit, not the first row: sharp previews once the width has settled, as after a zoom.
+      const previous = changed.get('_rowWidth') as number | undefined;
+      if (previous !== undefined && previous > 0 && Math.abs(this._tileWidth - before) >= 0.01) this.#settle();
     }
     // Outside a zoom gesture the previews are rendered at the size they are shown.
     if (!this.#zooming) this.#renderWidth = this._tileWidth;
@@ -713,7 +766,7 @@ export class SectileViewer extends LitElement {
     this.#focusKey = active?.getAttribute('data-fk') ?? null;
 
     const layoutKeys = [
-      '_model', '_tileWidth', '_rowWidth', '_collapsed', '_unfolded', '_matches', 'overlays', 'emptySections',
+      '_model', '_tileWidth', '_rowWidth', '_collapsed', '_piled', '_unfolded', '_matches', 'overlays', 'emptySections',
     ];
     // Relations first: with "related only" they decide which slides the layout holds.
     let refiltered = false;
@@ -753,6 +806,7 @@ export class SectileViewer extends LitElement {
       if (Math.abs(scroller.scrollTop - this._scrollTop) > 0.5) scroller.scrollTop = this._scrollTop;
     }
     this.#requestThumbnails();
+    this.#wantCovers();
     this.#paint();
     if (this.#focusKey !== null && !(this.renderRoot as ShadowRoot).activeElement) {
       this.renderRoot.querySelector<HTMLElement>(`[data-fk="${this.#focusKey}"]`)?.focus({ preventScroll: true });
@@ -790,10 +844,32 @@ export class SectileViewer extends LitElement {
   #titled = false;
   /** Number of slides under each heading, by heading id. */
   #counts = new Map<number, number>();
+  /** Ids of the headings that are groups, in document order. */
+  #groups: number[] = [];
+  /** Ids of the headings whose own slides can lie in a pile without a name, in document order. */
+  #piles: number[] = [];
+  /** For folded groups: which of their slides lies on the pile, as an index into their frames. */
+  #covers = new Map<number, number>();
+  /** How much picture the pages of this PDF show, as far as their signatures were read. */
+  #shares = new Map<number, number>();
+  /** Folded groups that wait for their cover, and those that were asked for. */
+  #coverQueue: Heading[] = [];
+  #coverAsked = new Set<number>();
+  #coverBusy = false;
+  /**
+   * What stood at the top of the grid when everything was folded, and the folded set that
+   * made: opening everything goes back there while nothing was folded by hand or moved since.
+   */
+  #beforeFold: { anchor: Pending | null; collapsed: ReadonlySet<number> } | null = null;
   /** Frame to keep in view until the structure is complete or the reader scrolls. */
   #follow: number | null = null;
   /** The tile width asked for, before it is limited to what the row allows. */
   #wish = DEFAULT_TILE_WIDTH;
+  /**
+   * True when whole columns filled the row at the wish when it was set: a change of row width
+   * then fills the new row. Null until the wish meets a row.
+   */
+  #fills: boolean | null = null;
   #wishColumns: number | null = null;
   #zooming = false;
   /** True when `_scrollTop` was set by the viewer and must be written to the grid. */
@@ -862,6 +938,22 @@ export class SectileViewer extends LitElement {
     return this.#gapRule(this._tileWidth);
   }
 
+  /** True when whole columns of this width, as far as the row allows it, fill the row. */
+  #fillsRow(width: number): boolean {
+    return fills(clampZoom(width, this._rowWidth, this.#gapRule), this._rowWidth, this.#gapRule);
+  }
+
+  /**
+   * The tile width shown for the wish in the present row: a filling zoom takes the whole
+   * columns nearest the wish, any other the wish as far as the row allows it.
+   */
+  #shownWidth(): number {
+    const width = this.#fills
+      ? fillNearest(this.#wish, this._rowWidth, this.#gapRule, REFIT_SHRINK)
+      : clampZoom(this.#wish, this._rowWidth, this.#gapRule);
+    return snapToPixels(width);
+  }
+
   /**
    * Height of the slide picture on a card, in CSS pixels: exactly the height of the rendered
    * preview, so that the browser shows it pixel for pixel and does not resample it.
@@ -903,7 +995,9 @@ export class SectileViewer extends LitElement {
     this._query = '';
     this._lightbox = null;
     this._marked = null;
+    this._ringed = null;
     this._collapsed = new Set();
+    this._piled = new Set();
     this._unfolded = new Set();
     this.#setScroll(0);
     this.#pending = null;
@@ -934,11 +1028,15 @@ export class SectileViewer extends LitElement {
     }
     this._status = 'loading';
     this._loadProgress = null;
+    this._bytes = null;
     try {
       const task = getDocument(this.#documentParams(url));
       this.#task = task;
       task.onProgress = ({ loaded, total }: { loaded: number; total: number }) => {
-        if (id === this.#loadId && total > 0) this._loadProgress = Math.min(1, loaded / total);
+        // After a reload the PDF shown is another one; this task only finishes its download.
+        if (id !== this.#loadId || this.#task !== task || !(total > 0)) return;
+        this._loadProgress = Math.min(1, loaded / total);
+        this._bytes = total;
       };
       const doc = await task.promise;
       if (id !== this.#loadId) return;
@@ -950,6 +1048,7 @@ export class SectileViewer extends LitElement {
         return;
       }
       this.#doc = doc;
+      this.#shares = new Map();
       this.#thumbs = thumbs;
       this.#shownUrl = this.#resolve(url);
       thumbs.onReady = () => this.#schedulePaint();
@@ -978,6 +1077,9 @@ export class SectileViewer extends LitElement {
         this._model = model;
         this.#titled = model.frames.some((frame) => frame.title !== null);
         this.#counts = countFrames(model);
+        this.#groups = model.headings.filter(isGroup).map((heading) => heading.id);
+        this.#piles = model.headings.filter(hasOwnPile).map((heading) => heading.id);
+        this.#forgetCovers();
         this.#index = new SearchIndex(model);
         this._structure = total === 0 ? 1 : resolved / total;
         if (this._query.trim() !== '') this.#runQuery();
@@ -1106,6 +1208,14 @@ export class SectileViewer extends LitElement {
     let thumbs: PdfThumbnailSource | null = null;
     try {
       task = getDocument(this.#documentParams(url));
+      // The length as the server reports it, or, without one, once the whole file is there.
+      let bytes: number | null = null;
+      let adopted = false;
+      task.onProgress = ({ total }: { loaded: number; total: number }) => {
+        if (!(total > 0)) return;
+        bytes = total;
+        if (adopted && live()) this._bytes = total;
+      };
       const doc = await task.promise;
       const raw = await readRawDocument(doc as unknown as PdfDocumentLike);
       if (raw.numPages === 0) throw new Error('The PDF has no pages.');
@@ -1117,6 +1227,8 @@ export class SectileViewer extends LitElement {
       if (live()) await this.#prewarm(thumbs, model);
       if (!live()) throw new Error('Another load took over.');
       this.#adopt(task, doc, thumbs, model, url);
+      this._bytes = bytes;
+      adopted = true;
       return true;
     } catch {
       thumbs?.destroy();
@@ -1174,7 +1286,8 @@ export class SectileViewer extends LitElement {
       for (let i = anchor.id - 1; id < 0 && i >= 0; i--) id = move(i);
       for (let i = anchor.id + 1; id < 0 && i < old.frames.length; i++) id = move(i);
       if (id >= 0) pending = { ...anchor, id };
-    } else if (anchor?.kind === 'heading') {
+    } else if (anchor) {
+      // A heading, or the pile of its own slides.
       const id = moveHeading(anchor.id);
       const frame = move(old.headings[anchor.id].frameIndex);
       if (id >= 0) pending = { ...anchor, id };
@@ -1184,6 +1297,8 @@ export class SectileViewer extends LitElement {
     const selectionBefore = this.selection;
     const collapsed = new Set<number>();
     for (const id of this._collapsed) if (moveHeading(id) >= 0) collapsed.add(moveHeading(id));
+    const piled = new Set<number>();
+    for (const id of this._piled) if (moveHeading(id) >= 0) piled.add(moveHeading(id));
     const position = this._lightbox;
     const shown = position ? move(position.frame) : -1;
 
@@ -1228,6 +1343,7 @@ export class SectileViewer extends LitElement {
     this.#compareId++;
     this.#task = task;
     this.#doc = doc;
+    this.#shares = new Map();
     this.#thumbs = thumbs;
     this.#shownUrl = this.#resolve(url);
     thumbs.onReady = () => this.#schedulePaint();
@@ -1235,14 +1351,19 @@ export class SectileViewer extends LitElement {
     this.#follow = null;
     this.#titled = model.frames.some((frame) => frame.title !== null);
     this.#counts = countFrames(model);
+    this.#groups = model.headings.filter(isGroup).map((heading) => heading.id);
+    this.#piles = model.headings.filter(hasOwnPile).map((heading) => heading.id);
+    this.#forgetCovers();
     this.#index = index;
     this.#texts = texts;
     this.#textsDone = false;
     this.#graph = graph;
     this._linkCount = graph.size;
     this._collapsed = collapsed;
+    this._piled = piled;
     this._unfolded = moveAll(this._unfolded);
     this._marked = this._marked !== null && move(this._marked) >= 0 ? move(this._marked) : null;
+    this._ringed = this._ringed !== null && moveHeading(this._ringed) >= 0 ? moveHeading(this._ringed) : null;
     this._lightbox = position && shown >= 0
       ? { frame: shown, step: Math.min(position.step, model.frames[shown].pages.length - 1) } : null;
     this._selected = moveAll(this._selected);
@@ -1531,7 +1652,11 @@ export class SectileViewer extends LitElement {
       captionHeight: this.#captionHeight,
       headingHeights: HEADING_HEIGHTS,
       breakHeight: BREAK_HEIGHT,
+      laneHeight: this.#trayReach + nameHeightFor(this._tileWidth),
+      lanePull: this.#trayReach,
+      tabLane: this.#tabLane,
       collapsed: this._collapsed,
+      piled: this._piled,
       unfolded: this._unfolded,
       expandAll: this.overlays === 'expand',
       matches,
@@ -1577,8 +1702,29 @@ export class SectileViewer extends LitElement {
       const x = clientX - scroller.getBoundingClientRect().left - this.#padding - this.#rowInset(layout);
       column = Math.floor(x / (this._tileWidth + this.#gap));
     }
-    const tile = row.tiles[Math.min(row.tiles.length - 1, Math.max(0, column))];
-    return { kind: 'frame', id: tile.frame.index, align: 'anchor', fraction, offset };
+    const cell = row.cells[Math.min(row.cells.length - 1, Math.max(0, column))];
+    // A pile without a name stands for the slides it holds, not for the heading above it. It
+    // is kept by the top of the pile, below any lane, where those slides stood (see #pendingRow).
+    if (cell.kind === 'stub' && cell.own) {
+      const from = row.top + row.lane;
+      const height = Math.max(1, row.height - row.lane);
+      const at = Math.min(from + height, Math.max(from, y));
+      // `offset` was taken to the edge of the row; take it to the edge of the pile instead.
+      return { kind: 'pile', id: cell.heading.id, align: 'anchor', fraction: (at - from) / height, offset: offset + at - inside };
+    }
+    // The stub of a folded group and the placeholder of an empty one stand for their heading.
+    if (cell.kind !== 'tile') return { kind: 'heading', id: cell.heading.id, align: 'anchor', fraction, offset };
+    return { kind: 'frame', id: cell.tile.frame.index, align: 'anchor', fraction, offset };
+  }
+
+  /** The row a pending scroll target stands in; -1 when it is not shown. */
+  #pendingRow(pending: Pending, layout: Layout): number {
+    if (pending.kind === 'frame') return layout.rowOfFrame[pending.id];
+    if (pending.kind === 'heading') return layout.rowOfHeading[pending.id];
+    if (layout.rowOfPile[pending.id] >= 0) return layout.rowOfPile[pending.id];
+    // The pile was opened: its first slide stands where it stood.
+    const first = this._model?.headings[pending.id]?.frames[0];
+    return first ? layout.rowOfFrame[first.index] : -1;
   }
 
   /** Turns a pending scroll target into a scroll position, now that the layout is known. */
@@ -1588,11 +1734,16 @@ export class SectileViewer extends LitElement {
     const pending = this.#pending;
     const max = Math.max(0, this.#contentHeight - this._viewHeight);
     if (pending && this._viewHeight > 0) {
-      const index = pending.kind === 'frame' ? layout.rowOfFrame[pending.id] : layout.rowOfHeading[pending.id];
+      const index = this.#pendingRow(pending, layout);
       if (index >= 0) {
         const row = layout.rows[index];
         const top = row.top + this.#padding;
-        if (pending.align === 'anchor') {
+        if (pending.kind === 'pile' && row.kind === 'tiles') {
+          // A pile is kept by its top below any lane, as are the slides it stands for, so that
+          // a lane for the tab of its folder moves neither it nor them.
+          const height = Math.max(1, row.height - row.lane);
+          this.#setScroll(top + row.lane + (pending.fraction ?? 0) * height - (pending.offset ?? 0));
+        } else if (pending.align === 'anchor') {
           this.#setScroll(top + (pending.fraction ?? 0) * row.height - (pending.offset ?? 0));
         } else if (pending.align === 'top') {
           this.#setScroll(top - 4);
@@ -1660,6 +1811,7 @@ export class SectileViewer extends LitElement {
       if (row.kind !== 'tiles') continue;
       const target = row.top + row.height > top && row.top < bottom ? inView : nearby;
       for (const tile of row.tiles) target.push(tile.frame.pages[tile.step]);
+      target.push(...this.#coverPages(row));
     }
     const wanted = new Map<number, number>();
     for (const page of inView) wanted.set(page, width);
@@ -1685,6 +1837,7 @@ export class SectileViewer extends LitElement {
         const page = tile.frame.pages[tile.step];
         if (!wanted.has(page)) later.set(page, width);
       }
+      for (const page of this.#coverPages(row)) if (!wanted.has(page)) later.set(page, width);
     };
     for (let distance = 0; centre - distance >= 0 || centre + distance < rows.length; distance++) {
       add(rows[centre + distance]);
@@ -1726,18 +1879,24 @@ export class SectileViewer extends LitElement {
     if (this._rowWidth <= 0) {
       this.#zoomChosen = true;
       this.#wish = width;
+      this.#fills = null;
       this._tileWidth = width;
       return;
     }
     this.#zoomChosen = true;
     const next = clampZoom(width, this._rowWidth, this.#gapRule);
     this.#wish = next;
-    const snapped = snapToPixels(next);
+    this.#fills = fills(next, this._rowWidth, this.#gapRule);
+    const snapped = this.#shownWidth();
     if (Math.abs(snapped - this._tileWidth) < 0.01) return;
     this.#pending = this.#anchorAt(anchorOffset ?? this._viewHeight / 2, clientX);
     this._tileWidth = snapped;
-    storeZoom(next);
-    // Render sharp previews once zooming has settled.
+    storeZoom(next, this.#fills);
+    this.#settle();
+  }
+
+  /** Renders sharp previews once the tile width has stayed the same for a moment. */
+  #settle(): void {
     this.#zooming = true;
     clearTimeout(this.#renderTimer);
     this.#renderTimer = window.setTimeout(() => {
@@ -1803,9 +1962,10 @@ export class SectileViewer extends LitElement {
     this.#follow = null;
     const target = event.composedPath()[0];
     const typing = target instanceof HTMLInputElement && target.type !== 'range';
-    if (event.key === 'Escape' && (this._options || this._removedOpen)) {
+    if (event.key === 'Escape' && (this._options || this._removedOpen || this._infoOpen)) {
       this._options = false;
       this._removedOpen = false;
+      if (this._infoOpen) this.#toggleInfo(false);
       event.preventDefault();
       return;
     }
@@ -1841,6 +2001,20 @@ export class SectileViewer extends LitElement {
   // ---------------------------------------------------------------- sections
 
   /** Opens or closes the table of contents; on opening, focus moves to the current entry. */
+  /**
+   * Opens or closes "About this PDF". Opening moves focus into the popover, so that its rows
+   * come next for the keyboard; closing gives it back to the button.
+   */
+  #toggleInfo(open = !this._infoOpen): void {
+    const panel = this.renderRoot.querySelector('[data-testid="info"]');
+    const inside = panel?.contains((this.renderRoot as ShadowRoot).activeElement) ?? false;
+    this._infoOpen = open;
+    void this.updateComplete.then(() => {
+      if (open) this.renderRoot.querySelector<HTMLElement>('[data-testid="info"]')?.focus({ preventScroll: true });
+      else if (inside) this.renderRoot.querySelector<HTMLElement>('[data-testid="info-toggle"]')?.focus({ preventScroll: true });
+    });
+  }
+
   #toggleToc(): void {
     this.#pending = this.#anchorAt(0);
     this._tocOpen = !this._tocOpen;
@@ -1871,15 +2045,83 @@ export class SectileViewer extends LitElement {
     this._collapsed = next;
   }
 
+  /**
+   * What the toolbar's fold button does next. It folds more with each use and then opens
+   * everything: the slides into piles (groups and the own slides of sections), then all
+   * sections, then all open. Taken from what is folded, not counted, so folding by hand never
+   * puts it out of step.
+   */
+  get #foldStep(): 'piles' | 'all' | 'open' {
+    const model = this._model;
+    if (!model || model.roots.length === 0) return 'all';
+    if (model.roots.every((heading) => this._collapsed.has(heading.id))) return 'open';
+    const unfolded = this.#groups.some((id) => !this._collapsed.has(id)) || this.#piles.some((id) => !this._piled.has(id));
+    return unfolded ? 'piles' : 'all';
+  }
+
+  /**
+   * Folds every group into its stub and the own slides of every section into a pile without
+   * a name; the headings stay as they are, and so does the row at the top.
+   */
+  #foldPiles(): void {
+    const model = this._model;
+    if (!model) return;
+    const anchor = this.#anchorAt(0);
+    const owner = anchor?.kind === 'frame' ? model.frames[anchor.id].heading : null;
+    // A slide that goes into a pile leaves the pile in its place.
+    if (anchor && owner && isGroup(owner)) {
+      this.#pending = { kind: 'heading', id: owner.id, align: 'anchor', fraction: anchor.fraction, offset: anchor.offset };
+    } else if (anchor?.kind === 'frame' && owner && hasOwnPile(owner) && this.#layout) {
+      // The pile is kept by its top: put it where the top of the slide's tile is now.
+      const row = this.#layout.rows[this.#layout.rowOfFrame[anchor.id]];
+      const lane = row?.kind === 'tiles' ? row.lane : 0;
+      const offset = (anchor.offset ?? 0) + lane - (anchor.fraction ?? 0) * (row?.height ?? 0);
+      this.#pending = { kind: 'pile', id: owner.id, align: 'anchor', fraction: 0, offset };
+    } else {
+      this.#pending = anchor;
+    }
+    this._collapsed = new Set([...this._collapsed, ...this.#groups]);
+    this._piled = new Set([...this._piled, ...this.#piles]);
+  }
+
+  /** Opens the pile of a heading's own slides in its place, and gives focus to the first of them. */
+  #openPile(heading: Heading): void {
+    this.#syncScroll();
+    const layout = this.#layout;
+    const index = layout ? layout.rowOfHeading[heading.id] : -1;
+    const first = heading.frames[0];
+    if (layout && index >= 0) {
+      // Keep the heading where it is while the slides take the place of the pile below it.
+      this.#pending = {
+        kind: 'heading', id: heading.id, align: 'anchor', fraction: 0,
+        offset: layout.rows[index].top + this.#padding - this._scrollTop,
+      };
+    }
+    if (first) this.#focusFrame = first.index;
+    const next = new Set(this._piled);
+    next.delete(heading.id);
+    this._piled = next;
+  }
+
   #collapseAll(): void {
     if (!this._model) return;
-    this._collapsed = new Set(this._model.headings.map((heading) => heading.id));
+    const anchor = this.#anchorAt(0);
+    const collapsed = new Set(this._model.headings.map((heading) => heading.id));
+    this.#beforeFold = { anchor, collapsed };
+    this._collapsed = collapsed;
     this.#setScroll(0);
   }
 
   #expandAll(): void {
-    this.#pending = this.#anchorAt(0);
+    this.#syncScroll();
+    const before = this.#beforeFold;
+    this.#beforeFold = null;
+    // Back to where the reader was before everything was folded, unless they moved or folded
+    // by hand since: any of that made another set, or left the top.
+    const untouched = before !== null && before.collapsed === this._collapsed && this._scrollTop < 1;
+    this.#pending = untouched && before.anchor ? before.anchor : this.#anchorAt(0);
     this._collapsed = new Set();
+    this._piled = new Set();
   }
 
   #toggleUnfold(frame: Frame): void {
@@ -1898,6 +2140,8 @@ export class SectileViewer extends LitElement {
       this.#runQuery();
     }
     this.#pending = { kind: 'heading', id: heading.id, align: 'top' };
+    // Among several groups in a row, a ring says which one was meant.
+    this._ringed = isGroup(heading) ? heading.id : null;
     if (this._narrow) this._tocOpen = false;
     this.requestUpdate();
   }
@@ -1911,6 +2155,12 @@ export class SectileViewer extends LitElement {
     const next = new Set(this._collapsed);
     for (let h = frame.heading; h; h = h.parent) next.delete(h.id);
     if (next.size !== this._collapsed.size) this._collapsed = next;
+    // A slide in a pile without a name: the pile opens.
+    if (frame.heading && this._piled.has(frame.heading.id)) {
+      const piled = new Set(this._piled);
+      piled.delete(frame.heading.id);
+      this._piled = piled;
+    }
     if (this._matches && !this._matches.has(frameIndex)) {
       // Hidden: by "related only", by "only changes", by the search, or by several. Lift what hides it.
       if (this.relatedOnly) this.relatedOnly = false;
@@ -1961,6 +2211,7 @@ export class SectileViewer extends LitElement {
       // A new query starts at the top with every section open: a folded section must not
       // hide a match. Results that only grow as slide text arrives keep the reader's place.
       if (matches !== null && this._collapsed.size > 0) this._collapsed = new Set();
+      if (matches !== null && this._piled.size > 0) this._piled = new Set();
       this.#pending = null;
       this.#setScroll(0);
     } else {
@@ -2049,6 +2300,7 @@ export class SectileViewer extends LitElement {
     if (selected.size === 0 && this.relatedOnly) this.relatedOnly = false;
     // The mark of a slide reached by link has done its work once the reader starts selecting.
     this._marked = null;
+    this._ringed = null;
     this.#announceSelection();
   }
 
@@ -2220,8 +2472,10 @@ export class SectileViewer extends LitElement {
     const range = zoomRange(Math.max(1, this._rowWidth), this.#gapRule);
     const inset = layout ? this.#rowInset(layout) : 0;
     const mapView = this.#mapView();
-    const allCollapsed = hasHeadings && model!.roots.every((heading) => this._collapsed.has(heading.id));
+    const foldStep = this.#foldStep;
+    const foldName = foldStep === 'open' ? 'Expand all sections' : foldStep === 'piles' ? 'Fold slides into piles' : 'Collapse all sections';
     const before = this.#beforeOf(this._lightbox);
+    const downloadName = this._bytes === null ? 'Download PDF' : `Download PDF (${formatSize(this._bytes)})`;
 
     return html`
       <div class="root ${this._narrow ? 'narrow' : ''}" @keydown=${this.#onKeyDown}>
@@ -2271,11 +2525,9 @@ export class SectileViewer extends LitElement {
           </div>
           <span class="divider" aria-hidden="true"></span>
           ${hasHeadings ? html`
-            <button class="tool" data-testid="collapse-all"
-              aria-label=${allCollapsed ? 'Expand all sections' : 'Collapse all sections'}
-              title=${allCollapsed ? 'Expand all sections' : 'Collapse all sections'}
-              @click=${() => (allCollapsed ? this.#expandAll() : this.#collapseAll())}>
-              ${allCollapsed ? icons.expand : icons.collapse}
+            <button class="tool" data-testid="collapse-all" data-step=${foldStep} aria-label=${foldName} title=${foldName}
+              @click=${() => (foldStep === 'open' ? this.#expandAll() : foldStep === 'piles' ? this.#foldPiles() : this.#collapseAll())}>
+              ${foldStep === 'open' ? icons.expand : foldStep === 'piles' ? icons.foldGroups : icons.collapse}
             </button>` : nothing}
           ${this._selected.size > 0 ? html`
             <button class="tool counted" data-testid="selection-toggle" aria-expanded=${this._selectionOpen ? 'true' : 'false'}
@@ -2297,8 +2549,11 @@ export class SectileViewer extends LitElement {
               @click=${() => { this.#pending = this.#anchorAt(0); this.overlays = this.overlays === 'expand' ? 'collapse' : 'expand'; }}>
               ${icons.layers}
             </button>` : nothing}
+          <button class="tool" data-testid="info-toggle" aria-expanded=${this._infoOpen ? 'true' : 'false'}
+            aria-label="About this PDF" title="About this PDF" ?disabled=${!layout || !model}
+            @click=${() => this.#toggleInfo()}>${icons.info}</button>
           ${this.src && !this.noDownload ? html`
-            <a class="tool" href=${this.src} download aria-label="Download PDF" title="Download PDF"
+            <a class="tool" href=${this.src} download aria-label=${downloadName} title=${downloadName}
               data-testid="download">${icons.download}</a>` : nothing}
         </div>
 
@@ -2314,6 +2569,7 @@ export class SectileViewer extends LitElement {
               this.#follow = null;
               if (this._narrow && this._tocOpen) this._tocOpen = false;
               if (this._options) this._options = false;
+              if (this._infoOpen) this._infoOpen = false;
               if (this._removedOpen) this._removedOpen = false;
             }}>
             ${this._status === 'loading' ? html`
@@ -2333,6 +2589,7 @@ export class SectileViewer extends LitElement {
                 <div class="band" data-chapter=${band.index}
                   style="top:${band.top + this.#padding}px;height:${band.height}px;background:var(--_chapter-${band.index % CHAPTER_COLOURS});border-left-color:var(--_chapter-strong-${band.index % CHAPTER_COLOURS})"></div>`)}
               ${repeat(rows, (row) => rowKey(row), (row) => this.#renderRow(row, inset))}
+              ${this.#renderRing(inset)}
             </div>
           </div>
           ${this._map ? html`
@@ -2377,6 +2634,9 @@ export class SectileViewer extends LitElement {
                 </div>` : nothing}
             </div>` : nothing}
           ${this._options ? this.#renderOptions() : nothing}
+          ${this._infoOpen && model
+            ? guard([model, this._bytes, this._structure, this.src], () => this.#renderInfo(model))
+            : nothing}
           </div>
         </div>
 
@@ -2503,7 +2763,7 @@ export class SectileViewer extends LitElement {
     for (let i = layout.rows.length ? rowAt(layout.rows, top) : 0; i < layout.rows.length; i++) {
       const row = layout.rows[i];
       if (row.top >= bottom) break;
-      if (row.kind !== 'tiles' || row.top + row.height <= top) continue;
+      if (row.kind !== 'tiles' || row.tiles.length === 0 || row.top + row.height <= top) continue;
       if (first === -1) first = row.tiles[0].frame.index;
       last = row.tiles[row.tiles.length - 1].frame.index;
     }
@@ -2530,7 +2790,7 @@ export class SectileViewer extends LitElement {
     let wanted = -1;
     for (let i = map.rows.length ? rowAt(map.rows, middle) : 0; i < map.rows.length && wanted < 0; i++) {
       const row = map.rows[i];
-      if (row.kind === 'tiles') wanted = row.tiles[0].frame.index;
+      if (row.kind === 'tiles' && row.tiles.length > 0) wanted = row.tiles[0].frame.index;
     }
     if (wanted < 0) wanted = this._model ? this._model.frames.length - 1 : 0;
     let best = -1;
@@ -2551,6 +2811,61 @@ export class SectileViewer extends LitElement {
   }
 
   /** The panel below the search box: what to do with empty sections, and the syntax. */
+  /** The popover "About this PDF": name and size of the PDF, and a table of its parts. */
+  #renderInfo(model: DocumentModel): TemplateResult {
+    const stats = deckStatistics(model);
+    const name = model.title ?? fileNameOf(this.src);
+    const size = this._bytes === null ? '' : formatSize(this._bytes);
+    const reading = this._structure < 1 ? `reading sections ${Math.round(this._structure * 100)}\u00a0%` : '';
+    const { columns } = stats;
+    const cell = (count: number) => (count === 0 ? html`<td><span class="none">–</span></td>` : html`<td>${count}</td>`);
+    const cells = (row: StatisticsCounts) => html`
+      ${columns.sections ? cell(row.sections) : nothing}
+      ${columns.subsections ? cell(row.subsections) : nothing}
+      ${cell(row.slides)}
+      ${columns.pages ? cell(row.pages) : nothing}`;
+    const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+    return html`
+      <div class="popover info-panel" data-testid="info" role="group" aria-label="About this PDF" tabindex="-1">
+        <div class="info-head">
+          <span class="info-name" data-testid="info-name" title=${name}>${name}</span>
+          <span class="info-size" data-testid="info-size">${[size, reading].filter(Boolean).join(' · ')}</span>
+        </div>
+        ${stats.rows.length === 0 ? html`
+          <p class="info-line" data-testid="info-line">${plural(stats.total.slides, 'slide')}${columns.pages
+            ? ` · ${plural(stats.total.pages, 'page')}` : ''}</p>` : html`
+          <table class="info-table" data-testid="info-table">
+            <thead>
+              <tr>
+                <th scope="col">${stats.kind[0].toUpperCase()}${stats.kind.slice(1)}</th>
+                ${columns.sections ? html`<th scope="col">Sections</th>` : nothing}
+                ${columns.subsections ? html`<th scope="col" title="Subsections" aria-label="Subsections">Subsec.</th>` : nothing}
+                <th scope="col">Slides</th>
+                ${columns.pages ? html`<th scope="col">Pages</th>` : nothing}
+              </tr>
+            </thead>
+            <tbody>
+              ${stats.rows.map((row) => {
+                const heading = row.heading;
+                if (!heading) {
+                  return html`<tr class="outside"><th scope="row">${outsideName(row.place!, stats.kind)}</th>${cells(row)}</tr>`;
+                }
+                const colour = chapterIndex(model, heading) % CHAPTER_COLOURS;
+                return html`<tr>
+                  <th scope="row" style="border-left-color:var(--_chapter-strong-${colour})">
+                    <button class="info-go" title="Go to ${heading.title}" @click=${() => {
+                      if (this._narrow) this._infoOpen = false;
+                      this.#scrollToHeading(heading);
+                    }}>${heading.title}</button></th>${cells(row)}</tr>`;
+              })}
+            </tbody>
+            <tfoot>
+              <tr><th scope="row">${countName(stats.total.headings, stats.kind)}</th>${cells(stats.total)}</tr>
+            </tfoot>
+          </table>`}
+      </div>`;
+  }
+
   #renderOptions(): TemplateResult {
     return html`
       <div class="popover search-panel" data-testid="search-panel" role="group" aria-label="Search options">
@@ -2592,7 +2907,7 @@ export class SectileViewer extends LitElement {
     if (!layout || layout.rows.length === 0) return [];
     const row = contentRow(layout.rows, rowAt(layout.rows, this._scrollTop - this.#padding + 12));
     if (!row) return [];
-    return headingPath(row.kind === 'tiles' ? row.tiles[0].frame.heading : row.heading);
+    return headingPath(rowOwner(row));
   }
 
   #renderToc(model: DocumentModel, current: Heading | null): TemplateResult {
@@ -2604,7 +2919,8 @@ export class SectileViewer extends LitElement {
               <button class="toc-entry level-${Math.min(4, heading.level)} ${this.#shown && !this.#shown.has(heading.id) ? 'dim' : ''}"
                 style="padding-left:${12 + (heading.level - 1) * 14}px;border-left-color:var(--_chapter-strong-${chapterIndex(model, heading) % CHAPTER_COLOURS})"
                 aria-current=${heading === current ? 'location' : nothing}
-                @click=${() => this.#scrollToHeading(heading)}>${heading.title}</button>
+                data-count=${this.#counts.get(heading.id) ?? 0} aria-label=${heading.title}
+                @click=${() => this.#scrollToHeading(heading)}><span class="toc-title">${heading.title}</span></button>
             </li>
             ${model.leafBookmarks === 'part' ? heading.frames.flatMap((frame) => frame.parts.map((part) => html`
               <li>
@@ -2631,15 +2947,7 @@ export class SectileViewer extends LitElement {
           <span class="heading-text">${heading.title}</span>
         </button>`;
       const style = `top:${top}px;height:${row.height}px;left:${this.#padding}px;right:${this.#padding}px`;
-      const attrs = { cls: `row heading level-${level}`, style, id: heading.id };
-      switch (level) {
-        case 1: return html`<h1 class=${attrs.cls} style=${attrs.style} data-heading=${attrs.id}>${button}</h1>`;
-        case 2: return html`<h2 class=${attrs.cls} style=${attrs.style} data-heading=${attrs.id}>${button}</h2>`;
-        case 3: return html`<h3 class=${attrs.cls} style=${attrs.style} data-heading=${attrs.id}>${button}</h3>`;
-        case 4: return html`<h4 class=${attrs.cls} style=${attrs.style} data-heading=${attrs.id}>${button}</h4>`;
-        case 5: return html`<h5 class=${attrs.cls} style=${attrs.style} data-heading=${attrs.id}>${button}</h5>`;
-        default: return html`<h6 class=${attrs.cls} style=${attrs.style} data-heading=${attrs.id}>${button}</h6>`;
-      }
+      return headingElement(level, `row heading level-${level}`, style, heading.id, button);
     }
     if (row.kind === 'ghost') {
       const width = this._tileWidth;
@@ -2654,10 +2962,304 @@ export class SectileViewer extends LitElement {
       return html`<div class="row break" role="separator"
         style="top:${top}px;height:${row.height}px;left:${this.#padding}px;right:${this.#padding}px"></div>`;
     }
+    // The cells in their columns; before the first cell of each part of a group, its name.
+    const items: { key: string; view: TemplateResult }[] = [];
+    let next = 0;
+    row.cells.forEach((cell, column) => {
+      const part = row.parts[next];
+      if (part && part.from === column) {
+        next++;
+        items.push({ key: `y${part.heading.id}`, view: this.#renderTray(row, part) });
+        // A row wholly inside its group has no lane: nothing to name, the tray goes on.
+        if (row.lane > 0) items.push({ key: `n${part.heading.id}`, view: this.#renderGroupName(row, part) });
+      }
+      // A pile without a name lies in a folder.
+      if (cell.kind === 'stub' && cell.own) items.push({ key: `f${cell.heading.id}`, view: this.#renderFolder(row, column, cell.heading) });
+      items.push({ key: cellKey(cell), view: this.#renderCell(cell, row.height - row.lane) });
+    });
     return html`
-      <div class="row tiles" style="top:${top}px;left:${this.#padding + inset}px;gap:${this.#gap}px">
-        ${repeat(row.tiles, (tile) => tileKey(tile), (tile) => this.#renderTile(tile))}
+      <div class="row tiles" style="top:${top}px;left:${this.#padding + inset}px;gap:${this.#gap}px;padding-top:${row.lane}px">
+        ${repeat(items, (item) => item.key, (item) => item.view)}
       </div>`;
+  }
+
+  /**
+   * How far a tray reaches beyond its tiles, on every side: three eighths of the space
+   * between tiles. Two trays side by side, or one above the other, so leave a quarter of
+   * that space between them, the same across and down (4 px of 16, never less than 2).
+   */
+  get #trayReach(): number {
+    return Math.max(1, Math.floor((this.#gap * 3) / 8));
+  }
+
+  /** Height of the tab of a folder, above the folder's reach. */
+  get #tabHeight(): number {
+    return this.#trayReach + 1;
+  }
+
+  /**
+   * Height of the lane above a row whose pile without a name needs room for its folder's tab
+   * and no names: the tab and the reach above the pile, less the 7 px a heading's button
+   * leaves free above the bottom of its row, and 2 px to spare.
+   */
+  get #tabLane(): number {
+    return Math.max(0, this.#trayReach + this.#tabHeight + 2 - 7);
+  }
+
+  /**
+   * Where a tray begins above the top of its row. A row with a lane holds the space above
+   * the names itself; a row without one, wholly inside its group, reaches up into the gap.
+   */
+  #trayTop(row: TilesRow): number {
+    return row.lane > 0 ? 0 : -this.#trayReach;
+  }
+
+  /**
+   * Where the tray of a part begins and ends, from the left edge of its row, and how far it
+   * reaches into the space around the tiles: as far at an end of the group as where the group
+   * is cut at a line break, so all trays begin and end in line with the columns.
+   */
+  #trayBox(part: TrayPart): { start: number; end: number; reach: number } {
+    const reach = this.#trayReach;
+    const { left, width } = this.#partBox(part);
+    return {
+      start: left - reach,
+      end: left + width + reach,
+      reach,
+    };
+  }
+
+  /** The ring around the group that was jumped to: one line around all the parts of its tray. */
+  #renderRing(inset: number): TemplateResult | typeof nothing {
+    const layout = this.#layout;
+    const id = this._ringed;
+    const from = layout && id !== null ? layout.rowOfHeading[id] ?? -1 : -1;
+    if (!layout || id === null || from < 0) return nothing;
+    const rects: TrayRect[] = [];
+    for (let i = from; i < layout.rows.length; i++) {
+      const row = layout.rows[i];
+      const part = row.kind === 'tiles' ? row.parts.find((p) => p.heading.id === id) : undefined;
+      if (row.kind !== 'tiles' || !part) break;
+      const { start, end, reach } = this.#trayBox(part);
+      const left = this.#padding + inset;
+      rects.push({
+        left: left + start, right: left + end,
+        top: row.top + this.#padding + this.#trayTop(row), bottom: row.top + this.#padding + row.height + reach,
+        openLeft: !part.first, openRight: !part.last, joined: part.joined >= 0,
+      });
+    }
+    if (rects.length === 0) return nothing;
+    // The picture is as high as the group; the line may stand out of it by its own width.
+    const top = rects[0].top;
+    const path = trayOutline(rects.map((rect) => ({ ...rect, top: rect.top - top, bottom: rect.bottom - top })), TRAY_RADIUS);
+    return html`<svg class="ring" data-ring=${id} aria-hidden="true"
+      style="top:${top}px;height:${rects[rects.length - 1].bottom - top}px"><path d=${path}></path></svg>`;
+  }
+
+  /** Left edge and width of a part of a group, from the left edge of its row. */
+  #partBox(part: TrayPart): { left: number; width: number } {
+    const pitch = this._tileWidth + this.#gap;
+    return { left: part.from * pitch, width: (part.to - part.from) * pitch + this._tileWidth };
+  }
+
+  /**
+   * The tray of a group in one row: a surface around the names and the tiles, reaching the
+   * same distance beyond them on every side. Its corners are rounded where the group begins
+   * and ends, square where it is cut at a line break.
+   */
+  #renderTray(row: TilesRow, part: TrayPart): TemplateResult {
+    const gap = this.#gap;
+    const pitch = this._tileWidth + gap;
+    const { start, end, reach } = this.#trayBox(part);
+    const joined = part.joined >= 0;
+    const r = (round: boolean) => (round ? `${TRAY_RADIUS}px` : '0');
+    const radius = `${r(part.first)} ${r(part.last && !joined)} ${r(part.last)} ${r(part.first && !part.joinsNext)}`;
+    // Between two rows of one group lies what lies between any two trays: the join fills it.
+    const join = joined
+      ? `;--_join-left:${(part.joined === part.from ? start : part.joined * pitch - reach) - start}px;--_join-height:${gap - 2 * reach}px`
+      : '';
+    const top = this.#trayTop(row);
+    return html`<div class="tray ${joined ? 'joined' : ''}" aria-hidden="true" data-tray=${part.heading.id}
+      style="left:${start}px;top:${top}px;width:${end - start}px;height:${row.height + reach - top}px;border-radius:${radius}${join}"></div>`;
+  }
+
+  /**
+   * The folder of a pile without a name: a surface in the hue of its chapter, reaching as far
+   * beyond the pile as a tray does on every side, with a tab without text at its top left.
+   */
+  #renderFolder(row: TilesRow, column: number, heading: Heading): TemplateResult {
+    const reach = this.#trayReach;
+    const left = column * (this._tileWidth + this.#gap) - reach;
+    const chapter = this._model ? chapterIndex(this._model, heading) % CHAPTER_COLOURS : 0;
+    const style = `left:${left}px;top:${row.lane - reach}px;width:${this._tileWidth + 2 * reach}px;`
+      + `height:${row.height - row.lane + 2 * reach}px;--_tab:${this.#tabHeight}px;--_strong:var(--_chapter-strong-${chapter})`;
+    return html`<div class="folder" aria-hidden="true" data-folder=${heading.id} style=${style}></div>`;
+  }
+
+  /**
+   * The name of a group in the lane above its first tiles: its heading, which folds it.
+   * Where the group goes on after a line break, the name again, set back and no heading.
+   */
+  #renderGroupName(row: TilesRow, part: TrayPart): TemplateResult {
+    const { heading } = part;
+    const { left, width } = this.#partBox(part);
+    // The lane: the line the names stand on, and the tray's reach in addition. Most of that
+    // lies between the name and the slides below it, so the letters stay clear of the frame;
+    // the rest lies above the name.
+    const reach = this.#trayReach;
+    const line = row.lane - reach;
+    const clear = Math.max(1, Math.round(reach * 0.6));
+    const style = `left:${left}px;top:${reach - clear}px;width:${width}px;height:${line}px;line-height:${line}px`;
+    const size = line < 20 ? 'small' : '';
+    if (!part.first) {
+      return html`<div class="group-name again ${size}" style=${style} aria-hidden="true" title=${heading.title}
+        data-again=${heading.id}>↳ ${heading.title}</div>`;
+    }
+    const level = Math.min(6, heading.level);
+    const collapsed = this._collapsed.has(heading.id);
+    const button = html`
+      <button class="heading-button" data-fk="h${heading.id}" aria-expanded=${collapsed ? 'false' : 'true'}
+        data-count=${this.#counts.get(heading.id) ?? 0} aria-label=${heading.title} title=${heading.title}
+        @click=${() => this.#toggleHeading(heading)}>
+        <span class="chevron ${collapsed ? '' : 'open'}">${icons.chevron}</span>
+        <span class="heading-text">${heading.title}</span>
+      </button>`;
+    const narrow = width < NAME_COUNT_MIN_WIDTH ? 'no-count' : '';
+    return headingElement(level, `group-name level-${level} ${size} ${narrow}`, style, heading.id, button);
+  }
+
+  #renderCell(cell: Cell, height: number): TemplateResult {
+    if (cell.kind === 'tile') return this.#renderTile(cell.tile);
+    const width = this._tileWidth;
+    if (cell.kind === 'ghost') {
+      return html`
+        <div class="ghost" style="width:${width}px;height:${height}px" data-ghost=${cell.heading.id}>
+          <span>No match in this section</span>
+        </div>`;
+    }
+    // A folded group: a pile with one of its slides on top. A click opens it; the name in the
+    // lane above is the control for the keyboard. A pile without a name has none above it, so
+    // it is the control itself.
+    const { heading } = cell;
+    const frames = heading.frames;
+    const cover = this.#coverFrame(heading);
+    const pages = frames.length === 1 ? frames[0].label : `${frames[0].label}\u2013${frames[frames.length - 1].label}`;
+    const slides = `${frames.length} ${frames.length === 1 ? 'slide' : 'slides'}`;
+    // A sheet every 2 px behind the slide, one for each further slide: at most three, and no
+    // more than stay on the tray, a pixel inside its edge.
+    const sheets = Math.max(0, Math.min(3, frames.length - 1, Math.floor((this.#trayReach - 1) / 2)));
+    const pile = Array.from({ length: sheets }, (_, i) => {
+      const at = (i + 1) * 2;
+      return `${at}px ${at}px 0 0 var(--_card), ${at}px ${at}px 0 1px var(--_card-border)`;
+    }).join(', ');
+    const small = this.#captionHeight <= 26 ? 'small' : '';
+    if (cell.own) {
+      return html`
+        <button class="stub own ${small}" style="width:${width}px${pile ? `;--_pile:${pile}` : ''}"
+          data-pile=${heading.id} data-fk="p${heading.id}" data-sheets=${sheets} data-cover=${cover.label}
+          ?data-decided=${frames.length === 1 || this.#covers.has(heading.id)}
+          aria-expanded="false" aria-label="${heading.title}: show the ${slides}" title="${heading.title}: show the ${slides}"
+          @click=${() => this.#openPile(heading)}>
+          <div class="stub-picture" style="height:${this.#imageHeight}px">
+            <canvas class="preview" data-page=${cover.pages[cover.pages.length - 1]}></canvas>
+          </div>
+          <div class="caption" style="height:${this.#captionHeight}px">
+            <span class="label">${pages}</span>
+            <span class="stub-count">${icons.layers}${frames.length}</span>
+          </div>
+        </button>`;
+    }
+    return html`
+      <div class="stub ${small}" style="width:${width}px${pile ? `;--_pile:${pile}` : ''}"
+        data-stub=${heading.id} data-sheets=${sheets} data-cover=${cover.label}
+        ?data-decided=${frames.length === 1 || this.#covers.has(heading.id)}
+        aria-hidden="true" title="${heading.title}: show the ${slides}"
+        @click=${() => this.#toggleHeading(heading)}>
+        <div class="stub-picture" style="height:${this.#imageHeight}px">
+          <canvas class="preview" data-page=${cover.pages[cover.pages.length - 1]}></canvas>
+        </div>
+        <div class="caption" style="height:${this.#captionHeight}px">
+          <span class="label">${pages}</span>
+          <span class="stub-count" title=${slides}>${icons.layers}${frames.length}</span>
+        </div>
+      </div>`;
+  }
+
+  /** A new reading of the outline: the groups are others, their covers are found anew. */
+  #forgetCovers(): void {
+    this.#covers = new Map();
+    this.#coverAsked = new Set();
+    this.#coverQueue = [];
+  }
+
+  /** Asks for the covers of the folded groups near the view that have none yet. */
+  #wantCovers(): void {
+    if (this._structure < 1 || !this.#doc) return;
+    for (const row of this.#visibleRows().rows) {
+      if (row.kind !== 'tiles') continue;
+      for (const cell of row.cells) {
+        // One slide is its own cover.
+        if (cell.kind !== 'stub' || cell.heading.frames.length < 2) continue;
+        const { id } = cell.heading;
+        if (this.#covers.has(id) || this.#coverAsked.has(id)) continue;
+        this.#coverAsked.add(id);
+        this.#coverQueue.push(cell.heading);
+      }
+    }
+    if (!this.#coverBusy && this.#coverQueue.length > 0) void this.#findCovers();
+  }
+
+  /**
+   * Finds, group by group, the slide that shows the most picture: reads the picture
+   * signature of each slide (kept by content where the PDF has a key), one page at a time,
+   * behind scrolling and the previews.
+   */
+  async #findCovers(): Promise<void> {
+    const doc = this.#doc;
+    const model = this._model;
+    if (!doc || !model) return;
+    // Another PDF or another reading of its outline since: these groups are no longer shown.
+    const stale = () => this.#doc !== doc || this._model !== model;
+    this.#coverBusy = true;
+    try {
+      for (let heading = this.#coverQueue.shift(); heading; heading = this.#coverQueue.shift()) {
+        const shares: number[] = [];
+        for (const frame of heading.frames) {
+          const page = frame.pages[frame.pages.length - 1];
+          let share = this.#shares.get(page);
+          if (share === undefined) {
+            const signature = this.#facts ? await this.#facts.picture(doc, page) : await renderPictureSignature(doc, page);
+            if (stale()) return;
+            share = pictureShare(signature);
+            this.#shares.set(page, share);
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            if (stale()) return;
+          }
+          shares.push(share);
+        }
+        this.#covers.set(heading.id, coverOf(shares));
+        this.requestUpdate();
+      }
+    } finally {
+      this.#coverBusy = false;
+    }
+  }
+
+  /** The slide of a folded group that lies on its pile: the first, until another is found to show more. */
+  #coverFrame(heading: Heading): Frame {
+    return heading.frames[this.#covers.get(heading.id) ?? 0] ?? heading.frames[0];
+  }
+
+  /** The pages shown on the piles of a row: the last step of each cover. */
+  #coverPages(row: Row): number[] {
+    if (row.kind !== 'tiles') return [];
+    const pages: number[] = [];
+    for (const cell of row.cells) {
+      if (cell.kind !== 'stub') continue;
+      const cover = this.#coverFrame(cell.heading);
+      pages.push(cover.pages[cover.pages.length - 1]);
+    }
+    return pages;
   }
 
   #renderTile(tile: TileSpec): TemplateResult {
@@ -2713,7 +3315,22 @@ export class SectileViewer extends LitElement {
 const rowKey = (row: Row): string =>
   row.kind === 'heading' ? `h${row.heading.id}`
     : row.kind === 'break' ? `b${row.top}`
-      : row.kind === 'ghost' ? `g${row.heading.id}` : `t${tileKey(row.tiles[0])}`;
+      : row.kind === 'ghost' ? `g${row.heading.id}` : `t${cellKey(row.cells[0])}`;
+
+const cellKey = (cell: Cell): string =>
+  cell.kind === 'tile' ? tileKey(cell.tile) : `${cell.kind === 'stub' ? 's' : 'g'}${cell.heading.id}`;
+
+/** A heading element of this level: a row of its own, or the name of a group. */
+function headingElement(level: number, cls: string, style: string, id: number, content: TemplateResult): TemplateResult {
+  switch (level) {
+    case 1: return html`<h1 class=${cls} style=${style} data-heading=${id}>${content}</h1>`;
+    case 2: return html`<h2 class=${cls} style=${style} data-heading=${id}>${content}</h2>`;
+    case 3: return html`<h3 class=${cls} style=${style} data-heading=${id}>${content}</h3>`;
+    case 4: return html`<h4 class=${cls} style=${style} data-heading=${id}>${content}</h4>`;
+    case 5: return html`<h5 class=${cls} style=${style} data-heading=${id}>${content}</h5>`;
+    default: return html`<h6 class=${cls} style=${style} data-heading=${id}>${content}</h6>`;
+  }
+}
 
 /** Number of slides under each heading, sub-headings included. */
 function countFrames(model: DocumentModel): Map<number, number> {
@@ -2729,6 +3346,18 @@ function countFrames(model: DocumentModel): Map<number, number> {
 }
 
 /** Position of a heading's chapter among the top-level headings. */
+/** The last part of an address, as the name of a PDF without a title. */
+function fileNameOf(src: string | null): string {
+  if (!src) return '';
+  const path = src.split(/[?#]/)[0];
+  const last = path.slice(path.lastIndexOf('/') + 1);
+  try {
+    return decodeURIComponent(last);
+  } catch {
+    return last;
+  }
+}
+
 function chapterIndex(model: DocumentModel, heading: Heading): number {
   let h = heading;
   while (h.parent) h = h.parent;
@@ -2794,9 +3423,10 @@ function storeFlag(key: string, value: boolean): void {
   }
 }
 
-function storeZoom(width: number): void {
+function storeZoom(width: number, filled: boolean): void {
   try {
     window.localStorage.setItem(ZOOM_STORAGE_KEY, String(Math.round(width * 100) / 100));
+    window.localStorage.setItem(ZOOM_FILLS_STORAGE_KEY, filled ? '1' : '0');
   } catch {
     // Storage may be unavailable (private mode, sandboxed frame). Zoom then starts fresh.
   }

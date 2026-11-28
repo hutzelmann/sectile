@@ -410,6 +410,7 @@ export async function startWatch(options) {
       if (action === 'files' && rest.length === 0) {
         const list = [...files.values()].filter((item) => item.ring).map((item) => ({
           name: item.name, time: item.ring.head.time, builds: item.ring.list().length - 1, hash: item.ring.head.hash,
+          size: fileSize(pathOf(item, item.ring.head)),
           pages: item.fields?.pages ?? null, title: item.fields?.title ?? null,
           subject: item.fields?.subject ?? null, keywords: item.fields?.keywords ?? null,
         })).sort((a, b) => (a.name < b.name ? -1 : 1));

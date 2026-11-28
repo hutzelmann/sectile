@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildModel, type RawDocument, type RawOutlineItem } from '../../src/core/model.js';
-import { computeLayout, rowAt, type LayoutInput, type Row } from '../../src/core/layout.js';
+import { computeLayout, rowAt, rowOwner, type LayoutInput, type Row } from '../../src/core/layout.js';
 
 const leaf = (title: string, page: number): RawOutlineItem => ({ title, page, children: [] });
 const labels = (n: number) => Array.from({ length: n }, (_, i) => String(i + 1));
@@ -136,6 +136,12 @@ describe('layout', () => {
     expect(rowAt(rows, 10_000)).toBe(rows.length - 1);
   });
 
+  it('gives a deck without level 3 no lanes and no trays (scenario: Deck without level 3)', () => {
+    for (const row of layout({ laneHeight: 24 }).rows) {
+      if (row.kind === 'tiles') expect(row).toMatchObject({ lane: 0, parts: [], height: 70 });
+    }
+  });
+
   it('handles an empty document and a single page', () => {
     const empty = buildModel({ numPages: 0, labels: null, outline: [], title: null });
     expect(layout({ model: empty })).toMatchObject({ rows: [], height: 0 });
@@ -143,5 +149,337 @@ describe('layout', () => {
     expect(describeRows(layout({ model: single }).rows)).toEqual(['1']);
     // A row narrower than one tile still holds one tile per row.
     expect(layout({ model: single, rowWidth: 50 }).columns).toBe(1);
+  });
+});
+
+/**
+ * Chapter C with section S: `own` slides of the section, then groups G1, G2, … of the given
+ * sizes at level 3, then `tail` slides that belong to the section again.
+ */
+function grouped(own: number, sizes: number[], tail = 0): RawDocument {
+  let page = 0;
+  const slides = (n: number) => Array.from({ length: n }, () => leaf(`s${page + 1}`, page++));
+  const section: RawOutlineItem = { title: 'S', page: 0, children: slides(own) };
+  sizes.forEach((size, i) => {
+    const first = page;
+    section.children.push({ title: `G${i + 1}`, page: first, children: slides(size) });
+  });
+  section.children.push(...slides(tail));
+  return { numPages: page, labels: labels(page), title: null, outline: [{ title: 'C', page: 0, children: [section] }] };
+}
+
+describe('layout of groups', () => {
+  const lay = (raw: RawDocument, columns: number, over: Partial<LayoutInput> = {}) => {
+    const model = buildModel(raw, { leafBookmarks: 'title' });
+    const result = computeLayout({
+      model, rowWidth: columns * 110 - 10, tileWidth: 100, gap: 10, aspect: 0.5, captionHeight: 20,
+      headingHeights: [40, 30], breakHeight: 10, laneHeight: 24, collapsed: new Set(), unfolded: new Set(),
+      expandAll: false, matches: null, shownHeadings: null, ...over,
+    });
+    const id = (title: string) => model.headings.find((h) => h.title === title)!.id;
+    return { model, result, id, rows: describeRows(result.rows), tiles: result.rows.filter((row) => row.kind === 'tiles') };
+  };
+  const parts = (row: Row) => (row.kind === 'tiles' ? row.parts : [])
+    .map((p) => `${p.heading.title} ${p.from}-${p.to}${p.first ? ' first' : ''}${p.last ? ' last' : ''}${p.joined >= 0 ? ` joined ${p.joined}` : ''}`);
+
+  it('puts short groups into one row (scenario: Two groups in one row)', () => {
+    const { result, rows, id } = lay(grouped(0, [2, 2]), 5);
+    expect(result.columns).toBe(5);
+    expect(rows).toEqual(['H:C', 'H:S', '1 2 3 4']);
+    expect(parts(result.rows[2])).toEqual(['G1 0-1 first last', 'G2 2-3 first last']);
+    // The row carries a lane for the names; the names are no rows.
+    expect(result.rows[2]).toMatchObject({ top: 70, lane: 24, height: 94 });
+    expect(result.height).toBe(70 + 94 + 10);
+    expect([result.rowOfHeading[id('G1')], result.rowOfHeading[id('G2')]]).toEqual([2, 2]);
+    expect(result.rowOfFrame[2]).toBe(2);
+  });
+
+  it('lets the first group follow the slides of its section (scenario: After the section\'s own slides)', () => {
+    const { result, rows, id } = lay(grouped(4, [2]), 5);
+    expect(rows).toEqual(['H:C', 'H:S', '1 2 3 4 5', '6']);
+    expect(parts(result.rows[2])).toEqual(['G1 4-4 first']);
+    expect(parts(result.rows[3])).toEqual(['G1 0-0 last']);
+    expect(result.rows.slice(2).map((row) => [row.top, row.height])).toEqual([[70, 94], [174, 94]]);
+    expect(result.rowOfHeading[id('G1')]).toBe(2);
+  });
+
+  it('keeps a lane out of rows that hold no part of a group (scenario: Row without a group)', () => {
+    const { result, rows } = lay(grouped(6, [2]), 5);
+    expect(rows).toEqual(['H:C', 'H:S', '1 2 3 4 5', '6 7 8']);
+    expect(result.rows[2]).toMatchObject({ lane: 0, height: 70, parts: [] });
+    expect(result.rows[3]).toMatchObject({ top: 150, lane: 24, height: 94 });
+    expect(parts(result.rows[3])).toEqual(['G1 1-2 first last']);
+  });
+
+  it('gives a heading of level 3 with sub-headings a row (scenario: Heading of level 3 with sub-headings)', () => {
+    const raw: RawDocument = {
+      numPages: 6, labels: labels(6), title: null,
+      outline: [{ title: 'C', page: 0, children: [{ title: 'S', page: 0, children: [
+        { title: 'T', page: 0, children: [
+          { title: 'U1', page: 0, children: [leaf('a', 0), leaf('b', 1)] },
+          { title: 'U2', page: 2, children: [leaf('c', 2), leaf('d', 3)] },
+        ] },
+        { title: 'G', page: 4, children: [leaf('e', 4), leaf('f', 5)] },
+      ] }] }],
+    };
+    const { result, rows } = lay(raw, 5);
+    // Scenario "Group after a deeper heading": G does not go on in the row of U2.
+    expect(rows).toEqual(['H:C', 'H:S', 'H:T', '1 2 3 4', '5 6']);
+    expect(parts(result.rows[3])).toEqual(['U1 0-1 first last', 'U2 2-3 first last']);
+    expect(parts(result.rows[4])).toEqual(['G 0-1 first last']);
+    // A heading of level 3 takes the height of the deepest level given.
+    expect(result.rows[2]).toMatchObject({ kind: 'heading', top: 70, height: 30 });
+  });
+
+  it('keeps a heading without slides of its own in a row', () => {
+    // X points at the slide that G takes; its only bookmark leads nowhere.
+    const raw: RawDocument = {
+      numPages: 2, labels: labels(2), title: null,
+      outline: [{ title: 'C', page: 0, children: [{ title: 'S', page: 0, children: [
+        { title: 'X', page: 0, children: [{ title: 'gone', page: null, children: [] }] },
+        { title: 'G', page: 0, children: [leaf('a', 0), leaf('b', 1)] },
+      ] }] }],
+    };
+    const { result, rows } = lay(raw, 5);
+    expect(rows).toEqual(['H:C', 'H:S', 'H:X', '1 2']);
+    expect(parts(result.rows[3])).toEqual(['G 0-1 first last']);
+  });
+
+  it('starts a row below a divider for a slide of the section after its last group', () => {
+    const { result, rows } = lay(grouped(0, [2, 2], 1), 5);
+    expect(rows).toEqual(['H:C', 'H:S', '1 2 3 4', '--', '5']);
+    expect(result.rows[4]).toMatchObject({ lane: 0, parts: [] });
+  });
+
+  it('goes on at the start of the next row (scenario: Line break inside a group)', () => {
+    const { result, rows } = lay(grouped(0, [2, 2]), 3);
+    expect(rows).toEqual(['H:C', 'H:S', '1 2 3', '4']);
+    expect(parts(result.rows[2])).toEqual(['G1 0-1 first last', 'G2 2-2 first']);
+    // The second part stands under the first group, not under its own first part.
+    expect(parts(result.rows[3])).toEqual(['G2 0-0 last']);
+    expect(result.rows[2]).toMatchObject({ parts: [{ joinsNext: false }, { joinsNext: false }] });
+  });
+
+  it('joins the parts of a group over several rows (scenario: Group longer than a row)', () => {
+    const { result, rows, id } = lay(grouped(0, [2, 12, 1]), 5);
+    expect(rows).toEqual(['H:C', 'H:S', '1 2 3 4 5', '6 7 8 9 10', '11 12 13 14 15']);
+    expect(parts(result.rows[2])).toEqual(['G1 0-1 first last', 'G2 2-4 first']);
+    expect(parts(result.rows[3])).toEqual(['G2 0-4 joined 2']);
+    expect(parts(result.rows[4])).toEqual(['G2 0-3 last joined 0', 'G3 4-4 first last']);
+    // The second row lies wholly below the group's first part: no lane, no name, a gap below
+    // the tiles above as between any two rows of tiles. The third names the group that starts.
+    expect(result.rows.slice(2).map((row) => (row.kind === 'tiles' ? row.lane : -1))).toEqual([24, 0, 24]);
+    expect(result.rows.slice(2).map((row) => [row.top, row.height])).toEqual([[70, 94], [174, 70], [254, 94]]);
+    // Each part knows whether the one below is joined to it.
+    const long = result.rows.slice(2).map((row) => (row.kind === 'tiles' ? row.parts : []).find((p) => p.heading.title === 'G2')!);
+    expect(long.map((p) => p.joinsNext)).toEqual([true, true, false]);
+    expect([result.rowOfHeading[id('G2')], result.rowOfHeading[id('G3')]]).toEqual([2, 4]);
+    expect(result.bands).toMatchObject([{ top: 0, height: result.height }]);
+  });
+
+  it('names a group again where it goes on apart from its start (scenario: Name repeated after a line break)', () => {
+    // G2 starts in the last place of a row and goes on in the first of the next: not below itself.
+    const { result } = lay(grouped(0, [4, 2]), 5);
+    expect(parts(result.rows[2])).toEqual(['G1 0-3 first last', 'G2 4-4 first']);
+    expect(parts(result.rows[3])).toEqual(['G2 0-0 last']);
+    expect(result.rows[3]).toMatchObject({ lane: 24, height: 94 });
+    // One place more and it stands below its start: joined, and it needs no name.
+    const below = lay(grouped(0, [4, 6]), 5);
+    expect(parts(below.result.rows[3])).toEqual(['G2 0-4 last joined 4']);
+    expect(below.result.rows[3]).toMatchObject({ lane: 0, height: 70 });
+  });
+
+  it('draws a row with a lane closer to the tiles above it, not to a heading', () => {
+    const { result } = lay(grouped(6, [2, 12, 1]), 5, { lanePull: 4 });
+    // H:C, H:S, five slides of the section, then a row with its sixth slide and two groups.
+    expect(describeRows(result.rows)).toEqual(['H:C', 'H:S', '1 2 3 4 5', '6 7 8 9 10', '11 12 13 14 15', '16 17 18 19 20', '21']);
+    const rows = result.rows.slice(2).map((row) => (row.kind === 'tiles' ? [row.top, row.lane, row.height] : []));
+    expect(rows).toEqual([
+      [70, 0, 70],     // below the heading
+      [146, 24, 94],   // 70 + 70 + 10 - 4: a lane, pulled up by 4
+      [250, 0, 70],    // wholly inside G2: the plain gap
+      [330, 0, 70],
+      [406, 24, 94],   // G3 starts: pulled up again
+    ]);
+    expect(result.height).toBe(406 + 94 + 10);
+    // Right below a heading there is no gap to give up.
+    const first = lay(grouped(0, [2, 2]), 5, { lanePull: 4 });
+    expect(first.result.rows[2]).toMatchObject({ top: 70, lane: 24 });
+    // The pull is never more than the gap.
+    const much = lay(grouped(6, [2]), 5, { lanePull: 99 });
+    expect(much.result.rows[3]).toMatchObject({ top: 140, lane: 24 });
+  });
+
+  it('keeps the unfolded steps of a slide on the tray of its group', () => {
+    const raw = grouped(0, [2, 2]);
+    // The second slide of G1 gets three steps.
+    const stepped: RawDocument = { ...raw, numPages: 6, labels: ['1', '2', '2', '2', '3', '4'],
+      outline: [{ title: 'C', page: 0, children: [{ title: 'S', page: 0, children: [
+        { title: 'G1', page: 0, children: [leaf('a', 0), leaf('b', 1)] },
+        { title: 'G2', page: 4, children: [leaf('c', 4), leaf('d', 5)] },
+      ] }] }] };
+    const { result, rows } = lay(stepped, 5, { unfolded: new Set([1]) });
+    expect(rows).toEqual(['H:C', 'H:S', '1 2.0 2.1 2.2 3', '4']);
+    expect(parts(result.rows[2])).toEqual(['G1 0-3 first last', 'G2 4-4 first']);
+  });
+
+  const cells = (row: Row) => (row.kind === 'tiles' ? row.cells : [])
+    .map((cell) => (cell.kind === 'tile' ? cell.tile.frame.label
+      : `${cell.kind === 'stub' && cell.own ? 'pile' : cell.kind}:${cell.heading.title}`));
+
+  it('folds a group into a stub of one place (scenario: Folded group)', () => {
+    const open = lay(grouped(0, [2, 2]), 5);
+    const { result, rows, id } = lay(grouped(0, [2, 2]), 5, { collapsed: new Set([open.id('G1')]) });
+    expect(cells(result.rows[2])).toEqual(['stub:G1', '3', '4']);
+    // Rows are described by their tiles: the two slides of G2 moved up beside the stub.
+    expect(rows).toEqual(['H:C', 'H:S', '3 4']);
+    expect(parts(result.rows[2])).toEqual(['G1 0-0 first last', 'G2 1-2 first last']);
+    expect(result.rows[2]).toMatchObject({ lane: 24, height: 94 });
+    expect(result.rowOfHeading[id('G1')]).toBe(2);
+    expect([result.rowOfFrame[0], result.rowOfFrame[1], result.rowOfFrame[2]]).toEqual([-1, -1, 2]);
+  });
+
+  it('hides groups with their folded section (scenario: Folded section)', () => {
+    const open = lay(grouped(0, [2, 2]), 5);
+    const { result, rows, id } = lay(grouped(0, [2, 2]), 5, { collapsed: new Set([open.id('S')]) });
+    expect(rows).toEqual(['H:C', 'H:S']);
+    expect(result.rowOfHeading[id('G1')]).toBe(-1);
+    // Folded themselves as well, they still show nothing.
+    expect(lay(grouped(0, [2, 2]), 5, { collapsed: new Set([open.id('S'), open.id('G1')]) }).rows).toEqual(['H:C', 'H:S']);
+  });
+
+  it('holds a row of stubs only', () => {
+    const open = lay(grouped(0, [2, 2]), 5);
+    const { result, id } = lay(grouped(0, [2, 2]), 5, { collapsed: new Set([open.id('G1'), open.id('G2')]) });
+    expect(cells(result.rows[2])).toEqual(['stub:G1', 'stub:G2']);
+    expect(result.rows[2]).toMatchObject({ kind: 'tiles', tiles: [], top: 70, height: 94 });
+    expect([result.rowOfHeading[id('G1')], result.rowOfHeading[id('G2')]]).toEqual([2, 2]);
+    // The row belongs to the chapter of its stubs, and is found by its height.
+    expect(rowOwner(result.rows[2])?.title).toBe('G1');
+    expect(result.bands).toMatchObject([{ top: 0, height: result.height, index: 0 }]);
+    expect(rowAt(result.rows, 100)).toBe(2);
+  });
+
+  it('closes up when a group holds no match (scenario: Group hidden)', () => {
+    const open = lay(grouped(0, [2, 2]), 5);
+    const shown = new Set([open.id('C'), open.id('S'), open.id('G2')]);
+    const { result, rows, id } = lay(grouped(0, [2, 2]), 5, { matches: new Set([2]), shownHeadings: shown });
+    expect(rows).toEqual(['H:C', 'H:S', '3']);
+    expect(parts(result.rows[2])).toEqual(['G2 0-0 first last']);
+    expect(result.rowOfHeading[id('G1')]).toBe(-1);
+  });
+
+  it('keeps a group without a match as a placeholder in the row (scenario: Group kept)', () => {
+    const { result, rows } = lay(grouped(0, [2, 2]), 5, { matches: new Set([2]), shownHeadings: new Set(), keepEmptySections: true });
+    expect(cells(result.rows[2])).toEqual(['ghost:G1', '3']);
+    expect(rows).toEqual(['H:C', 'H:S', '3']);
+    expect(parts(result.rows[2])).toEqual(['G1 0-0 first last', 'G2 1-1 first last']);
+    // A section keeps its placeholder row; the groups after it start their own.
+    const own = lay(grouped(2, [2]), 5, { matches: new Set([2]), shownHeadings: new Set(), keepEmptySections: true });
+    expect(own.rows).toEqual(['H:C', 'H:S', '(none in S)', '3']);
+  });
+
+  it('shows the stub, not a placeholder, for a folded group (scenario: Folded group under a kept search)', () => {
+    const open = lay(grouped(0, [2, 2]), 5);
+    const { result } = lay(grouped(0, [2, 2]), 5, {
+      matches: new Set([2]), shownHeadings: new Set(), keepEmptySections: true, collapsed: new Set([open.id('G1')]),
+    });
+    expect(cells(result.rows[2])).toEqual(['stub:G1', '3']);
+  });
+});
+
+describe('layout of piles without a name', () => {
+  const lay = (raw: RawDocument, columns: number, piled: string[], over: Partial<LayoutInput> = {}) => {
+    const model = buildModel(raw, { leafBookmarks: 'title' });
+    const id = (title: string) => model.headings.find((h) => h.title === title)!.id;
+    const result = computeLayout({
+      model, rowWidth: columns * 110 - 10, tileWidth: 100, gap: 10, aspect: 0.5, captionHeight: 20,
+      headingHeights: [40, 30], breakHeight: 10, laneHeight: 24, tabLane: 8, collapsed: new Set(), unfolded: new Set(),
+      expandAll: false, matches: null, shownHeadings: null, piled: new Set(piled.map(id)), ...over,
+    });
+    return { model, result, id, rows: describeRows(result.rows) };
+  };
+  const cells = (row: Row) => (row.kind === 'tiles' ? row.cells : [])
+    .map((cell) => (cell.kind === 'tile' ? cell.tile.frame.label
+      : `${cell.kind === 'stub' && cell.own ? 'pile' : cell.kind}:${cell.heading.title}`));
+
+  it('folds the slides of a section without groups into one pile below its heading (scenario: Section without groups)', () => {
+    const { result, id, model } = lay(grouped(6, []), 5, ['S']);
+    expect(result.rows.map((row) => row.kind)).toEqual(['heading', 'heading', 'tiles']);
+    expect(cells(result.rows[2])).toEqual(['pile:S']);
+    // No names in the row: the narrow lane for the tab of the folder, right below the heading.
+    expect(result.rows[2]).toMatchObject({ top: 70, lane: 8, height: 78, tiles: [], parts: [] });
+    expect(result.height).toBe(70 + 78 + 10);
+    expect(result.rowOfPile[id('S')]).toBe(2);
+    expect(result.rowOfHeading[id('S')]).toBe(1);
+    expect([...result.rowOfFrame]).toEqual(model.frames.map(() => -1));
+    expect(rowOwner(result.rows[2])?.title).toBe('S');
+    // Not piled: the slides as before, and no pile.
+    const open = lay(grouped(6, []), 5, []);
+    expect(open.rows).toEqual(['H:C', 'H:S', '1 2 3 4 5', '6']);
+    expect(open.result.rowOfPile[open.id('S')]).toBe(-1);
+  });
+
+  it('puts the pile before the groups of its section, in one row with a lane for names (scenario: Section with groups)', () => {
+    const groups = ['G1', 'G2', 'G3'];
+    const plain = lay(grouped(4, [2, 2, 2]), 5, []);
+    const folded = lay(grouped(4, [2, 2, 2]), 5, ['S'], { collapsed: new Set(groups.map(plain.id)) });
+    expect(cells(folded.result.rows[2])).toEqual(['pile:S', 'stub:G1', 'stub:G2', 'stub:G3']);
+    expect(folded.result.rows[2]).toMatchObject({ lane: 24, height: 94 });
+    expect(folded.result.rows[2].kind === 'tiles' && folded.result.rows[2].parts.map((p) => `${p.heading.title} ${p.from}`))
+      .toEqual(['G1 1', 'G2 2', 'G3 3']);
+    // With its groups open, they follow the pile in the same row.
+    const open = lay(grouped(4, [2, 2, 2]), 5, ['S']);
+    expect(cells(open.result.rows[2])).toEqual(['pile:S', '5', '6', '7', '8']);
+    expect(cells(open.result.rows[3])).toEqual(['9', '10']);
+  });
+
+  it('makes no pile for a section without slides of its own, or for a group (scenario: Section without slides of its own)', () => {
+    const { result, id, rows } = lay(grouped(0, [2, 2]), 5, ['S', 'G1']);
+    expect(rows).toEqual(['H:C', 'H:S', '1 2 3 4']);
+    expect(cells(result.rows[2]).some((cell) => cell.startsWith('pile'))).toBe(false);
+    expect([result.rowOfPile[id('S')], result.rowOfPile[id('G1')]]).toEqual([-1, -1]);
+  });
+
+  it('leaves the slides of a chapter open (scenario: Slides of a chapter)', () => {
+    const raw: RawDocument = {
+      numPages: 4, labels: labels(4), title: null,
+      outline: [{ title: 'C', page: 0, children: [leaf('a', 0), leaf('b', 1), { title: 'S', page: 2, children: [leaf('c', 2), leaf('d', 3)] }] }],
+    };
+    const { result, rows } = lay(raw, 5, ['C', 'S']);
+    expect(rows.slice(0, 3)).toEqual(['H:C', '1 2', 'H:S']);
+    expect(cells(result.rows[3])).toEqual(['pile:S']);
+  });
+
+  it('puts the pile where its first slide that passes a filter would stand', () => {
+    const shown = (ids: number[]) => ({ matches: new Set(ids), shownHeadings: null });
+    const { result, id } = lay(grouped(6, []), 5, ['S'], shown([3, 4]));
+    expect(cells(result.rows[2])).toEqual(['pile:S']);
+    expect(result.rowOfPile[id('S')]).toBe(2);
+    // No slide of the section passes, and empty sections are kept: its placeholder, no pile.
+    const none = lay(grouped(6, []), 5, ['S'], { matches: new Set(), shownHeadings: new Set(), keepEmptySections: true });
+    expect(none.rows).toEqual(['H:C', 'H:S', '(none in S)']);
+    expect(none.result.rowOfPile[none.id('S')]).toBe(-1);
+  });
+
+  it('takes own slides after the sub-headings into the same pile, with no divider for them', () => {
+    const { result, rows } = lay(grouped(2, [2], 1), 5, ['S']);
+    expect(rows).toEqual(['H:C', 'H:S', '3 4']);
+    expect(cells(result.rows[2])).toEqual(['pile:S', '3', '4']);
+    // A section whose own slides all come after its groups: the pile stands there, after a divider.
+    const late = lay(grouped(0, [2], 1), 5, ['S']);
+    expect(late.rows).toEqual(['H:C', 'H:S', '1 2', '--', '']);
+    expect(cells(late.result.rows[4])).toEqual(['pile:S']);
+  });
+
+  it('gives the tab lane without pulling the row up', () => {
+    const { result } = lay(grouped(0, [2], 1), 5, ['S'], { lanePull: 4 });
+    // H:C 0-40, H:S 40-70, the group's row at 70 with its lane (94 high), a divider at 174.
+    expect(result.rows[2]).toMatchObject({ top: 70, lane: 24, height: 94 });
+    expect(result.rows[3]).toMatchObject({ kind: 'break', top: 174 });
+    expect(result.rows[4]).toMatchObject({ top: 184, lane: 8, height: 78 });
+    // Without a tab lane, a row with a pile has no lane.
+    const flat = lay(grouped(6, []), 5, ['S'], { tabLane: 0 });
+    expect(flat.result.rows[2]).toMatchObject({ lane: 0, height: 70 });
   });
 });

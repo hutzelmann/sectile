@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 
 const repo = fileURLToPath(new URL('../..', import.meta.url));
+/** A size as the viewer writes it, for the fixtures, which are all below 1 MB. */
+const kB = (bytes: number) => `${Math.max(1, Math.round(bytes / 1e3))}\u00a0kB`;
 const fixture = (name: string) => readFileSync(join(repo, 'test/fixtures/out', name));
 
 interface State {
@@ -353,6 +355,20 @@ test.describe('sectile watch', () => {
     await expect(page.getByTestId('document-menu').locator('[data-value="follow"]')).toHaveAttribute('aria-checked', 'true');
   });
 
+  test('gives the size of each PDF on its card, also after a rebuild (scenarios: Card of a deck, Rebuilt)', async ({ page }) => {
+    await page.goto(`${origin}/`);
+    const info = page.locator('a[data-name="deck.pdf"] .info');
+    const now = (await stateOf(origin)).head.id;
+    // Time since the build, pages, size, then the rebuilds, in that order.
+    await expect(info).toHaveText(new RegExp(` · 90 pages · ${kB(readFileSync(join(folder, 'deck.pdf')).length)}( · |$)`));
+    const larger = Buffer.concat([fixture('deck.pdf'), Buffer.from(`%${'x'.repeat(30000)}\n%%EOF\n`)]);
+    write('deck.pdf', larger);
+    await expect.poll(async () => (await stateOf(origin)).head.id).not.toBe(now);
+    expect((await (await fetch(`${origin}/__sectile/files`)).json()).files.find((file: { name: string }) => file.name === 'deck.pdf').size)
+      .toBe(larger.length);
+    await expect(info).toHaveText(new RegExp(` · 90 pages · ${kB(larger.length)} · \\d+ rebuilds?$`));
+  });
+
   test('writes nothing into the watched folder and cleans up when stopped', async () => {
     expect(readdirSync(folder).sort()).toEqual(['deck.pdf', 'notes.txt', 'small.pdf']);
     await stopWatch(server);
@@ -428,8 +444,10 @@ test.describe('sectile watch of a folder of courses', () => {
 
     // Presentation and handout begin with the same page; each has its own card all the same.
     await expect(page.locator('#watch-index li canvas')).toHaveCount(7);
-    await expect(page.locator('a[data-name="crs-presentation.pdf"] .info')).toHaveText(/ · 112 pages$/);
-    await expect(page.locator('a[data-name="crs-handout.pdf"] .info')).toHaveText(/ · 67 pages$/);
+    await expect(page.locator('a[data-name="crs-presentation.pdf"] .info'))
+      .toHaveText(new RegExp(` · 112 pages · ${kB(fixture('crs-presentation.pdf').length)}$`));
+    await expect(page.locator('a[data-name="crs-handout.pdf"] .info'))
+      .toHaveText(new RegExp(` · 67 pages · ${kB(fixture('crs-handout.pdf').length)}$`));
     // Piles in pixels, by the cube root of the share of the largest PDF (112 pages): 14 for it,
     // 12 for 67 pages, 13 for 90, 5 for 4; cards of one height.
     const pile = (name: string) => page.locator(`li[data-name="${name}"]`);

@@ -346,6 +346,18 @@ test.describe('reloading in place', () => {
   });
   const top = async (locator: Locator) => Math.round((await locator.boundingBox())!.y);
 
+  test('keeps the slides that lie in piles in their piles', async ({ page }) => {
+    await openDeck(page);
+    await page.getByTestId('collapse-all').click();
+    const pile = page.locator('.stub.own[aria-label^="2. Organization part 2:"]');
+    await expect(pile).toBeVisible();
+    expect(await viewerDo(page, (viewer) => viewer.reload('deck-v2.pdf'))).toBe(true);
+    await expect(pile).toBeVisible();
+    await expect(tile(page, '0:06')).toHaveCount(0);
+    // Everything that was in a pile still is: the next step folds the sections.
+    await expect(page.getByTestId('collapse-all')).toHaveAttribute('aria-label', 'Collapse all sections');
+  });
+
   test('keeps zoom, place, selection and folded sections, and never blanks the grid', async ({ page }) => {
     await openDeck(page);
     await expect(page.getByTestId('search-status')).toHaveText('');

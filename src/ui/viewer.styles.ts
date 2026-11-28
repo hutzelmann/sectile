@@ -365,6 +365,112 @@ export const viewerStyles = css`
     color: var(--_muted);
     padding: 4px 0;
   }
+  /* ---------------------------------------------------------------- about this PDF */
+  .info-panel {
+    width: min(500px, 100%);
+  }
+  /* It takes focus on opening only to hand it on to its rows. */
+  .info-panel:focus {
+    outline: none;
+  }
+  .info-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--_border);
+  }
+  .info-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+  }
+  .info-size {
+    flex: none;
+    color: var(--_muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .info-line {
+    margin: 10px 0 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .info-table {
+    width: 100%;
+    margin-top: 4px;
+    border-collapse: collapse;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .info-table th, .info-table td {
+    padding: 5px 0 5px 14px;
+    font-weight: 400;
+    text-align: end;
+    white-space: nowrap;
+  }
+  /* The first column takes the room the numbers leave, and cuts long titles short. */
+  .info-table th:first-child {
+    width: 100%;
+    max-width: 0;
+    padding-left: 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: start;
+    border-left: 4px solid transparent;
+  }
+  .info-table thead th {
+    padding-top: 8px;
+    color: var(--_muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .info-table tbody th, .info-table tbody td {
+    border-top: 1px solid var(--_border);
+  }
+  .info-table tfoot th, .info-table tfoot td {
+    border-top: 2px solid var(--_border);
+    font-weight: 650;
+  }
+  /* A phone: the numbers move closer, so the titles keep a few words. */
+  .narrow .info-table th, .narrow .info-table td {
+    padding-left: 8px;
+  }
+  .narrow .info-table thead th {
+    font-size: 10px;
+    letter-spacing: 0.02em;
+  }
+  .narrow .info-table th:first-child {
+    padding-left: 6px;
+  }
+  .info-table .outside th {
+    color: var(--_muted);
+  }
+  .info-table .none {
+    opacity: 0.35;
+  }
+  .info-go {
+    display: block;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .info-go:hover {
+    color: var(--_accent);
+  }
   code {
     font-family: var(--_mono);
     font-size: 11.5px;
@@ -435,6 +541,29 @@ export const viewerStyles = css`
     white-space: nowrap;
     transition: background-color 0.1s;
   }
+  /* A heading's entry: its title, cut short, and at its end the number of its slides. */
+  .toc-entry[data-count] {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .toc-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .toc-entry[data-count]::after {
+    content: attr(data-count);
+    flex: none;
+    color: var(--_muted);
+    font-size: 12px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+  .toc-entry[data-count='0']::after {
+    display: none;
+  }
   .toc-entry.level-1 {
     margin-top: 6px;
     padding-top: 7px;
@@ -485,6 +614,9 @@ export const viewerStyles = css`
     min-width: 0;
     overflow-y: auto;
     overflow-x: hidden;
+    /* The row keeps its width whether or not the grid scrolls: tiles that fill the row
+       would otherwise refit, lose the scroll bar and refit back. */
+    scrollbar-gutter: stable;
     overscroll-behavior: contain;
     outline: none;
   }
@@ -600,6 +732,82 @@ export const viewerStyles = css`
   .heading-button[data-count='0']::after {
     display: none;
   }
+  /*
+   * The tray of a group: a lighter surface behind its name and its slides. It uses the space
+   * between tiles and never moves one. Corners and open ends are set per part.
+   */
+  .tray {
+    position: absolute;
+    top: 0;
+    box-sizing: border-box;
+    background: var(--_tray);
+    pointer-events: none;
+  }
+  /* Joined across the space between rows to the part of the same group above. */
+  .tray.joined::before {
+    content: '';
+    position: absolute;
+    left: var(--_join-left);
+    right: 0;
+    bottom: 100%;
+    height: var(--_join-height);
+    background: var(--_tray);
+  }
+  /* The group that was jumped to: one line around its whole tray, in the colour of a marked slide. */
+  .ring {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .ring path {
+    fill: none;
+    stroke: var(--_mark);
+    stroke-width: 2px;
+  }
+  /* The name of a group: in the lane above its first tiles, not in a row of its own. */
+  .group-name {
+    position: absolute;
+    top: 0;
+    z-index: 1;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    margin: 0;
+    padding: 0 3px;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .group-name.small {
+    font-size: 12px;
+  }
+  .group-name.level-4, .group-name.level-5, .group-name.level-6 {
+    color: var(--_muted);
+  }
+  .group-name .heading-button {
+    gap: 3px;
+    min-width: 0;
+    margin-left: -3px;
+    padding: 1px 6px 1px 0;
+  }
+  .group-name .heading-button::after {
+    margin-left: 2px;
+    padding: 0 6px;
+    font-size: 10.5px;
+  }
+  .group-name.no-count .heading-button::after {
+    display: none;
+  }
+  /* After a line break: the name again, set back. */
+  .group-name.again {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--_muted);
+    font-weight: 400;
+  }
   .chevron {
     display: inline-flex;
     color: var(--_muted);
@@ -615,6 +823,10 @@ export const viewerStyles = css`
   .level-3 .chevron .icon, .level-4 .chevron .icon, .level-5 .chevron .icon, .level-6 .chevron .icon {
     width: 14px;
     height: 14px;
+  }
+  .group-name .chevron .icon {
+    width: 12px;
+    height: 12px;
   }
 
   /* ---------------------------------------------------------------- cards */
@@ -843,6 +1055,9 @@ export const viewerStyles = css`
     .tile:hover { transform: none; }
   }
   .ghost {
+    /* Positioned, as tiles are: in a row with groups it stands on a tray, not under it. */
+    position: relative;
+    flex: none;
     box-sizing: border-box;
     display: flex;
     align-items: center;
@@ -854,6 +1069,114 @@ export const viewerStyles = css`
     font-size: 12px;
     text-align: center;
     overflow: hidden;
+  }
+  /*
+   * A folded group: one place in the row. A pile with one slide of the group on top, set back
+   * under a veil, the edges of further sheets behind it, its pages and their number below.
+   */
+  .stub {
+    position: relative;
+    flex: none;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--_card-radius);
+    background: var(--_card);
+    /* The sheets behind are shadows, set per pile; they take no room. */
+    box-shadow: var(--_card-ring), var(--_pile, 0 0 transparent), var(--_shadow);
+    cursor: pointer;
+    transition: transform 0.16s ease;
+  }
+  .stub:hover {
+    transform: translateY(-2px);
+  }
+  .stub-picture {
+    position: relative;
+    flex: none;
+    background: #fff;
+    overflow: hidden;
+  }
+  /* The veil that sets the slide back; pointing at the pile lifts it. */
+  .stub-picture::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--_card);
+    opacity: 0.5;
+    transition: opacity 0.15s;
+  }
+  .stub:hover .stub-picture::after {
+    opacity: 0;
+  }
+  .stub .label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .stub-count {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 20px;
+    padding: 0 7px 0 5px;
+    border-radius: 999px;
+    background: var(--_hover);
+    color: var(--_muted);
+    font-size: 11px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+  .stub-count .icon {
+    width: 12px;
+    height: 12px;
+  }
+  .stub.small .stub-count {
+    height: 18px;
+    padding: 0 5px;
+  }
+  .stub.small .stub-count .icon {
+    display: none;
+  }
+  @media (hover: none) {
+    .stub:hover { transform: none; }
+  }
+  /* The pile of a heading's own slides: no name above it, so it is a button itself. */
+  button.stub {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    text-align: inherit;
+  }
+  /*
+   * Its folder: a surface in the hue of its chapter, as far beyond the pile as a tray reaches,
+   * with a tab without text at its top left. The tab overlaps the top edge by a pixel, so it
+   * joins the folder without a line.
+   */
+  .folder {
+    --_folder: color-mix(in oklab, var(--_strong) 22%, var(--_card));
+    --_folder-edge: color-mix(in oklab, var(--_strong) 45%, var(--_card));
+    position: absolute;
+    box-sizing: border-box;
+    border-radius: 0 6px 6px 6px;
+    background: var(--_folder);
+    box-shadow: inset 0 0 0 1px var(--_folder-edge);
+    pointer-events: none;
+  }
+  .folder::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: calc(100% - 1px);
+    width: 40%;
+    height: calc(var(--_tab) + 1px);
+    box-sizing: border-box;
+    border-radius: 5px 5px 0 0;
+    background: var(--_folder);
+    box-shadow: inset 1px 1px 0 var(--_folder-edge), inset -1px 0 0 var(--_folder-edge);
   }
 
   /* ---------------------------------------------------------------- changes */
@@ -1217,7 +1540,7 @@ export const viewerStyles = css`
     * {
       transition: none !important;
     }
-    .tile:hover {
+    .tile:hover, .stub:hover {
       transform: none;
     }
   }

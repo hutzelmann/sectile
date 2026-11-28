@@ -77,6 +77,17 @@ const partial = pdf.filter((r) => r.status === 206).length;
 check('PDF fetched by range requests', partial > 0,
   `${pdf.filter((r) => r.status === 200).length}x 200, ${partial}x 206`);
 
+// The size as Moodle reports it, on the download button and in "About this PDF".
+const sized = /^Download PDF \(\d+(\.\d)? (kB|MB)\)$/;
+await page.waitForFunction((pattern) => new RegExp(pattern).test(document.querySelector('sectile-viewer').shadowRoot
+  .querySelector('[data-testid=download]')?.getAttribute('aria-label') ?? ''), sized.source, { timeout: 60000 }).catch(() => {});
+const downloadName = await page.getByTestId('download').getAttribute('aria-label');
+check('download button names the size', sized.test(downloadName), downloadName);
+await page.getByTestId('info-toggle').click();
+const infoSize = await page.getByTestId('info-size').textContent();
+check('"About this PDF" gives the size', downloadName.includes(infoSize), infoSize);
+await page.keyboard.press('Escape');
+
 await page.locator('sectile-viewer .tile .thumb').nth(5).dblclick();
 await page.waitForTimeout(100);
 await page.locator('sectile-lightbox canvas[data-sharp="true"]').waitFor({ timeout: 30000 });

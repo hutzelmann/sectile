@@ -5,14 +5,41 @@ sections as headings between them.
 
 - Bookmark depth N becomes heading level N. Bookmarks of single slides become the titles of
   their tiles.
+- Chapters and sections have a row of their own. A heading of depth 3 or deeper with slides of
+  its own and no sub-headings is a group: it takes no row. Its slides follow the ones before
+  them in the same row, on a lighter surface under the group's name, and go on in the next row
+  where the row ends, so a lecture with a few slides per concept leaves no places empty.
 - Overlay steps of a slide (pages that share a page label) fold into one tile.
 - Slides are named by their PDF page label (`2:14`), never by a running number.
 - Zoom from an overview to one slide per row. Double-click a slide to enlarge it; links on it
-  work.
+  work. When whole columns fill the row, they keep filling it as the contents, the map or the
+  window change its width, with as many columns as come closest to the chosen size. Large
+  slides lose a column rather than shrink: two columns become one when the contents open.
 - Select slides as you select files (click, Ctrl+click, Shift+click). The selection is shown as a
   page range such as `0:02-0:05, 1:03`, in a bar with a copy button and in the address, ready to
   paste into another program.
-- Table of contents, collapsible sections, links to single slides (`#p=2:14`).
+- Table of contents, collapsible sections, links to single slides (`#p=2:14`). Each entry of the
+  contents ends with the number of slides below its heading, the same number as beside the
+  heading in the grid. A folded group
+  is a pile in one place: one of its slides on top, set back, with its pages and their number
+  below. That slide is the group's first unless another shows clearly more picture, so a
+  folded lecture shows its figures. A jump to a group rings it.
+- "About this PDF" (ⓘ) gives the PDF's title and file size and a table with a row per chapter:
+  its sections (depth 2), subsections (depth 3 and deeper), slides and pages, and the totals.
+  Slides before the first chapter, or after the last, have a row of their own. A PDF with a
+  single chapter gets a row per section instead, and so on down. A column shows only when it
+  holds something: a handout, one page per slide, has no Pages. A PDF without bookmarks gets one
+  line, "5 slides". Click a row to go to its chapter. The numbers are those of the whole PDF,
+  whatever is searched or folded. The size is the length the server reports for the PDF (or,
+  without one, that of the whole file once it is loaded), and the download button names it too:
+  "Download PDF (20.5 MB)".
+- One button folds more with each use: first the slides into piles, where they are, then all
+  sections, then it opens everything and brings back the slide you were at. In the first step
+  every group becomes its pile, and the slides a section holds itself (depth 2 or deeper)
+  become one pile without a name below its heading, before the piles of its groups. That pile
+  lies in a folder in the chapter's colour; click it, or reach it with Tab and press Enter, to
+  open it. All headings stay, and a chapter's own slides, such as its title slide, stay open.
+  A PDF whose bookmarks are all of depth 1 has the last two steps only.
 - Select a slide to see its relations: slides it links to and slides that link to it are marked
   in the grid and in the map. "Only these" hides everything else.
 - Typo-tolerant search over titles and slide text that reduces the grid to the matches, with
@@ -77,6 +104,8 @@ within the hour is tinted, and its shelf says "built 5 min ago". Within a shelf 
 `--kinds sheets,handout,…` sets your own order. A card is drawn as a pile of pages: the PDF with
 the most pages in the folder 14 px thick, the others by the cube root of their share (for 1083,
 502, 87 and 21 pages: 14, 11, 6 and 4 px), which also tells a presentation from its handout.
+Under its kind a card says when the PDF was built, its pages, the size of its file and how
+often it was rebuilt: "5 min ago · 1204 pages · 20.5 MB · 2 rebuilds".
 
 Choose a PDF, or "Follow latest build" (`/?follow`), which shows whichever PDF was built last
 and changes to the next one you build. On the page of a PDF the toolbar begins with the way
@@ -168,7 +197,7 @@ In a project with a bundler, `import 'sectile'` registers the element and uses y
 | `src` | URL | The PDF. |
 | `leaf-bookmarks` | `auto` (default), `title`, `heading`, `part` | Bookmarks without children as tile titles, as headings, or as parts of the page they point at. `auto` takes `title` when there is about one such bookmark per slide, `part` when there are more (an exercise sheet with several problems on a page: the page's card names them and the contents list them), `heading` when there are few. |
 | `overlays` | `collapse` (default), `expand` | One tile per slide, or one per page. |
-| `zoom` | number | Tile width in CSS pixels. Default: the level of the last visit, else columns that fill the row. |
+| `zoom` | number | Tile width in CSS pixels. Default: the level of the last visit, else columns that fill the row. A width at which whole columns fill the row keeps the row filled when its width changes; `setZoom({ columns })` likewise. |
 | `empty-sections` | `hide` (default), `keep` | What a search does with sections that hold no match: remove them, or keep their headings with a placeholder slide. |
 | `minimap` | `on`, `off` | Show or hide the map. Default: as on the last visit, else on (off in a narrow viewer). |
 | `plain-previews` | flag | Show small previews as rendered. By default they are sharpened and darkened a little, which makes their text easier to read but changes colours slightly. |
@@ -210,10 +239,12 @@ end. Elements with `slot="toolbar-start"` appear at the start of the toolbar; li
 there look like its tools.
 
 Only the headings near the viewport are in the page, so heading navigation of a screen reader
-does not see the whole document. The table of contents lists all headings.
+does not see the whole document. The table of contents lists all headings. The name of a group
+is a heading of its level and stands before its slides in the page; the name repeated after a
+line break is not a heading.
 
 Colours and spacing follow the system's light or dark setting and can be set with CSS custom
-properties on the element: `--sectile-bg`, `--sectile-card`, `--sectile-card-border`, `--sectile-radius`, `--sectile-fg`, `--sectile-muted`, `--sectile-bar-bg`,
+properties on the element: `--sectile-bg`, `--sectile-card`, `--sectile-card-border`, `--sectile-tray`, `--sectile-radius`, `--sectile-fg`, `--sectile-muted`, `--sectile-bar-bg`,
 `--sectile-border`, `--sectile-accent`, `--sectile-accent-fg`, `--sectile-mark`, `--sectile-gap`,
 `--sectile-font`, `--sectile-lightbox-bg`, `--sectile-map-slide`, `--sectile-map-view`, `--sectile-link-to`, `--sectile-link-from`, `--sectile-change-changed`,
 `--sectile-change-added`, `--sectile-change-moved`, `--sectile-change-removed`, and the

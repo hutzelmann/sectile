@@ -1,5 +1,5 @@
 // The standalone page: shows deck.pdf from this folder, or the PDF named by ?file=.
-import { chooseFile, readSpotlight, renderCover } from './sectile.js';
+import { chooseFile, formatSize, readSpotlight, renderCover } from './sectile.js';
 
 // Set by `sectile watch` in the page it serves. On a static host it is absent and nothing
 // below asks the server for anything but the PDF.
@@ -16,7 +16,7 @@ if (following) {
 if (watch && !param && !watch.file) {
   // A watched folder and no file chosen: list what is there.
   const { showIndex } = await import('./watch.js');
-  showIndex(watch, renderCover);
+  showIndex(watch, renderCover, formatSize);
 } else {
   const choice = chooseFile(param, watch?.file ?? 'deck.pdf');
   if (!choice.ok) {

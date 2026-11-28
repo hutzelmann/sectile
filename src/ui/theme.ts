@@ -16,6 +16,9 @@ export const theme = css`
     --_bar-bg: var(--sectile-bar-bg, light-dark(#fbfbfc, #17191d));
     --_card: var(--sectile-card, light-dark(#ffffff, #1e2126));
 
+    /* The tray of a group: a lighter surface behind its name and slides; each chapter's tint shows through. */
+    --_tray: var(--sectile-tray, light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.07)));
+
     /* The label strip under a slide: a quiet step away from the card, so a white slide ends where its label begins. */
     --_caption: var(--sectile-caption, light-dark(#eceff3, #2a2e35));
 
