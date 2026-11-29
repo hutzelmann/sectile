@@ -762,12 +762,15 @@ test.describe('folding all groups at once', () => {
     await show(page, '1:09');
     await button(page).click();
     await expect(button(page)).toHaveAttribute('aria-label', 'Collapse all sections');
-    // Both groups are stubs, the four slides of the section before them lie in one pile, and
-    // all sections still show their headings.
+    // Both groups are piles in the folder of their section, the four slides of the section
+    // before them lie in one pile in its folder, and no section has a row of its own: the
+    // names of the sections stand on the tabs of their folders.
     await expect(stubs(page)).toHaveCount(2);
+    await expect(page.locator('.stub.in-folder[aria-label^="Topic 1:"]')).toBeVisible();
     await expect(pileOf(page, '2. Introduction part 2')).toBeVisible();
     await expect(pileOf(page, '2. Introduction part 2').locator('.caption')).toContainText('1:06–1:09');
-    await expect(page.locator('h2', { hasText: '2. Introduction part 2' })).toBeVisible();
+    await expect(page.locator('h2.folder-tab', { hasText: '2. Introduction part 2' })).toBeVisible();
+    await expect(page.locator('.row.heading.level-2')).toHaveCount(0);
     await expect(page.locator('h2', { hasText: '3. Introduction part 3' })).toBeVisible();
     await expect(tile(page, '1:10')).toHaveCount(0);
     await expect(tile(page, '1:09')).toHaveCount(0);
@@ -803,6 +806,10 @@ test.describe('folding all groups at once', () => {
     await expect(page.locator('.stub.own')).toHaveCount(4);
     await expect(page.locator('h2')).toHaveCount(4);
     await expect(tile(page, '0:02')).toHaveCount(0);
+    // Each pile in the folder of its section, the folders of a chapter side by side.
+    await expect(page.locator('.folder.section')).toHaveCount(4);
+    await expect(page.locator('.row.heading.level-2')).toHaveCount(0);
+    expect(await page.locator('.row.tiles', { has: page.locator('.folder.section') }).count()).toBeLessThan(4);
     await expect(button(page)).toHaveAttribute('aria-label', 'Collapse all sections');
     await button(page).click();
     await expect(page.locator('h2')).toHaveCount(0);
@@ -838,15 +845,20 @@ test.describe('folding all groups at once', () => {
 
     await button(page).click();
     await expect(stubs(page)).toHaveCount(2);
-    expect(await order(page.locator('.row.tiles', { has: heading(page, 'Topic 1') }))).toEqual(['h3:Topic 1', 'stub', 'h3:Topic 2', 'stub']);
-    await expect(page.locator('h2', { hasText: '3. Introduction part 3' })).toBeVisible();
+    // Both are piles in the folder of their section, which has no row of its own.
+    const topics = page.locator('.row.tiles', { has: page.locator('.stub[aria-label^="Topic 1:"]') });
+    expect(await order(topics)).toEqual(expect.arrayContaining(['h2:3. Introduction part 3', 'stub']));
+    await expect(topics.locator('.stub.in-folder')).toHaveCount(2);
+    await expect(page.locator('.row.heading', { hasText: '3. Introduction part 3' })).toHaveCount(0);
     await expect(button(page)).toHaveAttribute('aria-label', 'Collapse all sections');
-    // The section folded by hand is still folded, with no pile below it; the others are open,
-    // their slides in piles.
+    // The section folded by hand is still folded on its heading row, with no pile and no
+    // folder; the others lie in folders, their slides in piles.
     await page.locator('.scroller').evaluate((el) => { el.scrollTop = 0; });
-    await expect(page.locator('h2', { hasText: '1. Organization part 1' }).locator('button')).toHaveAttribute('aria-expanded', 'false');
+    const folded = page.locator('.row.heading', { hasText: '1. Organization part 1' });
+    await expect(folded.locator('button')).toHaveAttribute('aria-expanded', 'false');
     await expect(tile(page, '0:02')).toHaveCount(0);
     await expect(pileOf(page, '1. Organization part 1')).toHaveCount(0);
+    await expect(page.locator('h2.folder-tab', { hasText: '1. Organization part 1' })).toHaveCount(0);
     await expect(pileOf(page, '2. Organization part 2')).toBeVisible();
   });
 
@@ -859,35 +871,45 @@ test.describe('folding all groups at once', () => {
     await button(page).click();
     await expect(tile(page, '0:06')).toHaveCount(0);
     await expect(pileOf(page, '2. Organization part 2')).toBeVisible();
-    await expect(page.locator('h2', { hasText: '2. Organization part 2' })).toBeVisible();
+    await expect(page.locator('h2.folder-tab', { hasText: '2. Organization part 2' })).toBeVisible();
     await expect(button(page)).toHaveAttribute('aria-label', 'Collapse all sections');
   });
 
-  test('keeps the row at the top where it is (scenario: Groups folded in place)', async ({ page }) => {
-    await openDeck(page);
-    await show(page, '1:10');
-    const before = await box(tile(page, '1:10'));
-    await button(page).click();
-    await expect(stubs(page)).toHaveCount(2);
-    await expect.poll(async () => Math.abs((await box(stubs(page).first())).top - before.top)).toBeLessThan(1);
-    expect((await box(stubs(page).first())).left).toBeCloseTo(before.left, 0);
-  });
+  test.describe('in a window lower than the folded grid', () => {
+    // Folded into folders the fixture deck is shorter than a full window; in a low one the
+    // grid can still be scrolled to where the fold keeps its place.
+    test.use({ viewport: { width: 1280, height: 400 } });
 
-  test('leaves the pile of a section where its slide stood (scenario: Own slides folded in place)', async ({ page }) => {
-    await openDeck(page);
-    // The row of 2:06 at the very top of the grid.
-    await page.evaluate(async () => {
-      const viewer = document.querySelector('sectile-viewer') as unknown as Viewer;
-      viewer.place = { slide: '2:06', fraction: 0, offset: 0 };
-      await viewer.updateComplete;
+    test('keeps the row at the top at its height (scenario: Groups folded in place)', async ({ page }) => {
+      await openDeck(page);
+      // The row of 1:10 at the very top of the grid: folded, rows above it can share a row.
+      await page.evaluate(async () => {
+        const viewer = document.querySelector('sectile-viewer') as unknown as Viewer;
+        viewer.place = { slide: '1:10', fraction: 0, offset: 0 };
+        await viewer.updateComplete;
+      });
+      await expect(tile(page, '1:10')).toBeVisible();
+      const before = await box(tile(page, '1:10'));
+      await button(page).click();
+      await expect(stubs(page)).toHaveCount(2);
+      await expect.poll(async () => Math.abs((await box(stubs(page).first())).top - before.top)).toBeLessThan(1);
     });
-    await expect(tile(page, '2:06')).toBeVisible();
-    const before = await box(tile(page, '2:06'));
-    await button(page).click();
-    const pile = pileOf(page, '2. Tidal Modelling part 2');
-    await expect(pile).toBeVisible();
-    await expect.poll(async () => Math.abs((await box(pile)).top - before.top)).toBeLessThan(1);
-    expect((await box(pile)).left).toBeCloseTo(before.left, 0);
+
+    test('leaves the pile of a section at the height of its slide (scenario: Own slides folded in place)', async ({ page }) => {
+      await openDeck(page);
+      // The row of 2:06 at the very top of the grid.
+      await page.evaluate(async () => {
+        const viewer = document.querySelector('sectile-viewer') as unknown as Viewer;
+        viewer.place = { slide: '2:06', fraction: 0, offset: 0 };
+        await viewer.updateComplete;
+      });
+      await expect(tile(page, '2:06')).toBeVisible();
+      const before = await box(tile(page, '2:06'));
+      await button(page).click();
+      const pile = pileOf(page, '2. Tidal Modelling part 2');
+      await expect(pile).toBeVisible();
+      await expect.poll(async () => Math.abs((await box(pile)).top - before.top)).toBeLessThan(1);
+    });
   });
 
   test('comes back to the slide after folding everything (scenario: Round trip)', async ({ page }) => {
@@ -1111,10 +1133,11 @@ test.describe('cover of a folded group', () => {
     await expect(page.locator('.stub[data-decided]')).toHaveCount(8);
     expect(await page.locator('.stub').evaluateAll((stubs) => stubs.map((stub) => stub.getAttribute('data-cover'))))
       .toEqual(['1:02', '1:07', '1:08', '1:10', '1:12', '1:18', '1:26', '1:29']);
-    // Unfolded and folded again, a group shows its cover at once.
-    await heading(page, 'Economy of movements').locator('button').click();
+    // Unfolded from its pile in the folder and folded again by its name, a group shows its
+    // cover at once.
+    await page.locator('.stub[aria-label^="Economy of movements:"]').click();
     await expect(tile(page, '1:06')).toBeVisible();
     await heading(page, 'Economy of movements').locator('button').click();
-    await expect(stubOf(page, 'Economy of movements')).toHaveAttribute('data-cover', '1:07');
+    await expect(page.locator('.stub[title^="Economy of movements:"]')).toHaveAttribute('data-cover', '1:07');
   });
 });

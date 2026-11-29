@@ -1178,6 +1178,79 @@ export const viewerStyles = css`
     background: var(--_folder);
     box-shadow: inset 1px 1px 0 var(--_folder-edge), inset -1px 0 0 var(--_folder-edge);
   }
+  /*
+   * The folder of a section that lies in one: the same surface, as long as the section's piles
+   * in a row, with corners set per part. Its tab is an element of its own that holds the name;
+   * between two rows of one folder a join fills the space, with an edge on its sides only, and
+   * covers the edges of the two parts it joins.
+   */
+  .folder.section::before {
+    content: none;
+  }
+  .folder.section.joined::before {
+    content: '';
+    left: var(--_join-left);
+    right: 0;
+    bottom: calc(100% - 1px);
+    width: auto;
+    height: calc(var(--_join-height) + 2px);
+    border-radius: 0;
+    box-shadow: inset 1px 0 0 var(--_folder-edge), inset -1px 0 0 var(--_folder-edge);
+  }
+  /* The tab with the section's name: as wide as the name needs, joined to the folder below. */
+  .folder-tab {
+    --_folder: color-mix(in oklab, var(--_strong) 22%, var(--_card));
+    --_folder-edge: color-mix(in oklab, var(--_strong) 45%, var(--_card));
+    position: absolute;
+    top: 0;
+    z-index: 1;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    /* As wide as the name needs; the inline max-width keeps it on its folder. */
+    width: max-content;
+    margin: 0;
+    padding: 0 4px 1px 3px;
+    border-radius: 5px 5px 0 0;
+    background: var(--_folder);
+    box-shadow: inset 1px 1px 0 var(--_folder-edge), inset -1px 0 0 var(--_folder-edge);
+    font-size: 13px;
+    font-weight: 650;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .folder-tab.small {
+    font-size: 12px;
+  }
+  /* No negative margin here: it would take as much off the width the tab takes for its name. */
+  .folder-tab .heading-button {
+    gap: 3px;
+    min-width: 0;
+    margin-left: 0;
+    padding: 0 3px 0 0;
+  }
+  .folder-tab .heading-button::after {
+    margin-left: 2px;
+    padding: 0 6px;
+    font-size: 10.5px;
+  }
+  .folder-tab.no-count .heading-button::after {
+    display: none;
+  }
+  .folder-tab .chevron .icon {
+    width: 12px;
+    height: 12px;
+  }
+  .folder-tab.again {
+    display: block;
+    color: var(--_muted);
+    font-weight: 400;
+    text-overflow: ellipsis;
+  }
+  /* A group's pile in a section's folder: its number where a slide shows its label, its name where a title. */
+  .stub.in-folder .label {
+    flex: none;
+  }
 
   /* ---------------------------------------------------------------- changes */
   .changes {

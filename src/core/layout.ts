@@ -19,9 +19,11 @@ export type Cell =
   | { kind: 'stub'; heading: Heading; own: boolean }
   | { kind: 'ghost'; heading: Heading };
 
-/** The stretch of a group's tray in one row. */
+/** The stretch of a group's tray in one row, or of the folder of a section that lies in one. */
 export interface TrayPart {
   heading: Heading;
+  /** A group's tray, or the folder of a section (see {@link inFolder}). */
+  kind: 'tray' | 'folder';
   /** First and last column of the stretch. */
   from: number;
   to: number;
@@ -105,6 +107,11 @@ export interface LayoutInput {
    * room for the tab of the pile's folder. 0 by default. It does not pull the row up.
    */
   tabLane?: number;
+  /**
+   * Sections whose slides all lie in piles lie in folders, side by side, without rows of their
+   * own (see {@link inFolder}). A section whose piles fit in a row is not split. False by default.
+   */
+  folders?: boolean;
   /** Indices of unfolded frames. */
   unfolded: ReadonlySet<number>;
   /** True when every step is its own tile. */
@@ -159,6 +166,35 @@ export function isGroup(heading: Heading): boolean {
  */
 export function hasOwnPile(heading: Heading): boolean {
   return heading.level >= 2 && !isGroup(heading) && heading.frames.length > 0;
+}
+
+/**
+ * A heading that can lie in a folder when its slides are folded into piles: level 2 or deeper,
+ * not a group, every sub-heading a group, with slides of its own or groups.
+ */
+export function fitsFolder(heading: Heading): boolean {
+  return heading.level >= 2 && !isGroup(heading)
+    && (heading.frames.length > 0 || heading.children.length > 0)
+    && heading.children.every(isGroup);
+}
+
+/**
+ * Whether a section lies in a folder: it fits one, it is in `piled` (the fold step put it there,
+ * also when it has no slides of its own), it is not folded itself, and all its groups are.
+ * Such a section takes no row; its piles stand side by side in one folder.
+ */
+export function inFolder(heading: Heading, collapsed: ReadonlySet<number>, piled: ReadonlySet<number>): boolean {
+  return fitsFolder(heading) && piled.has(heading.id) && !collapsed.has(heading.id)
+    && heading.children.every((child) => collapsed.has(child.id));
+}
+
+/**
+ * A title split into its leading number and the rest: "2.1.1 B Knots" gives "2.1.1" and
+ * "B Knots". A title without a number gives null and the whole title.
+ */
+export function titleNumber(title: string): { number: string | null; rest: string } {
+  const match = /^(\d+(?:\.\d+)*\.?)\s+(\S.*)$/.exec(title.trim());
+  return match ? { number: match[1], rest: match[2] } : { number: null, rest: title.trim() };
 }
 
 /** The heading a cell belongs to; null for a slide before any heading. */
@@ -241,6 +277,26 @@ export function computeLayout(input: LayoutInput): Layout {
     }
   }
 
+  // Sections in folders: no row of their own, their piles side by side on one folder.
+  const filed = new Set<number>();
+  if (input.folders) {
+    for (const heading of model.headings) if (inFolder(heading, input.collapsed, piled)) filed.add(heading.id);
+  }
+  /** The section in a folder a heading's cells were placed on: itself, or a group's section. */
+  const folderOf = (heading: Heading): Heading | null => {
+    if (filed.has(heading.id)) return heading;
+    return heading.parent && isGroup(heading) && filed.has(heading.parent.id) ? heading.parent : null;
+  };
+  const passes = (frame: Frame) => input.matches === null || input.matches.has(frame.index);
+  /** How many places the folder of a section takes: its pile or placeholder, and its groups shown. */
+  const placesOf = (section: Heading): number => {
+    let count = hasOwnPile(section) && (keepEmpty || section.frames.some(passes)) ? 1 : 0;
+    for (const child of section.children) {
+      if (keepEmpty || !input.shownHeadings || input.shownHeadings.has(child.id)) count++;
+    }
+    return count;
+  };
+
   const lanePull = Math.min(gap, Math.max(0, input.lanePull ?? 0));
   const closeRow = () => {
     if (open) {
@@ -263,7 +319,8 @@ export function computeLayout(input: LayoutInput): Layout {
           open.top -= lanePull;
           top -= lanePull;
         }
-      } else if (open.cells.some((cell) => cell.kind === 'stub' && cell.own)) {
+      } else if (open.cells.some((cell, column) => cell.kind === 'stub' && cell.own
+        && !open!.parts.some((part) => part.kind === 'folder' && part.from <= column && column <= part.to))) {
         // No names here, but the folder of a pile without a name needs room for its tab.
         open.lane = tabLane;
       }
@@ -272,7 +329,10 @@ export function computeLayout(input: LayoutInput): Layout {
     }
     open = null;
   };
-  /** Puts a cell into the next free column, for a group on its tray. Returns the index of its row. */
+  /**
+   * Puts a cell into the next free column, for a group on its tray, for a section in a folder on
+   * its folder. Returns the index of its row.
+   */
   const place = (cell: Cell, group: Heading | null): number => {
     if (!open || open.cells.length >= columns) {
       closeRow();
@@ -288,7 +348,10 @@ export function computeLayout(input: LayoutInput): Layout {
         last.to = column;
       } else {
         const parts = trays.get(group.id) ?? [];
-        const part: TrayPart = { heading: group, from: column, to: column, first: parts.length === 0, last: false, joined: -1, joinsNext: false };
+        const part: TrayPart = {
+          heading: group, kind: filed.has(group.id) ? 'folder' : 'tray',
+          from: column, to: column, first: parts.length === 0, last: false, joined: -1, joinsNext: false,
+        };
         parts.push(part);
         trays.set(group.id, parts);
         open.parts.push(part);
@@ -303,6 +366,26 @@ export function computeLayout(input: LayoutInput): Layout {
       const { heading } = item;
       if (!keepEmpty && input.shownHeadings && !input.shownHeadings.has(heading.id)) continue;
       if (hiddenByCollapse(heading.parent, input.collapsed)) continue;
+      if (filed.has(heading.id)) {
+        // A section in a folder takes no row. Its folder goes on after the slides of its parent
+        // or the folder of the section before; a folder that fits in a row is not split.
+        const folder = lastOwner ? folderOf(lastOwner) : null;
+        const follows = lastOwner === heading.parent || (folder !== null && folder.parent === heading.parent);
+        if (!follows) closeRow();
+        const count = placesOf(heading);
+        // `open` is set inside `place`, out of sight of the compiler's narrowing.
+        const taken = (open as TilesRow | null)?.cells.length ?? 0;
+        if (taken > 0 && count <= columns && taken + count > columns) closeRow();
+        lastOwner = heading;
+        continue;
+      }
+      if (isGroup(heading) && heading.parent && filed.has(heading.parent.id)) {
+        // In its section's folder: a pile on the folder, no tray and no name of its own.
+        const index = place({ kind: 'stub', heading, own: false }, heading.parent);
+        if (rowOfHeading[heading.id] === -1) rowOfHeading[heading.id] = index;
+        lastOwner = heading;
+        continue;
+      }
       if (isGroup(heading)) {
         // A group goes on in the row of its section's own slides or of the group before it.
         // After anything else (the groups of a deeper heading) it starts a row.
@@ -329,8 +412,8 @@ export function computeLayout(input: LayoutInput): Layout {
         && !hiddenByCollapse(owner, input.collapsed)) {
         // The first slide of a section that has no match of its own: one placeholder for all.
         ghosted.add(owner.id);
-        if (isGroup(owner)) {
-          // A group keeps its place in the row, under its name.
+        if (isGroup(owner) || filed.has(owner.id)) {
+          // A group keeps its place in the row, under its name; a section in its folder.
           place({ kind: 'ghost', heading: owner }, owner);
         } else {
           closeRow();
@@ -351,7 +434,9 @@ export function computeLayout(input: LayoutInput): Layout {
       // The heading's own slides lie in one pile, where the first of them would stand. The
       // others, also those that return after its sub-headings, are in it already.
       if (rowOfPile[owner.id] === -1) {
-        if (lastOwner !== undefined && lastOwner !== owner) {
+        // In a folder the pile stays on it, wherever its first slide comes.
+        const folded = filed.has(owner.id);
+        if (!folded && lastOwner !== undefined && lastOwner !== owner) {
           closeRow();
           if (breakHeight > 0) {
             rows.push({ kind: 'break', top, height: breakHeight });
@@ -359,7 +444,7 @@ export function computeLayout(input: LayoutInput): Layout {
           }
         }
         lastOwner = owner;
-        rowOfPile[owner.id] = place({ kind: 'stub', heading: owner, own: true }, null);
+        rowOfPile[owner.id] = place({ kind: 'stub', heading: owner, own: true }, folded ? owner : null);
       }
       continue;
     }

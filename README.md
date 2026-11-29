@@ -22,8 +22,9 @@ sections as headings between them.
   contents ends with the number of slides below its heading, the same number as beside the
   heading in the grid. A folded group
   is a pile in one place: one of its slides on top, set back, with its pages and their number
-  below. That slide is the group's first unless another shows clearly more picture, so a
-  folded lecture shows its figures. A jump to a group rings it.
+  below. That slide is the group's first with a bookmark of its own, so an overview that a slide
+  template inserts at the start of a section stays below, unless another slide shows clearly
+  more picture, so a folded lecture shows its figures. A jump to a group rings it.
 - "About this PDF" (ⓘ) gives the PDF's title and file size and a table with a row per chapter:
   its sections (depth 2), subsections (depth 3 and deeper), slides and pages, and the totals.
   Slides before the first chapter, or after the last, have a row of their own. A PDF with a
@@ -36,10 +37,16 @@ sections as headings between them.
 - One button folds more with each use: first the slides into piles, where they are, then all
   sections, then it opens everything and brings back the slide you were at. In the first step
   every group becomes its pile, and the slides a section holds itself (depth 2 or deeper)
-  become one pile without a name below its heading, before the piles of its groups. That pile
-  lies in a folder in the chapter's colour; click it, or reach it with Tab and press Enter, to
-  open it. All headings stay, and a chapter's own slides, such as its title slide, stay open.
-  A PDF whose bookmarks are all of depth 1 has the last two steps only.
+  become one pile without a name, before the piles of its groups. A section whose slides then
+  all lie in piles has no row of its own: its piles lie side by side in one folder in the
+  chapter's colour, with the section's name and number of slides on the folder's tab, and the
+  folders of a chapter follow its own slides (such as its title slide, which stays open) in the
+  same rows. A section whose piles fit in a row is not split between two. In a folder a group
+  has no name above its pile: its caption names it, where a slide shows its title, and its
+  tooltip gives its pages. Click a pile, or reach it with Tab and press Enter, to open it; the
+  section then gets its heading row back. Its name on the tab opens the whole section. Its
+  heading puts it back into its folder, beside what stands before it, as does folding again the
+  one group you opened. Chapters keep their rows, and fold on their headings as before. A PDF whose bookmarks are all of depth 1 has the last two steps only.
 - Select a slide to see its relations: slides it links to and slides that link to it are marked
   in the grid and in the map. "Only these" hides everything else.
 - Typo-tolerant search over titles and slide text that reduces the grid to the matches, with

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverOf, pictureShare } from '../../src/core/cover.js';
+import { coverOf, coverStart, pictureShare } from '../../src/core/cover.js';
 import { PICTURE_GRID, pictureSignature } from '../../src/core/diff.js';
 
 /**
@@ -92,5 +92,46 @@ describe('the slide on the pile', () => {
   it('has an answer for a group of one slide and for none', () => {
     expect(coverOf([0.4])).toBe(0);
     expect(coverOf([])).toBe(0);
+  });
+});
+
+describe('the slide to start from', () => {
+  const plain = pictureShare(text(245));
+  const figure = pictureShare(signatureOf(245, [[0.33, 0.1, 0.95, 0.75, 70]]));
+
+  it('is the first slide with a title of its own, or the first of all', () => {
+    expect(coverStart([false, true, true, true])).toBe(1);
+    expect(coverStart([true, false, true])).toBe(0);
+    // No titles at all, a pile of one, none: the first.
+    expect(coverStart([false, false])).toBe(0);
+    expect(coverStart([false])).toBe(0);
+    expect(coverStart([])).toBe(0);
+  });
+
+  it('passes over an overview before slides of text (scenario: Overview first)', () => {
+    // The overview of the chapter's sections is text, as the slides after it.
+    expect(coverOf([plain, plain, plain, plain], coverStart([false, true, true, true]))).toBe(1);
+  });
+
+  it('still takes a figure after the overview (scenario: Overview before a figure)', () => {
+    expect(coverOf([plain, plain, figure], coverStart([false, true, true]))).toBe(2);
+  });
+
+  it('takes an untitled slide that shows clearly more picture (scenario: Untitled slide with a figure)', () => {
+    expect(coverOf([plain, figure, plain], coverStart([true, false, true]))).toBe(1);
+  });
+
+  it('stays with the first where no slide has a title (scenario: No titles at all)', () => {
+    expect(coverOf([plain, plain, plain], coverStart([false, false, false]))).toBe(0);
+  });
+
+  it('measures the margin from the slide to start from', () => {
+    // The bar is the start's share plus the margin; a slide before the start that shows the
+    // most still wins, as the earliest of those that show the most.
+    expect(coverOf([0.2, 0.05, 0.16], 1)).toBe(0);
+    expect(coverOf([0.02, 0.05, 0.14], 1)).toBe(1);
+    expect(coverOf([0.02, 0.05, 0.16], 1)).toBe(2);
+    // A start beyond the slides is the last one.
+    expect(coverOf([0.05, 0.05], 5)).toBe(1);
   });
 });

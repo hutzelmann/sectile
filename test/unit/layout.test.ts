@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildModel, type RawDocument, type RawOutlineItem } from '../../src/core/model.js';
-import { computeLayout, rowAt, rowOwner, type LayoutInput, type Row } from '../../src/core/layout.js';
+import { computeLayout, fitsFolder, inFolder, rowAt, rowOwner, titleNumber, type LayoutInput, type Row } from '../../src/core/layout.js';
 
 const leaf = (title: string, page: number): RawOutlineItem => ({ title, page, children: [] });
 const labels = (n: number) => Array.from({ length: n }, (_, i) => String(i + 1));
@@ -481,5 +481,188 @@ describe('layout of piles without a name', () => {
     // Without a tab lane, a row with a pile has no lane.
     const flat = lay(grouped(6, []), 5, ['S'], { tabLane: 0 });
     expect(flat.result.rows[2]).toMatchObject({ lane: 0, height: 70 });
+  });
+});
+
+/**
+ * Like the fixture of groups: chapter "1. Principles" with its title slide; "1.1 Design
+ * Principles" with four slides of its own and three groups of two; "1.2 Case Studies" with no
+ * slides of its own and groups of two, twelve and one; "1.3 Summary" with six slides of its own.
+ * Labels run from 1:01 to 1:32.
+ */
+function principles(): RawDocument {
+  let page = 0;
+  const slides = (n: number) => Array.from({ length: n }, () => leaf(`s${page + 1}`, page++));
+  const item = (title: string, children: () => RawOutlineItem[]): RawOutlineItem => {
+    const first = page;
+    return { title, page: first, children: children() };
+  };
+  const chapter = item('1. Principles', () => [
+    ...slides(1),
+    item('1.1 Docking Principles', () => [...slides(4),
+      item('Economy of movements', () => slides(2)),
+      item('Lengthy group name / one that has to wrap twice', () => slides(2)),
+      item('Open decks', () => slides(2))]),
+    item('1.2 Case Studies', () => [
+      item('Warm-up', () => slides(2)), item('A long case study', () => slides(12)), item('Wrap-up', () => slides(1))]),
+    item('1.3 Summary', () => slides(6)),
+  ]);
+  return { numPages: page, labels: Array.from({ length: page }, (_, i) => `1:${String(i + 1).padStart(2, '0')}`), title: null, outline: [chapter] };
+}
+
+describe('sections in folders', () => {
+  const model = buildModel(principles(), { leafBookmarks: 'title' });
+  const heading = (title: string) => model.headings.find((h) => h.title === title)!;
+  const ids = (...titles: string[]) => new Set(titles.map((title) => heading(title).id));
+  const groups = ['Economy of movements', 'Lengthy group name / one that has to wrap twice', 'Open decks', 'Warm-up', 'A long case study', 'Wrap-up'];
+  const sections = ['1.1 Docking Principles', '1.2 Case Studies', '1.3 Summary'];
+
+  it('knows which headings fit a folder', () => {
+    expect(sections.map((title) => fitsFolder(heading(title)))).toEqual([true, true, true]);
+    // A chapter, a group: no.
+    expect([fitsFolder(heading('1. Principles')), fitsFolder(heading('Open decks'))]).toEqual([false, false]);
+    // A heading with a sub-heading that is not a group: no; the sub-heading holding groups: yes.
+    const deeper = buildModel({
+      numPages: 4, labels: labels(4), title: null,
+      outline: [{ title: 'C', page: 0, children: [{ title: 'S', page: 0, children: [leaf('a', 0),
+        { title: 'T', page: 1, children: [{ title: 'U', page: 1, children: [leaf('b', 1), leaf('c', 2)] }, { title: 'V', page: 3, children: [leaf('d', 3)] }] }] }] }],
+    }, { leafBookmarks: 'title' });
+    const find = (title: string) => deeper.headings.find((h) => h.title === title)!;
+    expect([fitsFolder(find('S')), fitsFolder(find('T'))]).toEqual([false, true]);
+  });
+
+  it('puts a section into a folder only when all of it is folded by the fold step', () => {
+    const all = ids(...groups);
+    const piled = ids(...sections);
+    expect(sections.map((title) => inFolder(heading(title), all, piled))).toEqual([true, true, true]);
+    // One group open: its section has its row; the others stay in folders.
+    const open = ids(...groups.filter((title) => title !== 'Open decks'));
+    expect(sections.map((title) => inFolder(heading(title), open, piled))).toEqual([false, true, true]);
+    // The section folded itself: a folded heading row, no folder.
+    expect(inFolder(heading('1.3 Summary'), ids(...groups, '1.3 Summary'), piled)).toBe(false);
+    // Groups folded by hand, the section never marked by the fold step: no folder.
+    expect(inFolder(heading('1.2 Case Studies'), all, ids('1.1 Docking Principles'))).toBe(false);
+  });
+
+  const lay = (columns: number, over: Partial<LayoutInput> = {}) => computeLayout({
+    model, rowWidth: columns * 110 - 10, tileWidth: 100, gap: 10, aspect: 0.5, captionHeight: 20,
+    headingHeights: [40, 30], breakHeight: 10, laneHeight: 24, lanePull: 4, tabLane: 8, unfolded: new Set(),
+    expandAll: false, matches: null, shownHeadings: null, folders: true,
+    collapsed: ids(...groups), piled: ids(...sections), ...over,
+  });
+  /** Each row as its cells: a label, `pile:` and `stub:` with the first word of the heading, `H:` for a heading row. */
+  const describe = (rows: Row[]) => rows.map((row) => {
+    if (row.kind === 'heading') return `H:${row.heading.title}`;
+    if (row.kind !== 'tiles') return row.kind;
+    return row.cells.map((cell) => (cell.kind === 'tile' ? cell.tile.frame.label
+      : `${cell.kind === 'stub' && cell.own ? 'pile' : cell.kind}:${cell.heading.title.split(' ')[0]}`)).join(' ');
+  });
+  const folders = (row: Row) => (row.kind === 'tiles' ? row.parts : [])
+    .map((p) => `${p.kind} ${p.heading.title.split(' ')[0]} ${p.from}-${p.to}${p.first ? ' first' : ''}${p.last ? ' last' : ''}${p.joined >= 0 ? ` joined ${p.joined}` : ''}`);
+
+  it('puts sections side by side in folders, after the slides of the chapter (scenarios: Sections side by side, Chapters keep their rows)', () => {
+    const result = lay(5);
+    expect(describe(result.rows)).toEqual([
+      'H:1. Principles',
+      '1:01 pile:1.1 stub:Economy stub:Lengthy stub:Open',
+      'stub:Warm-up stub:A stub:Wrap-up pile:1.3',
+    ]);
+    expect(folders(result.rows[1])).toEqual(['folder 1.1 1-4 first last']);
+    expect(folders(result.rows[2])).toEqual(['folder 1.2 0-2 first last', 'folder 1.3 3-3 first last']);
+    // Rows with the names of folders: a lane, pulled up below a row of tiles.
+    expect(result.rows.slice(1).map((row) => [row.top, row.kind === 'tiles' ? row.lane : -1, row.height])).toEqual([[40, 24, 94], [140, 24, 94]]);
+    // A section and its groups are found in the row of their folder.
+    expect(['1.1 Docking Principles', 'Open decks', '1.2 Case Studies', '1.3 Summary'].map((title) => result.rowOfHeading[heading(title).id])).toEqual([1, 1, 2, 2]);
+    expect(result.rowOfPile[heading('1.3 Summary').id]).toBe(2);
+    expect(rowOwner(result.rows[2])?.title).toBe('Warm-up');
+    // Without the input, the layout of piles below heading rows.
+    expect(describe(lay(5, { folders: false }).rows)).toEqual([
+      'H:1. Principles', '1:01', 'H:1.1 Docking Principles', 'pile:1.1 stub:Economy stub:Lengthy stub:Open',
+      'H:1.2 Case Studies', 'stub:Warm-up stub:A stub:Wrap-up', 'H:1.3 Summary', 'pile:1.3',
+    ]);
+  });
+
+  it('gives a section its row back while one of its groups is open (scenarios: One group open, Folded back by hand)', () => {
+    const result = lay(5, { collapsed: ids(...groups.filter((title) => title !== 'Open decks')) });
+    expect(describe(result.rows)).toEqual([
+      'H:1. Principles', '1:01', 'H:1.1 Docking Principles', 'pile:1.1 stub:Economy stub:Lengthy 1:10 1:11',
+      'stub:Warm-up stub:A stub:Wrap-up pile:1.3',
+    ]);
+    // The pile of 1.1 below its heading lies in a folder of its own, not in a section's folder.
+    expect(folders(result.rows[3])).toEqual(['tray Economy 1-1 first last', 'tray Lengthy 2-2 first last', 'tray Open 3-4 first last']);
+    // Folded again: in its folder again.
+    expect(describe(lay(5).rows)[1]).toBe('1:01 pile:1.1 stub:Economy stub:Lengthy stub:Open');
+  });
+
+  it('keeps the rows of sections not marked by the fold step, and of folded sections (scenarios: Groups folded by hand only, Folded sections keep their rows)', () => {
+    const byHand = lay(5, { piled: new Set() });
+    expect(describe(byHand.rows)).toContain('H:1.2 Case Studies');
+    const folded = lay(5, { collapsed: ids(...groups, ...sections) });
+    expect(describe(folded.rows)).toEqual(['H:1. Principles', '1:01', 'H:1.1 Docking Principles', 'H:1.2 Case Studies', 'H:1.3 Summary']);
+  });
+
+  it('starts a new row rather than split a folder that fits in one (scenario: Next row instead of a split)', () => {
+    const result = lay(4);
+    expect(describe(result.rows)).toEqual([
+      'H:1. Principles', '1:01', 'pile:1.1 stub:Economy stub:Lengthy stub:Open', 'stub:Warm-up stub:A stub:Wrap-up pile:1.3',
+    ]);
+    // The row of the chapter's slide names nothing: no lane.
+    expect(result.rows[1]).toMatchObject({ lane: 0, parts: [] });
+  });
+
+  it('splits a folder longer than a row, joined to its part above (scenario: Longer than a row)', () => {
+    const result = lay(3);
+    expect(describe(result.rows)).toEqual([
+      'H:1. Principles', '1:01 pile:1.1 stub:Economy', 'stub:Lengthy stub:Open', 'stub:Warm-up stub:A stub:Wrap-up', 'pile:1.3',
+    ]);
+    expect(folders(result.rows[1])).toEqual(['folder 1.1 1-2 first']);
+    expect(folders(result.rows[2])).toEqual(['folder 1.1 0-1 last joined 1']);
+    // Wholly below its part above: no lane, the plain gap.
+    expect(result.rows[2]).toMatchObject({ lane: 0, height: 70 });
+  });
+
+  it('counts only the groups a filter shows, and keeps a placeholder in the folder', () => {
+    // Under a filter the long case study is gone: 1.2 takes two places and fits beside 1.1 at seven.
+    const long = heading('A long case study');
+    const shown = new Set(model.headings.filter((h) => h !== long).map((h) => h.id));
+    const matches = new Set(model.frames.filter((f) => f.heading !== long).map((f) => f.index));
+    const filtered = lay(7, { matches, shownHeadings: shown });
+    expect(describe(filtered.rows)).toEqual(['H:1. Principles', '1:01 pile:1.1 stub:Economy stub:Lengthy stub:Open stub:Warm-up stub:Wrap-up', 'pile:1.3']);
+    // Kept empty sections: 1.3 without a match keeps one placeholder in its folder.
+    const summary = heading('1.3 Summary');
+    const kept = lay(5, { matches: new Set(model.frames.filter((f) => f.heading !== summary).map((f) => f.index)), shownHeadings: new Set(), keepEmptySections: true });
+    expect(describe(kept.rows)[2]).toBe('stub:Warm-up stub:A stub:Wrap-up ghost:1.3');
+    expect(folders(kept.rows[2])).toEqual(['folder 1.2 0-2 first last', 'folder 1.3 3-3 first last']);
+  });
+
+  it('leaves the tab lane to a pile below a heading row (scenario: Room for the tab)', () => {
+    // S holds four slides of its own, then T, whose sub-heading V holds two groups.
+    const deep = buildModel({
+      numPages: 8, labels: labels(8), title: null,
+      outline: [{ title: 'C', page: 0, children: [{ title: 'S', page: 0, children: [leaf('a', 0), leaf('b', 1), leaf('c', 2), leaf('d', 3),
+        { title: 'T', page: 4, children: [{ title: 'V', page: 4, children: [
+          { title: 'W1', page: 4, children: [leaf('e', 4), leaf('f', 5)] },
+          { title: 'W2', page: 6, children: [leaf('g', 6), leaf('h', 7)] }] }] }] }] }],
+    }, { leafBookmarks: 'title' });
+    const of = (title: string) => deep.headings.find((h) => h.title === title)!.id;
+    const result = computeLayout({
+      model: deep, rowWidth: 540, tileWidth: 100, gap: 10, aspect: 0.5, captionHeight: 20,
+      headingHeights: [40, 30], breakHeight: 10, laneHeight: 24, lanePull: 4, tabLane: 8, unfolded: new Set(),
+      expandAll: false, matches: null, shownHeadings: null, folders: true,
+      collapsed: new Set([of('W1'), of('W2')]), piled: new Set([of('S'), of('V')]),
+    });
+    expect(describe(result.rows)).toEqual(['H:C', 'H:S', 'pile:S', 'H:T', 'stub:W1 stub:W2']);
+    // The pile below S: the tab lane only, right below the heading, 8 px lower than its first slide stood.
+    expect(result.rows[2]).toMatchObject({ top: 70, lane: 8, height: 78 });
+    // V lies in a folder, after the heading row of T.
+    expect(folders(result.rows[4])).toEqual(['folder V 0-1 first last']);
+  });
+
+  it('splits a leading number off a title (scenario: Numbered name)', () => {
+    expect(titleNumber('2.1.1 B Knots')).toEqual({ number: '2.1.1', rest: 'B Knots' });
+    expect(titleNumber('2. Tidal Modelling part 2')).toEqual({ number: '2.', rest: 'Tidal Modelling part 2' });
+    expect(titleNumber('Open decks')).toEqual({ number: null, rest: 'Open decks' });
+    expect(titleNumber('2024 in review')).toEqual({ number: '2024', rest: 'in review' });
+    expect(titleNumber('42')).toEqual({ number: null, rest: '42' });
   });
 });

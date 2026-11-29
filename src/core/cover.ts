@@ -26,14 +26,25 @@ export function pictureShare(signature: ArrayLike<number> | null | undefined): n
 }
 
 /**
- * The slide of a group for the top of its pile, as an index into `shares` (one per slide,
- * in order, see {@link pictureShare}): the first, unless another shows more picture by
- * `COVER_MARGIN` or more; then the earliest of those within `COVER_NEAR` of the most.
+ * The slide of a pile to start from, as an index: the first that has a title of its own in the
+ * outline, the first slide where none has one. A slide without a bookmark among slides with one
+ * is mostly one a template inserted, such as an overview of the chapter's sections.
  */
-export function coverOf(shares: readonly number[]): number {
+export function coverStart(titled: readonly boolean[]): number {
+  return Math.max(0, titled.indexOf(true));
+}
+
+/**
+ * The slide of a group for the top of its pile, as an index into `shares` (one per slide,
+ * in order, see {@link pictureShare}): the slide to start from (see {@link coverStart}),
+ * unless another shows more picture than it by `COVER_MARGIN` or more; then the earliest of
+ * those within `COVER_NEAR` of the most.
+ */
+export function coverOf(shares: readonly number[], start = 0): number {
   if (shares.length === 0) return 0;
+  const from = Math.min(Math.max(0, start), shares.length - 1);
   const most = Math.max(...shares);
   // Shares are fractions of a small grid; a hair below the margin by rounding still counts.
-  if (most - shares[0] < COVER_MARGIN - 1e-9) return 0;
+  if (most - shares[from] < COVER_MARGIN - 1e-9) return from;
   return shares.findIndex((share) => share >= most - COVER_NEAR - 1e-9);
 }

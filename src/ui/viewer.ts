@@ -7,10 +7,11 @@ import {
   type DocumentModel, type Frame, type Heading, type LeafBookmarks,
 } from '../core/model.js';
 import {
-  computeLayout, hasOwnPile, isGroup, rowAt, rowOwner, type Cell, type Layout, type Row, type TilesRow, type TileSpec, type TrayPart,
+  computeLayout, fitsFolder, hasOwnPile, isGroup, rowAt, rowOwner, titleNumber,
+  type Cell, type Layout, type Row, type TilesRow, type TileSpec, type TrayPart,
 } from '../core/layout.js';
 import { trayOutline, type TrayRect } from '../core/tray.js';
-import { coverOf, pictureShare } from '../core/cover.js';
+import { coverOf, coverStart, pictureShare } from '../core/cover.js';
 import { SearchIndex, visibleHeadings } from '../core/search.js';
 import {
   clampZoom, fillNearest, fills, fitWidth, gapFor, sliderToZoom, snapZoom, zoomRange, zoomToSlider,
@@ -190,9 +191,13 @@ export interface FilterDetail {
   total: number;
 }
 
+/**
+ * Where to scroll once the layout is known. With `lane`, an anchor in a row of tiles is kept by
+ * the top of its tiles, below any lane, as a pile always is: the lane of that row may come or go.
+ */
 type Pending =
-  | { kind: 'frame'; id: number; align: 'reveal' | 'anchor' | 'centre'; focus?: boolean; fraction?: number; offset?: number }
-  | { kind: 'heading'; id: number; align: 'top' | 'anchor'; fraction?: number; offset?: number }
+  | { kind: 'frame'; id: number; align: 'reveal' | 'anchor' | 'centre'; focus?: boolean; fraction?: number; offset?: number; lane?: boolean }
+  | { kind: 'heading'; id: number; align: 'top' | 'anchor'; fraction?: number; offset?: number; lane?: boolean }
   /** The pile of a heading's own slides; where it is gone, the first of those slides. */
   | { kind: 'pile'; id: number; align: 'anchor'; fraction?: number; offset?: number };
 
@@ -846,7 +851,11 @@ export class SectileViewer extends LitElement {
   #counts = new Map<number, number>();
   /** Ids of the headings that are groups, in document order. */
   #groups: number[] = [];
-  /** Ids of the headings whose own slides can lie in a pile without a name, in document order. */
+  /**
+   * Ids of the headings the first fold step puts into `_piled`, in document order: those whose
+   * own slides can lie in a pile without a name, and those that can lie in a folder, also
+   * without slides of their own.
+   */
   #piles: number[] = [];
   /** For folded groups: which of their slides lies on the pile, as an index into their frames. */
   #covers = new Map<number, number>();
@@ -861,6 +870,17 @@ export class SectileViewer extends LitElement {
    * made: opening everything goes back there while nothing was folded by hand or moved since.
    */
   #beforeFold: { anchor: Pending | null; collapsed: ReadonlySet<number> } | null = null;
+  /**
+   * What stood at the top of the grid when the slides were folded into piles, where the fold
+   * put the pile that took its place, and the sets it made. Folding everything right after goes
+   * on from the slide, not from what the row of folders at the top begins with, while nothing
+   * was folded by hand or moved since.
+   */
+  #beforePiles: {
+    anchor: Pending | null; kept: Pending | null; collapsed: ReadonlySet<number>; piled: ReadonlySet<number>;
+    /** Where the grid stood once the fold was applied. */
+    scrollTop: number | null;
+  } | null = null;
   /** Frame to keep in view until the structure is complete or the reader scrolls. */
   #follow: number | null = null;
   /** The tile width asked for, before it is limited to what the row allows. */
@@ -1078,7 +1098,7 @@ export class SectileViewer extends LitElement {
         this.#titled = model.frames.some((frame) => frame.title !== null);
         this.#counts = countFrames(model);
         this.#groups = model.headings.filter(isGroup).map((heading) => heading.id);
-        this.#piles = model.headings.filter(hasOwnPile).map((heading) => heading.id);
+        this.#piles = model.headings.filter((heading) => hasOwnPile(heading) || fitsFolder(heading)).map((heading) => heading.id);
         this.#forgetCovers();
         this.#index = new SearchIndex(model);
         this._structure = total === 0 ? 1 : resolved / total;
@@ -1352,7 +1372,7 @@ export class SectileViewer extends LitElement {
     this.#titled = model.frames.some((frame) => frame.title !== null);
     this.#counts = countFrames(model);
     this.#groups = model.headings.filter(isGroup).map((heading) => heading.id);
-    this.#piles = model.headings.filter(hasOwnPile).map((heading) => heading.id);
+    this.#piles = model.headings.filter((heading) => hasOwnPile(heading) || fitsFolder(heading)).map((heading) => heading.id);
     this.#forgetCovers();
     this.#index = index;
     this.#texts = texts;
@@ -1655,6 +1675,7 @@ export class SectileViewer extends LitElement {
       laneHeight: this.#trayReach + nameHeightFor(this._tileWidth),
       lanePull: this.#trayReach,
       tabLane: this.#tabLane,
+      folders: true,
       collapsed: this._collapsed,
       piled: this._piled,
       unfolded: this._unfolded,
@@ -1738,7 +1759,7 @@ export class SectileViewer extends LitElement {
       if (index >= 0) {
         const row = layout.rows[index];
         const top = row.top + this.#padding;
-        if (pending.kind === 'pile' && row.kind === 'tiles') {
+        if ((pending.kind === 'pile' || (pending.align === 'anchor' && pending.lane)) && row.kind === 'tiles') {
           // A pile is kept by its top below any lane, as are the slides it stands for, so that
           // a lane for the tab of its folder moves neither it nor them.
           const height = Math.max(1, row.height - row.lane);
@@ -1759,6 +1780,9 @@ export class SectileViewer extends LitElement {
     }
     const clamped = Math.min(max, Math.max(0, this._scrollTop));
     if (clamped !== this._scrollTop) this.#setScroll(clamped);
+    // The fold into piles is in place: remember where, to tell later whether the reader moved.
+    const piles = this.#beforePiles;
+    if (pending && piles && piles.kept === pending && this._viewHeight > 0) piles.scrollTop = this._scrollTop;
   }
 
   /** Tiles start at the left edge, in line with the headings. */
@@ -2030,6 +2054,9 @@ export class SectileViewer extends LitElement {
 
   #toggleHeading(heading: Heading): void {
     this.#syncScroll();
+    // While slides are folded into piles, an opened section that can lie in a folder goes back
+    // into it rather than onto a folded heading row among the folders.
+    if (!this._collapsed.has(heading.id) && this._piled.size > 0 && fitsFolder(heading) && this.#foldBack(heading)) return;
     const next = new Set(this._collapsed);
     if (next.has(heading.id)) next.delete(heading.id);
     else next.add(heading.id);
@@ -2061,7 +2088,8 @@ export class SectileViewer extends LitElement {
 
   /**
    * Folds every group into its stub and the own slides of every section into a pile without
-   * a name; the headings stay as they are, and so does the row at the top.
+   * a name; a section whose slides all lie in piles then lies in a folder. The row at the top
+   * stays where it is: a slide that goes into a pile leaves the pile at its height.
    */
   #foldPiles(): void {
     const model = this._model;
@@ -2082,10 +2110,92 @@ export class SectileViewer extends LitElement {
     }
     this._collapsed = new Set([...this._collapsed, ...this.#groups]);
     this._piled = new Set([...this._piled, ...this.#piles]);
+    this.#beforePiles = { anchor, kept: this.#pending, collapsed: this._collapsed, piled: this._piled, scrollTop: null };
+  }
+
+  /**
+   * The folder a section lies in: the row and the part where it starts. Null when the section
+   * has a row of its own or is not shown.
+   */
+  #folderStart(section: Heading): { row: TilesRow; part: TrayPart } | null {
+    const layout = this.#layout;
+    const index = layout ? layout.rowOfHeading[section.id] : -1;
+    const row = layout && index >= 0 ? layout.rows[index] : null;
+    if (!row || row.kind !== 'tiles') return null;
+    const part = row.parts.find((p) => p.kind === 'folder' && p.heading === section && p.first);
+    return part ? { row, part } : null;
+  }
+
+  /**
+   * Keeps in place what stood before a section in the row where its folder starts, while the
+   * section gets its heading row back: the first thing in that row, by the top of its tiles,
+   * or the section's heading at the row's top when its folder started the row.
+   */
+  #keepBeforeFolder(start: { row: TilesRow; part: TrayPart }): Pending {
+    const { row, part } = start;
+    const offset = row.top + this.#padding - this._scrollTop;
+    if (part.from === 0) return { kind: 'heading', id: part.heading.id, align: 'anchor', fraction: 0, offset };
+    return this.#keepFirstCell(row);
+  }
+
+  /** Keeps a row of tiles in place by its first cell, below its lane, which may come or go. */
+  #keepFirstCell(row: TilesRow): Pending {
+    const cell = row.cells[0];
+    const below = row.top + this.#padding - this._scrollTop + row.lane;
+    if (cell.kind === 'tile') return { kind: 'frame', id: cell.tile.frame.index, align: 'anchor', fraction: 0, offset: below, lane: true };
+    if (cell.kind === 'stub' && cell.own) return { kind: 'pile', id: cell.heading.id, align: 'anchor', fraction: 0, offset: below };
+    return { kind: 'heading', id: cell.heading.id, align: 'anchor', fraction: 0, offset: below, lane: true };
+  }
+
+  /**
+   * Puts a section that has its heading row back into its folder: its own slides into their
+   * pile, its groups into theirs. What stood before it keeps its place, so the folder rejoins
+   * that row where it fits. False when the section shows no heading row.
+   */
+  #foldBack(section: Heading): boolean {
+    const layout = this.#layout;
+    const index = layout ? layout.rowOfHeading[section.id] : -1;
+    if (!layout || index < 0 || layout.rows[index].kind !== 'heading') return false;
+    let before = index - 1;
+    while (before >= 0 && layout.rows[before].kind === 'break') before--;
+    const row = before >= 0 ? layout.rows[before] : null;
+    if (row?.kind === 'tiles') this.#pending = this.#keepFirstCell(row);
+    else if (row?.kind === 'heading') {
+      this.#pending = { kind: 'heading', id: row.heading.id, align: 'anchor', fraction: 0, offset: row.top + this.#padding - this._scrollTop };
+    } else {
+      this.#pending = this.#anchorAt(0);
+    }
+    this._piled = new Set([...this._piled, section.id]);
+    this._collapsed = new Set([...this._collapsed, ...section.children.map((child) => child.id)]);
+    return true;
+  }
+
+  /**
+   * Opens a section that lies in a folder, wholly (by the name on its tab) or one of its piles,
+   * and gives focus to the first slide that comes out. The section gets its heading row back.
+   */
+  #openFolder(section: Heading, what: Heading | 'all'): void {
+    this.#syncScroll();
+    const start = this.#folderStart(section);
+    if (start) this.#pending = this.#keepBeforeFolder(start);
+    const piled = new Set(this._piled);
+    const collapsed = new Set(this._collapsed);
+    if (what === 'all' || what === section) piled.delete(section.id);
+    if (what === 'all') for (const child of section.children) collapsed.delete(child.id);
+    else if (what !== section) collapsed.delete(what.id);
+    const opened = what === 'all' ? section : what;
+    const first = opened.frames[0] ?? this._model?.frames[opened.frameIndex];
+    if (first) this.#focusFrame = first.index;
+    this._piled = piled;
+    this._collapsed = collapsed;
   }
 
   /** Opens the pile of a heading's own slides in its place, and gives focus to the first of them. */
   #openPile(heading: Heading): void {
+    if (this.#folderStart(heading)) {
+      this.#openFolder(heading, heading);
+      return;
+    }
     this.#syncScroll();
     const layout = this.#layout;
     const index = layout ? layout.rowOfHeading[heading.id] : -1;
@@ -2105,7 +2215,14 @@ export class SectileViewer extends LitElement {
 
   #collapseAll(): void {
     if (!this._model) return;
-    const anchor = this.#anchorAt(0);
+    // Right after the slides were folded into piles, the slide that stood at the top then: the
+    // row of folders there now begins with whatever stands first in it.
+    const piles = this.#beforePiles;
+    this.#beforePiles = null;
+    this.#syncScroll();
+    const untouched = piles !== null && piles.collapsed === this._collapsed && piles.piled === this._piled
+      && piles.scrollTop !== null && Math.abs(piles.scrollTop - this._scrollTop) < 1;
+    const anchor = untouched ? piles.anchor : this.#anchorAt(0);
     const collapsed = new Set(this._model.headings.map((heading) => heading.id));
     this.#beforeFold = { anchor, collapsed };
     this._collapsed = collapsed;
@@ -2140,8 +2257,9 @@ export class SectileViewer extends LitElement {
       this.#runQuery();
     }
     this.#pending = { kind: 'heading', id: heading.id, align: 'top' };
-    // Among several groups in a row, a ring says which one was meant.
-    this._ringed = isGroup(heading) ? heading.id : null;
+    // Among several groups or folders in a row, a ring says which one was meant. A section
+    // with a row of its own gets none; the ring is drawn only where a row of tiles holds it.
+    this._ringed = isGroup(heading) || fitsFolder(heading) ? heading.id : null;
     if (this._narrow) this._tocOpen = false;
     this.requestUpdate();
   }
@@ -2962,20 +3080,29 @@ export class SectileViewer extends LitElement {
       return html`<div class="row break" role="separator"
         style="top:${top}px;height:${row.height}px;left:${this.#padding}px;right:${this.#padding}px"></div>`;
     }
-    // The cells in their columns; before the first cell of each part of a group, its name.
+    // The cells in their columns; before the first cell of each part of a group, its name, and
+    // of a section in a folder, the folder with the name on its tab.
     const items: { key: string; view: TemplateResult }[] = [];
     let next = 0;
+    let folder: TrayPart | null = null;
     row.cells.forEach((cell, column) => {
       const part = row.parts[next];
       if (part && part.from === column) {
         next++;
-        items.push({ key: `y${part.heading.id}`, view: this.#renderTray(row, part) });
-        // A row wholly inside its group has no lane: nothing to name, the tray goes on.
-        if (row.lane > 0) items.push({ key: `n${part.heading.id}`, view: this.#renderGroupName(row, part) });
+        if (part.kind === 'folder') {
+          items.push({ key: `y${part.heading.id}`, view: this.#renderSectionFolder(row, part) });
+          if (row.lane > 0) items.push({ key: `n${part.heading.id}`, view: this.#renderFolderTab(row, part) });
+        } else {
+          items.push({ key: `y${part.heading.id}`, view: this.#renderTray(row, part) });
+          // A row wholly inside its group has no lane: nothing to name, the tray goes on.
+          if (row.lane > 0) items.push({ key: `n${part.heading.id}`, view: this.#renderGroupName(row, part) });
+        }
+        folder = part.kind === 'folder' ? part : null;
       }
-      // A pile without a name lies in a folder.
-      if (cell.kind === 'stub' && cell.own) items.push({ key: `f${cell.heading.id}`, view: this.#renderFolder(row, column, cell.heading) });
-      items.push({ key: cellKey(cell), view: this.#renderCell(cell, row.height - row.lane) });
+      if (folder && column > folder.to) folder = null;
+      // A pile without a name lies in a folder: its section's, or one of its own.
+      if (cell.kind === 'stub' && cell.own && !folder) items.push({ key: `f${cell.heading.id}`, view: this.#renderFolder(row, column, cell.heading) });
+      items.push({ key: cellKey(cell), view: this.#renderCell(cell, row.height - row.lane, folder !== null) });
     });
     return html`
       <div class="row tiles" style="top:${top}px;left:${this.#padding + inset}px;gap:${this.#gap}px;padding-top:${row.lane}px">
@@ -3036,16 +3163,29 @@ export class SectileViewer extends LitElement {
     const from = layout && id !== null ? layout.rowOfHeading[id] ?? -1 : -1;
     if (!layout || id === null || from < 0) return nothing;
     const rects: TrayRect[] = [];
+    const left = this.#padding + inset;
     for (let i = from; i < layout.rows.length; i++) {
       const row = layout.rows[i];
       const part = row.kind === 'tiles' ? row.parts.find((p) => p.heading.id === id) : undefined;
       if (row.kind !== 'tiles' || !part) break;
       const { start, end, reach } = this.#trayBox(part);
-      const left = this.#padding + inset;
       rects.push({
         left: left + start, right: left + end,
         top: row.top + this.#padding + this.#trayTop(row), bottom: row.top + this.#padding + row.height + reach,
         openLeft: !part.first, openRight: !part.last, joined: part.joined >= 0,
+      });
+    }
+    // A group in a section's folder has no tray: the ring goes round its pile.
+    const row = layout.rows[from];
+    const column = rects.length === 0 && row.kind === 'tiles'
+      ? row.cells.findIndex((cell) => cell.kind === 'stub' && cell.heading.id === id) : -1;
+    if (column >= 0 && row.kind === 'tiles') {
+      const reach = this.#trayReach;
+      const x = left + column * (this._tileWidth + this.#gap);
+      const y = row.top + this.#padding + row.lane;
+      rects.push({
+        left: x - reach, right: x + this._tileWidth + reach, top: y - reach, bottom: y + row.height - row.lane + reach,
+        openLeft: false, openRight: false, joined: false,
       });
     }
     if (rects.length === 0) return nothing;
@@ -3090,10 +3230,74 @@ export class SectileViewer extends LitElement {
   #renderFolder(row: TilesRow, column: number, heading: Heading): TemplateResult {
     const reach = this.#trayReach;
     const left = column * (this._tileWidth + this.#gap) - reach;
-    const chapter = this._model ? chapterIndex(this._model, heading) % CHAPTER_COLOURS : 0;
+    const chapter = this.#chapterColour(heading);
     const style = `left:${left}px;top:${row.lane - reach}px;width:${this._tileWidth + 2 * reach}px;`
       + `height:${row.height - row.lane + 2 * reach}px;--_tab:${this.#tabHeight}px;--_strong:var(--_chapter-strong-${chapter})`;
     return html`<div class="folder" aria-hidden="true" data-folder=${heading.id} style=${style}></div>`;
+  }
+
+  /** Index of a heading's chapter among the chapter colours. */
+  #chapterColour(heading: Heading): number {
+    return this._model ? chapterIndex(this._model, heading) % CHAPTER_COLOURS : 0;
+  }
+
+  /**
+   * The folder of a section in one row: the surface of a pile without a name, as long as the
+   * section's piles in this row and reaching as far beyond them as a tray. Where the tab with
+   * the name stands on it, the folder begins below the tab; elsewhere it fills the lane as a
+   * tray does, joined to its part in the row above.
+   */
+  #renderSectionFolder(row: TilesRow, part: TrayPart): TemplateResult {
+    const gap = this.#gap;
+    const pitch = this._tileWidth + gap;
+    const { start, end, reach } = this.#trayBox(part);
+    const joined = part.joined >= 0;
+    const tab = row.lane > 0 && !joined;
+    const r = (round: boolean) => (round ? `${TRAY_RADIUS}px` : '0');
+    const radius = `${r(part.first && !tab)} ${r(part.last && !joined)} ${r(part.last)} ${r(part.first && !part.joinsNext)}`;
+    const join = joined
+      ? `;--_join-left:${(part.joined === part.from ? start : part.joined * pitch - reach) - start}px;--_join-height:${gap - 2 * reach}px`
+      : '';
+    const top = tab ? row.lane - reach : this.#trayTop(row);
+    const style = `left:${start}px;top:${top}px;width:${end - start}px;height:${row.height + reach - top}px;`
+      + `border-radius:${radius};--_strong:var(--_chapter-strong-${this.#chapterColour(part.heading)})${join}`;
+    return html`<div class="folder section ${joined ? 'joined' : ''}" aria-hidden="true" data-section-folder=${part.heading.id}
+      style=${style}></div>`;
+  }
+
+  /**
+   * The tab of a section's folder in the lane above its first piles: its heading, which opens
+   * the whole section. As wide as the name needs, no wider than the folder. Where the folder goes
+   * on in a row that has a lane, the name again, set back and no heading.
+   */
+  #renderFolderTab(row: TilesRow, part: TrayPart): TemplateResult {
+    const { heading } = part;
+    const { start, end, reach } = this.#trayBox(part);
+    const line = row.lane - reach;
+    const size = line < 20 ? 'small' : '';
+    const colour = `--_strong:var(--_chapter-strong-${this.#chapterColour(heading)})`;
+    if (part.joined >= 0 || !part.first) {
+      // On the folder, which fills the lane here: the name again, as for a group.
+      const { left, width } = this.#partBox(part);
+      const clear = Math.max(1, Math.round(reach * 0.6));
+      const style = `left:${left}px;top:${reach - clear}px;width:${width}px;height:${line}px;line-height:${line}px`;
+      const view = html`↳ ${heading.title}`;
+      return part.joined >= 0
+        ? html`<div class="group-name again ${size}" style=${style} aria-hidden="true" title=${heading.title} data-again=${heading.id}>${view}</div>`
+        : html`<div class="folder-tab again ${size}" style="left:${start}px;max-width:${end - start}px;height:${line + 1}px;${colour}"
+            aria-hidden="true" title=${heading.title} data-again=${heading.id}>${view}</div>`;
+    }
+    const level = Math.min(6, heading.level);
+    const button = html`
+      <button class="heading-button" data-fk="h${heading.id}" aria-expanded="false"
+        data-count=${this.#counts.get(heading.id) ?? 0} aria-label=${heading.title} title=${heading.title}
+        @click=${() => this.#openFolder(heading, 'all')}>
+        <span class="chevron">${icons.chevron}</span>
+        <span class="heading-text">${heading.title}</span>
+      </button>`;
+    const narrow = end - start < NAME_COUNT_MIN_WIDTH ? 'no-count' : '';
+    const style = `left:${start}px;max-width:${end - start}px;height:${line + 1}px;${colour}`;
+    return headingElement(level, `folder-tab level-${level} ${size} ${narrow}`, style, heading.id, button);
   }
 
   /**
@@ -3128,7 +3332,8 @@ export class SectileViewer extends LitElement {
     return headingElement(level, `group-name level-${level} ${size} ${narrow}`, style, heading.id, button);
   }
 
-  #renderCell(cell: Cell, height: number): TemplateResult {
+  /** A cell of a row; `inFolder` when it lies in the folder of a section. */
+  #renderCell(cell: Cell, height: number, inFolder = false): TemplateResult {
     if (cell.kind === 'tile') return this.#renderTile(cell.tile);
     const width = this._tileWidth;
     if (cell.kind === 'ghost') {
@@ -3153,6 +3358,27 @@ export class SectileViewer extends LitElement {
       return `${at}px ${at}px 0 0 var(--_card), ${at}px ${at}px 0 1px var(--_card-border)`;
     }).join(', ');
     const small = this.#captionHeight <= 26 ? 'small' : '';
+    if (!cell.own && inFolder && heading.parent) {
+      // A group in its section's folder has no name above it: the pile is the control, and its
+      // caption names the group where a slide's names its title; the pages go to the tooltip.
+      const section = heading.parent;
+      const { number, rest } = titleNumber(heading.title);
+      return html`
+        <button class="stub in-folder ${small}" style="width:${width}px${pile ? `;--_pile:${pile}` : ''}"
+          data-stub=${heading.id} data-fk="p${heading.id}" data-sheets=${sheets} data-cover=${cover.label}
+          ?data-decided=${frames.length === 1 || this.#covers.has(heading.id)}
+          aria-expanded="false" aria-label="${heading.title}: show the ${slides}" title="${heading.title}: ${pages}, ${slides}"
+          @click=${() => this.#openFolder(section, heading)}>
+          <div class="stub-picture" style="height:${this.#imageHeight}px">
+            <canvas class="preview" data-page=${cover.pages[cover.pages.length - 1]}></canvas>
+          </div>
+          <div class="caption" style="height:${this.#captionHeight}px">
+            ${number ? html`<span class="label">${number}</span>` : nothing}
+            <span class="title">${rest}</span>
+            <span class="stub-count">${icons.layers}${frames.length}</span>
+          </div>
+        </button>`;
+    }
     if (cell.own) {
       return html`
         <button class="stub own ${small}" style="width:${width}px${pile ? `;--_pile:${pile}` : ''}"
@@ -3237,7 +3463,7 @@ export class SectileViewer extends LitElement {
           }
           shares.push(share);
         }
-        this.#covers.set(heading.id, coverOf(shares));
+        this.#covers.set(heading.id, coverOf(shares, coverStartOf(heading)));
         this.requestUpdate();
       }
     } finally {
@@ -3245,9 +3471,12 @@ export class SectileViewer extends LitElement {
     }
   }
 
-  /** The slide of a folded group that lies on its pile: the first, until another is found to show more. */
+  /**
+   * The slide that lies on a pile: the first with a title of its own (an overview a template
+   * inserted has none), until another is found to show clearly more picture.
+   */
   #coverFrame(heading: Heading): Frame {
-    return heading.frames[this.#covers.get(heading.id) ?? 0] ?? heading.frames[0];
+    return heading.frames[this.#covers.get(heading.id) ?? coverStartOf(heading)] ?? heading.frames[0];
   }
 
   /** The pages shown on the piles of a row: the last step of each cover. */
@@ -3330,6 +3559,11 @@ function headingElement(level: number, cls: string, style: string, id: number, c
     case 5: return html`<h5 class=${cls} style=${style} data-heading=${id}>${content}</h5>`;
     default: return html`<h6 class=${cls} style=${style} data-heading=${id}>${content}</h6>`;
   }
+}
+
+/** Index of the slide a pile of this heading's slides starts from (see {@link coverStart}). */
+function coverStartOf(heading: Heading): number {
+  return coverStart(heading.frames.map((frame) => frame.title !== null));
 }
 
 /** Number of slides under each heading, sub-headings included. */

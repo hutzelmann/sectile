@@ -153,6 +153,43 @@ export function groups() {
   return { size: SLIDE, pages, outline: [chapter], title: 'Fixture Groups' };
 }
 
+/**
+ * Sections that open with an overview, as a slide template inserts one: a page that lists the
+ * chapter's sections and has no bookmark of its own. "1.1 Terms" follows it with three slides of
+ * text, "1.2 Models" with one of text and one with a figure over a third of the slide, "1.3
+ * Outlook" with a group of two slides only. Labels run from 1:01 to 1:11.
+ */
+export function contents() {
+  const pages = [];
+  let counter = 0;
+  const SECTIONS = ['1.1 Terms', '1.2 Models', '1.3 Outlook'];
+  const cell = SLIDE[0] / 16;
+  const page = (title, extra = {}) => {
+    const label = `1:${pad(++counter)}`;
+    pages.push({ label, bg: TINTS[2], lines: [{ text: title, size: 20 }, { text: `Slide ${label}`, size: 12 }], ...extra });
+    return pages.length - 1;
+  };
+  const slide = (title, extra) => ({ title, page: page(title, extra), children: [] });
+  const overview = (current) => page('Overview: 1. Basics', {
+    lines: [{ text: 'Overview: 1. Basics', size: 20 }, ...SECTIONS.map((name) => ({ text: name === current ? `> ${name}` : name, size: 12 }))],
+  });
+  const section = (title, parts) => {
+    const first = overview(title);
+    return { title, page: first, children: parts() };
+  };
+  const chapter = { title: '1. Basics', page: page('1. Basics'), children: [] };
+  chapter.children.push(section('1.1 Terms', () => [slide('Anchor'), slide('Trawl'), slide('Shoal')]));
+  chapter.children.push(section('1.2 Models', () => [
+    slide('A first model'),
+    slide('A model as a picture', { rects: [{ rect: [6 * cell, cell, 8 * cell, 6 * cell], color: [0.25, 0.4, 0.6] }] }),
+  ]));
+  chapter.children.push(section('1.3 Outlook', () => {
+    const first = pages.length;
+    return [{ title: 'Next steps', page: first, children: [slide('Next step 1'), slide('Next step 2')] }];
+  }));
+  return { size: SLIDE, pages, outline: [chapter], title: 'Fixture Contents' };
+}
+
 /** An exercise sheet: parts with tasks, several tasks per page. */
 export function sheet({ title = 'Exercise Sheets', meta } = {}) {
   const pages = [];
@@ -297,6 +334,7 @@ write('handout.pdf', deck({ chapters: CHAPTERS.slice(0, 2), sections: 2, frames:
 // Chapters and sections, no groups.
 write('sections.pdf', deck({ chapters: CHAPTERS.slice(0, 2), sections: 2, frames: 4, title: 'Fixture Sections', groups: false }));
 write('groups.pdf', groups());
+write('contents.pdf', contents());
 write('sheet.pdf', sheet());
 write('plain.pdf', plain());
 write('small.pdf', small());

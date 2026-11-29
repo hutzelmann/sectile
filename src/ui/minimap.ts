@@ -275,8 +275,11 @@ export class SectileMinimap extends LitElement {
       if (row.kind === 'heading' || row.kind === 'ghost') name = row.heading.title;
       if (row.kind !== 'tiles') continue;
       // Groups stand side by side: in the row pointed at, the column says which one.
-      const column = index === pointed ? Math.floor((x / sx - g.padding) / (g.tileWidth + g.gap)) : 0;
-      name = cellOwner(row.cells[Math.min(row.cells.length - 1, Math.max(0, column))])?.title ?? '';
+      const column = Math.min(row.cells.length - 1, Math.max(0, index === pointed ? Math.floor((x / sx - g.padding) / (g.tileWidth + g.gap)) : 0));
+      // In the lane above a section's folder stands its tab: the section, not the group below.
+      const tab = index === pointed && y / sy - g.padding < row.top + row.lane
+        ? row.parts.find((part) => part.kind === 'folder' && part.from <= column && column <= part.to) : undefined;
+      name = tab ? tab.heading.title : cellOwner(row.cells[column])?.title ?? '';
       break;
     }
     if (name !== this._hover) this._hover = name;

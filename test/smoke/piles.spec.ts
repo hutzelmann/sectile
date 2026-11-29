@@ -21,8 +21,20 @@ const heading = (page: Page, name: string): Locator => page.getByRole('heading',
 const button = (page: Page): Locator => page.getByTestId('collapse-all');
 /** The pile without a name below this heading. */
 const pileOf = (page: Page, name: string): Locator => page.locator(`.stub.own[aria-label^="${name}:"]`);
-const folderOf = async (page: Page, name: string): Promise<Locator> =>
-  page.locator(`.folder[data-folder="${await pileOf(page, name).getAttribute('data-pile')}"]`);
+/** The folder the pile of this heading lies in: its section's, or one of its own below a heading row. */
+const folderOf = async (page: Page, name: string): Promise<Locator> => {
+  const id = await pileOf(page, name).getAttribute('data-pile');
+  return page.locator(`.folder[data-folder="${id}"], .folder.section[data-section-folder="${id}"]`);
+};
+/** The pile of a group that lies in its section's folder. */
+const groupPile = (page: Page, name: string): Locator => page.locator(`.stub.in-folder[aria-label^="${name}:"]`);
+/** Opens the pile of "Open decks": "1.1 Docking Principles" gets its heading row back. */
+async function openDesign(page: Page): Promise<void> {
+  await page.locator('.scroller').evaluate((el) => { el.scrollTop = 0; });
+  await groupPile(page, 'Open decks').click();
+  await expect(tile(page, '1:10')).toBeVisible();
+  await expect(page.locator('.row.heading', { hasText: '1.1 Docking Principles' })).toBeVisible();
+}
 /** The row of the grid that holds this element. */
 const rowWith = (page: Page, inner: Locator): Locator => page.locator('.row.tiles', { has: inner });
 
@@ -87,23 +99,32 @@ test.describe('own slides in one pile', () => {
     await reach(page, pileOf(page, '1.3 Summary'));
     await expect(heading(page, '1.3 Summary')).toBeVisible();
     expect(await heading(page, '1.3 Summary').evaluate((el) => el.tagName)).toBe('H2');
-    expect(await order(rowWith(page, pileOf(page, '1.3 Summary')))).toEqual(['pile']);
+    // The name on the tab of its folder, the pile in it, the slides in the pile.
+    expect(await order(rowWith(page, pileOf(page, '1.3 Summary')))).toEqual(expect.arrayContaining(['h2:1.3 Summary', 'pile']));
+    await expect(await folderOf(page, '1.3 Summary')).toHaveClass(/section/);
     for (const label of ['1:27', '1:29', '1:32']) await expect(tile(page, label)).toHaveCount(0);
   });
 
   test('puts the pile of a section before its groups (scenario: Section with groups)', async ({ page }) => {
     await fold(page);
     expect(await order(rowWith(page, pileOf(page, '1.1 Docking Principles')))).toEqual([
-      'pile', 'h3:Economy of movements', 'stub', 'h3:Lengthy group name / one that has to wrap twice', 'stub', 'h3:Open decks', 'stub',
+      '1:01', 'h2:1.1 Docking Principles', 'pile', 'stub', 'stub', 'stub',
     ]);
     await expect(pileOf(page, '1.1 Docking Principles').locator('.caption .label')).toHaveText('1:02–1:05');
+    // All four in the one folder of the section.
+    const folder = await box(await folderOf(page, '1.1 Docking Principles'));
+    for (const pile of [pileOf(page, '1.1 Docking Principles'), groupPile(page, 'Open decks')]) {
+      const b = await box(pile);
+      expect(b.left).toBeGreaterThan(folder.left);
+      expect(b.right).toBeLessThan(folder.right);
+    }
   });
 
   test('makes no pile where a section has no slides of its own (scenario: Section without slides of its own)', async ({ page }) => {
     await fold(page);
-    await reach(page, heading(page, 'Warm-up'));
-    expect(await order(rowWith(page, heading(page, 'Warm-up')))).toEqual([
-      'h3:Warm-up', 'stub', 'h3:A long case study', 'stub', 'h3:Wrap-up', 'stub',
+    await reach(page, groupPile(page, 'Warm-up'));
+    expect(await order(rowWith(page, groupPile(page, 'Warm-up')))).toEqual([
+      'h2:1.2 Case Studies', 'stub', 'stub', 'stub', 'h2:1.3 Summary', 'pile',
     ]);
     await expect(page.locator('.stub.own[aria-label^="1.2 Case Studies:"]')).toHaveCount(0);
   });
@@ -147,8 +168,9 @@ test.describe('own slides in one pile', () => {
 
   test('has a tab without text, clear of the heading above (scenario: Tab clear of the heading)', async ({ page }) => {
     await fold(page);
-    await reach(page, pileOf(page, '1.3 Summary'));
-    const folder = await folderOf(page, '1.3 Summary');
+    await openDesign(page);
+    const folder = await folderOf(page, '1.1 Docking Principles');
+    await expect(folder).not.toHaveClass(/section/);
     const shape = await box(folder);
     const tab = await folder.evaluate((el) => {
       const style = getComputedStyle(el, '::before');
@@ -159,40 +181,36 @@ test.describe('own slides in one pile', () => {
     expect(tab.left).toBe(0);
     expect(tab.width).toBeLessThan((shape.right - shape.left) / 2);
     const tabTop = shape.top + 1 - tab.height;
-    const headingButton = await box(heading(page, '1.3 Summary').locator('button'));
+    const headingButton = await box(heading(page, '1.1 Docking Principles').locator('button'));
     expect(tabTop - headingButton.bottom).toBeGreaterThanOrEqual(2);
   });
 
-  test('takes no more than 8 px for the tab (scenario: Room for the tab)', async ({ page }) => {
-    await reach(page, tile(page, '1:27'));
-    const below = async (inner: Locator) => (await box(inner)).top - (await box(heading(page, '1.3 Summary').locator('button'))).bottom;
-    const open = await below(tile(page, '1:27'));
+  // The 8 px of "Room for the tab" need a heading whose next sub-heading has a row of its own;
+  // the fixtures have none, so a unit test of the layout checks it.
+  test('takes the lane of any row with names beside them (scenario: Room for the tab beside names)', async ({ page }) => {
     await fold(page);
-    await reach(page, pileOf(page, '1.3 Summary'));
-    const folded = await below(pileOf(page, '1.3 Summary'));
-    expect(folded - open).toBeGreaterThan(0);
-    expect(folded - open).toBeLessThanOrEqual(8);
-    // Where the pile shares its row with named groups, the row has the lane of any row with names.
-    await page.locator('.scroller').evaluate((el) => { el.scrollTop = 0; });
+    await openDesign(page);
     const lane = (row: Locator) => row.evaluate((el) => parseFloat((el as HTMLElement).style.paddingTop));
     expect(await lane(rowWith(page, pileOf(page, '1.1 Docking Principles')))).toBe(26);
-    await reach(page, heading(page, 'Warm-up'));
-    expect(await lane(rowWith(page, heading(page, 'Warm-up')))).toBe(26);
+    // A row of folders has the same lane, for the names on their tabs.
+    await reach(page, groupPile(page, 'Warm-up'));
+    expect(await lane(rowWith(page, groupPile(page, 'Warm-up')))).toBe(26);
   });
 });
 
 test.describe('the folder', () => {
   test('takes the hue of its chapter (scenario: Hue of the chapter)', async ({ page }) => {
     await openDeck(page);
-    await fold(page);
     const colour = (target: Locator) => target.evaluate((el) => getComputedStyle(el).backgroundColor);
+    // The surface of a group, while the groups are open.
+    await reach(page, heading(page, 'Topic 1'));
+    const tray = await colour(page.locator('.tray').first());
+    await fold(page);
     await reach(page, pileOf(page, '1. Organization part 1'));
     const first = await colour(await folderOf(page, '1. Organization part 1'));
     await reach(page, pileOf(page, '1. Tidal Modelling part 1'));
     const third = await colour(await folderOf(page, '1. Tidal Modelling part 1'));
     expect(first).not.toBe(third);
-    await reach(page, heading(page, 'Topic 1'));
-    const tray = await page.locator('.tray').first().evaluate((el) => getComputedStyle(el).backgroundColor);
     expect([first, third]).not.toContain(tray);
   });
 });
@@ -205,12 +223,12 @@ test.describe('opening a pile without a name', () => {
   });
 
   test('shows the slides in its place (scenario: Opening from the pile)', async ({ page }) => {
-    await reach(page, pileOf(page, '1.3 Summary'));
-    const before = await box(heading(page, '1.3 Summary'));
-    await pileOf(page, '1.3 Summary').click();
-    for (const label of ['1:27', '1:28', '1:29', '1:30', '1:31', '1:32']) await expect(tile(page, label)).toHaveCount(1);
-    await expect(pileOf(page, '1.3 Summary')).toHaveCount(0);
-    await expect.poll(async () => Math.abs((await box(heading(page, '1.3 Summary'))).top - before.top)).toBeLessThan(1);
+    await openDesign(page);
+    const before = await box(heading(page, '1.1 Docking Principles'));
+    await pileOf(page, '1.1 Docking Principles').click();
+    for (const label of ['1:02', '1:03', '1:04', '1:05']) await expect(tile(page, label)).toHaveCount(1);
+    await expect(pileOf(page, '1.1 Docking Principles')).toHaveCount(0);
+    await expect.poll(async () => Math.abs((await box(heading(page, '1.1 Docking Principles'))).top - before.top)).toBeLessThan(1);
   });
 
   test('opens by keyboard and gives focus to the first slide (scenario: By keyboard)', async ({ page }) => {
@@ -227,13 +245,23 @@ test.describe('opening a pile without a name', () => {
   });
 
   test('is hidden with its heading and back when it opens (scenario: Heading folded and opened)', async ({ page }) => {
-    await reach(page, pileOf(page, '1.3 Summary'));
-    await heading(page, '1.3 Summary').locator('button').click();
-    await expect(pileOf(page, '1.3 Summary')).toHaveCount(0);
-    await expect(tile(page, '1:27')).toHaveCount(0);
-    await heading(page, '1.3 Summary').locator('button').click();
-    await expect(pileOf(page, '1.3 Summary')).toBeVisible();
-    await expect(tile(page, '1:27')).toHaveCount(0);
+    await openDesign(page);
+    // Its own heading would put the section back into its folder: fold its chapter.
+    await heading(page, '1. Principles').locator('button').click();
+    await expect(pileOf(page, '1.1 Docking Principles')).toHaveCount(0);
+    await expect(tile(page, '1:02')).toHaveCount(0);
+    await heading(page, '1. Principles').locator('button').click();
+    await expect(pileOf(page, '1.1 Docking Principles')).toBeVisible();
+    await expect(page.locator('.row.heading', { hasText: '1.1 Docking Principles' })).toBeVisible();
+    await expect(tile(page, '1:02')).toHaveCount(0);
+  });
+
+  test('stays shown when the heading puts its section into its folder (scenario: Heading of a section that can lie in a folder)', async ({ page }) => {
+    await openDesign(page);
+    await heading(page, '1.1 Docking Principles').locator('button').click();
+    await expect(pileOf(page, '1.1 Docking Principles')).toBeVisible();
+    await expect(page.locator('.row.heading', { hasText: '1.1 Docking Principles' })).toHaveCount(0);
+    await expect(await folderOf(page, '1.1 Docking Principles')).toHaveClass(/section/);
   });
 
   test('opens when one of its slides is brought into view (scenario: A slide brought into view)', async ({ page }) => {
@@ -306,5 +334,43 @@ test.describe('piles in the map', () => {
     const map = (await page.getByTestId('minimap').boundingBox())!;
     await page.mouse.move(map.x + spot.x, map.y + spot.y);
     await expect(page.locator('sectile-minimap .strip')).toHaveAttribute('title', '1.3 Summary');
+  });
+});
+
+test.describe('the slide on a pile', () => {
+  test.beforeEach(async ({ page }) => {
+    await openDeck(page, './?file=contents.pdf');
+    await columns(page, 5);
+  });
+
+  test('passes over an overview without a bookmark, from the first picture on (scenario: Overview first)', async ({ page }) => {
+    await expect(button(page)).toHaveAttribute('aria-label', 'Fold slides into piles');
+    // The first drawing after the fold, before the pictures of the slides are read.
+    const first = await page.evaluate(async () => {
+      const viewer = document.querySelector('sectile-viewer') as unknown as Viewer & { shadowRoot: ShadowRoot };
+      (viewer.shadowRoot.querySelector('[data-testid="collapse-all"]') as HTMLElement).click();
+      await viewer.updateComplete;
+      return viewer.shadowRoot.querySelector('.stub.own[aria-label^="1.1 Terms:"]')?.getAttribute('data-cover');
+    });
+    expect(first).toBe('1:03');
+    const pile = pileOf(page, '1.1 Terms');
+    await expect(pile).toHaveAttribute('data-decided', '');
+    await expect(pile).toHaveAttribute('data-cover', '1:03');
+  });
+
+  test('still shows a figure after the overview (scenario: Overview before a figure)', async ({ page }) => {
+    await fold(page);
+    const pile = pileOf(page, '1.2 Models');
+    await expect(pile).toHaveAttribute('data-decided', '');
+    await expect(pile).toHaveAttribute('data-cover', '1:08');
+  });
+
+  test('shows the overview where it is the only slide (scenario: Only an overview)', async ({ page }) => {
+    await fold(page);
+    const pile = pileOf(page, '1.3 Outlook');
+    await expect(pile).toHaveAttribute('data-decided', '');
+    await expect(pile).toHaveAttribute('data-cover', '1:09');
+    // The group after it, all slides with titles, shows its first.
+    await expect(page.locator('.stub[aria-label^="Next steps:"]')).toHaveAttribute('data-cover', '1:10');
   });
 });
