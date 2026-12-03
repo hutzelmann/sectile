@@ -839,11 +839,11 @@ export const viewerStyles = css`
     background: var(--_card);
     box-shadow: var(--_card-ring), var(--_shadow);
     overflow: hidden;
-    transition: box-shadow 0.16s ease, transform 0.16s ease;
+    transition: box-shadow 0.16s ease;
   }
+  /* Pointed at: a deeper shadow, no lift. */
   .tile:hover {
     box-shadow: var(--_card-ring), var(--_shadow-raised);
-    transform: translateY(-2px);
   }
   .tile:focus-within {
     box-shadow: 0 0 0 2px var(--_accent), var(--_shadow-raised);
@@ -1052,7 +1052,6 @@ export const viewerStyles = css`
   }
   @media (hover: none) {
     .copy { opacity: 0.8; }
-    .tile:hover { transform: none; }
   }
   .ghost {
     /* Positioned, as tiles are: in a row with groups it stands on a tray, not under it. */
@@ -1071,8 +1070,8 @@ export const viewerStyles = css`
     overflow: hidden;
   }
   /*
-   * A folded group: one place in the row. A pile with one slide of the group on top, set back
-   * under a veil, the edges of further sheets behind it, its pages and their number below.
+   * A folded group: one place in the row. A pile with one slide of the group on top, in full
+   * colour like any tile, the edges of further sheets behind it, its pages and their number below.
    */
   .stub {
     position: relative;
@@ -1085,28 +1084,17 @@ export const viewerStyles = css`
     /* The sheets behind are shadows, set per pile; they take no room. */
     box-shadow: var(--_card-ring), var(--_pile, 0 0 transparent), var(--_shadow);
     cursor: pointer;
-    transition: transform 0.16s ease;
+    transition: box-shadow 0.16s ease;
   }
+  /* Pointed at: as a card, a deeper shadow behind its sheets, no lift. */
   .stub:hover {
-    transform: translateY(-2px);
+    box-shadow: var(--_card-ring), var(--_pile, 0 0 transparent), var(--_shadow-raised);
   }
   .stub-picture {
     position: relative;
     flex: none;
     background: #fff;
     overflow: hidden;
-  }
-  /* The veil that sets the slide back; pointing at the pile lifts it. */
-  .stub-picture::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: var(--_card);
-    opacity: 0.5;
-    transition: opacity 0.15s;
-  }
-  .stub:hover .stub-picture::after {
-    opacity: 0;
   }
   .stub .label {
     flex: 1;
@@ -1138,9 +1126,6 @@ export const viewerStyles = css`
   }
   .stub.small .stub-count .icon {
     display: none;
-  }
-  @media (hover: none) {
-    .stub:hover { transform: none; }
   }
   /* The pile of a heading's own slides: no name above it, so it is a button itself. */
   button.stub {
@@ -1429,6 +1414,257 @@ export const viewerStyles = css`
     font-size: 0;
   }
 
+  /* ---------------------------------------------------------------- marks */
+  .tone-neutral { --_tone: var(--_tone-neutral); }
+  .tone-info { --_tone: var(--_tone-info); }
+  .tone-success { --_tone: var(--_tone-success); }
+  .tone-warning { --_tone: var(--_tone-warning); }
+  .tone-error { --_tone: var(--_tone-error); }
+  /* On a card or pile: a strip down the left edge of the picture, a segment per kind. The
+     change flags have the top edge. */
+  .mark-strip {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    left: 0;
+    width: 4px;
+    display: flex;
+    flex-direction: column;
+    pointer-events: none;
+  }
+  .mark-strip i {
+    flex: 1;
+    background: var(--_tone);
+  }
+  .small .mark-strip {
+    width: 3px;
+  }
+  /* A hatched kind: stripes over the picture, the slide is about to change. Strip, change flag
+     and copy button stay on top; clicks go through to the picture. */
+  .mark-hatch {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 8px;
+    background: repeating-linear-gradient(135deg,
+      color-mix(in srgb, var(--_tone) 20%, transparent) 0 9px,
+      color-mix(in srgb, var(--_card) 55%, transparent) 9px 18px);
+    pointer-events: none;
+  }
+  .mark-hatch-name {
+    min-width: 0;
+    max-width: 100%;
+    padding: 2px 9px 3px;
+    border-radius: 999px;
+    background: var(--_tone);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 14px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  }
+  /* The tag in the caption: outlined, where a change's word is filled. */
+  .marktag {
+    flex: none;
+    min-width: 0;
+    max-width: 50%;
+    margin: 0;
+    padding: 0 6px 1px;
+    border: 1.5px solid var(--_tone);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--_tone) 12%, var(--_card));
+    color: var(--_fg);
+    font: inherit;
+    font-size: 10.5px;
+    font-weight: 650;
+    line-height: 15px;
+    cursor: pointer;
+  }
+  .marktag-text {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .marktag b {
+    font-weight: 650;
+    color: var(--_muted);
+  }
+  .marktag:hover {
+    background: color-mix(in srgb, var(--_tone) 24%, var(--_card));
+  }
+  .marktag:focus-visible {
+    outline: 2px solid var(--_accent);
+    outline-offset: 1px;
+  }
+  /* A small card has no room for the word: a hollow ring in the tone, where a change is a dot. */
+  .small .marktag {
+    position: relative;
+    width: 9px;
+    height: 9px;
+    padding: 0;
+    border-width: 2px;
+    background: transparent;
+  }
+  .small .marktag-text {
+    display: none;
+  }
+  /* A larger target than the ring shows. */
+  .small .marktag::after {
+    content: '';
+    position: absolute;
+    inset: -7px;
+  }
+  /* The number of marks a pile, a folder or a folded heading holds. */
+  .mark-count {
+    flex: none;
+    order: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    height: 18px;
+    padding: 0 6px 0 4px;
+    border: 1.5px solid var(--_tone);
+    border-radius: 999px;
+    box-sizing: border-box;
+    color: var(--_fg);
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .mark-count .icon {
+    width: 11px;
+    height: 11px;
+    color: var(--_tone);
+  }
+  .heading-button::after {
+    order: 1;
+  }
+  .stub.small .mark-count {
+    height: 16px;
+    padding: 0 4px;
+  }
+  .stub.small .mark-count .icon {
+    display: none;
+  }
+  /* Changes and marks share the bar: two groups, apart by a line and the flag. */
+  .bar-contents {
+    display: contents;
+  }
+  .bar-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  /* The line keeps its place on a line of its own too, unseen, so the groups wrap alike either way. */
+  .marks-group.grouped::before {
+    content: '';
+    align-self: stretch;
+    width: 1px;
+    margin: 2px 6px 2px 0;
+    background: var(--_border);
+  }
+  .marks-group.grouped[data-wrapped]::before {
+    background: transparent;
+  }
+  .marks-icon {
+    display: inline-flex;
+    color: var(--_muted);
+  }
+  .marks-icon .icon {
+    width: 16px;
+    height: 16px;
+  }
+  .tally.mark-kind {
+    --_change: var(--_tone);
+  }
+  .tally.mark-kind .dot {
+    border-radius: 50%;
+    box-sizing: border-box;
+    border: 2px solid var(--_tone);
+    background: transparent;
+  }
+  .tally.mark-kind[aria-pressed='true'] .dot {
+    background: var(--_tone);
+  }
+  .tally.mark-kind[aria-pressed='false'] {
+    color: var(--_muted);
+    font-weight: 500;
+    text-decoration: line-through;
+    text-decoration-color: var(--_border);
+  }
+  /* The list of a slide's marks, among the panels at the top right of the grid. */
+  .mark-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: min(340px, 100%);
+    padding: 10px;
+  }
+  .mark-list ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    max-height: 40vh;
+    overflow-y: auto;
+  }
+  .mark-entry {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+    width: 100%;
+    margin: 0;
+    padding: 5px 8px;
+    border: 0;
+    border-radius: var(--_radius-small);
+    background: transparent;
+    color: var(--_fg);
+    font: inherit;
+    font-size: 12.5px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .mark-entry:hover, .mark-entry:focus-visible {
+    background: var(--_hover);
+  }
+  .mark-entry .dot {
+    flex: none;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--_tone);
+  }
+  .mark-kind {
+    font-weight: 650;
+  }
+  .mark-step {
+    color: var(--_muted);
+    font-size: 11.5px;
+  }
+  .mark-text {
+    flex-basis: 100%;
+    padding-left: 17px;
+    color: var(--_fg);
+    white-space: pre-line;
+  }
+  .mark-text:empty {
+    display: none;
+  }
+
   /* ---------------------------------------------------------------- note */
   .note {
     position: absolute;
@@ -1612,9 +1848,6 @@ export const viewerStyles = css`
   @media (prefers-reduced-motion: reduce) {
     * {
       transition: none !important;
-    }
-    .tile:hover, .stub:hover {
-      transform: none;
     }
   }
 `;

@@ -29,6 +29,19 @@ async function textRead(page: Page): Promise<void> {
 }
 
 test.describe('grid', () => {
+  test('a card pointed at stays in place and casts a deeper shadow (scenario: Card pointed at)', async ({ page }) => {
+    await openDeck(page);
+    const card = tile(page, '0:02');
+    await page.mouse.move(2, 2);
+    const shadow = () => card.evaluate((el) => getComputedStyle(el).boxShadow);
+    const [before, resting] = [(await card.boundingBox())!, await shadow()];
+    await card.locator('.thumb').hover();
+    await expect.poll(shadow).not.toBe(resting);
+    expect(await card.evaluate((el) => getComputedStyle(el).transform)).toBe('none');
+    const after = (await card.boundingBox())!;
+    expect(Math.abs(after.y - before.y) + Math.abs(after.x - before.x)).toBeLessThan(0.1);
+  });
+
   test('shows headings by outline depth and titled tiles', async ({ page }) => {
     await openDeck(page);
     // The grid starts at its very top, also after the headings have arrived.
@@ -547,6 +560,8 @@ test.describe('lightbox', () => {
     await expect(dialog(page)).not.toHaveAttribute('open', '');
     await expect(tile(page, '0:09')).toBeInViewport();
     await expect(tile(page, '0:09').locator('.thumb')).toBeFocused();
+    // The single selected slide followed to the slide the lightbox was left on.
+    expect(new URL(page.url()).hash).toBe('#sel=0:09');
   });
 
   test('takes the arrow keys also when focus is not in the dialog', async ({ page }) => {
@@ -869,7 +884,7 @@ test.describe('selecting slides', () => {
       viewer.addEventListener('selectionchange', (event) => resolve((event as CustomEvent).detail), { once: true });
       viewer.selection = '0:02-0:04';
     }));
-    expect(seen).toEqual({ labels: ['0:02', '0:03', '0:04'], text: '0:02-0:04', frames: [3, 4, 5] });
+    expect(seen).toEqual({ labels: ['0:02', '0:03', '0:04'], text: '0:02-0:04', frames: [3, 4, 5], marks: [] });
     expect(await page.evaluate(() => (document.querySelector('sectile-viewer') as unknown as { selection: string }).selection))
       .toBe('0:02-0:04');
   });

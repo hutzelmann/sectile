@@ -1,7 +1,8 @@
-import { LitElement, css, html, type PropertyValues } from 'lit';
+import { LitElement, css, html, nothing, type PropertyValues } from 'lit';
 import type { Layout } from '../core/layout.js';
 import type { Relations } from '../core/links.js';
 import type { ChangeStatus } from '../core/diff.js';
+import { MARK_TONES, type MarkTone } from '../core/marks.js';
 import { cellOwner, rowAt } from '../core/layout.js';
 import { theme } from './theme.js';
 
@@ -32,6 +33,14 @@ export interface MinimapGeometry {
    * Changed, new and moved slides are drawn in their colours, below selection and links.
    */
   changes?: readonly ChangeStatus[] | null;
+  /**
+   * The tone of the most important shown mark of a slide (`step` null), or of one step where
+   * the grid shows steps as tiles; null for none. Without it no slide is drawn as marked.
+   * A slide with a change too is drawn half in each, the mark on the left.
+   */
+  markTone?: ((frame: number, step: number | null) => MarkTone | null) | null;
+  /** The tone of the most important shown mark among the slides of a heading's pile. */
+  pileTone?: ((heading: number) => MarkTone | null) | null;
 }
 
 /**
@@ -149,6 +158,9 @@ export class SectileMinimap extends LitElement {
     const linkTo = colour('link-to');
     const linkFrom = colour('link-from');
     const changeColours = { changed: colour('changed'), added: colour('added'), moved: colour('moved') };
+    const tones = g.markTone || g.pileTone
+      ? Object.fromEntries(MARK_TONES.map((tone) => [tone, colour(`tone-${tone}`)])) as Record<MarkTone, string>
+      : null;
     const { x: sx, y: sy } = this.#scale;
     const left = g.padding * sx;
     const tile = Math.max(1, g.tileWidth * sx);
@@ -187,8 +199,10 @@ export class SectileMinimap extends LitElement {
         }
         row.cells.forEach((cell, column) => {
           if (cell.kind !== 'tile') {
-            // The stub of a folded group, the placeholder of an empty one: an outline.
-            context.strokeStyle = muted;
+            // The stub of a folded group, the placeholder of an empty one: an outline, in the
+            // tone of the marks a pile holds.
+            const tone = cell.kind === 'stub' && tones ? g.pileTone?.(cell.heading.id) ?? null : null;
+            context.strokeStyle = tone ? tones![tone] : muted;
             context.lineWidth = 1;
             context.setLineDash([2, 2]);
             context.strokeRect(left + column * pitch + 0.5, below + 0.5, Math.max(1, tile - 1), Math.max(1, height - 1));
@@ -205,11 +219,24 @@ export class SectileMinimap extends LitElement {
           const from = g.relations?.from.has(index) === true;
           const status = g.changes?.[index];
           const change = status && status !== 'same' ? changeColours[status] : null;
-          context.globalAlpha = index === g.marked || chosen || to || from ? 1
-            : change ? (dimmed ? 0.5 : 1) : dimmed ? 0.22 : g.matches ? 1 : 0.82;
+          const markTone = tones && g.markTone ? g.markTone(index, spec.whole ? null : spec.step) : null;
+          const marked = markTone ? tones![markTone] : null;
+          const own = index === g.marked || chosen || to || from;
+          context.globalAlpha = own ? 1
+            : change || marked ? (dimmed ? 0.5 : 1) : dimmed ? 0.22 : g.matches ? 1 : 0.82;
           context.fillStyle = chosen ? accent : to ? linkTo : from ? linkFrom : index === g.marked ? mark
-            : change ?? (dimmed ? muted : slide);
-          context.fillRect(left + column * pitch, below, Math.max(1, tile - 0.5), height);
+            : marked ?? change ?? (dimmed ? muted : slide);
+          const x = left + column * pitch;
+          const width = Math.max(1, tile - 0.5);
+          if (!own && marked && change) {
+            // Marked and changed: the mark on the left half, as on the card, the change on the right.
+            const half = Math.max(0.5, width / 2);
+            context.fillRect(x, below, half, height);
+            context.fillStyle = change;
+            context.fillRect(x + half, below, width - half, height);
+          } else {
+            context.fillRect(x, below, width, height);
+          }
           context.globalAlpha = 1;
         });
       } else if (row.kind === 'ghost') {
@@ -305,6 +332,8 @@ export class SectileMinimap extends LitElement {
         <span class="probe muted"></span><span class="probe mark"></span><span class="probe accent"></span>
         <span class="probe link-to"></span><span class="probe link-from"></span>
         <span class="probe changed"></span><span class="probe added"></span><span class="probe moved"></span>
+        ${this.geometry?.markTone || this.geometry?.pileTone
+          ? MARK_TONES.map((tone) => html`<span class="probe tone-${tone}" style="color:var(--_tone-${tone})"></span>`) : nothing}
         ${[0, 1, 2, 3, 4, 5].map((i) => html`<span class="probe c${i}" style="color:var(--_chapter-${i})"></span>`)}
       </div>
     `;

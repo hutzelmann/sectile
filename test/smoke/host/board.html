@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>A host page that embeds the viewer from a path of its own</title>
+    <style>
+      body { margin: 0; font-family: sans-serif; }
+      sectile-viewer { display: block; height: 600px; }
+    </style>
+    <script type="module" src="/sub/deck/sectile.js"></script>
+  </head>
+  <body>
+    <h1>Board</h1>
+    <sectile-viewer src="../sub/deck/deck.pdf" cache-key="board-deck-1"></sectile-viewer>
+  </body>
+</html>

@@ -8,6 +8,17 @@ import {
   type SpotlightBox, type SpotlightProvider, type SpotlightRegions,
 } from '../core/spotlight.js';
 import { icons } from './icons.js';
+import type { Mark, MarkTone } from '../core/marks.js';
+
+/** A mark of the slide in the lightbox, as the viewer settled it. */
+export interface LightboxMark {
+  mark: Mark;
+  /** Name of its kind. */
+  name: string;
+  tone: MarkTone;
+  /** Its step, or null for a mark on the whole slide. */
+  step: number | null;
+}
 
 type PageSize = { width: number; height: number };
 import { theme } from './theme.js';
@@ -46,6 +57,7 @@ export class SectileLightbox extends LitElement {
     basePage: { attribute: false },
     baseLabel: { type: String },
     spotlight: { attribute: false },
+    marks: { attribute: false },
     _before: { state: true },
     _spot: { state: true },
     _spotOn: { state: true },
@@ -71,6 +83,8 @@ export class SectileLightbox extends LitElement {
   declare baseLabel: string;
   /** Tells where the slide shown differs from its earlier version; null: nothing is dimmed. */
   declare spotlight: SpotlightProvider | null;
+  /** The shown marks of the slide shown, those on a step included. */
+  declare marks: readonly LightboxMark[];
   /** What differs on the slide shown, with the page sizes in points, once it is known. */
   declare _spot: { key: string; regions: SpotlightRegions; before: PageSize; after: PageSize } | null;
   /** Whether what did not change is dimmed. */
@@ -110,6 +124,7 @@ export class SectileLightbox extends LitElement {
     this.basePage = null;
     this.baseLabel = '';
     this.spotlight = null;
+    this.marks = [];
     this._spot = null;
     // On whenever the page is opened: turning it off is for a look at the plain slide, not a
     // setting. An "off" that outlived the visit would hide the feature.
@@ -640,10 +655,12 @@ export class SectileLightbox extends LitElement {
           <div class="where" aria-live="polite">
             <span class="label" data-testid="lightbox-label">${frame?.label ?? ''}</span>
             ${steps > 1 && position ? html`<span class="steps">${position.step + 1} / ${steps}</span>` : nothing}
+            ${steps > 1 && position ? this.#renderMarkSteps(steps, position.step) : nothing}
             <span class="path" data-testid="lightbox-path">
               ${[...path, ...(frame?.title ? [frame.title] : [])].join(' › ')}
             </span>
           </div>
+          ${this.#renderMarks(position?.step ?? 0)}
           ${this.#comparable ? html`
             <div class="versions" role="group" aria-label="Version of this slide" data-testid="lightbox-versions">
               <button aria-pressed=${this._before ? 'true' : 'false'} data-testid="lightbox-before"
@@ -691,6 +708,31 @@ export class SectileLightbox extends LitElement {
         </div>
       </dialog>
     `;
+  }
+
+  /** The marks of the slide shown, as tags: those on the slide, and those on the step shown. */
+  #renderMarks(step: number) {
+    const marks = this.marks.filter((mark) => mark.step === null || mark.step === step);
+    if (marks.length === 0) return nothing;
+    return html`
+      <div class="marks" role="group" aria-label="Marks" data-testid="lightbox-marks">
+        ${marks.map(({ mark, name, tone, step: at }) => {
+          const line = `${name}${at === null ? '' : ` (step ${at + 1})`}${mark.text ? `: ${mark.text}` : ''}`;
+          return html`<button class="marktag tone-${tone}" data-testid="lightbox-mark" aria-label=${line} title=${line}
+            @click=${() => this.dispatchEvent(new CustomEvent<Mark>('mark-activate', { detail: mark }))}>${name}</button>`;
+        })}
+      </div>`;
+  }
+
+  /** A pip per step, filled for the steps that hold marks of their own. */
+  #renderMarkSteps(steps: number, current: number) {
+    // The marks come most important first: the first on a step gives its tone.
+    const marked = new Map<number, MarkTone>();
+    for (const mark of this.marks) if (mark.step !== null && !marked.has(mark.step)) marked.set(mark.step, mark.tone);
+    if (marked.size === 0) return nothing;
+    const name = `Steps with marks: ${[...marked.keys()].sort((a, b) => a - b).map((step) => step + 1).join(', ')}`;
+    return html`<span class="mark-steps" data-testid="lightbox-mark-steps" role="img" aria-label=${name} title=${name}>${
+      Array.from({ length: steps }, (_, step) => html`<i class="${marked.has(step) ? `has tone-${marked.get(step)}` : ''} ${step === current ? 'current' : ''}"></i>`)}</span>`;
   }
 
   static styles = [theme, css`
@@ -742,6 +784,56 @@ export class SectileLightbox extends LitElement {
       opacity: 0.7;
       font-variant-numeric: tabular-nums;
     }
+    .mark-steps {
+      display: inline-flex;
+      align-self: center;
+      gap: 3px;
+    }
+    .mark-steps i {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      box-sizing: border-box;
+      border: 1px solid rgb(255 255 255 / 0.45);
+    }
+    .mark-steps i.has {
+      border-color: var(--_tone);
+      background: var(--_tone);
+    }
+    .mark-steps i.current {
+      outline: 1.5px solid var(--_lightbox-fg);
+      outline-offset: 1px;
+    }
+    .marks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      min-width: 0;
+    }
+    .marktag {
+      max-width: 220px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      padding: 2px 10px 3px;
+      border: 1.5px solid var(--_tone);
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--_tone) 28%, transparent);
+      color: var(--_lightbox-fg);
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .marktag:focus-visible {
+      outline: 2px solid var(--_lightbox-fg);
+      outline-offset: 2px;
+    }
+    .tone-neutral { --_tone: var(--_tone-neutral); }
+    .tone-info { --_tone: var(--_tone-info); }
+    .tone-success { --_tone: var(--_tone-success); }
+    .tone-warning { --_tone: var(--_tone-warning); }
+    .tone-error { --_tone: var(--_tone-error); }
     .path {
       overflow: hidden;
       text-overflow: ellipsis;

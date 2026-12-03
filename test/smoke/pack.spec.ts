@@ -1,4 +1,5 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -71,6 +72,70 @@ test.describe('sectile pack', () => {
     await expect(page.locator('.tile .label').first()).toHaveText('a');
     await page.goto(`http://127.0.0.1:${port}/?file=sheet.pdf`);
     await expect(page).toHaveTitle('Exercise Sheets');
+  });
+
+  test('without options the PDF is deck.pdf, keyed by its SHA-256, with no link back', async ({ page }) => {
+    const html = readFileSync(join(work, 'site/index.html'), 'utf8');
+    const config = JSON.parse(/<script type="application\/json" id="sectile-pack">(.*?)<\/script>/.exec(html)![1]);
+    const sha = createHash('sha256').update(readFileSync(join(repo, 'test/fixtures/out/small.pdf'))).digest('hex');
+    expect(config).toEqual({ file: 'deck.pdf', keys: { 'deck.pdf': sha, 'sheet.pdf': expect.stringMatching(/^[0-9a-f]{64}$/) } });
+    await page.goto(`http://127.0.0.1:${port}/`);
+    await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
+    expect(await page.locator('sectile-viewer').evaluate((viewer) => (viewer as unknown as { cacheKey: string }).cacheKey)).toBe(sha);
+    await expect(page.locator('sectile-viewer > a[slot="toolbar-start"]')).toHaveCount(0);
+  });
+
+  test('--keep-name, --back and --json: the PDF keeps its name, a link leads back, the report names it all', async ({ page }) => {
+    const source = join(repo, 'test/fixtures/out/small.pdf');
+    const site = join(work, 'kept');
+    const report = JSON.parse(execFileSync('node', [join(repo, 'bin/sectile.mjs'), 'pack', source, '--keep-name',
+      '--back', 'https://moodle.example.org/course/view.php?id=7&x=<b>', '--back-label', 'Course', '--json',
+      '-o', join(work, 'kept.zip')], { encoding: 'utf8' }));
+    const bytes = readFileSync(join(work, 'kept.zip'));
+    const sha = createHash('sha256').update(readFileSync(source)).digest('hex');
+    expect(report).toMatchObject({
+      zip: join(work, 'kept.zip'), bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'),
+      pdf: { name: 'small.pdf', sha256: sha, bytes: readFileSync(source).length },
+      sectile: expect.stringMatching(/^\d+\.\d+\.\d+/), viewer: expect.stringMatching(/^[0-9a-f]{64}$/),
+    });
+    const names = unzip(bytes, site);
+    expect(report.files).toBe(names.length);
+    expect(names).toContain('small.pdf');
+    expect(names).not.toContain('deck.pdf');
+    const html = readFileSync(join(site, 'index.html'), 'utf8');
+    // "<" in the configuration cannot close its script element.
+    expect(html).not.toContain('<b>');
+    expect(html).toContain('The slides are in the file small.pdf beside this page.');
+
+    // The same viewer gives the same viewer hash, whatever PDF is packed.
+    const other = JSON.parse(execFileSync('node', [join(repo, 'bin/sectile.mjs'), 'pack',
+      join(repo, 'test/fixtures/out/sheet.pdf'), '--json', '-o', join(work, 'other.zip')], { encoding: 'utf8' }));
+    expect(other.viewer).toBe(report.viewer);
+
+    const kept = spawn('node', [join(repo, 'test/serve.mjs'), String(port + 1), '--only', site]);
+    try {
+      await new Promise<void>((resolve, reject) => {
+        kept.stdout!.once('data', () => resolve());
+        kept.once('exit', (code) => reject(new Error(`test server exited with code ${code}`)));
+      });
+      await page.goto(`http://127.0.0.1:${port + 1}/`);
+      await expect(page).toHaveTitle('Small Deck');
+      await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
+      expect(await page.locator('sectile-viewer').evaluate((viewer) => (viewer as unknown as { cacheKey: string }).cacheKey)).toBe(sha);
+      const back = page.locator('sectile-viewer > a[slot="toolbar-start"]');
+      await expect(back).toBeVisible();
+      await expect(back).toHaveAttribute('href', 'https://moodle.example.org/course/view.php?id=7&x=<b>');
+      await expect(back).toHaveAccessibleName('Course');
+      // Students download the PDF under its own name.
+      await expect(page.getByTestId('download')).toHaveAttribute('href', /(^|\/)small\.pdf$/);
+    } finally {
+      kept.kill();
+    }
+  });
+
+  test('refuses a link back that is no web address', () => {
+    expect(() => execFileSync('node', [join(repo, 'bin/sectile.mjs'), 'pack', join(repo, 'test/fixtures/out/small.pdf'),
+      '--back', 'javascript:alert(1)', '-o', join(work, 'bad.zip')], { stdio: 'pipe' })).toThrow(/http or https/);
   });
 
   test('refuses to overwrite a PDF it was given', () => {

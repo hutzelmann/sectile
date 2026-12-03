@@ -7,6 +7,7 @@ export { PICTURE_WIDTH, renderPictureSignature } from './pdf/picture.js';
 export { PdfThumbnailSource, type Thumbnail, type ThumbnailSource } from './pdf/thumbs.js';
 export {
   MOSTLY_CHANGED, SectileViewer,
-  type ChangesDetail, type FilterDetail, type Place, type ReadyDetail, type SelectDetail, type SelectionDetail,
+  type BarToggleDetail, type ChangesDetail, type FilterDetail, type MarkDetail, type MarkKindsDetail, type Place,
+  type ReadyDetail, type SelectDetail, type SelectionDetail,
 } from './ui/viewer.js';
-export { SectileLightbox, type LightboxPosition } from './ui/lightbox.js';
+export { SectileLightbox, type LightboxMark, type LightboxPosition } from './ui/lightbox.js';

@@ -3,6 +3,8 @@
 // Supports HTTP range requests.
 // Usage: node test/serve.mjs [port] [--no-range] [--only] [dir ...]
 // With --only, just the given folders are served.
+// The same files are also served under /sub/deck/, as a site serves a library under a path of
+// its own (the smoke test of embedding).
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
@@ -22,6 +24,9 @@ const TYPES = {
   '.pdf': 'application/pdf', '.wasm': 'application/wasm', '.css': 'text/css', '.json': 'application/json',
 };
 
+/** A prefix under which the same files are served too. */
+const SUB_PATH = '/sub/deck/';
+
 const find = (path) => {
   for (const root of roots) {
     const file = join(root, path);
@@ -37,6 +42,7 @@ const find = (path) => {
 createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   let path = normalize(decodeURIComponent(url.pathname));
+  if (path.startsWith(SUB_PATH)) path = path.slice(SUB_PATH.length - 1);
   if (path.endsWith('/')) path += 'index.html';
   const hit = find(path);
   if (!hit) {

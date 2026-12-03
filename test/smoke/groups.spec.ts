@@ -483,7 +483,7 @@ test.describe('folding a group', () => {
     await expect(stub(page)).toHaveCount(0);
     expect(await order(rowOf(page, '1:10'))).toEqual(['h3:Topic 1', '1:10', '1:11', 'h3:Topic 2', '1:12', '1:13']);
     await expect(name(page, 'Topic 1')).toHaveAttribute('aria-expanded', 'true');
-    // The slide is back in its place (the pointer rests on it, which lifts it a little).
+    // The slide is back in its place.
     await page.mouse.move(2, 400);
     await expect.poll(async () => Math.abs((await box(tile(page, '1:10'))).top - before.top)).toBeLessThan(0.1);
   });
@@ -968,7 +968,7 @@ test.describe('the stub as a pile', () => {
   const sheetsDrawn = (stub: Locator): Promise<number> => stub.evaluate((el) =>
     (getComputedStyle(el).getPropertyValue('--_pile').match(/px \d+px 0 0 /g) ?? []).length);
 
-  test('shows a slide of the group on a pile, set back (scenario: Pile of two)', async ({ page }) => {
+  test('shows a slide of the group on a pile (scenario: Pile of two)', async ({ page }) => {
     await openDeck(page);
     await show(page, '1:10');
     const pageOfFirst = await tile(page, '1:10').locator('canvas').getAttribute('data-page');
@@ -985,8 +985,8 @@ test.describe('the stub as a pile', () => {
     const place = await box(stub);
     expect(place.right - place.left).toBeCloseTo(before.right - before.left, 1);
     expect(place.bottom - place.top).toBeCloseTo(before.bottom - before.top, 1);
-    // Paler than the slide on the tile beside it: a veil lies on it.
-    expect(await veil(stub.locator('.stub-picture'))).toBe(0.5);
+    // As bright as the slide on the tile beside it: no veil lies on it.
+    expect(await veil(stub.locator('.stub-picture'))).toBe(0);
     expect(await veil(tile(page, '1:12').locator('.thumb'))).toBe(0);
     // One sheet behind it for the second slide; pages and number below.
     await expect(stub).toHaveAttribute('data-sheets', '1');
@@ -1024,17 +1024,23 @@ test.describe('the stub as a pile', () => {
     await expect(one.locator('.stub-count')).toHaveText('1');
   });
 
-  test('shows the slide in full colour while pointed at (scenario: Pointed at)', async ({ page }) => {
+  test('keeps the colours of the slide while pointed at, stays in place, casts a deeper shadow (scenario: Pointed at)', async ({ page }) => {
     await openDeck(page);
     await show(page, '1:10');
     await fold(page, 'Topic 1');
     const stub = stubOf(page, 'Topic 1');
     await page.mouse.move(2, 400);
-    await expect.poll(() => veil(stub.locator('.stub-picture'))).toBe(0.5);
+    expect(await veil(stub.locator('.stub-picture'))).toBe(0);
+    const shadow = () => stub.evaluate((el) => getComputedStyle(el).boxShadow);
+    const [before, resting] = [await box(stub), await shadow()];
     await stub.hover();
-    await expect.poll(() => veil(stub.locator('.stub-picture'))).toBe(0);
-    await page.mouse.move(2, 400);
-    await expect.poll(() => veil(stub.locator('.stub-picture'))).toBe(0.5);
+    await expect.poll(shadow).not.toBe(resting);
+    // The sheets behind stay: as many shadows as before.
+    expect((await shadow()).split(/,(?![^(]*\))/).length).toBe(resting.split(/,(?![^(]*\))/).length);
+    expect(await stub.evaluate((el) => getComputedStyle(el).transform)).toBe('none');
+    const after = await box(stub);
+    expect(Math.abs(after.top - before.top) + Math.abs(after.left - before.left)).toBeLessThan(0.1);
+    expect(await veil(stub.locator('.stub-picture'))).toBe(0);
   });
 
   test.describe('at 1.5 device pixels per pixel', () => {

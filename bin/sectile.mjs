@@ -4,9 +4,12 @@
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { crc32, deflateRawSync } from 'node:zlib';
 
-const USAGE = `Usage: sectile pack <deck.pdf> [more.pdf ...] [-o <out.zip>]
+const USAGE = `Usage: sectile pack <deck.pdf> [more.pdf ...] [-o <out.zip>] [--keep-name]
+                   [--back <url>] [--back-label <text>] [--json]
 
 Writes a zip with the standalone viewer and the PDF as deck.pdf. Upload the zip to a
 Moodle File resource, unzip it there and set index.html as main file, or unpack it on
@@ -14,6 +17,11 @@ any web server.
 
 Further PDFs keep their names; open them with index.html?file=<name>.pdf.
 Without -o the zip is written beside the first PDF as <name>-sectile.zip.
+  --keep-name         the first PDF keeps its name too; index.html opens it by default
+  --back <url>        a link at the start of the toolbar, such as back to the course
+  --back-label <text> its name (default "Back")
+  --json              print one line of JSON: zip, bytes, files, pdf, sectile, viewer
+Previews and texts are kept in the reader's browser under each PDF's SHA-256.
 
        sectile watch <folder-or-pdf> [--port N] [--base <folder>] [--keep N] [--done <file>] [--spotlight <program>] [--kinds <list>] [--title <name>] [--open]
 
@@ -80,44 +88,112 @@ export function zip(entries) {
   return Buffer.concat([...chunks, directory, end]);
 }
 
+const sha256 = (data) => createHash('sha256').update(data).digest('hex');
+
+/** The version of this sectile: package version and, in a git checkout, the commit (dirty when changed). */
+function sectileVersion(root) {
+  const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  try {
+    const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    const commit = git('rev-parse', '--short', 'HEAD').trim();
+    const dirty = git('status', '--porcelain', '--untracked-files=no', '--', 'src', 'standalone', 'bin').trim() !== '';
+    return `${version}+${commit}${dirty ? '.dirty' : ''}`;
+  } catch {
+    return version;
+  }
+}
+
+/**
+ * What the standalone page reads before it shows a PDF: the PDF opened by default, the cache
+ * key of each PDF and a link back. Written into index.html as JSON; "<" is escaped so that no
+ * text in it can end the script element.
+ */
+export function packConfigScript(config) {
+  const json = JSON.stringify(config).replace(/</g, '\\u003c');
+  return `<script type="application/json" id="sectile-pack">${json}</script>`;
+}
+
+/** index.html of the standalone folder with the pack's configuration and the default PDF's name. */
+export function configureIndex(html, config) {
+  const marker = '<script type="module" src="./page.js"></script>';
+  if (!html.includes(marker)) throw new Error('index.html of the standalone folder has no page.js script');
+  const name = config.file.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  return html
+    .replace('The slides are in the file deck.pdf beside this page.', `The slides are in the file ${name} beside this page.`)
+    .replace(marker, `${packConfigScript(config)}\n    ${marker}`);
+}
+
 function pack(args) {
   const pdfs = [];
   let out = null;
+  let keepName = false;
+  let back = null;
+  let backLabel = 'Back';
+  let json = false;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '-o' || args[i] === '--output') out = args[++i] ?? fail('-o needs a file name');
+    else if (args[i] === '--keep-name') keepName = true;
+    else if (args[i] === '--back') back = args[++i] ?? fail('--back needs an address');
+    else if (args[i] === '--back-label') backLabel = args[++i] ?? fail('--back-label needs a text');
+    else if (args[i] === '--json') json = true;
     else if (args[i].startsWith('-')) fail(`unknown option ${args[i]}\n\n${USAGE}`);
     else pdfs.push(args[i]);
   }
   if (pdfs.length === 0) fail(`no PDF given\n\n${USAGE}`);
+  if (back !== null && !/^https?:\/\/[^\s]+$/i.test(back)) fail(`--back needs an http or https address: ${back}`);
+  if (!backLabel.trim()) fail('--back-label needs a text');
 
-  const standalone = resolve(dirname(fileURLToPath(import.meta.url)), '../dist/standalone');
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const standalone = join(root, 'dist/standalone');
   if (!existsSync(join(standalone, 'index.html'))) {
     fail(`the viewer is not built: ${standalone} is missing. Run "npm run build" first.`);
   }
 
   const entries = listFiles(standalone).map((name) => ({ name, data: readFileSync(join(standalone, name)) }));
+  // The viewer without any PDF or configuration: what changes when sectile changes.
+  const viewer = sha256(entries.map((entry) => `${entry.name}\0${sha256(entry.data)}\n`).join(''));
   const taken = new Set(entries.map((entry) => entry.name.toLowerCase()));
+  const keys = {};
+  const packed = [];
   pdfs.forEach((path, i) => {
     if (!existsSync(path) || !statSync(path).isFile()) fail(`no such file: ${path}`);
     if (extname(path).toLowerCase() !== '.pdf') fail(`not a PDF file: ${path}`);
     const data = readFileSync(path);
     if (data.subarray(0, 5).toString('latin1') !== '%PDF-') fail(`not a PDF file: ${path}`);
-    const name = i === 0 ? 'deck.pdf' : basename(path);
+    const name = i === 0 && !keepName ? 'deck.pdf' : basename(path);
     // The same rule as the viewer's ?file= parameter, so that every packed PDF can be opened.
     if (!/^[^/\\:?#%\u0000-\u001f]+\.pdf$/i.test(name) || name.startsWith('.')) {
       fail(`${name} cannot be opened with ?file=; rename it (no ":", "?", "#", "%" and no leading dot)`);
     }
     if (taken.has(name.toLowerCase())) fail(`two files would be named ${name} in the zip`);
     taken.add(name.toLowerCase());
+    keys[name] = sha256(data);
+    packed.push({ name, sha256: keys[name], bytes: data.length });
     entries.push({ name, data });
   });
+
+  const config = { file: packed[0].name, keys };
+  if (back !== null) config.back = { href: back, label: backLabel.trim() };
+  const index = entries.find((entry) => entry.name === 'index.html');
+  try {
+    index.data = Buffer.from(configureIndex(index.data.toString('utf8'), config), 'utf8');
+  } catch (error) {
+    fail(error.message);
+  }
 
   const target = resolve(out ?? join(dirname(pdfs[0]), `${basename(pdfs[0], extname(pdfs[0]))}-sectile.zip`));
   const same = (a, b) => existsSync(a) && existsSync(b) && realpathSync(a) === realpathSync(b);
   if (pdfs.some((path) => same(path, target))) fail(`the output ${target} is one of the PDFs; it would be overwritten`);
   const bytes = zip(entries);
   writeFileSync(target, bytes);
-  console.log(`${target}  (${entries.length} files, ${(bytes.length / 1e6).toFixed(1)} MB)`);
+  if (json) {
+    console.log(JSON.stringify({
+      zip: target, bytes: bytes.length, files: entries.length, sha256: sha256(bytes),
+      pdf: packed[0], pdfs: packed, sectile: sectileVersion(root), viewer,
+    }));
+  } else {
+    console.log(`${target}  (${entries.length} files, ${(bytes.length / 1e6).toFixed(1)} MB)`);
+  }
 }
 
 // Run only when called as a program (also through the npm bin symlink), not when imported.

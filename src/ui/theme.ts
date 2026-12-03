@@ -43,6 +43,16 @@ export const theme = css`
     /* Text on these colours. */
     --_change-fg: light-dark(#ffffff, #0b0c0f);
 
+    /*
+     * Tones of the marks a host page lays over slides, one per kind. They keep their common
+     * meanings; a mark is told from a change by its place (left edge) and its outlined tag.
+     */
+    --_tone-neutral: var(--sectile-tone-neutral, light-dark(#5c6773, #a7b1bc));
+    --_tone-info: var(--sectile-tone-info, light-dark(#3b5bdb, #91a7ff));
+    --_tone-success: var(--sectile-tone-success, light-dark(#2f7d32, #8ce99a));
+    --_tone-warning: var(--sectile-tone-warning, light-dark(#b35900, #ffc078));
+    --_tone-error: var(--sectile-tone-error, light-dark(#c92a2a, #ffa8a8));
+
     /* Elevation: a hairline ring plus a soft shadow; cards rise a little on hover. */
     --_ring: 0 0 0 1px var(--_border);
     /* The line around a card: a little stronger than other hairlines, so the card reads as an object. */

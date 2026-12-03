@@ -24,6 +24,10 @@ import {
   carryOver, diffSlides, picturesDiffer, slideSignatures, summarizeChanges, withVisualChanges,
   type ChangeStatus, type ChangesSummary, type DeckDiff,
 } from '../core/diff.js';
+import {
+  countByKind, describeCounts, kindsAmong, marksByHeading, marksInRange, marksOfFrames, marksOnStep, placeMarks,
+  resolveKinds, shownMarks, stepOf, type Mark, type MarkKind, type MarkTone, type PlacedMarks, type ResolvedKind,
+} from '../core/marks.js';
 import { renderPictureSignature } from '../pdf/picture.js';
 import { readRawDocument, readSkeleton, resolveOutline, type PdfDocumentLike } from '../pdf/load.js';
 import { extractFrameText } from '../pdf/text.js';
@@ -37,7 +41,9 @@ import { viewerStyles } from './viewer.styles.js';
 import './lightbox.js';
 import './minimap.js';
 import type { MinimapGeometry } from './minimap.js';
-import type { LightboxPosition } from './lightbox.js';
+import type { LightboxMark, LightboxPosition } from './lightbox.js';
+
+const NO_LIGHTBOX_MARKS: LightboxMark[] = [];
 
 const BREAK_HEIGHT = 20;
 
@@ -181,6 +187,32 @@ export interface SelectionDetail {
   text: string;
   /** Indices of the selected frames in the document model. */
   frames: number[];
+  /** The marks on the selected slides, all kinds, in document order; empty without marks. */
+  marks: Mark[];
+}
+
+/** Detail of the `mark` event: the mark the reader activated. */
+export interface MarkDetail {
+  id: string | number;
+  /** Page label of its slide. */
+  label: string;
+  /** 0-based overlay step, or null for a mark on the whole slide. */
+  step: number | null;
+  kind: string;
+  tone: MarkTone;
+  text: string;
+}
+
+/** Detail of the `bartoggle` event. */
+export interface BarToggleDetail {
+  /** True when the bar is open now. */
+  open: boolean;
+}
+
+/** Detail of the `markkinds` event. */
+export interface MarkKindsDetail {
+  /** The kinds now switched off, in the order of the legend. */
+  hidden: string[];
 }
 
 /** Detail of the `filter` event. */
@@ -212,10 +244,17 @@ type Pending =
  * @fires selectionchange - The set of selected slides changed. Detail: {@link SelectionDetail}.
  * @fires filter - The search result changed. Detail: {@link FilterDetail}.
  * @fires changes - The comparison with `base` has a result. Detail: {@link ChangesDetail}.
+ * @fires mark - The reader activated a mark; cancel it to keep the viewer where it is.
+ *   Detail: {@link MarkDetail}.
+ * @fires markkinds - The kinds of marks switched off changed. Detail: {@link MarkKindsDetail}.
+ * @fires bartoggle - The reader opened or closed the bar under the toolbar with its button.
+ *   Detail: {@link BarToggleDetail}.
  *
  * @slot changes-start - Controls or words of the host page at the start of the changes bar,
  *   before the counts, such as what the slides are compared with.
  * @slot changes-actions - Controls of the host page, shown at the end of the changes bar.
+ * @slot marks-start - Controls or words of the host page at the start of the marks in the bar.
+ * @slot marks-actions - Controls of the host page at the end of the bar, after `changes-actions`.
  * @slot toolbar-start - Controls of the host page at the start of the toolbar, such as a link
  *   back to a list; links and buttons there look like the toolbar's own tools.
  */
@@ -237,6 +276,11 @@ export class SectileViewer extends LitElement {
     base: { type: String },
     spotlight: { attribute: false },
     changesOnly: { type: Boolean, attribute: 'changes-only' },
+    marks: { attribute: false },
+    markKinds: { attribute: false },
+    marksOnly: { type: Boolean, attribute: 'marks-only' },
+    _hiddenKinds: { state: true },
+    _markList: { state: true },
     _diff: { state: true },
     _compare: { state: true },
     _compareProgress: { state: true },
@@ -326,6 +370,19 @@ export class SectileViewer extends LitElement {
   declare spotlight: SpotlightProvider | null;
   /** Show only the slides that changed against `base`. */
   declare changesOnly: boolean;
+  /**
+   * Marks of the host page on slides, or on one overlay step of a slide: `{ id, label, kind,
+   * text?, step? }`. Null (the default): no marks, and nothing of them is shown.
+   */
+  declare marks: readonly Mark[] | null;
+  /** The legend of the marks' kinds, most important first: `{ kind, name?, tone?, hidden? }`. */
+  declare markKinds: readonly MarkKind[] | null;
+  /** Show only the slides that carry shown marks. */
+  declare marksOnly: boolean;
+  /** Kinds of marks switched off. */
+  declare _hiddenKinds: ReadonlySet<string>;
+  /** The slide whose list of marks is open, with the step its tile shows (null: all steps). */
+  declare _markList: { frame: number; step: number | null; key: string } | null;
   /** The comparison with `base`; null until there is one. */
   declare _diff: DeckDiff | null;
   declare _compare: 'off' | 'waiting' | 'reading' | 'pictures' | 'done' | 'failed';
@@ -417,6 +474,11 @@ export class SectileViewer extends LitElement {
     this.minimap = null;
     this.base = null;
     this.changesOnly = false;
+    this.marks = null;
+    this.markKinds = null;
+    this.marksOnly = false;
+    this._hiddenKinds = new Set();
+    this._markList = null;
     this._diff = null;
     this._compare = 'off';
     this._compareProgress = 0;
@@ -640,6 +702,52 @@ export class SectileViewer extends LitElement {
     return { ...summary, base: this.base, complete: this.#diffComplete, mostlyChanged: this.#mostlyChanged };
   }
 
+  /**
+   * The kinds of marks switched off, in the order of the legend. Setting it switches kinds off
+   * and on as the reader's switches in the bar do.
+   */
+  get hiddenMarkKinds(): string[] {
+    return this.#orderKinds(this._hiddenKinds);
+  }
+
+  set hiddenMarkKinds(kinds: readonly string[] | null) {
+    this.#setHidden(new Set((kinds ?? []).filter((kind) => typeof kind === 'string')));
+  }
+
+  /**
+   * Marks whose label is no page label of the PDF, or whose step its slide does not have.
+   * Null while the page labels are not known or no marks are set.
+   */
+  get unplacedMarks(): Mark[] | null {
+    return this.#placed ? [...this.#placed.unplaced] : null;
+  }
+
+  /** The marks on the slides of a range text (`1:01-2:06, 3:04`), all kinds, in document order. */
+  marksIn(range: string): Mark[] {
+    const model = this._model;
+    const placed = this.#placed;
+    if (!model || !placed || typeof range !== 'string') return [];
+    return marksInRange(model.frames, placed, range);
+  }
+
+  /**
+   * Whether the bar under the toolbar (changes and marks) is open. It is drawn when it is open
+   * and has something to hold. Writing it opens or closes the bar as its toolbar button does,
+   * but is not kept as the reader's choice; it can be written before the PDF is read.
+   */
+  get barOpen(): boolean {
+    return this._changesOpen;
+  }
+
+  set barOpen(open: boolean) {
+    const value = Boolean(open);
+    if (value === this._changesOpen) return;
+    // The bar takes height from the grid: keep what is in view where it is.
+    if (this._model) this.#pending ??= this.#anchorAt(0);
+    this._changesOpen = value;
+    this._removedOpen = false;
+  }
+
   /** Shows a short note at the bottom of the viewer for a few seconds. */
   notify(note: string): void {
     this.#say(note);
@@ -780,6 +888,13 @@ export class SectileViewer extends LitElement {
       this.#relationCursor = { to: -1, from: -1 };
       refiltered = this.#applyFilter();
     }
+    const marksChanged = changed.has('marks') || changed.has('markKinds') || changed.has('_hiddenKinds');
+    if (marksChanged || changed.has('marksOnly') || changed.has('_model')) {
+      // With "only marked" the grid holds other slides afterwards: keep the place.
+      if (this.marksOnly && marksChanged && this._model) this.#pending ??= this.#anchorAt(0);
+      this.#placeMarks();
+      refiltered = this.#applyFilter() || refiltered;
+    }
     if (changed.has('_diff') || changed.has('changesOnly') || changed.has('_model')) {
       const status = this._diff?.status ?? [];
       this.#flagged = [];
@@ -790,7 +905,7 @@ export class SectileViewer extends LitElement {
     const relaid = !this.#layout || refiltered || layoutKeys.some((key) => changed.has(key));
     if (relaid) this.#relayout();
     if (relaid || changed.has('_marked') || changed.has('_map') || changed.has('_selected') || changed.has('_linkCount')
-      || changed.has('_diff') || changed.has('changesOnly')) {
+      || changed.has('_diff') || changed.has('changesOnly') || marksChanged) {
       // Under a search the map keeps the whole deck and shades what does not match, so the
       // reader sees where in the lecture the matches lie.
       this.#mapLayout = this.#layout && this._matches && this._map ? this.#computeLayout(null) : this.#layout;
@@ -799,12 +914,16 @@ export class SectileViewer extends LitElement {
         padding: this.#padding, captionHeight: this.#captionHeight, marked: this._marked, matches: this._matches,
         selected: this._selected, relations: this.#relations,
         changes: this.#showFlags ? this._diff!.status : null,
+        markTone: this.#shownMarks.size > 0 ? this.#markToneOf : null,
+        pileTone: this.#shownMarks.size > 0 ? this.#pileToneOf : null,
       } : null;
     }
     this.#applyPending();
   }
 
-  protected updated(): void {
+  protected updated(changed: PropertyValues): void {
+    if (changed.has('marks') || changed.has('base') || changed.has('_startActions') || changed.has('_diff')
+      || changed.has('_hiddenKinds') || changed.has('_changesOpen')) this.#checkBarWrap();
     const scroller = this.#scroller;
     if (scroller && this.#scrollOwned) {
       this.#scrollOwned = false;
@@ -1618,6 +1737,186 @@ export class SectileViewer extends LitElement {
     this.#setSelection(new Set(this.#flagged), null);
   }
 
+  // ---------------------------------------------------------------- marks
+
+  /** The marks placed on the slides shown; null without marks or before the slides are known. */
+  #placed: PlacedMarks | null = null;
+  /** The shown marks of each slide that has any, the most important kind first. */
+  #shownMarks = new Map<number, Mark[]>();
+  /** The slides with shown marks, in order. */
+  #markedFrames: number[] = [];
+  /** The shown marks below each heading. */
+  #marksBelow = new Map<number, Mark[]>();
+  /** Kinds the viewer has met; a legend's `hidden` counts only at the first meeting. */
+  #metKinds = new Set<string>();
+  /** The slide the reader last stepped to with "next mark". */
+  #markCursor: number | null = null;
+
+  /** Places the marks on the slides and works out what the reader sees of them. */
+  #placeMarks(): void {
+    const marks = Array.isArray(this.marks) ? this.marks : null;
+    const legend = Array.isArray(this.markKinds) ? this.markKinds : null;
+    let hidden: Set<string> | null = null;
+    for (const kind of resolveKinds(marks ?? [], legend)) {
+      if (this.#metKinds.has(kind.kind)) continue;
+      this.#metKinds.add(kind.kind);
+      if (kind.hidden && !this._hiddenKinds.has(kind.kind)) (hidden ??= new Set(this._hiddenKinds)).add(kind.kind);
+    }
+    const model = this._model;
+    this.#placed = marks && model ? placeMarks(model.frames, marks, legend) : null;
+    if (hidden) this.#setHidden(hidden);
+    this.#shownMarks = this.#placed ? shownMarks(this.#placed, this._hiddenKinds) : new Map();
+    this.#markedFrames = [...this.#shownMarks.keys()].sort((a, b) => a - b);
+    this.#marksBelow = this.#placed && model ? marksByHeading(model, this.#shownMarks) : new Map();
+  }
+
+  /** Kinds in the order of the legend, then the others in the order given. */
+  #orderKinds(kinds: ReadonlySet<string>): string[] {
+    const order = this.#placed?.kinds ?? resolveKinds(Array.isArray(this.marks) ? this.marks : [], this.markKinds);
+    const known = order.map((kind) => kind.kind).filter((kind) => kinds.has(kind));
+    return [...known, ...[...kinds].filter((kind) => !known.includes(kind))];
+  }
+
+  /** Switches kinds off and on, and tells the host page when that changed anything. */
+  #setHidden(next: Set<string>): void {
+    const before = this._hiddenKinds;
+    if (next.size === before.size && [...next].every((kind) => before.has(kind))) return;
+    this._hiddenKinds = next;
+    this.#markCursor = null;
+    if (this._markList) this._markList = null;
+    this.dispatchEvent(new CustomEvent<MarkKindsDetail>('markkinds', {
+      detail: { hidden: this.#orderKinds(next) }, bubbles: true, composed: true,
+    }));
+  }
+
+  #toggleKind(kind: string): void {
+    // Cards gain or lose flags, and with "only marked" the grid changes: keep the place.
+    this.#pending ??= this.#anchorAt(0);
+    const next = new Set(this._hiddenKinds);
+    if (next.has(kind)) next.delete(kind);
+    else next.add(kind);
+    this.#setHidden(next);
+  }
+
+  /** The tone a slide (or one of its steps, in the expanded grid) shows in the map. */
+  #markToneOf = (frame: number, step: number | null): MarkTone | null => {
+    const marks = this.#shownMarks.get(frame);
+    if (!marks || !this.#placed) return null;
+    const shown = step === null ? marks : marksOnStep(marks, step);
+    return shown.length > 0 ? this.#placed.kindOf.get(shown[0].kind)?.tone ?? 'neutral' : null;
+  };
+
+  /** The tone of the most important kind among the slides of a pile. */
+  #pileToneOf = (heading: number): MarkTone | null => {
+    const marks = this.#pileMarks(this._model?.headings[heading] ?? null);
+    return marks.length > 0 && this.#placed ? kindsAmong(marks, this.#placed)[0]?.tone ?? null : null;
+  };
+
+  /** The shown marks of the slides in the pile of a heading: its own slides. */
+  #pileMarks(heading: Heading | null): Mark[] {
+    if (!heading || this.#shownMarks.size === 0) return [];
+    const marks: Mark[] = [];
+    for (const frame of heading.frames) marks.push(...(this.#shownMarks.get(frame.index) ?? []));
+    return marks;
+  }
+
+  /** "3 marks: 2 open, 1 later", or "" without marks. */
+  #marksPhrase(marks: readonly Mark[]): string {
+    if (marks.length === 0 || !this.#placed) return '';
+    return `${marks.length} ${marks.length === 1 ? 'mark' : 'marks'}: ${describeCounts(countByKind(marks, this.#placed))}`;
+  }
+
+  /** The kind of a mark, settled. */
+  #kindOf(mark: Mark): ResolvedKind {
+    return this.#placed?.kindOf.get(mark.kind) ?? { kind: mark.kind, name: mark.kind, tone: 'neutral', style: 'tag', rank: 0, hidden: false };
+  }
+
+  /** "step 2 of 3" for a mark on a step, or "". */
+  #stepPhrase(mark: Mark): string {
+    const step = stepOf(mark);
+    const frame = step === null || !this._model ? null : this._model.frames.find((f) => f.label === mark.label);
+    return step === null || !frame ? '' : `step ${step + 1} of ${frame.pages.length}`;
+  }
+
+  /** One line about a mark: its kind, its step and its text. */
+  #markLine(mark: Mark): string {
+    const step = this.#stepPhrase(mark);
+    return `${this.#kindOf(mark).name}${step ? ` (${step})` : ''}${mark.text ? `: ${mark.text}` : ''}`;
+  }
+
+  #toggleMarksOnly(): void {
+    const on = !this.marksOnly;
+    if (on && this.#markedFrames.length > 0) {
+      // Go on from the first marked slide at or after what is in view.
+      const anchor = this.#anchorAt(0);
+      const from = anchor?.kind === 'frame' ? anchor.id : anchor ? this._model!.headings[anchor.id].frameIndex : 0;
+      this.#setScroll(0);
+      this.#pending = { kind: 'frame', id: this.#markedFrames.find((index) => index >= from) ?? this.#markedFrames[this.#markedFrames.length - 1], align: 'reveal' };
+    } else {
+      this.#pending = this.#anchorAt(0);
+    }
+    this.marksOnly = on;
+  }
+
+  /** Goes to the next or the previous slide with shown marks, round and round. */
+  #stepMark(direction: 1 | -1): void {
+    const model = this._model;
+    const frames = this.#markedFrames.filter((index) => !this._matches || this._matches.has(index));
+    if (!model || frames.length === 0) return;
+    let from = this.#markCursor;
+    if (from === null) {
+      const anchor = this.#anchorAt(0);
+      const top = anchor?.kind === 'frame' ? anchor.id : anchor ? model.headings[anchor.id].frameIndex : 0;
+      from = direction === 1 ? top - 1 : top;
+    }
+    const start = from;
+    const next = direction === 1
+      ? frames.find((index) => index > start) ?? frames[0]
+      : frames.findLast((index) => index < start) ?? frames[frames.length - 1];
+    this.#reveal(next, { mark: true, centre: true });
+    this.#markCursor = next;
+  }
+
+  #selectMarks(): void {
+    this.#setSelection(new Set(this.#markedFrames), null);
+  }
+
+  /** A click on the tag of a card: one mark is activated at once; several open their list. */
+  #onMarkTag(frame: number, step: number | null, key: string, marks: readonly Mark[]): void {
+    if (marks.length === 1) {
+      this.#activateMark(marks[0]);
+      return;
+    }
+    const open = this._markList?.key === key;
+    this._markList = open ? null : { frame, step, key };
+    if (!open) {
+      void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>('.mark-list .mark-entry')?.focus());
+    }
+  }
+
+  #closeMarkList(focus: boolean): void {
+    const list = this._markList;
+    if (!list) return;
+    this._markList = null;
+    if (focus) void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(`[data-fk="m${list.key}"]`)?.focus());
+  }
+
+  /**
+   * Tells the host page that the reader activated a mark. Unless the host cancels it, the
+   * viewer goes to the slide and marks it; in the lightbox the slide is already shown.
+   */
+  #activateMark(mark: Mark, inLightbox = false): void {
+    const kind = this.#kindOf(mark);
+    const detail: MarkDetail = {
+      id: mark.id, label: mark.label, step: stepOf(mark), kind: mark.kind, tone: kind.tone, text: mark.text ?? '',
+    };
+    const go = this.dispatchEvent(new CustomEvent<MarkDetail>('mark', { detail, bubbles: true, composed: true, cancelable: true }));
+    if (this._markList) this._markList = null;
+    if (!go || inLightbox) return;
+    const frame = this._model ? findFrameByLabel(this._model, mark.label) : null;
+    if (frame) this.#reveal(frame.index, { mark: true });
+  }
+
   // ---------------------------------------------------------------- layout and scrolling
 
   #measure(): void {
@@ -1641,6 +1940,7 @@ export class SectileViewer extends LitElement {
       this._rowWidth = rowWidth;
     }
     if (scroller.clientHeight !== this._viewHeight) this._viewHeight = scroller.clientHeight;
+    this.#checkBarWrap();
     // A bar above the grid that grows or shrinks (the changes bar taking a second line)
     // pushes the grid down or up. Scroll by as much, so the slides stay where they are on
     // the screen. At the very top there is nothing to hold.
@@ -1986,6 +2286,11 @@ export class SectileViewer extends LitElement {
     this.#follow = null;
     const target = event.composedPath()[0];
     const typing = target instanceof HTMLInputElement && target.type !== 'range';
+    if (event.key === 'Escape' && this._markList) {
+      this.#closeMarkList(true);
+      event.preventDefault();
+      return;
+    }
     if (event.key === 'Escape' && (this._options || this._removedOpen || this._infoOpen)) {
       this._options = false;
       this._removedOpen = false;
@@ -2283,6 +2588,7 @@ export class SectileViewer extends LitElement {
       // Hidden: by "related only", by "only changes", by the search, or by several. Lift what hides it.
       if (this.relatedOnly) this.relatedOnly = false;
       if (this.changesOnly && this._diff && this._diff.status[frameIndex] === 'same') this.changesOnly = false;
+      if (this.marksOnly && !this.#shownMarks.has(frameIndex)) this.marksOnly = false;
       if (this.#searchMatches && !this.#searchMatches.has(frameIndex)) {
         this._query = '';
         this.#runQuery();
@@ -2290,6 +2596,7 @@ export class SectileViewer extends LitElement {
       this.#applyFilter();
     }
     this.#changeCursor = null;
+    this.#markCursor = null;
     if (options.mark) this._marked = frameIndex;
     if (this._structure < 1) this.#follow = frameIndex;
     this.#pending = { kind: 'frame', id: frameIndex, align: options.centre ? 'centre' : 'reveal', focus: options.focus };
@@ -2361,6 +2668,11 @@ export class SectileViewer extends LitElement {
       if (shown) for (const index of flagged) if (!shown.has(index)) flagged.delete(index);
       shown = flagged;
     }
+    if (this.marksOnly && this.#placed) {
+      const marked = new Set(this.#markedFrames);
+      if (shown) for (const index of marked) if (!shown.has(index)) marked.delete(index);
+      shown = marked;
+    }
     const before = this._matches;
     const same = shown === null
       ? before === null
@@ -2429,7 +2741,10 @@ export class SectileViewer extends LitElement {
     const frames = [...this._selected].sort((a, b) => a - b);
     if (this.deepLinks) this.#writeHash({ selection: formatRanges(model.frames.map((f) => f.label), frames, ',') });
     this.dispatchEvent(new CustomEvent<SelectionDetail>('selectionchange', {
-      detail: { labels: frames.map((index) => model.frames[index].label), text: this.selection, frames },
+      detail: {
+        labels: frames.map((index) => model.frames[index].label), text: this.selection, frames,
+        marks: this.#placed ? marksOfFrames(this.#placed, frames) : [],
+      },
       bubbles: true, composed: true,
     }));
   }
@@ -2457,6 +2772,9 @@ export class SectileViewer extends LitElement {
     this._changesOpen = !this._changesOpen;
     this._removedOpen = false;
     storeFlag(CHANGES_STORAGE_KEY, this._changesOpen);
+    this.dispatchEvent(new CustomEvent<BarToggleDetail>('bartoggle', {
+      detail: { open: this._changesOpen }, bubbles: true, composed: true,
+    }));
   }
 
   #toggleSelectionPanel(): void {
@@ -2499,6 +2817,11 @@ export class SectileViewer extends LitElement {
     this._lightbox = null;
     // The address named the open slide; closed, it would only mark that slide on the next visit.
     if (this.deepLinks) this.#writeHash({ slide: null });
+    // A single selected slide follows the reader to the slide they left the lightbox on;
+    // a selection of several slides is kept as it is.
+    if (this._selected.size === 1 && !this._selected.has(position.frame)) {
+      this.#setSelection(new Set([position.frame]), position.frame);
+    }
     this.#reveal(position.frame, { focus: true });
   }
 
@@ -2652,12 +2975,13 @@ export class SectileViewer extends LitElement {
               aria-label="Selection: ${this._selected.size} ${this._selected.size === 1 ? 'slide' : 'slides'}"
               title="${this._selected.size} ${this._selected.size === 1 ? 'slide' : 'slides'} selected: show or hide the panel"
               @click=${() => this.#toggleSelectionPanel()}>${icons.selection}<span class="count">${this._selected.size}</span></button>` : nothing}
-          ${this.base || this._actions || this._startActions ? html`
+          ${this.base || this._actions || this._startActions || Array.isArray(this.marks) ? html`
             <button class="tool counted" data-testid="changes-toggle" aria-expanded=${this._changesOpen ? 'true' : 'false'}
-              aria-label="Changes against the earlier version: show or hide the bar"
-              title="Changes against the earlier version: show or hide the bar"
-              @click=${() => this.#toggleChangesBar()}>${icons.changes}${this.base && this._diff
-                ? html`<span class="count">${this.#flagged.length + this._diff.removed.length}</span>` : nothing}</button>` : nothing}
+              aria-label="${this.#barName}: show or hide the bar${this.#hiddenMarksPhrase}"
+              title="${this.#barName}: show or hide the bar${this.#hiddenMarksPhrase}"
+              @click=${() => this.#toggleChangesBar()}>${this.base || this._actions || this._startActions || !Array.isArray(this.marks) ? html`${icons.changes}${this.base && this._diff
+                ? html`<span class="count">${this.#flagged.length + this._diff.removed.length}</span>` : nothing}` : nothing}${Array.isArray(this.marks) ? html`${icons.flag}${this.#shownCount > 0
+                ? html`<span class="count" data-testid="marks-count">${this.#shownCount}</span>` : nothing}` : nothing}</button>` : nothing}
           <button class="tool" data-testid="minimap-toggle" aria-pressed=${this._map ? 'true' : 'false'}
             aria-label="Map of the deck" title="Map of the deck" ?disabled=${!layout}
             @click=${() => this.#toggleMap()}>${icons.map}</button>
@@ -2689,6 +3013,7 @@ export class SectileViewer extends LitElement {
               if (this._options) this._options = false;
               if (this._infoOpen) this._infoOpen = false;
               if (this._removedOpen) this._removedOpen = false;
+              if (this._markList && !(event.target as Element).closest?.('.marktag')) this._markList = null;
             }}>
             ${this._status === 'loading' ? html`
               <div class="message" role="status">Loading${this._loadProgress !== null
@@ -2699,6 +3024,8 @@ export class SectileViewer extends LitElement {
               <div class="message" role="status" data-testid="empty">
                 ${this._query.trim() === '' && this.changesOnly
                   ? 'No slide changed against the earlier version.'
+                  : this._query.trim() === '' && this.marksOnly
+                  ? 'No slide carries a mark that is shown.'
                   : html`No slide matches “${this._query.trim()}”.
                     ${this._indexProgress < 1 ? ' Slide text is still being read.' : ''}`}
               </div>` : nothing}
@@ -2751,6 +3078,7 @@ export class SectileViewer extends LitElement {
                     @click=${() => this.#toggleRelatedOnly()}>${icons.focus}<span>Only these</span></button>
                 </div>` : nothing}
             </div>` : nothing}
+          ${this._markList && model ? this.#renderMarkList(model) : nothing}
           ${this._options ? this.#renderOptions() : nothing}
           ${this._infoOpen && model
             ? guard([model, this._bytes, this._structure, this.src], () => this.#renderInfo(model))
@@ -2773,13 +3101,30 @@ export class SectileViewer extends LitElement {
           .basePage=${before ? before.pages[Math.min(this._lightbox!.step, before.pages.length - 1)] : null}
           .baseLabel=${before?.label ?? ''}
           .spotlight=${this.spotlight}
+          .marks=${this.#lightboxMarks(this._lightbox)}
           @navigate=${this.#onNavigate}
+          @mark-activate=${(event: CustomEvent<Mark>) => this.#activateMark(event.detail, true)}
           @close=${this.#closeLightbox}
           @copy-link=${(event: CustomEvent<number>) => this.#copyLink(event.detail)}
         ></sectile-lightbox>
       </div>
     `;
   }
+
+  /** The shown marks of the slide in the lightbox, settled for it; the same list while it is the same. */
+  #lightboxMarks(position: LightboxPosition | null): LightboxMark[] {
+    const marks = position ? this.#shownMarks.get(position.frame) : undefined;
+    if (!marks) return NO_LIGHTBOX_MARKS;
+    if (this.#lightboxCache?.source === marks) return this.#lightboxCache.list;
+    const list = marks.map((mark) => {
+      const kind = this.#kindOf(mark);
+      return { mark, name: kind.name, tone: kind.tone, step: stepOf(mark) };
+    });
+    this.#lightboxCache = { source: marks, list };
+    return list;
+  }
+
+  #lightboxCache: { source: readonly Mark[]; list: LightboxMark[] } | null = null;
 
   /** The earlier version of the slide in the lightbox, when that slide changed. */
   #beforeOf(position: LightboxPosition | null): Frame | null {
@@ -2795,6 +3140,9 @@ export class SectileViewer extends LitElement {
    * controls a host page adds (slot `changes-actions`), so it shows when either is there.
    */
   #renderChanges(model: DocumentModel | null): TemplateResult {
+    const marksOn = Array.isArray(this.marks);
+    // With marks, changes and marks share the bar as two named groups; without, it is as it was.
+    const grouped = marksOn && (!!this.base || this._startActions);
     const diff = this.base ? this._diff : null;
     const removed = diff?.removed.length ?? 0;
     const count = (kind: ChangeStatus): number => diff?.status.reduce((n, status) => n + (status === kind ? 1 : 0), 0) ?? 0;
@@ -2804,8 +3152,10 @@ export class SectileViewer extends LitElement {
     const part = (kind: 'changed' | 'added' | 'moved', n: number) => n === 0 ? nothing : html`
       <span class="tally ${kind}" data-testid="count-${kind}"><i class="dot"></i>${n} ${CHANGE_WORDS[kind]}</span>`;
     return html`
-      <div class="changes" data-testid="changes" role="group" aria-label="Changes against the earlier version"
-        ?hidden=${!this._changesOpen || (!this.base && !this._actions && !this._startActions)}>
+      <div class="changes" data-testid="changes" role="group" aria-label=${marksOn ? this.#barName : 'Changes against the earlier version'}
+        ?hidden=${!this._changesOpen || (!this.base && !this._actions && !this._startActions && !marksOn)}>
+        <div class=${grouped ? 'bar-group changes-group' : 'bar-contents'} data-testid="changes-group"
+          role=${grouped ? 'group' : nothing} aria-label=${grouped ? 'Changes against the earlier version' : nothing}>
         <slot name="changes-start" @slotchange=${(event: Event) => {
           this._startActions = (event.target as HTMLSlotElement).assignedElements().length > 0;
         }}></slot>
@@ -2836,10 +3186,120 @@ export class SectileViewer extends LitElement {
               title="Select the slides that changed, are new or moved"
               @click=${() => this.#selectChanges()}>Select</button>` : nothing}
           ${diff && this._removedOpen && model ? this.#renderRemoved(model, diff) : nothing}`}
+        </div>
+        ${marksOn ? this.#renderMarksGroup(grouped) : nothing}
         <span class="grow"></span>
         <slot name="changes-actions" @slotchange=${(event: Event) => {
           this._actions = (event.target as HTMLSlotElement).assignedElements().length > 0;
         }}></slot>
+        ${marksOn ? html`<slot name="marks-actions"></slot>` : nothing}
+      </div>`;
+  }
+
+  /**
+   * Whether the marks in the bar start a line of their own; the line between them and the
+   * changes is then dropped. Set by hand: the template never binds this attribute.
+   */
+  #checkBarWrap(): void {
+    const group = this.renderRoot.querySelector<HTMLElement>('.marks-group.grouped');
+    const changes = this.renderRoot.querySelector<HTMLElement>('.changes-group');
+    if (!group || !changes) return;
+    const wrapped = group.offsetTop > changes.offsetTop + 2;
+    group.toggleAttribute('data-wrapped', wrapped);
+  }
+
+  /** What the bar holds, as its name: changes, marks or both. */
+  get #barName(): string {
+    const changes = !!this.base || this._actions || this._startActions;
+    if (!Array.isArray(this.marks)) return 'Changes against the earlier version';
+    return changes ? 'Changes and marks' : 'Marks';
+  }
+
+  /**
+   * With marks but none shown, what the bar's button adds to its name: ", 12 marks switched
+   * off", or ", no marks". Otherwise "".
+   */
+  get #hiddenMarksPhrase(): string {
+    if (!Array.isArray(this.marks) || this.#shownCount > 0) return '';
+    let hidden = 0;
+    for (const [kind, count] of this.#placed?.counts ?? []) if (this._hiddenKinds.has(kind)) hidden += count;
+    return hidden > 0 ? `, ${hidden} ${hidden === 1 ? 'mark' : 'marks'} switched off` : ', no marks';
+  }
+
+  /** Number of marks the reader sees. */
+  get #shownCount(): number {
+    let count = 0;
+    for (const marks of this.#shownMarks.values()) count += marks.length;
+    return count;
+  }
+
+  /**
+   * The marks in the bar: a switch per kind with its count, "Only marked", previous and next,
+   * "Select", and the marks without a place. After the changes, set apart by a line and the
+   * flag; on a line of its own where both do not fit.
+   */
+  #renderMarksGroup(grouped: boolean): TemplateResult {
+    const placed = this.#placed;
+    const kinds = placed ? placed.kinds.filter((kind) => (placed.counts.get(kind.kind) ?? 0) > 0) : [];
+    const unplaced = placed?.unplaced ?? [];
+    const shown = this.#markedFrames.length > 0;
+    return html`
+      <div class="bar-group marks-group ${grouped ? 'grouped' : ''}" data-testid="marks" role="group" aria-label="Marks">
+        <slot name="marks-start"></slot>
+        <span class="marks-icon" aria-hidden="true">${icons.flag}</span>
+        ${placed && kinds.length === 0 ? html`<span class="changes-note" data-testid="marks-none">No marks</span>` : nothing}
+        ${kinds.map((kind) => {
+          const on = !this._hiddenKinds.has(kind.kind);
+          const count = placed!.counts.get(kind.kind) ?? 0;
+          return html`
+            <button class="tally mark-kind tone-${kind.tone}" data-testid="mark-kind" data-kind=${kind.kind}
+              aria-pressed=${on ? 'true' : 'false'}
+              title="${on ? 'Hide' : 'Show'} the marks “${kind.name}”"
+              @click=${() => this.#toggleKind(kind.kind)}><i class="dot"></i>${count} ${kind.name}</button>`;
+        })}
+        ${shown ? html`
+          <button class="changes-toggle" data-testid="marks-only" aria-pressed=${this.marksOnly ? 'true' : 'false'}
+            title="Show only the slides that carry marks"
+            @click=${() => this.#toggleMarksOnly()}>${icons.focus}<span>Only marked</span></button>
+          <button class="tool" data-testid="mark-prev" aria-label="Previous mark" title="Previous mark"
+            @click=${() => this.#stepMark(-1)}>${icons.prev}</button>
+          <button class="tool" data-testid="mark-next" aria-label="Next mark" title="Next mark"
+            @click=${() => this.#stepMark(1)}>${icons.next}</button>
+          <button class="changes-toggle" data-testid="marks-select" title="Select the slides that carry marks"
+            @click=${() => this.#selectMarks()}>Select</button>` : nothing}
+        ${unplaced.length > 0 ? html`
+          <span class="changes-note" data-testid="marks-unplaced"
+            title="Not in this PDF: ${[...new Set(unplaced.map((mark) => stepOf(mark) === null ? mark.label : `${mark.label} step ${stepOf(mark)! + 1}`))].join(', ')}"
+            >${unplaced.length} not in this PDF</span>` : nothing}
+      </div>`;
+  }
+
+  /** The list of the marks of one slide, opened from the tag of its card. */
+  #renderMarkList(model: DocumentModel): TemplateResult | typeof nothing {
+    const list = this._markList;
+    const all = list ? this.#shownMarks.get(list.frame) : undefined;
+    if (!list || !all) return nothing;
+    const marks = list.step === null ? all : marksOnStep(all, list.step);
+    const frame = model.frames[list.frame];
+    return html`
+      <div class="popover mark-list" data-testid="mark-list" role="group" aria-label="Marks of slide ${frame.label}">
+        <div class="selection-head">
+          <span class="selection-count">Marks of ${frame.label}</span>
+          <button class="selection-clear" aria-label="Close the list of marks" title="Close (Esc)"
+            @click=${() => this.#closeMarkList(true)}>${icons.close}</button>
+        </div>
+        <ul>
+          ${marks.map((mark) => {
+            const kind = this.#kindOf(mark);
+            const step = this.#stepPhrase(mark);
+            return html`
+              <li><button class="mark-entry" data-testid="mark-entry" aria-label=${this.#markLine(mark)}
+                @click=${() => this.#activateMark(mark)}>
+                <i class="dot tone-${kind.tone}"></i><span class="mark-kind">${kind.name}</span>
+                ${step ? html`<span class="mark-step">${step}</span>` : nothing}
+                <span class="mark-text">${mark.text ?? ''}</span></button></li>`;
+          })}
+        </ul>
       </div>`;
   }
 
@@ -3059,10 +3519,11 @@ export class SectileViewer extends LitElement {
       const level = Math.min(6, heading.level);
       const button = html`
         <button class="heading-button" data-fk="h${heading.id}" aria-expanded=${row.collapsed ? 'false' : 'true'}
-          data-count=${this.#counts.get(heading.id) ?? 0} aria-label=${heading.title}
+          data-count=${this.#counts.get(heading.id) ?? 0} aria-label=${heading.title + this.#foldedMarksName(heading, row.collapsed)}
           @click=${() => this.#toggleHeading(heading)}>
           <span class="chevron ${row.collapsed ? '' : 'open'}">${icons.chevron}</span>
           <span class="heading-text">${heading.title}</span>
+          ${row.collapsed ? this.#renderMarkCount(this.#marksBelow.get(heading.id) ?? [], 'heading-marks') : nothing}
         </button>`;
       const style = `top:${top}px;height:${row.height}px;left:${this.#padding}px;right:${this.#padding}px`;
       return headingElement(level, `row heading level-${level}`, style, heading.id, button);
@@ -3290,10 +3751,11 @@ export class SectileViewer extends LitElement {
     const level = Math.min(6, heading.level);
     const button = html`
       <button class="heading-button" data-fk="h${heading.id}" aria-expanded="false"
-        data-count=${this.#counts.get(heading.id) ?? 0} aria-label=${heading.title} title=${heading.title}
+        data-count=${this.#counts.get(heading.id) ?? 0} aria-label=${heading.title + this.#foldedMarksName(heading, true)} title=${heading.title}
         @click=${() => this.#openFolder(heading, 'all')}>
         <span class="chevron">${icons.chevron}</span>
         <span class="heading-text">${heading.title}</span>
+        ${this.#renderMarkCount(this.#marksBelow.get(heading.id) ?? [], 'folder-marks')}
       </button>`;
     const narrow = end - start < NAME_COUNT_MIN_WIDTH ? 'no-count' : '';
     const style = `left:${start}px;max-width:${end - start}px;height:${line + 1}px;${colour}`;
@@ -3323,7 +3785,7 @@ export class SectileViewer extends LitElement {
     const collapsed = this._collapsed.has(heading.id);
     const button = html`
       <button class="heading-button" data-fk="h${heading.id}" aria-expanded=${collapsed ? 'false' : 'true'}
-        data-count=${this.#counts.get(heading.id) ?? 0} aria-label=${heading.title} title=${heading.title}
+        data-count=${this.#counts.get(heading.id) ?? 0} aria-label=${heading.title + this.#foldedMarksName(heading, collapsed)} title=${heading.title}
         @click=${() => this.#toggleHeading(heading)}>
         <span class="chevron ${collapsed ? '' : 'open'}">${icons.chevron}</span>
         <span class="heading-text">${heading.title}</span>
@@ -3358,6 +3820,10 @@ export class SectileViewer extends LitElement {
       return `${at}px ${at}px 0 0 var(--_card), ${at}px ${at}px 0 1px var(--_card-border)`;
     }).join(', ');
     const small = this.#captionHeight <= 26 ? 'small' : '';
+    const marks = this.#pileMarks(heading);
+    const marksName = marks.length > 0 ? `, ${this.#marksPhrase(marks)}` : '';
+    const strip = marks.length > 0 ? this.#renderMarkStrip(kindsAmong(marks, this.#placed!), this.#imageHeight) : nothing;
+    const count = this.#renderMarkCount(marks, 'pile-marks');
     if (!cell.own && inFolder && heading.parent) {
       // A group in its section's folder has no name above it: the pile is the control, and its
       // caption names the group where a slide's names its title; the pages go to the tooltip.
@@ -3367,15 +3833,17 @@ export class SectileViewer extends LitElement {
         <button class="stub in-folder ${small}" style="width:${width}px${pile ? `;--_pile:${pile}` : ''}"
           data-stub=${heading.id} data-fk="p${heading.id}" data-sheets=${sheets} data-cover=${cover.label}
           ?data-decided=${frames.length === 1 || this.#covers.has(heading.id)}
-          aria-expanded="false" aria-label="${heading.title}: show the ${slides}" title="${heading.title}: ${pages}, ${slides}"
+          aria-expanded="false" aria-label="${heading.title}: show the ${slides}${marksName}" title="${heading.title}: ${pages}, ${slides}${marksName}"
           @click=${() => this.#openFolder(section, heading)}>
           <div class="stub-picture" style="height:${this.#imageHeight}px">
             <canvas class="preview" data-page=${cover.pages[cover.pages.length - 1]}></canvas>
+            ${strip}
           </div>
           <div class="caption" style="height:${this.#captionHeight}px">
             ${number ? html`<span class="label">${number}</span>` : nothing}
             <span class="title">${rest}</span>
             <span class="stub-count">${icons.layers}${frames.length}</span>
+            ${count}
           </div>
         </button>`;
     }
@@ -3384,14 +3852,16 @@ export class SectileViewer extends LitElement {
         <button class="stub own ${small}" style="width:${width}px${pile ? `;--_pile:${pile}` : ''}"
           data-pile=${heading.id} data-fk="p${heading.id}" data-sheets=${sheets} data-cover=${cover.label}
           ?data-decided=${frames.length === 1 || this.#covers.has(heading.id)}
-          aria-expanded="false" aria-label="${heading.title}: show the ${slides}" title="${heading.title}: show the ${slides}"
+          aria-expanded="false" aria-label="${heading.title}: show the ${slides}${marksName}" title="${heading.title}: show the ${slides}${marksName}"
           @click=${() => this.#openPile(heading)}>
           <div class="stub-picture" style="height:${this.#imageHeight}px">
             <canvas class="preview" data-page=${cover.pages[cover.pages.length - 1]}></canvas>
+            ${strip}
           </div>
           <div class="caption" style="height:${this.#captionHeight}px">
             <span class="label">${pages}</span>
             <span class="stub-count">${icons.layers}${frames.length}</span>
+            ${count}
           </div>
         </button>`;
     }
@@ -3399,14 +3869,16 @@ export class SectileViewer extends LitElement {
       <div class="stub ${small}" style="width:${width}px${pile ? `;--_pile:${pile}` : ''}"
         data-stub=${heading.id} data-sheets=${sheets} data-cover=${cover.label}
         ?data-decided=${frames.length === 1 || this.#covers.has(heading.id)}
-        aria-hidden="true" title="${heading.title}: show the ${slides}"
+        aria-hidden="true" title="${heading.title}: show the ${slides}${marksName}"
         @click=${() => this.#toggleHeading(heading)}>
         <div class="stub-picture" style="height:${this.#imageHeight}px">
           <canvas class="preview" data-page=${cover.pages[cover.pages.length - 1]}></canvas>
+          ${strip}
         </div>
         <div class="caption" style="height:${this.#captionHeight}px">
           <span class="label">${pages}</span>
           <span class="stub-count" title=${slides}>${icons.layers}${frames.length}</span>
+          ${count}
         </div>
       </div>`;
   }
@@ -3507,10 +3979,18 @@ export class SectileViewer extends LitElement {
     const size = caption <= 26 ? 'small' : 'large';
     const status = this.#showFlags ? this._diff!.status[frame.index] : undefined;
     const change = status && status !== 'same' ? status : null;
+    // Marks: those on the slide and, where the tile shows one step, those on that step.
+    const all = this.#shownMarks.get(frame.index);
+    const marks = !all ? [] : whole ? all : marksOnStep(all, step);
+    const kinds = marks.length > 0 ? kindsAmong(marks, this.#placed!) : [];
+    const marksName = marks.length > 0 ? `, ${describeCounts(countByKind(marks, this.#placed!))}` : '';
     return html`
       <div class="tile ${size} ${this._marked === frame.index ? 'marked' : ''} ${selected ? 'selected' : ''} ${linkTo ? 'link-to' : ''} ${linkFrom ? 'link-from' : ''}" style="width:${width}px"
-        data-frame=${frame.index} data-label=${frame.label} data-step=${step} data-change=${change ?? nothing}>
-        <button class="thumb" data-fk="t${key}" style="height:${imageHeight}px" aria-label=${name} title=${frame.title ?? frame.label}
+        data-frame=${frame.index} data-label=${frame.label} data-step=${step} data-change=${change ?? nothing}
+        data-marks=${marks.length > 0 ? kinds.map((kind) => kind.kind).join(' ') : nothing}>
+        ${marks.length > 0 ? this.#renderMarkStrip(kinds, imageHeight) : nothing}
+        ${this.#renderMarkHatch(kinds, imageHeight, size === 'small')}
+        <button class="thumb" data-fk="t${key}" style="height:${imageHeight}px" aria-label=${name + marksName} title=${frame.title ?? frame.label}
           aria-pressed=${selected ? 'true' : 'false'}
           @click=${(event: MouseEvent) => this.#onTileClick(event, tile)}
           @dblclick=${() => { if (this.#pointer !== 'touch') this.#activate(tile); }}
@@ -3525,6 +4005,7 @@ export class SectileViewer extends LitElement {
           <span class="label">${frame.label}</span>
           <span class="title" title=${frame.parts.length > 1 ? frame.parts.join('\n') : frame.title ?? ''}>${frame.title ?? ''}</span>
           ${change ? html`<span class="chip ${change}" data-testid="change-chip" title=${CHANGE_TITLES[change]}>${CHANGE_WORDS[change]}</span>` : nothing}
+          ${marks.length > 0 ? this.#renderMarkTag(frame.index, whole ? null : step, key, marks, kinds[0]) : nothing}
           ${linkTo ? html`<span class="tag to" data-testid="tag-to" title="The selection links to this slide">${icons.arrowOut}</span>` : nothing}
           ${linkFrom ? html`<span class="tag from" data-testid="tag-from" title="This slide links to the selection">${icons.arrowIn}</span>` : nothing}
           ${steps > 1 ? html`
@@ -3536,6 +4017,50 @@ export class SectileViewer extends LitElement {
               @click=${() => this.#toggleUnfold(frame)}>${icons.layers}${whole ? steps : `${step + 1}/${steps}`}</button>` : nothing}
         </div>
       </div>`;
+  }
+
+  /** ", 3 marks: 2 open, 1 later" for a folded heading that holds shown marks, else "". */
+  #foldedMarksName(heading: Heading, folded: boolean): string {
+    const marks = folded ? this.#marksBelow.get(heading.id) : undefined;
+    return marks && marks.length > 0 ? `, ${this.#marksPhrase(marks)}` : '';
+  }
+
+  /** The strip along the left edge of a card or pile: a segment per kind, at most three. */
+  #renderMarkStrip(kinds: readonly ResolvedKind[], height: number): TemplateResult {
+    return html`<span class="mark-strip" data-testid="mark-strip" aria-hidden="true" style="height:${height}px">${
+      kinds.slice(0, 3).map((kind) => html`<i class="tone-${kind.tone}" data-kind=${kind.kind}></i>`)}</span>`;
+  }
+
+  /**
+   * Stripes over the picture of a card whose shown kinds include a hatched one, with the name of
+   * the most important hatched kind in the middle; a small card has the stripes only.
+   */
+  #renderMarkHatch(kinds: readonly ResolvedKind[], height: number, small: boolean): TemplateResult | typeof nothing {
+    const kind = kinds.find((each) => each.style === 'hatch');
+    if (!kind) return nothing;
+    return html`<span class="mark-hatch tone-${kind.tone}" data-testid="mark-hatch" data-kind=${kind.kind} aria-hidden="true"
+      style="height:${height}px">${small ? nothing : html`<span class="mark-hatch-name">${kind.name}</span>`}</span>`;
+  }
+
+  /**
+   * The tag in a card's caption: the name of its most important kind and how many more marks
+   * the slide holds. With one mark it fires `mark`; with several it opens their list.
+   */
+  #renderMarkTag(frame: number, step: number | null, key: string, marks: readonly Mark[], kind: ResolvedKind): TemplateResult {
+    const more = marks.length - 1;
+    const several = marks.length > 1;
+    const label = several ? `${this.#marksPhrase(marks)}. Show them` : this.#markLine(marks[0]);
+    return html`<button class="marktag tone-${kind.tone}" data-testid="mark-tag" data-fk="m${key}"
+      aria-label=${label} title=${marks.map((mark) => this.#markLine(mark)).join('\n')}
+      aria-haspopup=${several ? 'true' : nothing} aria-expanded=${several ? (this._markList?.key === key ? 'true' : 'false') : nothing}
+      @click=${() => this.#onMarkTag(frame, step, key, marks)}><span class="marktag-text">${kind.name}${more > 0 ? html` <b>+${more}</b>` : nothing}</span></button>`;
+  }
+
+  /** The number of shown marks a folded part holds, after its number of slides. */
+  #renderMarkCount(marks: readonly Mark[], testid: string): TemplateResult | typeof nothing {
+    if (marks.length === 0 || !this.#placed) return nothing;
+    const tone = kindsAmong(marks, this.#placed)[0]?.tone ?? 'neutral';
+    return html`<span class="mark-count tone-${tone}" data-testid=${testid} title=${this.#marksPhrase(marks)}>${icons.flag}${marks.length}</span>`;
   }
 
   static styles = [theme, viewerStyles];

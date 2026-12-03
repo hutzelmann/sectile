@@ -70,9 +70,12 @@ await page.waitForFunction(() => !document.querySelector('sectile-viewer').shado
 const structureAt = Date.now() - start;
 check('grid appears', true, `first tiles ${rowsAt} ms, first preview ${previewAt} ms, first heading ${headingAt} ms, ` +
   `all headings ${structureAt} ms after navigation`);
-check('page title from the PDF', (await page.title()) !== 'deck.pdf', await page.title());
+// The PDF shown by default: deck.pdf, or the name `pack --keep-name` wrote into index.html.
+const pack = await page.evaluate(() => JSON.parse(document.getElementById('sectile-pack')?.textContent ?? '{}'));
+const pdfName = pack.file ?? 'deck.pdf';
+check('page title from the PDF', (await page.title()) !== pdfName, await page.title());
 
-const pdf = responses.filter((r) => r.url === 'deck.pdf');
+const pdf = responses.filter((r) => r.url === pdfName);
 const partial = pdf.filter((r) => r.status === 206).length;
 check('PDF fetched by range requests', partial > 0,
   `${pdf.filter((r) => r.status === 200).length}x 200, ${partial}x 206`);
@@ -109,11 +112,31 @@ const status = await page.getByTestId('search-status').textContent();
 check('search filters the grid', /^\d+ of \d+$/.test(status) && !status.startsWith(`${total} `), status);
 await page.getByTestId('search').fill('');
 
+if (pack.back) {
+  const back = page.locator('sectile-viewer > a[slot="toolbar-start"]');
+  check('link back in the toolbar', await back.isVisible() && (await back.getAttribute('href')) === pack.back.href,
+    `${await back.getAttribute('aria-label')} -> ${await back.getAttribute('href')}`);
+}
+const key = pack.keys?.[pdfName];
+if (key) {
+  check('cache key is the PDF\'s SHA-256', await page.evaluate(() => document.querySelector('sectile-viewer').cacheKey) === key);
+}
+check('download keeps the PDF\'s name', (await page.getByTestId('download').getAttribute('href') ?? '').endsWith(pdfName),
+  await page.getByTestId('download').getAttribute('href'));
+
 const label = await page.locator('sectile-viewer .tile').nth(3).getAttribute('data-label');
 await page.goto(`${page.url().replace(/#.*/, '')}#p=${label}`);
 await page.reload();
 await page.locator(`sectile-viewer .tile.marked[data-label="${label}"]`).waitFor({ timeout: 60000 });
 check('deep link marks its slide after a reload', true, `#p=${label}`);
+if (key) {
+  // The first visit read the text of every slide; the second takes it from the browser's store.
+  await page.waitForFunction(() => document.querySelector('sectile-viewer').shadowRoot
+    .querySelector('[data-testid=search-status]').textContent === '', null, { timeout: 300000 });
+  const readings = await page.evaluate(() => document.querySelector('sectile-viewer').readings);
+  check('second visit takes the slide text from the browser store', readings.kept > 0 && readings.read === 0,
+    JSON.stringify(readings));
+}
 if (shot) await page.screenshot({ path: shot });
 
 if (process.env.SECTILE_SECOND) {

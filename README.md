@@ -21,7 +21,7 @@ sections as headings between them.
 - Table of contents, collapsible sections, links to single slides (`#p=2:14`). Each entry of the
   contents ends with the number of slides below its heading, the same number as beside the
   heading in the grid. A folded group
-  is a pile in one place: one of its slides on top, set back, with its pages and their number
+  is a pile in one place: one of its slides on top, with its pages and their number
   below. That slide is the group's first with a bookmark of its own, so an overview that a slide
   template inserts at the start of a section stays below, unless another slide shows clearly
   more picture, so a folded lecture shows its figures. A jump to a group rings it.
@@ -58,6 +58,8 @@ sections as headings between them.
   slides that do not match.
 - Compare with an earlier version of the same PDF: slides that changed, are new or moved are
   flagged, removed ones listed, and a changed slide can be seen before and after.
+- A page that embeds the viewer can lay marks of its own over slides (an open review item, an
+  idea for later), name their kinds and colours, and learn which mark the reader activates.
 - `sectile watch` shows a build folder, updates the page when a PDF is rebuilt and flags what
   the build changed.
 - No build step per deck and no server code: a static folder with the PDF beside it.
@@ -79,6 +81,24 @@ then delete the zip), select `index.html` and choose "Set main file". Under *App
 
 The first PDF becomes `deck.pdf` and is shown by default. Further PDFs keep their names and open
 with `index.html?file=sheets.pdf`. Only PDFs in the same folder can be opened this way.
+
+```sh
+node bin/sectile.mjs pack crs-handout.pdf --keep-name \
+  --back 'https://moodle.example.org/course/view.php?id=7' --back-label Course --json -o handout.zip
+```
+
+- `--keep-name` keeps the first PDF's name too, so students download `crs-handout.pdf`,
+  and `index.html` opens it by default.
+- `--back` puts a link at the start of the toolbar, an arrow named by `--back-label`: with
+  *Display* "Open" the viewer fills the window, and this is the way back to the course.
+- Every packed PDF gets its SHA-256 as `cache-key`, so a student's second visit takes the
+  previews and texts from the browser instead of rendering them again. A new PDF has a new key.
+- `--json` prints one line for scripts that upload the zip: `zip`, `bytes`, `files`, `sha256`
+  (of the zip), `pdf` (`name`, `sha256`, `bytes` of the first PDF), `pdfs`, `sectile` (version
+  and commit, `.dirty` when `src`, `standalone` or `bin` have changes) and `viewer`, a hash of the
+  viewer's files without PDF and settings: it changes exactly when a new viewer would be uploaded.
+
+`pack` writes these settings into `index.html` as JSON (`<script id="sectile-pack">`).
 
 The same folder works on any web server that serves static files. It does not work from
 `file://`.
@@ -195,6 +215,17 @@ the PDFs: a folder of 100 MB needs 100 MB at the start and more with every rebui
 Copy `sectile.js`, `pdf.worker.js` and the folders `wasm`, `standard_fonts` and `iccs` from
 `dist/standalone/` beside your page. The element needs a height.
 
+They need not lie beside the page: the element finds the worker and the folders beside
+`sectile.js`, wherever that lies on the site, and reads `src` relative to the page. A page at
+`/board/` can load `/deck/sectile.js` with `src="/files/slides.pdf"`. Serve them from the same
+origin as the page, `sectile.js` and `pdf.worker.js` as JavaScript (browsers refuse module
+scripts of another type) and `.wasm` as `application/wasm` (PDF.js falls back to scripts if
+not). `index.html`, `page.js` and `watch.js` are the standalone page's and are not needed.
+A static server such as Python's `http.server` does: it answers no range requests, so the
+viewer waits for the whole PDF (fine on the same machine), and it sends no `Cache-Control`, so
+after a rebuild the browser may keep the old PDF. Call `reload()` with an address that names the
+build, such as `reload('slides.pdf?v=<hash>')`, and set `cache-key` to the same hash.
+
 In a project with a bundler, `import 'sectile'` registers the element and uses your copies of
 `lit`, `pdfjs-dist` and `minisearch`. Name the PDF.js worker script in `worker-src`
 (`pdfjs-dist/build/pdf.worker.min.mjs`), or put a copy named `pdf.worker.js` beside the script.
@@ -211,6 +242,7 @@ In a project with a bundler, `import 'sectile'` registers the element and uses y
 | `related-only` | flag | While slides are selected, show only them and the slides linked with them. The reader switches it with "Only these" in the selection bar. |
 | `base` | URL | An earlier version of the same PDF. The viewer loads it in the background, after the slides are shown, and flags what changed. Without it nothing is compared and nothing is loaded. |
 | `changes-only` | flag | Show only the slides that changed, are new or moved against `base`. The reader switches it with "Only changes". |
+| `marks-only` | flag | Show only the slides that carry marks of kinds that are shown (see [Lay marks over a deck](#lay-marks-over-a-deck)). The reader switches it with "Only marked". |
 | `deep-links` | flag | Read `#p=<label>` from the address, keep it up to date, offer "copy link". |
 | `cache-key` | text | Names the content of the PDF, such as a hash of its bytes. With a key, previews, the text and the links of the pages are kept in the browser (IndexedDB) and taken from there on a later visit with the same key: nothing is rendered or read twice. Without one nothing is kept. Change the key when the bytes change. |
 | `base-cache-key` | text | The same for the version in `base`, including the small pictures the comparison takes of its slides. |
@@ -223,8 +255,11 @@ In a project with a bundler, `import 'sectile'` registers the element and uses y
 | `ready` | `{ title, frames, pages, model }` | All headings are known. |
 | `select` | `{ frameIndex, step, pageIndex, pageLabel, title }` | A slide was opened (double click, Enter, tap). Cancel it (`preventDefault()`) to keep the lightbox closed and do something else. |
 | `filter` | `{ query, count, total }` | The search result changed. |
-| `selectionchange` | `{ labels, text, frames }` | The set of selected slides changed. `text` is the range text. |
+| `selectionchange` | `{ labels, text, frames, marks }` | The set of selected slides changed. `text` is the range text; `marks` the marks on the selected slides, all kinds (empty without marks). |
 | `changes` | `{ counts, changed, added, moved, removed, base, complete, mostlyChanged }` | The comparison with `base` has a result. `changed`, `added`, `moved` are page labels; `removed` lists `{ label, title, after }` of the earlier version. It fires once for the comparison by text (`complete: false`) and again when the pictures are compared too. |
+| `mark` | `{ id, label, step, kind, tone, text }` | The reader activated a mark. Unless it is cancelled (`preventDefault()`), the viewer goes to the slide and rings it. |
+| `markkinds` | `{ hidden }` | The kinds of marks switched off changed, by the reader or the host. `hidden` lists them in the order of the legend. |
+| `bartoggle` | `{ open }` | The reader opened or closed the bar under the toolbar with its button. Not fired when the host writes `barOpen`. |
 
 Methods: `goTo(pageLabel)`, `setZoom(width | { columns })`, `open(pageLabel, step?)`, `close()`,
 `search(query)`, `focus()`. Property `selection`: the selected slides as range text, readable and
@@ -242,8 +277,77 @@ so. Pass a `url` when your server would answer the same address from a cache. `l
 `ready` fire again. Property `changes` (read-only) holds the detail of the last `changes` event,
 or `null`. `notify(text)` shows a short note. Elements with `slot="changes-start"` appear at
 the start of the changes bar, before the counts, and those with `slot="changes-actions"` at its
-end. Elements with `slot="toolbar-start"` appear at the start of the toolbar; links and buttons
-there look like its tools.
+end. Property `barOpen`: whether that bar (changes and marks) is open, readable and writable,
+also before the PDF is read. The bar is drawn when it is open and has something to hold.
+Writing it opens or closes the bar as its toolbar button does, but is not kept as the reader's
+choice: the next visit starts from what the reader last chose with the button. A host that
+closes the bar at first, say while it holds only switched-off kinds of marks, should stop
+writing it once `bartoggle` tells that the reader chose. Elements with `slot="toolbar-start"`
+appear at the start of the toolbar; links and buttons there look like its tools.
+
+### Lay marks over a deck
+
+A host page that knows something about slides, such as review items or ideas, lays it over the
+deck as marks:
+
+```js
+viewer.markKinds = [
+  { kind: 'open', name: 'open', tone: 'warning' },
+  { kind: 'work', name: 'in work', tone: 'info' },
+  { kind: 'later', name: 'later', tone: 'neutral', hidden: true },
+];
+viewer.marks = [
+  { id: 'D-12', label: '2:14', kind: 'open', text: 'Figure too small' },
+  { id: 'I-3', label: '2:14', kind: 'later', text: 'An example from the lab' },
+  { id: 'D-13', label: '3:07', kind: 'open', step: 1, text: 'Second step too early' },
+];
+viewer.addEventListener('mark', (event) => {
+  event.preventDefault();          // the host opens its item instead
+  openItem(event.detail.id);
+});
+```
+
+- A mark is `{ id, label, kind, text?, step? }`. `label` is a page label; `step`, 0-based as in
+  `open(label, step)`, puts it on one overlay step instead of the whole slide. A slide may carry
+  several marks. `id` and `text` are the host's; `text` is shown as plain text.
+- `markKinds` is the legend, most important kind first: `name` is the word on tags and in the
+  bar (default: `kind`), `tone` one of `neutral`, `info`, `success`, `warning`, `error` (default
+  `neutral`), `style` either `tag` (default) or `hatch` (any other value counts as `tag`). A kind
+  without an entry is named by itself in the neutral tone. `hidden: true`
+  switches a kind off the first time the viewer meets it; after that the reader's switch stands,
+  also when the legend is set again.
+- A marked card has a strip down its left edge, a segment per kind, and in its caption an
+  outlined tag with the name of its most important kind and the number of further marks ("open
+  +1"); a small card a ring in that tone. A card with a shown mark of a `hatch` kind is also
+  striped in that tone over its picture, with the kind's name in capitals in the middle (a small
+  card: the stripes only), to say the slide is about to change; of several hatched kinds the
+  most important names it. A change against `base` keeps the top edge and its
+  filled word, so both can be on one card. The map draws a marked slide in its tone, half and
+  half with a change. A pile, the tab of a folder and a folded heading show how many marks they
+  hold, with a flag.
+- With one mark, the tag fires `mark`; with several, it opens their list, where each entry
+  fires it (`Esc` closes the list). In the lightbox the marks of the slide are tags too; a mark
+  on a step shows on that step only, and pips beside the step count show which steps hold marks.
+  With every overlay step shown as a tile, a mark on a step is on that tile only.
+- The bar under the toolbar holds the marks, after the changes when there is a `base`: a flag,
+  a switch per kind with its count ("2 open", "12 later"), "Only marked", previous and next mark,
+  "Select" (the slides with shown marks), and "3 not in this PDF" for marks whose label or step
+  the PDF does not have. The two groups are named apart; where the row is too narrow for both,
+  the marks start a line of their own. The toolbar button of the bar carries the number of
+  shown marks, open or closed; with marks but none shown, the flag stands without a number and
+  the button's name and tooltip end with "12 marks switched off". Elements with
+  `slot="marks-start"` appear before the marks, those with `slot="marks-actions"` at the end of
+  the bar. `barOpen` closes the bar for the host (see above). With `marks = []` the bar stays and says "No
+  marks"; with `null` (the default) nothing of the marks is shown or loaded.
+- Setting `marks`, `markKinds` or `hiddenMarkKinds` again replaces what is shown without
+  rendering a preview again; zoom, place, selection, search, folds and the lightbox stay. Marks
+  stay through `reload()` and are placed on the new version by label.
+
+Property `hiddenMarkKinds`: the kinds switched off, readable and writable. Property
+`unplacedMarks` (read-only): the marks whose label is no page label of the PDF, or whose step
+its slide does not have; `null` until the labels are known. `marksIn(range)` gives the marks on
+the slides of a range text (`'1:01-2:06'`, as `selection` takes it), all kinds, in document
+order, those on a step after those on the slide.
 
 Only the headings near the viewport are in the page, so heading navigation of a screen reader
 does not see the whole document. The table of contents lists all headings. The name of a group
@@ -254,7 +358,9 @@ Colours and spacing follow the system's light or dark setting and can be set wit
 properties on the element: `--sectile-bg`, `--sectile-card`, `--sectile-card-border`, `--sectile-tray`, `--sectile-radius`, `--sectile-fg`, `--sectile-muted`, `--sectile-bar-bg`,
 `--sectile-border`, `--sectile-accent`, `--sectile-accent-fg`, `--sectile-mark`, `--sectile-gap`,
 `--sectile-font`, `--sectile-lightbox-bg`, `--sectile-map-slide`, `--sectile-map-view`, `--sectile-link-to`, `--sectile-link-from`, `--sectile-change-changed`,
-`--sectile-change-added`, `--sectile-change-moved`, `--sectile-change-removed`, and the
+`--sectile-change-added`, `--sectile-change-moved`, `--sectile-change-removed`, the tones of
+marks `--sectile-tone-neutral`, `--sectile-tone-info`, `--sectile-tone-success`,
+`--sectile-tone-warning`, `--sectile-tone-error`, and the
 six chapter backgrounds `--sectile-chapter-0` to `--sectile-chapter-5`.
 
 Search syntax, also explained in the panel at the search box:
@@ -328,7 +434,8 @@ node test/serve.mjs 4180 --only test/lab node_modules/pdfjs-dist/build <folder w
 its README.
 
 Requirements, decisions and measurements live in OpenSpec: `openspec/changes/viewer-v1/`,
-`openspec/changes/watch-and-changes/` and `openspec/changes/watch-shelves/`
+`openspec/changes/watch-and-changes/`, `openspec/changes/watch-shelves/`,
+`openspec/changes/marks/` and `openspec/changes/bar-control/`
 (`proposal.md`, `design.md`, `specs/`, `tasks.md`).
 
 Layout: `src/core` (model, layout, zoom, search; no DOM, no PDF.js), `src/pdf` (PDF.js adapter:
