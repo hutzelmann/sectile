@@ -30,6 +30,7 @@ function backLink(back) {
 }
 
 const pack = readPackConfig();
+const packed = document.getElementById('sectile-pack') !== null;
 const packedFile = typeof pack.file === 'string' && isPlainPdfName(pack.file) ? pack.file : 'deck.pdf';
 
 // Set by `sectile watch` in the page it serves. On a static host it is absent and nothing
@@ -59,6 +60,9 @@ if (watch && !param && !watch.file) {
   } else {
     const viewer = document.createElement('sectile-viewer');
     viewer.deepLinks = true;
+    // Packed for publishing (Moodle): the contents give the page a heading starts on, as PDF
+    // readers do, not the number of its slides, which helps while a deck is worked on.
+    if (!watch && packed) viewer.tocNumbers = 'pages';
     const key = pack.keys?.[choice.file];
     if (!watch && typeof key === 'string' && key) viewer.cacheKey = key;
     const back = watch ? null : backLink(pack.back);

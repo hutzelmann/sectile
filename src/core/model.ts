@@ -56,6 +56,11 @@ export interface Heading {
   id: number;
   /** Outline depth, starting at 1. */
   level: number;
+  /**
+   * What the heading is: 0 a part, 1 a chapter, 2 a section, 3 and more a subsection. Equals
+   * `level` in a deck without parts (see {@link isPart}).
+   */
+  rank: number;
   title: string;
   parent: Heading | null;
   children: Heading[];
@@ -76,6 +81,10 @@ export interface DocumentModel {
   /** All headings in document order. */
   headings: Heading[];
   roots: Heading[];
+  /** The headings of rank 1, in reading order. They take the chapter colours. */
+  chapters: Heading[];
+  /** True when the outline holds a part (a heading of rank 0). */
+  parts: boolean;
   /** Headings and frames in reading order. */
   flow: FlowItem[];
   /** The mode that was applied; `auto` is resolved to one of the two. */
@@ -160,7 +169,7 @@ export function buildModel(raw: RawDocument, settings: ModelSettings = {}): Docu
         continue;
       }
       const heading: Heading = {
-        id: headings.length, level, title: item.title, parent, children: [], frameIndex: position, frames: [],
+        id: headings.length, level, rank: level, title: item.title, parent, children: [], frameIndex: position, frames: [],
       };
       headings.push(heading);
       (parent ? parent.children : roots).push(heading);
@@ -169,6 +178,14 @@ export function buildModel(raw: RawDocument, settings: ModelSettings = {}): Docu
     }
   };
   walk(raw.outline, null, 1);
+  // Headings come parents first, so a parent's rank is known before its children's.
+  for (const heading of headings) {
+    const parent = heading.parent;
+    heading.rank = isPart(heading) && (!parent || parent.rank === 0) ? 0
+      : !parent || parent.rank === 0 ? 1 : parent.rank + 1;
+  }
+  const chapters = headings.filter((heading) => heading.rank === 1);
+  const parts = headings.some((heading) => heading.rank === 0);
 
   const flow: FlowItem[] = [];
   let nextHeading = 0;
@@ -188,7 +205,32 @@ export function buildModel(raw: RawDocument, settings: ModelSettings = {}): Docu
   // Headings that point past the last frame (empty document or broken outline).
   while (nextHeading < headings.length) flow.push({ kind: 'heading', heading: headings[nextHeading++] });
 
-  return { title: raw.title, numPages: raw.numPages, frames, headings, roots, flow, leafBookmarks: leafMode, frameOfPage };
+  return {
+    title: raw.title, numPages: raw.numPages, frames, headings, roots, chapters, parts, flow, leafBookmarks: leafMode, frameOfPage,
+  };
+}
+
+/** The leading number of a title ("4.", "12", "4.2"), or null. */
+function leadingNumber(title: string): string | null {
+  return /^(\d+(?:\.\d+)*\.?)\s+\S/.exec(title.trim())?.[1] ?? null;
+}
+
+/**
+ * Whether a heading wraps chapters, as a `\part` does: its title has no leading number, and
+ * among its sub-headings at least one has a leading number and all those that do have one of
+ * a single component ("4." or "12", not "4.2"). Only at the top or inside another part.
+ */
+export function isPart(heading: Heading): boolean {
+  if (leadingNumber(heading.title) !== null) return false;
+  const numbers = heading.children.map((child) => leadingNumber(child.title)).filter((n): n is string => n !== null);
+  return numbers.length > 0 && numbers.every((n) => /^\d+\.?$/.test(n));
+}
+
+/** The chapter (heading of rank 1) a heading lies in; null for a part and outside chapters. */
+export function chapterOf(heading: Heading | null): Heading | null {
+  let h = heading;
+  while (h && h.rank > 1) h = h.parent;
+  return h && h.rank === 1 ? h : null;
 }
 
 /** Number of entries in an outline, counting all levels. */

@@ -3,9 +3,14 @@
 Shows a large PDF, such as a lecture deck, as a zoomable grid of small previews with the PDF's
 sections as headings between them.
 
-- Bookmark depth N becomes heading level N. Bookmarks of single slides become the titles of
-  their tiles.
-- Chapters and sections have a row of their own. A heading of depth 3 or deeper with slides of
+- The bookmarks give the headings: the top ones are chapters, those below them sections, deeper
+  ones subsections. Bookmarks of single slides become the titles of their tiles.
+- Chapters may be wrapped in parts. A part is a heading without a number whose sub-headings are
+  numbered as chapters ("1.", "12."); its chapters, and chapters beside it at the top, are
+  chapters all the same, and their sections sections. A part is shown as a quiet divider above
+  its first chapter: its name in small capitals with a thin rule, on the plain background. It
+  is a heading: click it to fold the part. A deck looks the same with and without parts.
+- Chapters and sections have a row of their own. A subsection with slides of
   its own and no sub-headings is a group: it takes no row. Its slides follow the ones before
   them in the same row, on a lighter surface under the group's name, and go on in the next row
   where the row ends, so a lecture with a few slides per concept leaves no places empty.
@@ -15,10 +20,13 @@ sections as headings between them.
   work. When whole columns fill the row, they keep filling it as the contents, the map or the
   window change its width, with as many columns as come closest to the chosen size. Large
   slides lose a column rather than shrink: two columns become one when the contents open.
-- Select slides as you select files (click, Ctrl+click, Shift+click). The selection is shown as a
-  page range such as `0:02-0:05, 1:03`, in a bar with a copy button and in the address, ready to
-  paste into another program.
-- Table of contents, collapsible sections, links to single slides (`#p=2:14`). Each entry of the
+- Select slides as you select files (click, Ctrl+click, Shift+click). A button in the toolbar
+  shows how many are selected; it opens a panel with the selection as a page range such as
+  `0:02-0:05, 1:03` and a copy button, ready to paste into another program. The panel stays
+  closed until you open it, and open until you hide it. The range is in the address too.
+- Table of contents, collapsible sections, links to single slides (`#p=2:14`). The contents
+  indent by what a heading is, so all chapters align, in a part or not; a part is a label
+  above its chapters, and the bar at the top names it before the chapter. Each entry of the
   contents ends with the number of slides below its heading, the same number as beside the
   heading in the grid. A folded group
   is a pile in one place: one of its slides on top, with its pages and their number
@@ -26,7 +34,9 @@ sections as headings between them.
   template inserts at the start of a section stays below, unless another slide shows clearly
   more picture, so a folded lecture shows its figures. A jump to a group rings it.
 - "About this PDF" (ⓘ) gives the PDF's title and file size and a table with a row per chapter:
-  its sections (depth 2), subsections (depth 3 and deeper), slides and pages, and the totals.
+  its sections, subsections (of all depths), slides and pages, and the totals. In a deck with
+  parts, each part has a muted row above its chapters with their sums; it does not count in the
+  totals.
   Slides before the first chapter, or after the last, have a row of their own. A PDF with a
   single chapter gets a row per section instead, and so on down. A column shows only when it
   holds something: a handout, one page per slide, has no Pages. A PDF without bookmarks gets one
@@ -36,23 +46,31 @@ sections as headings between them.
   "Download PDF (20.5 MB)".
 - One button folds more with each use: first the slides into piles, where they are, then all
   sections, then it opens everything and brings back the slide you were at. In the first step
-  every group becomes its pile, and the slides a section holds itself (depth 2 or deeper)
+  every group becomes its pile, and the slides a section or subsection holds itself
   become one pile without a name, before the piles of its groups. A section whose slides then
   all lie in piles has no row of its own: its piles lie side by side in one folder in the
   chapter's colour, with the section's name and number of slides on the folder's tab, and the
   folders of a chapter follow its own slides (such as its title slide, which stays open) in the
-  same rows. A section whose piles fit in a row is not split between two. In a folder a group
+  same rows. A folder starts in the rest of a row when its piles fit there or at least two
+  places are left, and goes on in the next row; where it does not go on below its own start,
+  its name stands above it again, set back. A single place that cannot hold a section stays
+  free. In a folder a group
   has no name above its pile: its caption names it, where a slide shows its title, and its
   tooltip gives its pages. Click a pile, or reach it with Tab and press Enter, to open it; the
   section then gets its heading row back. Its name on the tab opens the whole section. Its
   heading puts it back into its folder, beside what stands before it, as does folding again the
   one group you opened. Chapters keep their rows, and fold on their headings as before. A PDF whose bookmarks are all of depth 1 has the last two steps only.
+  The button stops at the chapters: with all sections folded, the chapters' headings and the
+  dividers of the parts remain. A part folds on its divider only, and opening everything opens
+  it again.
 - Select a slide to see its relations: slides it links to and slides that link to it are marked
   in the grid and in the map. "Only these" hides everything else.
 - Typo-tolerant search over titles and slide text that reduces the grid to the matches, with
   `OR`, `-exclusion` and `"exact phrases"`.
 - Each chapter has its own background colour, in the grid, the table of contents and the map, so
-  the size of a chapter shows at a glance.
+  the size of a chapter shows at a glance. Where chapters are wrapped in parts (a heading without
+  a number whose sub-headings are numbered "1.", "2.", …), the colours still go by chapter, across
+  the parts; a part itself has no colour.
 - A map of the whole deck at the right edge: headings as bars, slides as boxes, the visible part
   framed. Click or drag in it to move. Under a search it keeps the whole deck and shades the
   slides that do not match.
@@ -98,7 +116,9 @@ node bin/sectile.mjs pack crs-handout.pdf --keep-name \
   and commit, `.dirty` when `src`, `standalone` or `bin` have changes) and `viewer`, a hash of the
   viewer's files without PDF and settings: it changes exactly when a new viewer would be uploaded.
 
-`pack` writes these settings into `index.html` as JSON (`<script id="sectile-pack">`).
+`pack` writes these settings into `index.html` as JSON (`<script id="sectile-pack">`). Such a page
+is for reading: its table of contents gives the page each heading starts on, as PDF readers do,
+not the number of its slides.
 
 The same folder works on any web server that serves static files. It does not work from
 `file://`.
@@ -197,7 +217,10 @@ newer than that file; it is then not shown until the next build ends.
 
 Slides are matched by their title and text, not by position or page label, so one inserted
 slide does not flag all that follow; the page labels printed on slides are left out of the
-comparison. Slides with equal text are compared by a small rendering, which finds a replaced
+comparison. Renumbered citations do not count either: a new reference early in the deck turns
+`[41]` into `[42]` on every later slide and on the reference slides, which is no change of
+those slides. A citation that gains a reference, `[41]` to `[41, 42]`, is a change, and so is
+a number in brackets that hangs on a word, such as `key[0]`. Slides with equal text are compared by a small rendering, which finds a replaced
 figure. When more than a third of the slides changed, the bar says "Most of this deck changed"
 and cards and map carry no flags until you switch on "Only changes".
 
@@ -236,6 +259,7 @@ In a project with a bundler, `import 'sectile'` registers the element and uses y
 | `leaf-bookmarks` | `auto` (default), `title`, `heading`, `part` | Bookmarks without children as tile titles, as headings, or as parts of the page they point at. `auto` takes `title` when there is about one such bookmark per slide, `part` when there are more (an exercise sheet with several problems on a page: the page's card names them and the contents list them), `heading` when there are few. |
 | `overlays` | `collapse` (default), `expand` | One tile per slide, or one per page. |
 | `zoom` | number | Tile width in CSS pixels. Default: the level of the last visit, else columns that fill the row. A width at which whole columns fill the row keeps the row filled when its width changes; `setZoom({ columns })` likewise. |
+| `toc-numbers` | `slides` (default), `pages` | What the table of contents shows beside each heading: the number of its slides, or the label of the page it starts on, as PDF readers do. A page written by `pack` uses `pages`. |
 | `empty-sections` | `hide` (default), `keep` | What a search does with sections that hold no match: remove them, or keep their headings with a placeholder slide. |
 | `minimap` | `on`, `off` | Show or hide the map. Default: as on the last visit, else on (off in a narrow viewer). |
 | `plain-previews` | flag | Show small previews as rendered. By default they are sharpened and darkened a little, which makes their text easier to read but changes colours slightly. |
@@ -243,7 +267,8 @@ In a project with a bundler, `import 'sectile'` registers the element and uses y
 | `base` | URL | An earlier version of the same PDF. The viewer loads it in the background, after the slides are shown, and flags what changed. Without it nothing is compared and nothing is loaded. |
 | `changes-only` | flag | Show only the slides that changed, are new or moved against `base`. The reader switches it with "Only changes". |
 | `marks-only` | flag | Show only the slides that carry marks of kinds that are shown (see [Lay marks over a deck](#lay-marks-over-a-deck)). The reader switches it with "Only marked". |
-| `deep-links` | flag | Read `#p=<label>` from the address, keep it up to date, offer "copy link". |
+| `deep-links` | flag | Read `#p=<label>` and `sel=<ranges>` from the address, keep them up to date as the reader opens and selects slides, offer "copy link". |
+| `link-fragment` | `own` (default), `query` | With `deep-links`: whose the fragment of the address is. `own`: the viewer's, `#p=2:14&sel=0:02-0:05`. `query`: for a host page that keeps its own place in the fragment; the viewer leaves everything up to the first `?` alone and reads and writes its part after it, `#deck/handout.pdf?p=2:14&sel=0:02-0:05`. The host's router has to pass over what follows the `?`, and to keep it when the host rewrites the fragment. |
 | `cache-key` | text | Names the content of the PDF, such as a hash of its bytes. With a key, previews, the text and the links of the pages are kept in the browser (IndexedDB) and taken from there on a later visit with the same key: nothing is rendered or read twice. Without one nothing is kept. Change the key when the bytes change. |
 | `base-cache-key` | text | The same for the version in `base`, including the small pictures the comparison takes of its slides. |
 | `worker-src` | URL | The PDF.js worker script. Default: `pdf.worker.js` beside the script. |
@@ -376,7 +401,12 @@ Search syntax, also explained in the panel at the search box:
 
 Mouse: click selects, Ctrl+click adds or removes, Shift+click extends, double click opens. A tap
 with a finger opens. On a focused card: `Enter` opens, `Space` selects, `Shift+Space` extends;
-`Ctrl+A` selects all slides shown, `Esc` clears the selection.
+`Ctrl+A` selects all slides shown, `Esc` clears the selection. With slides selected, the keys of
+a file manager move the selection in the grid: `←` `→` to the slide before and after, `↑` `↓` to
+the slide above and below, `Home` `End` to the first and last slide, `Page Up` `Page Down` by a
+screenful of rows, `Ctrl+←` `Ctrl+→` to the first slide of the section before and after,
+`Ctrl+↑` `Ctrl+↓` of the chapter. `Shift` with any of them extends the selection. `Enter` opens
+the slide, `Ctrl+C` copies the selection as its range. Without a selection the arrows scroll.
 
 Keys: `+` `-` zoom, `/` search, `Esc` clear search. In the lightbox: `←` `→` step, `↑` `↓`
 slide, `Home` `End`, `Esc` close, `B` before and after on a changed slide. Ctrl+wheel and pinch

@@ -770,7 +770,7 @@ test.describe('folding all groups at once', () => {
     await expect(pileOf(page, '2. Introduction part 2')).toBeVisible();
     await expect(pileOf(page, '2. Introduction part 2').locator('.caption')).toContainText('1:06–1:09');
     await expect(page.locator('h2.folder-tab', { hasText: '2. Introduction part 2' })).toBeVisible();
-    await expect(page.locator('.row.heading.level-2')).toHaveCount(0);
+    await expect(page.locator('.row.heading.rank-2')).toHaveCount(0);
     await expect(page.locator('h2', { hasText: '3. Introduction part 3' })).toBeVisible();
     await expect(tile(page, '1:10')).toHaveCount(0);
     await expect(tile(page, '1:09')).toHaveCount(0);
@@ -808,7 +808,7 @@ test.describe('folding all groups at once', () => {
     await expect(tile(page, '0:02')).toHaveCount(0);
     // Each pile in the folder of its section, the folders of a chapter side by side.
     await expect(page.locator('.folder.section')).toHaveCount(4);
-    await expect(page.locator('.row.heading.level-2')).toHaveCount(0);
+    await expect(page.locator('.row.heading.rank-2')).toHaveCount(0);
     expect(await page.locator('.row.tiles', { has: page.locator('.folder.section') }).count()).toBeLessThan(4);
     await expect(button(page)).toHaveAttribute('aria-label', 'Collapse all sections');
     await button(page).click();

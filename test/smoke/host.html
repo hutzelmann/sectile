@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Host page with its own place in the address</title>
+    <style>
+      html, body { margin: 0; height: 100%; }
+      sectile-viewer { display: block; height: 100%; }
+    </style>
+    <script type="module" src="./sectile.js"></script>
+  </head>
+  <body>
+    <!--
+      A host page that keeps its own place in the fragment, "#deck/<file>/<slide>", as a host
+      around the viewer does. The viewer's part follows a question mark (link-fragment="query").
+    -->
+    <sectile-viewer deep-links link-fragment="query"></sectile-viewer>
+    <script>
+      const viewer = document.querySelector('sectile-viewer');
+      const place = () => location.hash.replace(/^#/, '').split('?')[0].split('/').map(decodeURIComponent);
+      viewer.setAttribute('src', place()[1] || 'deck.pdf');
+      // The host moves to another place of its own and keeps what follows the question mark.
+      window.setPlace = (label) => {
+        const own = location.hash.includes('?') ? location.hash.slice(location.hash.indexOf('?')) : '';
+        history.replaceState(null, '', '#deck/' + place()[1] + '/' + encodeURIComponent(label) + own);
+      };
+    </script>
+  </body>
+</html>

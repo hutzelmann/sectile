@@ -27,6 +27,16 @@ async function openDeck(page: Page, path = './'): Promise<void> {
   await expect.poll(() => page.evaluate(() => '__ready' in window)).toBe(true);
 }
 
+/**
+ * A browser in which the reader opened the selection panel before: it is closed until then.
+ * A choice stored since (a test hides the panel) is left alone.
+ */
+async function withSelectionPanel(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    if (window.localStorage.getItem('sectile.selection') === null) window.localStorage.setItem('sectile.selection', '1');
+  });
+}
+
 const tile = (page: Page, label: string): Locator => page.locator(`.tile[data-label="${label}"]`);
 const viewerDo = <T>(page: Page, fn: (viewer: Viewer, arg: string) => T, arg = ''): Promise<T> =>
   page.evaluate(([source, value]) => {
@@ -160,6 +170,7 @@ test.describe('changes against an earlier version', () => {
   });
 
   test('steps through the changes and selects them all', async ({ page }) => {
+    await withSelectionPanel(page);
     await openDeck(page, './?file=deck-v2.pdf');
     await compareWith(page, 'deck.pdf');
     const marked = () => page.locator('.tile.marked').evaluateAll((tiles) => tiles.map((t) => t.getAttribute('data-label')));
@@ -359,6 +370,7 @@ test.describe('reloading in place', () => {
   });
 
   test('keeps zoom, place, selection and folded sections, and never blanks the grid', async ({ page }) => {
+    await withSelectionPanel(page);
     await openDeck(page);
     await expect(page.getByTestId('search-status')).toHaveText('');
     await viewerDo(page, (viewer) => viewer.setZoom(170));
@@ -437,6 +449,20 @@ test.describe('reloading in place', () => {
     expect(await viewerDo(page, (viewer) => viewer.reload('deck-v2.pdf'))).toBe(true);
     await expect(tile(page, '0:04').locator('canvas.preview[data-ready]')).toBeVisible();
     await expect(tile(page, '0:03')).toHaveClass(/selected/);
+  });
+
+  test('does not flag slides whose citations were renumbered, by text or by picture (scenario: Citation renumbered)', async ({ page }) => {
+    // 0:10 cites "Reed (1953) [41]" and 0:12 lists "[41] H. G. Reed" and "[42] P. Goodwind";
+    // the second version reads [42] and [43].
+    await openDeck(page, './?file=deck-v2.pdf');
+    const changes = await compareWith(page, 'deck.pdf');
+    expect(changes.complete).toBe(true);
+    expect(changes.changed).not.toContain('0:10');
+    expect(changes.changed).not.toContain('0:12');
+    await goTo(page, '0:10');
+    await expect(tile(page, '0:10')).toBeVisible();
+    await expect(tile(page, '0:10')).not.toHaveAttribute('data-change');
+    await expect(tile(page, '0:12')).not.toHaveAttribute('data-change');
   });
 
   test('compares with the version shown before without loading it again', async ({ page }) => {

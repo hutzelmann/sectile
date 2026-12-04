@@ -69,6 +69,9 @@ export function deck({ chapters, sections, frames, title, overlays = true, group
           // A word that occurs only on the last step of one frame.
           if (c === 2 && s === 1 && f === 2 && step === 3) lines.push({ text: 'Keelboat tickets expire', size: 12 });
           if (c === 3 && s === 2 && f === 1) lines.push({ text: 'Elmwood keels are compact', size: 12 });
+          // A citation by number and the entries of a reference slide: a later version renumbers them.
+          if (c === 0 && s === 3 && f === 1) lines.push({ text: 'Reed (1953) [41]', size: 12 });
+          if (c === 0 && s === 3 && f === 3) lines.push({ text: '[41] H. G. Reed', size: 12 }, { text: '[42] P. Goodwind', size: 12 });
           const page = { label: frameLabel, bg: tint, lines };
           if (step === 1) page.name = `frame-${c}-${s}-${f}`;
           // Links on the first frame of the first section of chapter 1.
@@ -190,6 +193,62 @@ export function contents() {
   return { size: SLIDE, pages, outline: [chapter], title: 'Fixture Contents' };
 }
 
+/**
+ * Chapters wrapped in parts, as a lecture with `\part` has them: chapters at the top before
+ * and after the parts, sections with and without subsections. A part has no slide of its own
+ * and points where its first chapter points. One page per slide, 32 slides: a cover, an index,
+ * and chapters 0 to 5 with the labels `0:01` to `5:03`. A chapter's title slide has no bookmark
+ * of its own. `3:02` alone holds the word "Nautilus".
+ */
+export function parts() {
+  const pages = [];
+  const outline = [];
+  let chapterNumber = -1;
+  let counter = 0;
+  const slide = (title, text) => {
+    const label = `${chapterNumber}:${pad(++counter)}`;
+    const lines = [{ text: title, size: 20 }, { text: `Slide ${label}`, size: 12 }];
+    if (text) lines.push({ text, size: 12 });
+    pages.push({ label, bg: TINTS[chapterNumber % TINTS.length], lines });
+    return { title, page: pages.length - 1 };
+  };
+  /** `sections`: name and number of slides, or name and the sizes of own slides and of each subsection. */
+  const chapter = (name, sections) => {
+    chapterNumber++;
+    counter = 0;
+    const title = `${chapterNumber}. ${name}`;
+    const entry = { title, page: slide(title).page, children: [] };
+    sections.forEach(([sectionName, size, groups = []], s) => {
+      const number = `${chapterNumber}.${s + 1}`;
+      const sectionTitle = `${number} ${sectionName}`;
+      const text = (i) => (number === '3.1' && i === 0 ? 'Nautilus scans a network' : undefined);
+      const children = Array.from({ length: size }, (_, i) => slide(`${sectionName} ${i + 1}`, text(i)));
+      groups.forEach(([groupName, groupSize], g) => {
+        const slides = Array.from({ length: groupSize }, (_, i) => slide(`${groupName} ${i + 1}`));
+        children.push({ title: `${number}.${g + 1} ${groupName}`, page: slides[0].page, children: slides });
+      });
+      entry.children.push({ title: sectionTitle, page: children[0].page, children });
+    });
+    return entry;
+  };
+  const part = (title, chapters) => ({ title, page: chapters[0].page, children: chapters });
+
+  pages.push({ label: '1', bg: [0.2, 0.3, 0.5], lines: [{ text: 'Fixture Parts', size: 30, y: 140 }] });
+  pages.push({ label: '2', lines: [{ text: 'Index of Chapters', size: 22 }] });
+  outline.push({ title: 'Index of Chapters', page: 1 });
+  outline.push(chapter('Organization', [['Contact', 2], ['Exam', 2]]));
+  outline.push(part('Part I · Basics', [
+    chapter('Principles', [['Terms', 3], ['Models', 1, [['Tidal Models', 2], ['Trawl Models', 2]]]]),
+    chapter('Methods', [['Reviews', 2], ['Tests', 2]]),
+  ]));
+  outline.push(part('Part II · Practice', [
+    chapter('Tools', [['Sextants', 2], ['Floats', 2]]),
+    chapter('Cases', [['Incidents', 2]]),
+  ]));
+  outline.push(chapter('Wrap-Up', [['Review', 2]]));
+  return { size: SLIDE, pages, outline, title: 'Fixture Parts' };
+}
+
 /** An exercise sheet: parts with tasks, several tasks per page. */
 export function sheet({ title = 'Exercise Sheets', meta } = {}) {
   const pages = [];
@@ -231,6 +290,7 @@ export function small() {
  * - a rectangle drawn on `2:06`, with its text unchanged,
  * - the slide `3:04` removed,
  * - the slide `3:12` moved up to follow `3:07` (new `3:07`).
+ * - the citations on `0:10` and `0:12` renumbered, `[41]` to `[42]`: no edit of these slides.
  * Labels are numbered anew, as a rebuild does, and so are the labels printed on the slides.
  */
 export function revise(doc) {
@@ -261,6 +321,13 @@ export function revise(doc) {
   // Changed text and a changed picture.
   frames[frameOf('frame-0-1-3')][0].lines.push({ text: 'This line is new in the second version', size: 12 });
   frames[frameOf('frame-2-2-1')][0].rects = [{ rect: [150, 40, 150, 100], color: [0.1, 0.2, 0.6] }];
+
+  // Citations renumbered, as after a new reference earlier in the deck: no change of their slides.
+  for (const name of ['frame-0-3-1', 'frame-0-3-3']) {
+    for (const page of frames[frameOf(name)]) {
+      for (const line of page.lines) line.text = line.text.replace(/\[(\d+)\]/, (_, n) => `[${Number(n) + 1}]`);
+    }
+  }
 
   // An inserted slide.
   const before = frames[frameOf('frame-1-1-2')];
@@ -335,6 +402,7 @@ write('handout.pdf', deck({ chapters: CHAPTERS.slice(0, 2), sections: 2, frames:
 write('sections.pdf', deck({ chapters: CHAPTERS.slice(0, 2), sections: 2, frames: 4, title: 'Fixture Sections', groups: false }));
 write('groups.pdf', groups());
 write('contents.pdf', contents());
+write('parts.pdf', parts());
 write('sheet.pdf', sheet());
 write('plain.pdf', plain());
 write('small.pdf', small());

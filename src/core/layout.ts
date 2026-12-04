@@ -1,4 +1,4 @@
-import type { DocumentModel, Frame, Heading } from './model.js';
+import { chapterOf, type DocumentModel, type Frame, type Heading } from './model.js';
 
 /** One tile: a frame, or a single overlay step of an unfolded frame. */
 export interface TileSpec {
@@ -84,7 +84,10 @@ export interface LayoutInput {
   imageHeight?: number;
   /** Height of the caption below a tile. */
   captionHeight: number;
-  /** Height of a heading row by level (index 0 = level 1); the last entry serves deeper levels. */
+  /**
+   * Height of a heading row by rank: index 0 the divider of a part, 1 a chapter, 2 a section;
+   * the last entry serves deeper ranks.
+   */
   headingHeights: readonly number[];
   /** Height of the divider row; 0 leaves dividers out. */
   breakHeight?: number;
@@ -109,7 +112,8 @@ export interface LayoutInput {
   tabLane?: number;
   /**
    * Sections whose slides all lie in piles lie in folders, side by side, without rows of their
-   * own (see {@link inFolder}). A section whose piles fit in a row is not split. False by default.
+   * own (see {@link inFolder}). A folder starts in the rest of a row when its piles fit there or
+   * at least two places are left, and goes on in the next row. False by default.
    */
   folders?: boolean;
   /** Indices of unfolded frames. */
@@ -138,7 +142,7 @@ export interface Layout {
   rowOfHeading: Int32Array;
   /** Row index of the pile of each heading's own slides; -1 where there is none. */
   rowOfPile: Int32Array;
-  /** The stretch of the grid each chapter (top-level heading) takes, top to bottom. */
+  /** The stretch of the grid each chapter (heading of rank 1) takes, top to bottom. */
   bands: Band[];
 }
 
@@ -147,33 +151,33 @@ export interface Band {
   top: number;
   height: number;
   chapter: Heading;
-  /** Position of the chapter among the top-level headings of the document, from 0. */
+  /** Position of the chapter among the chapters of the document (`model.chapters`), from 0. */
   index: number;
 }
 
 /**
- * A group: a heading of level 3 or deeper with frames of its own and no sub-headings. It takes
+ * A group: a heading of rank 3 or deeper (a subsection, also below a part) with frames of its own and no sub-headings. It takes
  * no row; its tiles follow what stands before them, under its name.
  */
 export function isGroup(heading: Heading): boolean {
-  return heading.level >= 3 && heading.children.length === 0 && heading.frames.length > 0;
+  return heading.rank >= 3 && heading.children.length === 0 && heading.frames.length > 0;
 }
 
 /**
- * A heading whose own slides can fold into one pile without a name below its row: level 2
+ * A heading whose own slides can fold into one pile without a name below its row: rank 2
  * or deeper, not a group, with frames of its own. A chapter's own slides stay open; a group
  * folds into its stub instead.
  */
 export function hasOwnPile(heading: Heading): boolean {
-  return heading.level >= 2 && !isGroup(heading) && heading.frames.length > 0;
+  return heading.rank >= 2 && !isGroup(heading) && heading.frames.length > 0;
 }
 
 /**
- * A heading that can lie in a folder when its slides are folded into piles: level 2 or deeper,
+ * A heading that can lie in a folder when its slides are folded into piles: rank 2 or deeper,
  * not a group, every sub-heading a group, with slides of its own or groups.
  */
 export function fitsFolder(heading: Heading): boolean {
-  return heading.level >= 2 && !isGroup(heading)
+  return heading.rank >= 2 && !isGroup(heading)
     && (heading.frames.length > 0 || heading.children.length > 0)
     && heading.children.every(isGroup);
 }
@@ -209,13 +213,7 @@ export function rowOwner(row: Row): Heading | null {
   return row.cells.length > 0 ? cellOwner(row.cells[0]) : null;
 }
 
-function chapterOf(heading: Heading | null): Heading | null {
-  let h = heading;
-  while (h?.parent) h = h.parent;
-  return h;
-}
-
-function computeBands(rows: readonly Row[], height: number, roots: readonly Heading[]): Band[] {
+function computeBands(rows: readonly Row[], height: number, chapters: readonly Heading[]): Band[] {
   const bands: Band[] = [];
   const state: { open: Band | null } = { open: null };
   const close = (at: number) => {
@@ -231,7 +229,7 @@ function computeBands(rows: readonly Row[], height: number, roots: readonly Head
     if ((state.open?.chapter ?? null) !== chapter) {
       close(rows[i].top);
       if (chapter) {
-        state.open = { top: rows[i].top, height: 0, chapter, index: roots.indexOf(chapter) };
+        state.open = { top: rows[i].top, height: 0, chapter, index: chapters.indexOf(chapter) };
         bands.push(state.open);
       }
     }
@@ -368,14 +366,15 @@ export function computeLayout(input: LayoutInput): Layout {
       if (hiddenByCollapse(heading.parent, input.collapsed)) continue;
       if (filed.has(heading.id)) {
         // A section in a folder takes no row. Its folder goes on after the slides of its parent
-        // or the folder of the section before; a folder that fits in a row is not split.
+        // or the folder of the section before. It starts in the rest of the row when it fits
+        // there or at least two places are left; a single place that cannot hold it stays free.
         const folder = lastOwner ? folderOf(lastOwner) : null;
         const follows = lastOwner === heading.parent || (folder !== null && folder.parent === heading.parent);
         if (!follows) closeRow();
         const count = placesOf(heading);
         // `open` is set inside `place`, out of sight of the compiler's narrowing.
         const taken = (open as TilesRow | null)?.cells.length ?? 0;
-        if (taken > 0 && count <= columns && taken + count > columns) closeRow();
+        if (taken > 0 && count > columns - taken && columns - taken < 2) closeRow();
         lastOwner = heading;
         continue;
       }
@@ -398,7 +397,7 @@ export function computeLayout(input: LayoutInput): Layout {
         continue;
       }
       closeRow();
-      const height = input.headingHeights[Math.min(heading.level, input.headingHeights.length) - 1];
+      const height = input.headingHeights[Math.min(heading.rank, input.headingHeights.length - 1)];
       rowOfHeading[heading.id] = rows.length;
       rows.push({ kind: 'heading', top, height, heading, collapsed: input.collapsed.has(heading.id) });
       top += height;
@@ -471,7 +470,7 @@ export function computeLayout(input: LayoutInput): Layout {
   }
   closeRow();
   for (const parts of trays.values()) parts[parts.length - 1].last = true;
-  const bands = computeBands(rows, top, model.roots);
+  const bands = computeBands(rows, top, model.chapters);
   return { rows, height: top, columns, tileHeight, rowOfFrame, rowOfHeading, rowOfPile, bands };
 }
 

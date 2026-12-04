@@ -451,6 +451,20 @@ export const viewerStyles = css`
   .info-table .outside th {
     color: var(--_muted);
   }
+  /* The row of a part, above those of its chapters: its name as on its divider, sums in muted figures. */
+  .info-table .part th, .info-table .part td {
+    padding-top: 9px;
+    color: var(--_muted);
+  }
+  .info-table .part .info-go {
+    text-transform: inherit;
+  }
+  .info-table .part th {
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
   .info-table .none {
     opacity: 0.35;
   }
@@ -541,8 +555,11 @@ export const viewerStyles = css`
     white-space: nowrap;
     transition: background-color 0.1s;
   }
-  /* A heading's entry: its title, cut short, and at its end the number of its slides. */
-  .toc-entry[data-count] {
+  /*
+   * A heading's entry: its title, cut short, and at its end the number of its slides or, for
+   * readers, the page it starts on.
+   */
+  .toc-entry[data-count], .toc-entry[data-page] {
     display: flex;
     align-items: baseline;
     gap: 10px;
@@ -553,7 +570,7 @@ export const viewerStyles = css`
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .toc-entry[data-count]::after {
+  .toc-entry[data-count]::after, .toc-entry[data-page]::after {
     content: attr(data-count);
     flex: none;
     color: var(--_muted);
@@ -561,23 +578,45 @@ export const viewerStyles = css`
     font-weight: 400;
     font-variant-numeric: tabular-nums;
   }
+  .toc-entry[data-page]::after {
+    content: attr(data-page);
+  }
   .toc-entry[data-count='0']::after {
     display: none;
   }
-  .toc-entry.level-1 {
+  .toc-entry.rank-1 {
     margin-top: 6px;
     padding-top: 7px;
     padding-bottom: 7px;
     color: var(--_fg);
     font-weight: 650;
   }
-  li:first-child .toc-entry.level-1 {
+  li:first-child .toc-entry.rank-1 {
     margin-top: 0;
   }
-  .toc-entry.level-2 {
+  .toc-entry.rank-2 {
     color: var(--_fg);
   }
-  .toc-entry.level-3, .toc-entry.level-4 {
+  /* A part: a label above its chapters, in the capitals of its divider, without a colour. */
+  .toc-entry.rank-0 {
+    margin-top: 10px;
+    padding-bottom: 2px;
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+  .toc-entry.rank-0[data-count]::after, .toc-entry.rank-0[data-page]::after {
+    letter-spacing: 0;
+  }
+  li:first-child .toc-entry.rank-0 {
+    margin-top: 0;
+  }
+  /* The first chapter of a part stands close below its label. */
+  li:has(> .toc-entry.rank-0) + li > .toc-entry.rank-1 {
+    margin-top: 0;
+  }
+  .toc-entry.rank-3, .toc-entry.rank-4 {
     font-size: 12px;
   }
   /* A part of a page (an exercise on a sheet): no heading in the grid, but an entry here. */
@@ -670,22 +709,54 @@ export const viewerStyles = css`
     padding-bottom: 10px;
     font-weight: 600;
   }
-  .heading.level-1 {
+  .heading.rank-1 {
     padding-bottom: 14px;
     font-size: 24px;
     font-weight: 700;
     letter-spacing: -0.015em;
   }
-  .heading.level-2 {
+  /*
+   * The divider of a part: its name in small capitals, muted, and a thin rule to the right
+   * edge. It stands on the plain background between the bands of two chapters, near the
+   * chapter it opens: the row leaves its space above the name.
+   */
+  .heading.rank-0 {
+    align-items: center;
+    padding-top: 18px;
+    padding-bottom: 0;
+    color: var(--_muted);
+    font-size: 12px;
+    font-weight: 650;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+  .heading.rank-0::after {
+    content: '';
+    flex: 1;
+    min-width: 12px;
+    margin-left: 8px;
+    border-top: 1px solid var(--_border);
+  }
+  .heading.rank-0 .heading-button {
+    /* A button does not take the capitals of its heading by itself. */
+    text-transform: inherit;
+    flex: none;
+    max-width: calc(100% - 20px);
+  }
+  .rank-0 .chevron .icon {
+    width: 14px;
+    height: 14px;
+  }
+  .heading.rank-2 {
     font-size: 17px;
     font-weight: 650;
     letter-spacing: -0.005em;
   }
-  .heading.level-3 {
+  .heading.rank-3 {
     padding-bottom: 8px;
     font-size: 14px;
   }
-  .heading.level-4, .heading.level-5, .heading.level-6 {
+  .heading.rank-4, .heading.rank-5, .heading.rank-6 {
     padding-bottom: 8px;
     font-size: 13px;
     color: var(--_muted);
@@ -783,7 +854,7 @@ export const viewerStyles = css`
   .group-name.small {
     font-size: 12px;
   }
-  .group-name.level-4, .group-name.level-5, .group-name.level-6 {
+  .group-name.rank-4, .group-name.rank-5, .group-name.rank-6 {
     color: var(--_muted);
   }
   .group-name .heading-button {
@@ -816,11 +887,11 @@ export const viewerStyles = css`
   .chevron.open {
     transform: rotate(90deg);
   }
-  .level-1 .chevron .icon {
+  .rank-1 .chevron .icon {
     width: 20px;
     height: 20px;
   }
-  .level-3 .chevron .icon, .level-4 .chevron .icon, .level-5 .chevron .icon, .level-6 .chevron .icon {
+  .rank-3 .chevron .icon, .rank-4 .chevron .icon, .rank-5 .chevron .icon, .rank-6 .chevron .icon {
     width: 14px;
     height: 14px;
   }

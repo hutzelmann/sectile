@@ -86,7 +86,7 @@ test.describe('sections in folders', () => {
 
   test('puts the sections side by side, each name on the tab of its folder (scenarios: Sections side by side, Section in a folder)', async ({ page }) => {
     await fold(page);
-    await expect(page.locator('.row.heading.level-2')).toHaveCount(0);
+    await expect(page.locator('.row.heading.rank-2')).toHaveCount(0);
     expect(await order(rowWith(page, tile(page, '1:01')))).toEqual([
       '1:01', 'h2:1.1 Docking Principles', 'pile', 'stub:Economy of movements',
       'stub:Lengthy group name / one that has to wrap twice', 'stub:Open decks',
@@ -131,16 +131,43 @@ test.describe('sections in folders', () => {
     await expect(page.locator('.folder.section')).toHaveCount(0);
   });
 
-  test('starts a new row rather than split a folder that fits in one (scenario: Next row instead of a split)', async ({ page }) => {
+  test('starts a folder where two places are left and repeats its name where it goes on (scenario: Two places left)', async ({ page }) => {
     await columns(page, 4);
     await fold(page);
-    expect(await order(rowWith(page, tile(page, '1:01')))).toEqual(['1:01']);
-    expect(await order(rowWith(page, pileOf(page, '1.1 Docking Principles')))).toEqual([
-      'h2:1.1 Docking Principles', 'pile', 'stub:Economy of movements', 'stub:Lengthy group name / one that has to wrap twice', 'stub:Open decks',
+    expect(await order(rowWith(page, tile(page, '1:01')))).toEqual([
+      '1:01', 'h2:1.1 Docking Principles', 'pile', 'stub:Economy of movements', 'stub:Lengthy group name / one that has to wrap twice',
     ]);
-    expect(await order(rowWith(page, groupPile(page, 'Warm-up')))).toEqual([
-      'h2:1.2 Case Studies', 'stub:Warm-up', 'stub:A long case study', 'stub:Wrap-up', 'h2:1.3 Summary', 'pile',
-    ]);
+    const second = rowWith(page, groupPile(page, 'Open decks'));
+    expect(await order(second)).toEqual(['stub:Open decks', 'h2:1.2 Case Studies', 'stub:Warm-up', 'stub:A long case study', 'stub:Wrap-up']);
+    expect(await order(rowWith(page, pileOf(page, '1.3 Summary')))).toEqual(['h2:1.3 Summary', 'pile']);
+    // The pile of "Open decks" stands under the name of its section again: a tab marked as
+    // continued, set back, hidden from assistive technology and no heading.
+    const again = second.locator('.folder-tab.again');
+    await expect(again).toHaveCount(1);
+    await expect(again).toHaveText('↳ 1.1 Docking Principles');
+    await expect(again).toHaveAttribute('aria-hidden', 'true');
+    expect(await again.evaluate((el) => el.tagName)).toBe('DIV');
+    await expect(page.getByRole('heading', { name: '1.1 Docking Principles', exact: true })).toHaveCount(1);
+    await expect(page.locator('.folder-tab.again')).toHaveCount(1);
+    const [tabBox, pile, next] = [await box(again), await box(groupPile(page, 'Open decks')), await box(tab(page, '1.2 Case Studies'))];
+    expect(tabBox.bottom).toBeLessThanOrEqual(pile.top + 1);
+    expect(Math.abs(tabBox.left - pile.left)).toBeLessThan(16);
+    expect(tabBox.right).toBeLessThanOrEqual(next.left);
+    expect(await again.evaluate((el) => getComputedStyle(el).fontWeight)).not.toBe(
+      await tab(page, '1.2 Case Studies').evaluate((el) => getComputedStyle(el).fontWeight));
+  });
+
+  test('leaves a single place free before a folder that does not fit it (scenario: One place left)', async ({ page }) => {
+    await columns(page, 3);
+    await fold(page);
+    await page.locator('.scroller').evaluate((el) => { el.scrollTop = 0; });
+    expect(await order(rowWith(page, tile(page, '1:01')))).toEqual(['1:01', 'h2:1.1 Docking Principles', 'pile', 'stub:Economy of movements']);
+    const second = rowWith(page, groupPile(page, 'Open decks'));
+    expect(await order(second)).toEqual(['stub:Lengthy group name / one that has to wrap twice', 'stub:Open decks']);
+    // Below its own start: one shape, no name again; the place after it stays free.
+    await expect(second.locator('.folder-tab.again')).toHaveCount(0);
+    await reach(page, groupPile(page, 'Warm-up'));
+    expect(await order(rowWith(page, groupPile(page, 'Warm-up')))).toEqual(['h2:1.2 Case Studies', 'stub:Warm-up', 'stub:A long case study', 'stub:Wrap-up']);
   });
 
   test('splits a folder longer than a row into one shape (scenario: Longer than a row)', async ({ page }) => {
@@ -247,7 +274,7 @@ test.describe('the fixture deck in folders', () => {
   test('keeps the rows of chapters (scenario: Chapters keep their rows)', async ({ page }) => {
     await openDeck(page);
     await fold(page);
-    await expect(page.locator('.row.heading.level-1')).toHaveCount(4);
+    await expect(page.locator('.row.heading.rank-1')).toHaveCount(4);
     for (const label of ['0:01', '1:01', '2:01', '3:01']) await expect(tile(page, label)).toHaveCount(1);
   });
 
@@ -326,7 +353,7 @@ test.describe('jumps to folders', () => {
     await page.getByTestId('toc-toggle').click();
     await entry(page, '1.3 Summary').click();
     await expect(ring(page)).toHaveCount(1);
-    await expect(page.locator('.row.heading.level-2')).toHaveCount(0);
+    await expect(page.locator('.row.heading.rank-2')).toHaveCount(0);
     // The row of the two folders at the top, the ring round the folder of 1.3 and not of 1.2.
     // The row at the top, or as near it as the end of this short grid allows.
     const scroller = await box(page.locator('.scroller'));
@@ -339,7 +366,8 @@ test.describe('jumps to folders', () => {
     const other = await box(await folderOf(page, '1.2 Case Studies'));
     expect(line.left).toBeLessThan(pile.left);
     expect(line.right).toBeGreaterThan(pile.right);
-    expect(line.left).toBeGreaterThan(other.right);
+    // Beside the folder of 1.2, or below it where the open contents leave fewer tiles per row.
+    expect(line.left > other.right || line.top > other.bottom - 12).toBe(true);
   });
 
   test('rings the pile of a group in a folder (scenario: Group in a folder)', async ({ page }) => {

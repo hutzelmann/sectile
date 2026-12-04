@@ -267,6 +267,19 @@ test.describe('counts in the table of contents', () => {
     expect(entry.right - title.right).toBeGreaterThan(14);
   });
 
+  test('give way to the page each heading starts on, for readers (toc-numbers="pages")', async ({ page }) => {
+    await openDeck(page);
+    await page.locator('sectile-viewer').evaluate((viewer) => viewer.setAttribute('toc-numbers', 'pages'));
+    await page.getByTestId('toc-toggle').click();
+    await expect(page.getByTestId('toc')).toBeVisible();
+    // The label of the slide each heading is shown before.
+    expect(await countOf(page, '0. Organization')).toBe('0:01');
+    expect(await countOf(page, '1. Organization part 1')).toBe('0:02');
+    // Back to the counts.
+    await page.locator('sectile-viewer').evaluate((viewer) => viewer.setAttribute('toc-numbers', 'slides'));
+    await expect.poll(() => countOf(page, '0. Organization')).toBe('13');
+  });
+
   test('stay those of the whole PDF under a search (scenario: Under a search)', async ({ page }) => {
     await openDeck(page);
     await page.getByTestId('toc-toggle').click();

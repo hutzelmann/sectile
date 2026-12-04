@@ -1,0 +1,400 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`decks without parts are laid out as by depth (scenario: Deck without parts) > deck.pdf at 3 per row, folded into piles 1`] = `
+[
+  "0+70 lane 0 | 1 2 | ",
+  "80+40 H 0. Organization",
+  "120+94 lane 24 | 0:01 stub*(1. Organization part 1) stub*(2. Organization part 2) | folder(1. Organization part 1) 1-1 first last joined -1; folder(2. Organization part 2) 2-2 first last joined -1",
+  "220+94 lane 24 | stub*(3. Organization part 3) | folder(3. Organization part 3) 0-0 first last joined -1",
+  "324+40 H 1. Introduction",
+  "364+94 lane 24 | 1:01 stub*(1. Introduction part 1) stub*(2. Introduction part 2) | folder(1. Introduction part 1) 1-1 first last joined -1; folder(2. Introduction part 2) 2-2 first last joined -1",
+  "464+94 lane 24 | stub(Topic 1) stub(Topic 2) | folder(3. Introduction part 3) 0-1 first last joined -1",
+  "568+40 H 2. Tidal Modelling",
+  "608+94 lane 24 | 2:01 stub*(1. Tidal Modelling part 1) stub*(2. Tidal Modelling part 2) | folder(1. Tidal Modelling part 1) 1-1 first last joined -1; folder(2. Tidal Modelling part 2) 2-2 first last joined -1",
+  "708+94 lane 24 | stub*(3. Tidal Modelling part 3) | folder(3. Tidal Modelling part 3) 0-0 first last joined -1",
+  "812+40 H 3. Cartography",
+  "852+94 lane 24 | 3:01 stub*(1. Cartography part 1) stub*(2. Cartography part 2) | folder(1. Cartography part 1) 1-1 first last joined -1; folder(2. Cartography part 2) 2-2 first last joined -1",
+  "952+94 lane 24 | stub*(3. Cartography part 3) | folder(3. Cartography part 3) 0-0 first last joined -1",
+  "band 0 80+244 0. Organization",
+  "band 1 324+244 1. Introduction",
+  "band 2 568+244 2. Tidal Modelling",
+  "band 3 812+244 3. Cartography",
+  "height 1056",
+]
+`;
+
+exports[`decks without parts are laid out as by depth (scenario: Deck without parts) > deck.pdf at 3 per row, open 1`] = `
+[
+  "0+70 lane 0 | 1 2 | ",
+  "80+40 H 0. Organization",
+  "120+70 lane 0 | 0:01 | ",
+  "200+30 H 1. Organization part 1",
+  "230+70 lane 0 | 0:02 0:03 0:04 | ",
+  "310+70 lane 0 | 0:05 | ",
+  "390+30 H 2. Organization part 2",
+  "420+70 lane 0 | 0:06 0:07 0:08 | ",
+  "500+70 lane 0 | 0:09 | ",
+  "580+30 H 3. Organization part 3",
+  "610+70 lane 0 | 0:10 0:11 0:12 | ",
+  "690+70 lane 0 | 0:13 | ",
+  "770+40 H 1. Introduction",
+  "810+70 lane 0 | 1:01 | ",
+  "890+30 H 1. Introduction part 1",
+  "920+70 lane 0 | 1:02 1:03 1:04 | ",
+  "1000+70 lane 0 | 1:05 | ",
+  "1080+30 H 2. Introduction part 2",
+  "1110+70 lane 0 | 1:06 1:07 1:08 | ",
+  "1190+70 lane 0 | 1:09 | ",
+  "1270+30 H 3. Introduction part 3",
+  "1300+94 lane 24 | 1:10 1:11 1:12 | tray(Topic 1) 0-1 first last joined -1; tray(Topic 2) 2-2 first joined -1",
+  "1400+94 lane 24 | 1:13 | tray(Topic 2) 0-0 last joined -1",
+  "1504+40 H 2. Tidal Modelling",
+  "1544+70 lane 0 | 2:01 | ",
+  "1624+30 H 1. Tidal Modelling part 1",
+  "1654+70 lane 0 | 2:02 2:03 2:04 | ",
+  "1734+70 lane 0 | 2:05 | ",
+  "1814+30 H 2. Tidal Modelling part 2",
+  "1844+70 lane 0 | 2:06 2:07 2:08 | ",
+  "1924+70 lane 0 | 2:09 | ",
+  "2004+30 H 3. Tidal Modelling part 3",
+  "2034+70 lane 0 | 2:10 2:11 2:12 | ",
+  "2114+70 lane 0 | 2:13 | ",
+  "2194+40 H 3. Cartography",
+  "2234+70 lane 0 | 3:01 | ",
+  "2314+30 H 1. Cartography part 1",
+  "2344+70 lane 0 | 3:02 3:03 3:04 | ",
+  "2424+70 lane 0 | 3:05 | ",
+  "2504+30 H 2. Cartography part 2",
+  "2534+70 lane 0 | 3:06 3:07 3:08 | ",
+  "2614+70 lane 0 | 3:09 | ",
+  "2694+30 H 3. Cartography part 3",
+  "2724+70 lane 0 | 3:10 3:11 3:12 | ",
+  "2804+70 lane 0 | 3:13 | ",
+  "band 0 80+690 0. Organization",
+  "band 1 770+734 1. Introduction",
+  "band 2 1504+690 2. Tidal Modelling",
+  "band 3 2194+690 3. Cartography",
+  "height 2884",
+]
+`;
+
+exports[`decks without parts are laid out as by depth (scenario: Deck without parts) > deck.pdf at 5 per row, folded into piles 1`] = `
+[
+  "0+70 lane 0 | 1 2 | ",
+  "80+40 H 0. Organization",
+  "120+94 lane 24 | 0:01 stub*(1. Organization part 1) stub*(2. Organization part 2) stub*(3. Organization part 3) | folder(1. Organization part 1) 1-1 first last joined -1; folder(2. Organization part 2) 2-2 first last joined -1; folder(3. Organization part 3) 3-3 first last joined -1",
+  "224+40 H 1. Introduction",
+  "264+94 lane 24 | 1:01 stub*(1. Introduction part 1) stub*(2. Introduction part 2) stub(Topic 1) stub(Topic 2) | folder(1. Introduction part 1) 1-1 first last joined -1; folder(2. Introduction part 2) 2-2 first last joined -1; folder(3. Introduction part 3) 3-4 first last joined -1",
+  "368+40 H 2. Tidal Modelling",
+  "408+94 lane 24 | 2:01 stub*(1. Tidal Modelling part 1) stub*(2. Tidal Modelling part 2) stub*(3. Tidal Modelling part 3) | folder(1. Tidal Modelling part 1) 1-1 first last joined -1; folder(2. Tidal Modelling part 2) 2-2 first last joined -1; folder(3. Tidal Modelling part 3) 3-3 first last joined -1",
+  "512+40 H 3. Cartography",
+  "552+94 lane 24 | 3:01 stub*(1. Cartography part 1) stub*(2. Cartography part 2) stub*(3. Cartography part 3) | folder(1. Cartography part 1) 1-1 first last joined -1; folder(2. Cartography part 2) 2-2 first last joined -1; folder(3. Cartography part 3) 3-3 first last joined -1",
+  "band 0 80+144 0. Organization",
+  "band 1 224+144 1. Introduction",
+  "band 2 368+144 2. Tidal Modelling",
+  "band 3 512+144 3. Cartography",
+  "height 656",
+]
+`;
+
+exports[`decks without parts are laid out as by depth (scenario: Deck without parts) > deck.pdf at 5 per row, open 1`] = `
+[
+  "0+70 lane 0 | 1 2 | ",
+  "80+40 H 0. Organization",
+  "120+70 lane 0 | 0:01 | ",
+  "200+30 H 1. Organization part 1",
+  "230+70 lane 0 | 0:02 0:03 0:04 0:05 | ",
+  "310+30 H 2. Organization part 2",
+  "340+70 lane 0 | 0:06 0:07 0:08 0:09 | ",
+  "420+30 H 3. Organization part 3",
+  "450+70 lane 0 | 0:10 0:11 0:12 0:13 | ",
+  "530+40 H 1. Introduction",
+  "570+70 lane 0 | 1:01 | ",
+  "650+30 H 1. Introduction part 1",
+  "680+70 lane 0 | 1:02 1:03 1:04 1:05 | ",
+  "760+30 H 2. Introduction part 2",
+  "790+70 lane 0 | 1:06 1:07 1:08 1:09 | ",
+  "870+30 H 3. Introduction part 3",
+  "900+94 lane 24 | 1:10 1:11 1:12 1:13 | tray(Topic 1) 0-1 first last joined -1; tray(Topic 2) 2-3 first last joined -1",
+  "1004+40 H 2. Tidal Modelling",
+  "1044+70 lane 0 | 2:01 | ",
+  "1124+30 H 1. Tidal Modelling part 1",
+  "1154+70 lane 0 | 2:02 2:03 2:04 2:05 | ",
+  "1234+30 H 2. Tidal Modelling part 2",
+  "1264+70 lane 0 | 2:06 2:07 2:08 2:09 | ",
+  "1344+30 H 3. Tidal Modelling part 3",
+  "1374+70 lane 0 | 2:10 2:11 2:12 2:13 | ",
+  "1454+40 H 3. Cartography",
+  "1494+70 lane 0 | 3:01 | ",
+  "1574+30 H 1. Cartography part 1",
+  "1604+70 lane 0 | 3:02 3:03 3:04 3:05 | ",
+  "1684+30 H 2. Cartography part 2",
+  "1714+70 lane 0 | 3:06 3:07 3:08 3:09 | ",
+  "1794+30 H 3. Cartography part 3",
+  "1824+70 lane 0 | 3:10 3:11 3:12 3:13 | ",
+  "band 0 80+450 0. Organization",
+  "band 1 530+474 1. Introduction",
+  "band 2 1004+450 2. Tidal Modelling",
+  "band 3 1454+450 3. Cartography",
+  "height 1904",
+]
+`;
+
+exports[`decks without parts are laid out as by depth (scenario: Deck without parts) > deck.pdf at 8 per row, folded into piles 1`] = `
+[
+  "0+70 lane 0 | 1 2 | ",
+  "80+40 H 0. Organization",
+  "120+94 lane 24 | 0:01 stub*(1. Organization part 1) stub*(2. Organization part 2) stub*(3. Organization part 3) | folder(1. Organization part 1) 1-1 first last joined -1; folder(2. Organization part 2) 2-2 first last joined -1; folder(3. Organization part 3) 3-3 first last joined -1",
+  "224+40 H 1. Introduction",
+  "264+94 lane 24 | 1:01 stub*(1. Introduction part 1) stub*(2. Introduction part 2) stub(Topic 1) stub(Topic 2) | folder(1. Introduction part 1) 1-1 first last joined -1; folder(2. Introduction part 2) 2-2 first last joined -1; folder(3. Introduction part 3) 3-4 first last joined -1",
+  "368+40 H 2. Tidal Modelling",
+  "408+94 lane 24 | 2:01 stub*(1. Tidal Modelling part 1) stub*(2. Tidal Modelling part 2) stub*(3. Tidal Modelling part 3) | folder(1. Tidal Modelling part 1) 1-1 first last joined -1; folder(2. Tidal Modelling part 2) 2-2 first last joined -1; folder(3. Tidal Modelling part 3) 3-3 first last joined -1",
+  "512+40 H 3. Cartography",
+  "552+94 lane 24 | 3:01 stub*(1. Cartography part 1) stub*(2. Cartography part 2) stub*(3. Cartography part 3) | folder(1. Cartography part 1) 1-1 first last joined -1; folder(2. Cartography part 2) 2-2 first last joined -1; folder(3. Cartography part 3) 3-3 first last joined -1",
+  "band 0 80+144 0. Organization",
+  "band 1 224+144 1. Introduction",
+  "band 2 368+144 2. Tidal Modelling",
+  "band 3 512+144 3. Cartography",
+  "height 656",
+]
+`;
+
+exports[`decks without parts are laid out as by depth (scenario: Deck without parts) > deck.pdf at 8 per row, open 1`] = `
+[
+  "0+70 lane 0 | 1 2 | ",
+  "80+40 H 0. Organization",
+  "120+70 lane 0 | 0:01 | ",
+  "200+30 H 1. Organization part 1",
+  "230+70 lane 0 | 0:02 0:03 0:04 0:05 | ",
+  "310+30 H 2. Organization part 2",
+  "340+70 lane 0 | 0:06 0:07 0:08 0:09 | ",
+  "420+30 H 3. Organization part 3",
+  "450+70 lane 0 | 0:10 0:11 0:12 0:13 | ",
+  "530+40 H 1. Introduction",
+  "570+70 lane 0 | 1:01 | ",
+  "650+30 H 1. Introduction part 1",
+  "680+70 lane 0 | 1:02 1:03 1:04 1:05 | ",
+  "760+30 H 2. Introduction part 2",
+  "790+70 lane 0 | 1:06 1:07 1:08 1:09 | ",
+  "870+30 H 3. Introduction part 3",
+  "900+94 lane 24 | 1:10 1:11 1:12 1:13 | tray(Topic 1) 0-1 first last joined -1; tray(Topic 2) 2-3 first last joined -1",
+  "1004+40 H 2. Tidal Modelling",
+  "1044+70 lane 0 | 2:01 | ",
+  "1124+30 H 1. Tidal Modelling part 1",
+  "1154+70 lane 0 | 2:02 2:03 2:04 2:05 | ",
+  "1234+30 H 2. Tidal Modelling part 2",
+  "1264+70 lane 0 | 2:06 2:07 2:08 2:09 | ",
+  "1344+30 H 3. Tidal Modelling part 3",
+  "1374+70 lane 0 | 2:10 2:11 2:12 2:13 | ",
+  "1454+40 H 3. Cartography",
+  "1494+70 lane 0 | 3:01 | ",
+  "1574+30 H 1. Cartography part 1",
+  "1604+70 lane 0 | 3:02 3:03 3:04 3:05 | ",
+  "1684+30 H 2. Cartography part 2",
+  "1714+70 lane 0 | 3:06 3:07 3:08 3:09 | ",
+  "1794+30 H 3. Cartography part 3",
+  "1824+70 lane 0 | 3:10 3:11 3:12 3:13 | ",
+  "band 0 80+450 0. Organization",
+  "band 1 530+474 1. Introduction",
+  "band 2 1004+450 2. Tidal Modelling",
+  "band 3 1454+450 3. Cartography",
+  "height 1904",
+]
+`;
+
+exports[`decks without parts are laid out as by depth (scenario: Deck without parts) > groups.pdf at 3 per row, folded into piles 1`] = `
+[
+  "0+40 H 1. Principles",
+  "40+94 lane 24 | 1:01 stub*(1.1 Docking Principles) stub(Economy of movements) | folder(1.1 Docking Principles) 1-2 first joined -1 joins",
+  "144+70 lane 0 | stub(Lengthy group name / one that has to wrap twice) stub(Open decks) | folder(1.1 Docking Principles) 0-1 last joined 1",
+  "220+94 lane 24 | stub(Warm-up) stub(A long case study) stub(Wrap-up) | folder(1.2 Case Studies) 0-2 first last joined -1",
+  "320+94 lane 24 | stub*(1.3 Summary) | folder(1.3 Summary) 0-0 first last joined -1",
+  "band 0 0+424 1. Principles",
+  "height 424",
+]
+`;
+
+exports[`decks without parts are laid out as by depth (scenario: Deck without parts) > groups.pdf at 3 per row, open 1`] = `
+[
+  "0+40 H 1. Principles",
+  "40+70 lane 0 | 1:01 | ",
+  "120+30 H 1.1 Docking Principles",
+  "150+70 lane 0 | 1:02 1:03 1:04 | ",
+  "226+94 lane 24 | 1:05 1:06 1:07 | tray(Economy of movements) 1-2 first last joined -1",
+  "326+94 lane 24 | 1:08 1:09 1:10 | tray(Lengthy group name / one that has to wrap twice) 0-1 first last joined -1; tray(Open decks) 2-2 first joined -1",
+  "426+94 lane 24 | 1:11 | tray(Open decks) 0-0 last joined -1",
+  "530+30 H 1.2 Case Studies",
+  "560+94 lane 24 | 1:12 1:13 1:14 | tray(Warm-up) 0-1 first last joined -1; tray(A long case study) 2-2 first joined -1 joins",
+  "664+70 lane 0 | 1:15 1:16 1:17 | tray(A long case study) 0-2 joined 2 joins",
+  "744+70 lane 0 | 1:18 1:19 1:20 | tray(A long case study) 0-2 joined 0 joins",
+  "824+70 lane 0 | 1:21 1:22 1:23 | tray(A long case study) 0-2 joined 0 joins",
+  "900+94 lane 24 | 1:24 1:25 1:26 | tray(A long case study) 0-1 last joined 0; tray(Wrap-up) 2-2 first last joined -1",
+  "1004+30 H 1.3 Summary",
+  "1034+70 lane 0 | 1:27 1:28 1:29 | ",
+  "1114+70 lane 0 | 1:30 1:31 1:32 | ",
+  "band 0 0+1194 1. Principles",
+  "height 1194",
+]
+`;
+
+exports[`decks without parts are laid out as by depth (scenario: Deck without parts) > groups.pdf at 5 per row, folded into piles 1`] = `
+[
+  "0+40 H 1. Principles",
+  "40+94 lane 24 | 1:01 stub*(1.1 Docking Principles) stub(Economy of movements) stub(Lengthy group name / one that has to wrap twice) stub(Open decks) | folder(1.1 Docking Principles) 1-4 first last joined -1",
+  "140+94 lane 24 | stub(Warm-up) stub(A long case study) stub(Wrap-up) stub*(1.3 Summary) | folder(1.2 Case Studies) 0-2 first last joined -1; folder(1.3 Summary) 3-3 first last joined -1",
+  "band 0 0+244 1. Principles",
+  "height 244",
+]
+`;
+
+exports[`decks without parts are laid out as by depth (scenario: Deck without parts) > groups.pdf at 5 per row, open 1`] = `
+[
+  "0+40 H 1. Principles",
+  "40+70 lane 0 | 1:01 | ",
+  "120+30 H 1.1 Docking Principles",
+  "150+94 lane 24 | 1:02 1:03 1:04 1:05 1:06 | tray(Economy of movements) 4-4 first joined -1",
+  "250+94 lane 24 | 1:07 1:08 1:09 1:10 1:11 | tray(Economy of movements) 0-0 last joined -1; tray(Lengthy group name / one that has to wrap twice) 1-2 first last joined -1; tray(Open decks) 3-4 first last joined -1",
+  "354+30 H 1.2 Case Studies",
+  "384+94 lane 24 | 1:12 1:13 1:14 1:15 1:16 | tray(Warm-up) 0-1 first last joined -1; tray(A long case study) 2-4 first joined -1 joins",
+  "488+70 lane 0 | 1:17 1:18 1:19 1:20 1:21 | tray(A long case study) 0-4 joined 2 joins",
+  "564+94 lane 24 | 1:22 1:23 1:24 1:25 1:26 | tray(A long case study) 0-3 last joined 0; tray(Wrap-up) 4-4 first last joined -1",
+  "668+30 H 1.3 Summary",
+  "698+70 lane 0 | 1:27 1:28 1:29 1:30 1:31 | ",
+  "778+70 lane 0 | 1:32 | ",
+  "band 0 0+858 1. Principles",
+  "height 858",
+]
+`;
+
+exports[`decks without parts are laid out as by depth (scenario: Deck without parts) > groups.pdf at 8 per row, folded into piles 1`] = `
+[
+  "0+40 H 1. Principles",
+  "40+94 lane 24 | 1:01 stub*(1.1 Docking Principles) stub(Economy of movements) stub(Lengthy group name / one that has to wrap twice) stub(Open decks) stub(Warm-up) stub(A long case study) stub(Wrap-up) | folder(1.1 Docking Principles) 1-4 first last joined -1; folder(1.2 Case Studies) 5-7 first last joined -1",
+  "140+94 lane 24 | stub*(1.3 Summary) | folder(1.3 Summary) 0-0 first last joined -1",
+  "band 0 0+244 1. Principles",
+  "height 244",
+]
+`;
+
+exports[`decks without parts are laid out as by depth (scenario: Deck without parts) > groups.pdf at 8 per row, open 1`] = `
+[
+  "0+40 H 1. Principles",
+  "40+70 lane 0 | 1:01 | ",
+  "120+30 H 1.1 Docking Principles",
+  "150+94 lane 24 | 1:02 1:03 1:04 1:05 1:06 1:07 1:08 1:09 | tray(Economy of movements) 4-5 first last joined -1; tray(Lengthy group name / one that has to wrap twice) 6-7 first last joined -1",
+  "250+94 lane 24 | 1:10 1:11 | tray(Open decks) 0-1 first last joined -1",
+  "354+30 H 1.2 Case Studies",
+  "384+94 lane 24 | 1:12 1:13 1:14 1:15 1:16 1:17 1:18 1:19 | tray(Warm-up) 0-1 first last joined -1; tray(A long case study) 2-7 first joined -1 joins",
+  "484+94 lane 24 | 1:20 1:21 1:22 1:23 1:24 1:25 1:26 | tray(A long case study) 0-5 last joined 2; tray(Wrap-up) 6-6 first last joined -1",
+  "588+30 H 1.3 Summary",
+  "618+70 lane 0 | 1:27 1:28 1:29 1:30 1:31 1:32 | ",
+  "band 0 0+698 1. Principles",
+  "height 698",
+]
+`;
+
+exports[`decks without parts are laid out as by depth (scenario: Deck without parts) > sections.pdf at 3 per row, folded into piles 1`] = `
+[
+  "0+70 lane 0 | 1 2 | ",
+  "80+40 H 0. Organization",
+  "120+94 lane 24 | 0:01 stub*(1. Organization part 1) stub*(2. Organization part 2) | folder(1. Organization part 1) 1-1 first last joined -1; folder(2. Organization part 2) 2-2 first last joined -1",
+  "224+40 H 1. Introduction",
+  "264+94 lane 24 | 1:01 stub*(1. Introduction part 1) stub*(2. Introduction part 2) | folder(1. Introduction part 1) 1-1 first last joined -1; folder(2. Introduction part 2) 2-2 first last joined -1",
+  "band 0 80+144 0. Organization",
+  "band 1 224+144 1. Introduction",
+  "height 368",
+]
+`;
+
+exports[`decks without parts are laid out as by depth (scenario: Deck without parts) > sections.pdf at 3 per row, open 1`] = `
+[
+  "0+70 lane 0 | 1 2 | ",
+  "80+40 H 0. Organization",
+  "120+70 lane 0 | 0:01 | ",
+  "200+30 H 1. Organization part 1",
+  "230+70 lane 0 | 0:02 0:03 0:04 | ",
+  "310+70 lane 0 | 0:05 | ",
+  "390+30 H 2. Organization part 2",
+  "420+70 lane 0 | 0:06 0:07 0:08 | ",
+  "500+70 lane 0 | 0:09 | ",
+  "580+40 H 1. Introduction",
+  "620+70 lane 0 | 1:01 | ",
+  "700+30 H 1. Introduction part 1",
+  "730+70 lane 0 | 1:02 1:03 1:04 | ",
+  "810+70 lane 0 | 1:05 | ",
+  "890+30 H 2. Introduction part 2",
+  "920+70 lane 0 | 1:06 1:07 1:08 | ",
+  "1000+70 lane 0 | 1:09 | ",
+  "band 0 80+500 0. Organization",
+  "band 1 580+500 1. Introduction",
+  "height 1080",
+]
+`;
+
+exports[`decks without parts are laid out as by depth (scenario: Deck without parts) > sections.pdf at 5 per row, folded into piles 1`] = `
+[
+  "0+70 lane 0 | 1 2 | ",
+  "80+40 H 0. Organization",
+  "120+94 lane 24 | 0:01 stub*(1. Organization part 1) stub*(2. Organization part 2) | folder(1. Organization part 1) 1-1 first last joined -1; folder(2. Organization part 2) 2-2 first last joined -1",
+  "224+40 H 1. Introduction",
+  "264+94 lane 24 | 1:01 stub*(1. Introduction part 1) stub*(2. Introduction part 2) | folder(1. Introduction part 1) 1-1 first last joined -1; folder(2. Introduction part 2) 2-2 first last joined -1",
+  "band 0 80+144 0. Organization",
+  "band 1 224+144 1. Introduction",
+  "height 368",
+]
+`;
+
+exports[`decks without parts are laid out as by depth (scenario: Deck without parts) > sections.pdf at 5 per row, open 1`] = `
+[
+  "0+70 lane 0 | 1 2 | ",
+  "80+40 H 0. Organization",
+  "120+70 lane 0 | 0:01 | ",
+  "200+30 H 1. Organization part 1",
+  "230+70 lane 0 | 0:02 0:03 0:04 0:05 | ",
+  "310+30 H 2. Organization part 2",
+  "340+70 lane 0 | 0:06 0:07 0:08 0:09 | ",
+  "420+40 H 1. Introduction",
+  "460+70 lane 0 | 1:01 | ",
+  "540+30 H 1. Introduction part 1",
+  "570+70 lane 0 | 1:02 1:03 1:04 1:05 | ",
+  "650+30 H 2. Introduction part 2",
+  "680+70 lane 0 | 1:06 1:07 1:08 1:09 | ",
+  "band 0 80+340 0. Organization",
+  "band 1 420+340 1. Introduction",
+  "height 760",
+]
+`;
+
+exports[`decks without parts are laid out as by depth (scenario: Deck without parts) > sections.pdf at 8 per row, folded into piles 1`] = `
+[
+  "0+70 lane 0 | 1 2 | ",
+  "80+40 H 0. Organization",
+  "120+94 lane 24 | 0:01 stub*(1. Organization part 1) stub*(2. Organization part 2) | folder(1. Organization part 1) 1-1 first last joined -1; folder(2. Organization part 2) 2-2 first last joined -1",
+  "224+40 H 1. Introduction",
+  "264+94 lane 24 | 1:01 stub*(1. Introduction part 1) stub*(2. Introduction part 2) | folder(1. Introduction part 1) 1-1 first last joined -1; folder(2. Introduction part 2) 2-2 first last joined -1",
+  "band 0 80+144 0. Organization",
+  "band 1 224+144 1. Introduction",
+  "height 368",
+]
+`;
+
+exports[`decks without parts are laid out as by depth (scenario: Deck without parts) > sections.pdf at 8 per row, open 1`] = `
+[
+  "0+70 lane 0 | 1 2 | ",
+  "80+40 H 0. Organization",
+  "120+70 lane 0 | 0:01 | ",
+  "200+30 H 1. Organization part 1",
+  "230+70 lane 0 | 0:02 0:03 0:04 0:05 | ",
+  "310+30 H 2. Organization part 2",
+  "340+70 lane 0 | 0:06 0:07 0:08 0:09 | ",
+  "420+40 H 1. Introduction",
+  "460+70 lane 0 | 1:01 | ",
+  "540+30 H 1. Introduction part 1",
+  "570+70 lane 0 | 1:02 1:03 1:04 1:05 | ",
+  "650+30 H 2. Introduction part 2",
+  "680+70 lane 0 | 1:06 1:07 1:08 1:09 | ",
+  "band 0 80+340 0. Organization",
+  "band 1 420+340 1. Introduction",
+  "height 760",
+]
+`;

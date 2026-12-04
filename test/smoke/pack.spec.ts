@@ -83,6 +83,8 @@ test.describe('sectile pack', () => {
     await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
     expect(await page.locator('sectile-viewer').evaluate((viewer) => (viewer as unknown as { cacheKey: string }).cacheKey)).toBe(sha);
     await expect(page.locator('sectile-viewer > a[slot="toolbar-start"]')).toHaveCount(0);
+    // Published for reading: the contents give page labels, not numbers of slides.
+    expect(await page.locator('sectile-viewer').evaluate((viewer) => (viewer as unknown as { tocNumbers: string }).tocNumbers)).toBe('pages');
   });
 
   test('--keep-name, --back and --json: the PDF keeps its name, a link leads back, the report names it all', async ({ page }) => {

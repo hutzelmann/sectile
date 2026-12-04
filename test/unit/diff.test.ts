@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
-  carryOver, diffSlides, labelTokens, normalizeText, pictureSignature, picturesDiffer, slideSignatures, summarizeChanges,
+  carryOver, diffSlides, labelTokens, maskCitations, normalizeText, pictureSignature, picturesDiffer, slideSignatures, summarizeChanges,
   textSimilarity, withVisualChanges, type SlideSignature,
 } from '../../src/core/diff.js';
 import { buildModel } from '../../src/core/model.js';
@@ -48,6 +48,57 @@ describe('normalizing slide text', () => {
     const frames = [{ label: '7', title: null }, { label: '8', title: null }, { label: '9', title: null }];
     const signatures = slideSignatures(frames, ['7 lucky number 7', 'eight 7 8', 'no number here']);
     expect(signatures.map((signature) => signature.text)).toEqual(['lucky number 7', 'eight 7', 'no number here']);
+  });
+});
+
+describe('citation numbers', () => {
+  const none = new Set<string>();
+  const same = (before: string, after: string) => normalizeText(before, none) === normalizeText(after, none);
+  /** Two decks of three slides that differ in the text of the second. */
+  const status = (before: string, after: string) => {
+    const frames = [{ label: '1', title: 'A' }, { label: '2', title: 'B' }, { label: '3', title: 'C' }];
+    const texts = (middle: string) => ['A first slide with words', middle, 'C last slide with other words'];
+    return diffSlides(slideSignatures(frames, texts(before)), slideSignatures(frames, texts(after))).status[1];
+  };
+
+  it('masks the number of a citation (scenario: Citation renumbered)', () => {
+    expect(maskCitations('Reed (1953) [41]')).toBe('Reed (1953) [#]');
+    expect(normalizeText('Reed (1953) [41]', none)).toBe(normalizeText('Reed (1953) [40]', none));
+    expect(status('B Reed (1953) [41] proved it', 'B Reed (1953) [40] proved it')).toBe('same');
+  });
+
+  it('masks the labels of the entries of a reference slide (scenario: Reference slide renumbered)', () => {
+    expect(status('B [41] H. G. Reed, Charts of tides [42] P. Goodwind, Dredging', 'B [42] H. G. Reed, Charts of tides [43] P. Goodwind, Dredging')).toBe('same');
+    expect(maskCitations('[41] H. G. Reed\n[42] P. Goodwind')).toBe('[#] H. G. Reed\n[#] P. Goodwind');
+  });
+
+  it('masks lists and ranges, with punctuation around them (scenario: Lists, ranges and punctuation)', () => {
+    expect(same('see [3, 4].', 'see [5, 6].')).toBe(true);
+    expect(same('see [3,4].', 'see [5, 6].')).toBe(true);
+    expect(same('as in [7–9] and', 'as in [8–10] and')).toBe(true);
+    expect(same('known ([41])', 'known ([42])')).toBe(true);
+    expect(same('more [40]…', 'more [39]…')).toBe(true);
+    expect(same('Sailor [1], Reed [41]: both', 'Sailor [2], Reed [42]: both')).toBe(true);
+    expect(maskCitations('[7–9] ([41]) [3, 4, 5]')).toBe('[#–#] ([#]) [#, #, #]');
+  });
+
+  it('counts a reference more in a citation (scenario: A reference added to a citation)', () => {
+    expect(same('Reed (1953) [41]', 'Reed (1953) [41, 42]')).toBe(false);
+    expect(same('see [7–9]', 'see [7, 9]')).toBe(false);
+    expect(status('B Reed (1953) [41] proved it', 'B Reed (1953) [41, 42] proved it')).toBe('changed');
+  });
+
+  it('counts a citation more on a slide (scenario: A citation added)', () => {
+    expect(status('B one sentence here.', 'B one sentence here. And one more [12]')).toBe('changed');
+    expect(same('one sentence', 'one sentence [12]')).toBe(false);
+  });
+
+  it('leaves indices, intervals and character classes alone (scenario: Indices and intervals stay)', () => {
+    for (const text of ['key[0]', 'buffer[512] = 0', 'XREF[1]', 'argv[0]', 'k = [1 , 25]', 'match [0-9]', '[41]x', '[41, p. 5]', '[Sal75]', 'a[1][2]']) {
+      expect(maskCitations(text), text).toBe(text);
+    }
+    expect(status('B code key[0] here', 'B code key[1] here')).toBe('changed');
+    expect(status('B formula k = [1 , 25] here', 'B formula k = [1 , 26] here')).toBe('changed');
   });
 });
 
@@ -210,6 +261,11 @@ describe('comparing the fixture decks', () => {
     const base = await read('deck.pdf');
     const current = await read('deck-v2.pdf');
     const summary = summarizeChanges(diffSlides(base.signatures, current.signatures), current.model.frames, base.model.frames);
+    // The citations renumbered on 0:10 and 0:12 are no change (scenario: Citation renumbered).
+    const texts = (deck: typeof base, label: string) => deck.signatures[deck.model.frames.findIndex((frame) => frame.label === label)].text;
+    expect(texts(base, '0:10')).toContain('Reed (1953) [#]');
+    expect(texts(current, '0:12')).toBe(texts(base, '0:12'));
+    expect(texts(base, '0:12')).toContain('[#] H. G. Reed [#] P. Goodwind');
     // The rectangle drawn on 2:06 changes no text; the picture comparison finds it.
     expect(summary).toEqual({
       counts: { same: 51, changed: 1, added: 1, moved: 1, removed: 1 },

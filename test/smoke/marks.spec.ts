@@ -337,6 +337,13 @@ test.describe('marks of the host page', () => {
     await viewerDo(page, (viewer) => { viewer.selection = '0:02'; });
     await expect(page.locator('.tile.marked')).toHaveCount(0);
     await page.evaluate(() => document.addEventListener('mark', (event) => event.preventDefault()));
+    // The grid has come to rest at the slide gone to.
+    let last = '';
+    await expect.poll(async () => {
+      const before = last;
+      last = JSON.stringify(await viewerDo(page, (viewer) => viewer.place));
+      return last === before;
+    }, { intervals: [200] }).toBe(true);
     const place = await viewerDo(page, (viewer) => viewer.place);
     await tag(page, '1:03').click();
     expect(await events(page, '__mark')).toHaveLength(1);
@@ -439,6 +446,13 @@ test.describe('marks of the host page', () => {
       place: viewer.place, selection: viewer.selection, rendered: viewer.previews.rendered,
       query: ((viewer as unknown as { shadowRoot: ShadowRoot }).shadowRoot.querySelector('input[type="search"]') as HTMLInputElement).value,
     }));
+    // The previews made ahead in the background are done: their number stands still.
+    let rendered = -1;
+    await expect.poll(async () => {
+      const last = rendered;
+      rendered = (await state()).rendered;
+      return rendered === last;
+    }, { intervals: [400], timeout: 20000 }).toBe(true);
     const before = await state();
     await setMarks(page, [{ id: 1, label: '2:06', kind: 'later' }, { id: 2, label: '2:05', kind: 'open' }], legend);
     await expect(tile(page, '2:06')).toHaveAttribute('data-marks', 'later');

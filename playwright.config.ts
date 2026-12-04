@@ -16,5 +16,14 @@ export default defineConfig({
     { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
     // The packed folder is the same files again, and the watch server is tested for itself: one browser is enough.
     { name: 'firefox', testIgnore: /(pack|watch)\.spec/, use: { ...devices['Desktop Firefox'], viewport: { width: 1280, height: 800 } } },
+    // Safari's engine, as a stand-in for Safari on a desktop and on a phone. It needs
+    // libraries most Linux hosts lack, so it runs on request only, in Playwright's container:
+    //   podman run --rm -v "$PWD":/work -w /work -e SECTILE_WEBKIT=1 mcr.microsoft.com/playwright:v1.65.1-noble \
+    //     npx playwright test --project=webkit --project=mobile-safari
+    ...(process.env.SECTILE_WEBKIT ? [
+      { name: 'webkit', testIgnore: /(pack|watch)\.spec/, use: { ...devices['Desktop Safari'], viewport: { width: 1280, height: 800 } } },
+      // The tests written for a narrow viewer, with a phone's screen, touch and user agent.
+      { name: 'mobile-safari', testIgnore: /(pack|watch)\.spec/, grep: /narrow (viewer|screen)|phone|390/i, use: { ...devices['iPhone 15'] } },
+    ] : []),
   ],
 });

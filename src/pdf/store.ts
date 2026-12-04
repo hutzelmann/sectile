@@ -14,10 +14,17 @@ export interface KeptFacts {
   pictures: (Uint8Array | null)[];
 }
 
+/**
+ * A kept picture: its encoded bytes and their type. Safari does not store a `Blob` in every
+ * window (not in a private one), so the bytes are kept as a buffer. Records written before
+ * that hold a `blob` instead and are still read.
+ */
 interface PictureRecord {
   id: string;
   key: string;
-  blob: Blob;
+  bytes?: ArrayBuffer;
+  type?: string;
+  blob?: Blob;
   size: number;
 }
 
@@ -96,7 +103,8 @@ export class RenderStore {
     try {
       const record = await done(this.#db.transaction(PICTURES).objectStore(PICTURES)
         .get(pictureId(key, kind, page, width, variant)) as IDBRequest<PictureRecord | undefined>);
-      return record?.blob ?? null;
+      if (!record) return null;
+      return record.bytes ? new Blob([record.bytes], { type: record.type ?? '' }) : record.blob ?? null;
     } catch {
       return null;
     }
@@ -105,10 +113,12 @@ export class RenderStore {
   async putPicture(key: string, kind: string, page: number, width: number, variant: string, blob: Blob): Promise<void> {
     try {
       const id = pictureId(key, kind, page, width, variant);
+      // Read before the transaction opens: it would end while the bytes are awaited.
+      const bytes = await blob.arrayBuffer();
       const transaction = this.#db.transaction([PICTURES, KEYS], 'readwrite');
       const pictures = transaction.objectStore(PICTURES);
       const old = await done(pictures.get(id) as IDBRequest<PictureRecord | undefined>);
-      pictures.put({ id, key, blob, size: blob.size } satisfies PictureRecord);
+      pictures.put({ id, key, bytes, type: blob.type, size: blob.size } satisfies PictureRecord);
       await this.#count(transaction, key, blob.size - (old?.size ?? 0));
       await finished(transaction);
       this.#scheduleTrim();

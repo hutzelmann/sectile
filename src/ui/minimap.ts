@@ -151,7 +151,6 @@ export class SectileMinimap extends LitElement {
       return probe ? getComputedStyle(probe).color : '#888';
     };
     const slide = colour('slide');
-    const heading = colour('heading');
     const muted = colour('muted');
     const mark = colour('mark');
     const accent = colour('accent');
@@ -166,6 +165,7 @@ export class SectileMinimap extends LitElement {
     const tile = Math.max(1, g.tileWidth * sx);
     const pitch = (g.tileWidth + g.gap) * sx;
 
+
     // Chapter backgrounds first: how much of the deck each chapter takes.
     for (const band of g.layout.bands) {
       context.fillStyle = colour(`c${band.index % 6}`);
@@ -175,13 +175,22 @@ export class SectileMinimap extends LitElement {
     for (const row of g.layout.rows) {
       const top = (row.top + g.padding) * sy;
       if (row.kind === 'heading') {
-        // Higher levels: longer, thicker and stronger bars.
-        const level = row.heading.level;
-        const thickness = Math.max(1, Math.min(level === 1 ? 3 : 2, row.height * sy));
-        context.globalAlpha = level === 1 ? 1 : level === 2 ? 0.75 : 0.5;
-        context.fillStyle = heading;
-        const width = (this.#width - 2 * left) * (level === 1 ? 1 : level === 2 ? 0.7 : 0.45);
-        context.fillRect(left, top + (row.height * sy - thickness), Math.max(4, width), thickness);
+        // Quiet marks: the chapter bands carry the structure, and colour is kept for what
+        // stands out (changes, marks, the selection). A part: a hairline across, between the
+        // bands of two chapters. Chapters, sections, deeper: shorter, thinner, fainter bars.
+        const rank = row.heading.rank;
+        const span = this.#width - 2 * left;
+        const bottom = top + row.height * sy;
+        context.fillStyle = muted;
+        if (rank === 0) {
+          context.globalAlpha = 0.45;
+          context.fillRect(left, Math.round(top + row.height * sy / 2), span, 1);
+        } else {
+          const step = Math.min(rank, 3) - 1;
+          context.globalAlpha = [0.9, 0.6, 0.45][step];
+          const thickness = Math.max(1, Math.min([2, 1.5, 1][step], row.height * sy));
+          context.fillRect(left, bottom - thickness, Math.max(4, span * [0.55, 0.35, 0.22][step]), thickness);
+        }
         context.globalAlpha = 1;
       } else if (row.kind === 'tiles') {
         // The tiles stand below the lane for the names of groups, as in the grid.
@@ -193,7 +202,7 @@ export class SectileMinimap extends LitElement {
           if (!part.first) continue;
           const thickness = Math.max(1, Math.min(2, row.lane * sy));
           context.globalAlpha = 0.5;
-          context.fillStyle = heading;
+          context.fillStyle = muted;
           context.fillRect(left + part.from * pitch, below - thickness, Math.max(2, (part.to - part.from) * pitch + tile - 1.5), thickness);
           context.globalAlpha = 1;
         }
@@ -328,7 +337,7 @@ export class SectileMinimap extends LitElement {
         <canvas></canvas>
         <div class="view" data-testid="minimap-view" ?hidden=${height === 0}
           style="top:${top}px;height:${height}px"></div>
-        <span class="probe slide"></span><span class="probe heading"></span>
+        <span class="probe slide"></span>
         <span class="probe muted"></span><span class="probe mark"></span><span class="probe accent"></span>
         <span class="probe link-to"></span><span class="probe link-from"></span>
         <span class="probe changed"></span><span class="probe added"></span><span class="probe moved"></span>
@@ -376,7 +385,6 @@ export class SectileMinimap extends LitElement {
       display: none;
     }
     .probe.slide { color: var(--_map-slide); }
-    .probe.heading { color: var(--_fg); }
     .probe.muted { color: var(--_muted); }
     .probe.mark { color: var(--_mark); }
     .probe.accent { color: var(--_accent); }

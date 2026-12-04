@@ -110,7 +110,7 @@ describe('search', async () => {
 
     const layout = computeLayout({
       model, rowWidth: 1000, tileWidth: 200, gap: 10, aspect: 0.5625, captionHeight: 20,
-      headingHeights: [40, 32, 28], collapsed: new Set(), unfolded: new Set(), expandAll: false,
+      headingHeights: [24, 40, 32, 28], collapsed: new Set(), unfolded: new Set(), expandAll: false,
       matches: carto, shownHeadings: shown,
     });
     const tiles = layout.rows.flatMap((row) => (row.kind === 'tiles' ? row.tiles : []));

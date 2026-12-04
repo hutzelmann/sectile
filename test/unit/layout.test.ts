@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildModel, type RawDocument, type RawOutlineItem } from '../../src/core/model.js';
-import { computeLayout, fitsFolder, inFolder, rowAt, rowOwner, titleNumber, type LayoutInput, type Row } from '../../src/core/layout.js';
+import { computeLayout, fitsFolder, inFolder, isGroup, rowAt, rowOwner, titleNumber, type LayoutInput, type Row } from '../../src/core/layout.js';
 
 const leaf = (title: string, page: number): RawOutlineItem => ({ title, page, children: [] });
 const labels = (n: number) => Array.from({ length: n }, (_, i) => String(i + 1));
@@ -22,7 +22,7 @@ const model = buildModel(doc, { leafBookmarks: 'title' });
 
 const layout = (over: Partial<LayoutInput> = {}) => computeLayout({
   model, rowWidth: 430, tileWidth: 100, gap: 10, aspect: 0.5, captionHeight: 20,
-  headingHeights: [40, 30], breakHeight: 10, collapsed: new Set(), unfolded: new Set(), expandAll: false,
+  headingHeights: [24, 40, 30], breakHeight: 10, collapsed: new Set(), unfolded: new Set(), expandAll: false,
   matches: null, shownHeadings: null, ...over,
 });
 const describeRows = (rows: Row[]) => rows.map((row) =>
@@ -127,6 +127,70 @@ describe('layout', () => {
     expect(layout({ model: buildModel({ numPages: 2, labels: null, outline: [], title: null }) }).bands).toEqual([]);
   });
 
+  it('gives each chapter a band of its own across parts; a part stands on the plain background', () => {
+    const parted = buildModel({
+      numPages: 8, labels: labels(8), title: null,
+      outline: [
+        { title: '0. Organization', page: 0, children: [leaf('0.1 Contact', 1)] },
+        { title: 'Part I · Basics', page: 2, children: [
+          { title: '1. Principles', page: 2, children: [leaf('1.1 Terms', 3)] },
+          { title: '2. Methods', page: 4, children: [leaf('2.1 Reviews', 4)] },
+        ] },
+        { title: 'Part II · Practice', page: 5, children: [
+          { title: '3. Tools', page: 5, children: [leaf('3.1 Sextants', 5)] },
+        ] },
+        { title: '4. Wrap-Up', page: 6, children: [leaf('4.1 Review', 7)] },
+      ],
+    }, { leafBookmarks: 'heading' });
+    expect(parted.parts).toBe(true);
+    expect(parted.headings.map((h) => [h.title, h.rank])).toEqual([
+      ['0. Organization', 1], ['0.1 Contact', 2], ['Part I · Basics', 0], ['1. Principles', 1], ['1.1 Terms', 2],
+      ['2. Methods', 1], ['2.1 Reviews', 2], ['Part II · Practice', 0], ['3. Tools', 1], ['3.1 Sextants', 2],
+      ['4. Wrap-Up', 1], ['4.1 Review', 2],
+    ]);
+    const result = layout({ model: parted, headingHeights: [24, 40, 30, 20] });
+    expect(result.bands.map((b) => [b.chapter.title, b.index])).toEqual([
+      ['0. Organization', 0], ['1. Principles', 1], ['2. Methods', 2], ['3. Tools', 3], ['4. Wrap-Up', 4],
+    ]);
+    // The band of "2. Methods" ends where the row of the second part begins.
+    const part2 = parted.headings.find((h) => h.title === 'Part II · Practice')!;
+    expect(result.bands[2].top + result.bands[2].height).toBe(result.rows[result.rowOfHeading[part2.id]].top);
+    // A deck without parts keeps ranks equal to depths.
+    expect(model.parts).toBe(false);
+    expect(model.headings.every((h) => h.rank === h.level)).toBe(true);
+    expect(model.chapters).toEqual(model.roots);
+  });
+
+  it('makes groups of subsections only, also below a part: a section without subsections keeps its row', () => {
+    // Part I > 1. Intro > 1.1 Setup > 1.1.1, 1.1.2; 1.2 Law (no subsections). Outline levels are
+    // one deeper than without the part, so 1.2 stands at the level a subsection has elsewhere.
+    const parted = buildModel({
+      numPages: 7, labels: labels(7), title: null,
+      outline: [
+        { title: 'Part I · Foundations', page: 0, children: [
+          { title: '1. Intro', page: 0, children: [
+            { title: '1.1 Setup', page: 0, children: [
+              { title: '1.1.1 Sandbox', page: 1, children: [leaf('s', 1), leaf('t', 2)] },
+              { title: '1.1.2 Examples', page: 3, children: [leaf('u', 3)] },
+            ] },
+            { title: '1.2 Law', page: 4, children: [leaf('v', 4), leaf('w', 5), leaf('x', 6)] },
+          ] },
+        ] },
+      ],
+    }, { leafBookmarks: 'title' });
+    const law = parted.headings.find((h) => h.title === '1.2 Law')!;
+    const sandbox = parted.headings.find((h) => h.title === '1.1.1 Sandbox')!;
+    expect([law.level, law.rank]).toEqual([3, 2]);
+    expect(isGroup(law)).toBe(false);
+    expect(isGroup(sandbox)).toBe(true);
+    const result = layout({ model: parted, rowWidth: 1000, headingHeights: [24, 40, 30, 20] });
+    // 1.2 gets a heading row like 1.1, no tray; 1.1.1 and 1.1.2 lie on trays in one row.
+    expect(describeRows(result.rows)).toEqual(['H:Part I · Foundations', 'H:1. Intro', 'H:1.1 Setup', '1 2 3 4', 'H:1.2 Law', '5 6 7']);
+    const tiles = result.rows.filter((row) => row.kind === 'tiles');
+    expect(tiles[0].kind === 'tiles' && tiles[0].parts.map((p) => p.heading.title)).toEqual(['1.1.1 Sandbox', '1.1.2 Examples']);
+    expect(tiles[1].kind === 'tiles' && tiles[1].parts).toEqual([]);
+  });
+
   it('finds the row at a height', () => {
     const { rows } = layout();
     expect(rowAt(rows, -5)).toBe(0);
@@ -173,7 +237,7 @@ describe('layout of groups', () => {
     const model = buildModel(raw, { leafBookmarks: 'title' });
     const result = computeLayout({
       model, rowWidth: columns * 110 - 10, tileWidth: 100, gap: 10, aspect: 0.5, captionHeight: 20,
-      headingHeights: [40, 30], breakHeight: 10, laneHeight: 24, collapsed: new Set(), unfolded: new Set(),
+      headingHeights: [24, 40, 30], breakHeight: 10, laneHeight: 24, collapsed: new Set(), unfolded: new Set(),
       expandAll: false, matches: null, shownHeadings: null, ...over,
     });
     const id = (title: string) => model.headings.find((h) => h.title === title)!.id;
@@ -394,7 +458,7 @@ describe('layout of piles without a name', () => {
     const id = (title: string) => model.headings.find((h) => h.title === title)!.id;
     const result = computeLayout({
       model, rowWidth: columns * 110 - 10, tileWidth: 100, gap: 10, aspect: 0.5, captionHeight: 20,
-      headingHeights: [40, 30], breakHeight: 10, laneHeight: 24, tabLane: 8, collapsed: new Set(), unfolded: new Set(),
+      headingHeights: [24, 40, 30], breakHeight: 10, laneHeight: 24, tabLane: 8, collapsed: new Set(), unfolded: new Set(),
       expandAll: false, matches: null, shownHeadings: null, piled: new Set(piled.map(id)), ...over,
     });
     return { model, result, id, rows: describeRows(result.rows) };
@@ -546,7 +610,7 @@ describe('sections in folders', () => {
 
   const lay = (columns: number, over: Partial<LayoutInput> = {}) => computeLayout({
     model, rowWidth: columns * 110 - 10, tileWidth: 100, gap: 10, aspect: 0.5, captionHeight: 20,
-    headingHeights: [40, 30], breakHeight: 10, laneHeight: 24, lanePull: 4, tabLane: 8, unfolded: new Set(),
+    headingHeights: [24, 40, 30], breakHeight: 10, laneHeight: 24, lanePull: 4, tabLane: 8, unfolded: new Set(),
     expandAll: false, matches: null, shownHeadings: null, folders: true,
     collapsed: ids(...groups), piled: ids(...sections), ...over,
   });
@@ -601,13 +665,58 @@ describe('sections in folders', () => {
     expect(describe(folded.rows)).toEqual(['H:1. Principles', '1:01', 'H:1.1 Docking Principles', 'H:1.2 Case Studies', 'H:1.3 Summary']);
   });
 
-  it('starts a new row rather than split a folder that fits in one (scenario: Next row instead of a split)', () => {
+  it('starts a folder where two places are left and goes on apart from its start (scenario: Two places left)', () => {
     const result = lay(4);
     expect(describe(result.rows)).toEqual([
-      'H:1. Principles', '1:01', 'pile:1.1 stub:Economy stub:Lengthy stub:Open', 'stub:Warm-up stub:A stub:Wrap-up pile:1.3',
+      'H:1. Principles', '1:01 pile:1.1 stub:Economy stub:Lengthy', 'stub:Open stub:Warm-up stub:A stub:Wrap-up', 'pile:1.3',
     ]);
-    // The row of the chapter's slide names nothing: no lane.
-    expect(result.rows[1]).toMatchObject({ lane: 0, parts: [] });
+    expect(folders(result.rows[1])).toEqual(['folder 1.1 1-3 first']);
+    // The rest of 1.1 does not stand below its start: not joined, so its row has a lane for the name again.
+    expect(folders(result.rows[2])).toEqual(['folder 1.1 0-0 last', 'folder 1.2 1-3 first last']);
+    expect(result.rows[2]).toMatchObject({ lane: 24 });
+    expect(folders(result.rows[3])).toEqual(['folder 1.3 0-0 first last']);
+  });
+
+  it('leaves a single place free before a folder that does not fit it (scenario: One place left)', () => {
+    const result = lay(3);
+    // 1.1 starts where two places are left; 1.2, three piles, does not take the one place after it.
+    expect(describe(result.rows).slice(1, 4)).toEqual(['1:01 pile:1.1 stub:Economy', 'stub:Lengthy stub:Open', 'stub:Warm-up stub:A stub:Wrap-up']);
+    expect(folders(result.rows[2])).toEqual(['folder 1.1 0-1 last joined 1']);
+    expect(folders(result.rows[3])).toEqual(['folder 1.2 0-2 first last']);
+  });
+
+  /** A chapter with four slides of its own, then a section of one pile or of seven (a pile and six groups). */
+  const afterFour = (groupCount: number) => {
+    const pages = 4 + 2 + 2 * groupCount;
+    let page = 4;
+    const section: RawOutlineItem = { title: 'S', page, children: [leaf('s1', page++), leaf('s2', page++)] };
+    for (let g = 1; g <= groupCount; g++) {
+      section.children.push({ title: `G${g}`, page, children: [leaf(`g${g}a`, page++), leaf(`g${g}b`, page++)] });
+    }
+    const built = buildModel({
+      numPages: pages, labels: labels(pages), title: null,
+      outline: [{ title: 'C', page: 0, children: [leaf('a', 0), leaf('b', 1), leaf('c', 2), leaf('d', 3), section] }],
+    }, { leafBookmarks: 'title' });
+    const s = built.headings.find((h) => h.title === 'S')!;
+    return computeLayout({
+      model: built, rowWidth: 5 * 110 - 10, tileWidth: 100, gap: 10, aspect: 0.5, captionHeight: 20,
+      headingHeights: [24, 40, 30], breakHeight: 10, laneHeight: 24, lanePull: 4, tabLane: 8, unfolded: new Set(),
+      expandAll: false, matches: null, shownHeadings: null, folders: true,
+      collapsed: new Set(s.children.map((h) => h.id)), piled: new Set([s.id]),
+    });
+  };
+
+  it('puts a folder of one pile into a single place (scenario: One pile in the last place)', () => {
+    const result = afterFour(0);
+    expect(describe(result.rows)).toEqual(['H:C', '1 2 3 4 pile:S']);
+    expect(folders(result.rows[1])).toEqual(['folder S 4-4 first last']);
+  });
+
+  it('starts a long folder in the next row when a single place is left (scenario: Long section and a single place)', () => {
+    const result = afterFour(6);
+    expect(describe(result.rows)).toEqual(['H:C', '1 2 3 4', 'pile:S stub:G1 stub:G2 stub:G3 stub:G4', 'stub:G5 stub:G6']);
+    expect(folders(result.rows[2])).toEqual(['folder S 0-4 first']);
+    expect(folders(result.rows[3])).toEqual(['folder S 0-1 last joined 0']);
   });
 
   it('splits a folder longer than a row, joined to its part above (scenario: Longer than a row)', () => {
@@ -647,7 +756,7 @@ describe('sections in folders', () => {
     const of = (title: string) => deep.headings.find((h) => h.title === title)!.id;
     const result = computeLayout({
       model: deep, rowWidth: 540, tileWidth: 100, gap: 10, aspect: 0.5, captionHeight: 20,
-      headingHeights: [40, 30], breakHeight: 10, laneHeight: 24, lanePull: 4, tabLane: 8, unfolded: new Set(),
+      headingHeights: [24, 40, 30], breakHeight: 10, laneHeight: 24, lanePull: 4, tabLane: 8, unfolded: new Set(),
       expandAll: false, matches: null, shownHeadings: null, folders: true,
       collapsed: new Set([of('W1'), of('W2')]), piled: new Set([of('S'), of('V')]),
     });

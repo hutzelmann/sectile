@@ -73,3 +73,35 @@ export function labelToHash(label: string): string {
 export function hashToLabel(hash: string): string | null {
   return parseHash(hash).slide;
 }
+
+/**
+ * Whose the fragment of the page address is. `own`: the viewer's alone, `#p=…&sel=…`.
+ * `query`: a host page keeps its own place there, and the viewer's part follows a question
+ * mark, `#deck/handout.pdf?p=…&sel=…`.
+ */
+export type LinkFragment = 'own' | 'query';
+
+/**
+ * Splits a fragment into the host page's part and the viewer's, both without `#` and `?`.
+ * With `query`, a fragment without a question mark is the host's alone.
+ */
+export function splitFragment(hash: string, style: LinkFragment): { host: string; own: string } {
+  const fragment = hash.replace(/^#/, '');
+  if (style !== 'query') return { host: '', own: fragment };
+  const at = fragment.indexOf('?');
+  return at < 0 ? { host: fragment, own: '' } : { host: fragment.slice(0, at), own: fragment.slice(at + 1) };
+}
+
+/** The fragment for a state, beside the host page's part of the fragment it replaces. */
+export function writeFragment(hash: string, state: HashState, style: LinkFragment): string {
+  const own = formatHash(state).replace(/^#/, '');
+  if (style !== 'query') return own === '' ? '' : `#${own}`;
+  const { host } = splitFragment(hash, style);
+  if (own === '') return host === '' ? '' : `#${host}`;
+  return `#${host}?${own}`;
+}
+
+/** Reads the viewer's state from a fragment that may also hold a host page's part. */
+export function readFragment(hash: string, style: LinkFragment): HashState {
+  return parseHash(splitFragment(hash, style).own);
+}

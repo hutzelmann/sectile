@@ -3,7 +3,7 @@ import { guard } from 'lit/directives/guard.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { GlobalWorkerOptions, getDocument, type PDFDocumentLoadingTask, type PDFDocumentProxy } from 'pdfjs-dist';
 import {
-  buildModel, findFrameByLabel, headingPath, outlinePrefix, resolveLeafMode,
+  buildModel, chapterOf, findFrameByLabel, headingPath, outlinePrefix, resolveLeafMode,
   type DocumentModel, type Frame, type Heading, type LeafBookmarks,
 } from '../core/model.js';
 import {
@@ -16,8 +16,8 @@ import { SearchIndex, visibleHeadings } from '../core/search.js';
 import {
   clampZoom, fillNearest, fills, fitWidth, gapFor, sliderToZoom, snapZoom, zoomRange, zoomToSlider,
 } from '../core/zoom.js';
-import { formatHash, parseHash } from '../core/fileparam.js';
-import { clickSelection, formatRanges, parseRanges } from '../core/selection.js';
+import { readFragment, writeFragment, type LinkFragment } from '../core/fileparam.js';
+import { clickSelection, formatRanges, moveTarget, parseRanges, type SelectionGround, type SelectionMove } from '../core/selection.js';
 import { LinkGraph, NO_RELATIONS, type Relations } from '../core/links.js';
 import { countName, deckStatistics, formatSize, outsideName, type StatisticsCounts } from '../core/statistics.js';
 import {
@@ -64,7 +64,8 @@ const TRAY_RADIUS = 6;
 const NAME_COUNT_MIN_WIDTH = 120;
 /** Number of chapter background colours; chapters take them in turn. */
 export const CHAPTER_COLOURS = 6;
-const HEADING_HEIGHTS = [76, 52, 42, 36, 34, 34] as const;
+/** Heights of heading rows by rank: the divider of a part first, then a chapter, a section, deeper ones. */
+const HEADING_HEIGHTS = [46, 76, 52, 42, 36, 34, 34] as const;
 const DEFAULT_TILE_WIDTH = 220;
 /**
  * How much worse tiles that get smaller are than tiles that get larger by the same factor,
@@ -265,11 +266,13 @@ export class SectileViewer extends LitElement {
     overlays: { type: String },
     zoom: { type: Number },
     deepLinks: { type: Boolean, attribute: 'deep-links' },
+    linkFragment: { type: String, attribute: 'link-fragment' },
     cacheKey: { attribute: 'cache-key' },
     baseCacheKey: { attribute: 'base-cache-key' },
     workerSrc: { type: String, attribute: 'worker-src' },
     noDownload: { type: Boolean, attribute: 'no-download' },
     emptySections: { type: String, attribute: 'empty-sections' },
+    tocNumbers: { type: String, attribute: 'toc-numbers' },
     plainPreviews: { type: Boolean, attribute: 'plain-previews' },
     relatedOnly: { type: Boolean, attribute: 'related-only' },
     minimap: { type: String },
@@ -329,6 +332,12 @@ export class SectileViewer extends LitElement {
   /** Read the slide to show from the page address (`#p=<label>`) and offer to copy links. */
   declare deepLinks: boolean;
   /**
+   * Whose the fragment of the address is, with deep links on. `own` (default): the viewer's,
+   * `#p=…&sel=…`. `query`: a host page keeps its own place in the fragment and the viewer
+   * reads and writes its part after a question mark, `#deck/handout.pdf?p=…&sel=…`.
+   */
+  declare linkFragment: LinkFragment;
+  /**
    * Names the content of the PDF shown, such as a hash of its bytes. With a key, previews,
    * texts and links are kept in the browser and taken from there on a later visit with the
    * same key. Without one, nothing is kept beyond the page.
@@ -345,6 +354,11 @@ export class SectileViewer extends LitElement {
    * `keep` leaves their headings and puts a placeholder where their slides were.
    */
   declare emptySections: 'hide' | 'keep';
+  /**
+   * What the contents show beside a heading: `slides` (default), the number of its slides, for
+   * work on a deck; `pages`, the label of the page it starts on, as PDF readers do, for readers.
+   */
+  declare tocNumbers: 'slides' | 'pages';
   /**
    * Show small previews as rendered, true to the colours of the PDF. By default they are
    * sharpened and darkened a little so that their text is easier to read.
@@ -464,11 +478,13 @@ export class SectileViewer extends LitElement {
     this.overlays = 'collapse';
     this.zoom = null;
     this.deepLinks = false;
+    this.linkFragment = 'own';
     this.cacheKey = null;
     this.baseCacheKey = null;
     this.workerSrc = null;
     this.noDownload = false;
     this.emptySections = 'hide';
+    this.tocNumbers = 'slides';
     this.plainPreviews = false;
     this.relatedOnly = false;
     this.minimap = null;
@@ -491,7 +507,8 @@ export class SectileViewer extends LitElement {
     this._options = false;
     this._infoOpen = false;
     this._selected = new Set();
-    this._selectionOpen = readStoredFlag(SELECTION_STORAGE_KEY) ?? true;
+    // Closed until the reader opens it: a click on a slide brings up the toolbar button only.
+    this._selectionOpen = readStoredFlag(SELECTION_STORAGE_KEY) ?? false;
     this._changesOpen = readStoredFlag(CHANGES_STORAGE_KEY) ?? true;
     this._linkCount = 0;
     this._status = 'idle';
@@ -961,6 +978,8 @@ export class SectileViewer extends LitElement {
   #relationCursor = { to: -1, from: -1 };
   /** Where a Shift click extends the selection from. */
   #selectionAnchor: number | null = null;
+  /** The slide selected or moved to last: where the keys move the selection from. */
+  #selectionCursor: number | null = null;
   /** Kind of the last pointer that went down in the grid: a finger opens, a mouse selects. */
   #pointer = 'mouse';
   #ratio = pixelRatio();
@@ -1143,6 +1162,7 @@ export class SectileViewer extends LitElement {
     this.#follow = null;
     this._selected = new Set();
     this.#selectionAnchor = null;
+    this.#selectionCursor = null;
     this.#graph = new LinkGraph();
     this._linkCount = 0;
     this.#lastQuery = '';
@@ -1507,6 +1527,7 @@ export class SectileViewer extends LitElement {
       ? { frame: shown, step: Math.min(position.step, model.frames[shown].pages.length - 1) } : null;
     this._selected = moveAll(this._selected);
     this.#selectionAnchor = this.#selectionAnchor !== null && move(this.#selectionAnchor) >= 0 ? move(this.#selectionAnchor) : null;
+    this.#selectionCursor = this.#selectionCursor !== null && move(this.#selectionCursor) >= 0 ? move(this.#selectionCursor) : null;
     this.#changeCursor = this.#changeCursor !== null && move(this.#changeCursor) >= 0 ? move(this.#changeCursor) : null;
     this.#searchMatches = index.query(this._query);
     this._diff = diff;
@@ -2313,6 +2334,35 @@ export class SectileViewer extends LitElement {
       event.preventDefault();
       return;
     }
+    // With slides selected, in the grid: the keys of a file manager move the selection.
+    const scroller = this.renderRoot.querySelector('.scroller');
+    const inGrid = scroller !== null && event.composedPath().includes(scroller);
+    if (inGrid && this._selected.size > 0 && !event.metaKey && !event.altKey) {
+      if ((event.key === 'c' || event.key === 'C') && event.ctrlKey && !event.shiftKey
+        && (this.ownerDocument.defaultView?.getSelection()?.toString() ?? '') === '') {
+        // Nothing marked as text: Ctrl+C copies the selection as its range.
+        void this.#copySelection();
+        event.preventDefault();
+        return;
+      }
+      const move = selectionMoveOf(event);
+      if (move) {
+        // Also at the end of the grid the key is the selection's: the grid does not scroll away.
+        this.#moveSelection(move, event.shiftKey);
+        event.preventDefault();
+        return;
+      }
+      if (event.key === 'Enter' && !event.ctrlKey && !event.shiftKey && target === scroller) {
+        // The grid itself has the focus, no slide: Enter opens the slide the keys stand on.
+        const at = this.#cursor;
+        const frame = at === null ? null : this._model?.frames[at];
+        if (frame) {
+          this.#activate({ frame, step: frame.pages.length - 1, whole: true });
+          event.preventDefault();
+          return;
+        }
+      }
+    }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === 'Escape' && !this._tocOpen && this._selected.size > 0) {
       this.#setSelection(new Set(), null);
@@ -2385,8 +2435,9 @@ export class SectileViewer extends LitElement {
    */
   get #foldStep(): 'piles' | 'all' | 'open' {
     const model = this._model;
-    if (!model || model.roots.length === 0) return 'all';
-    if (model.roots.every((heading) => this._collapsed.has(heading.id))) return 'open';
+    if (!model || model.chapters.length === 0) return 'all';
+    // The control stops at the chapters: it never folds a part.
+    if (model.chapters.every((heading) => this._collapsed.has(heading.id))) return 'open';
     const unfolded = this.#groups.some((id) => !this._collapsed.has(id)) || this.#piles.some((id) => !this._piled.has(id));
     return unfolded ? 'piles' : 'all';
   }
@@ -2528,7 +2579,10 @@ export class SectileViewer extends LitElement {
     const untouched = piles !== null && piles.collapsed === this._collapsed && piles.piled === this._piled
       && piles.scrollTop !== null && Math.abs(piles.scrollTop - this._scrollTop) < 1;
     const anchor = untouched ? piles.anchor : this.#anchorAt(0);
-    const collapsed = new Set(this._model.headings.map((heading) => heading.id));
+    // Every heading but the parts: their dividers stay, above the folded rows of their
+    // chapters. A part folded by hand stays folded.
+    const collapsed = new Set(this._model.headings
+      .filter((heading) => heading.rank > 0 || this._collapsed.has(heading.id)).map((heading) => heading.id));
     this.#beforeFold = { anchor, collapsed };
     this._collapsed = collapsed;
     this.#setScroll(0);
@@ -2719,10 +2773,74 @@ export class SectileViewer extends LitElement {
   #clickSelect(frameIndex: number, toggle: boolean, extend: boolean): void {
     const next = clickSelection(this._selected, this.#selectionAnchor, frameIndex, { toggle, extend }, this.#stepOrder());
     this.#setSelection(next.selected, next.anchor);
+    this.#selectionCursor = frameIndex;
+  }
+
+  /**
+   * The slide the keys move the selection from: the one selected or moved to last, else the
+   * anchor of a range, else the first selected slide. Null without a selection.
+   */
+  get #cursor(): number | null {
+    if (this._selected.size === 0) return null;
+    const layout = this.#layout;
+    const shown = (index: number | null): index is number => index !== null && !!layout && layout.rowOfFrame[index] >= 0;
+    if (shown(this.#selectionCursor)) return this.#selectionCursor;
+    if (shown(this.#selectionAnchor) && this._selected.has(this.#selectionAnchor)) return this.#selectionAnchor;
+    return [...this._selected].sort((a, b) => a - b).find(shown) ?? null;
+  }
+
+  /** The grid as the keys see it: its rows of slides, and where sections and chapters start. */
+  #selectionGround(): SelectionGround | null {
+    const model = this._model;
+    const layout = this.#layout;
+    if (!model || !layout) return null;
+    const rows: (number | null)[][] = [];
+    const sectionStarts = new Set<number>();
+    const chapterStarts = new Set<number>();
+    let section: Heading | null | undefined;
+    let chapter: Heading | null | undefined;
+    for (const row of layout.rows) {
+      if (row.kind !== 'tiles') continue;
+      rows.push(row.cells.map((cell) => (cell.kind === 'tile' ? cell.tile.frame.index : null)));
+      for (const tile of row.tiles) {
+        // The section of a slide: its nearest heading that is no subsection.
+        let own = tile.frame.heading;
+        while (own && own.rank > 2) own = own.parent;
+        const above = chapterOf(own);
+        if (own !== section) sectionStarts.add(tile.frame.index);
+        if (above !== chapter) chapterStarts.add(tile.frame.index);
+        section = own;
+        chapter = above;
+      }
+    }
+    const scroller = this.renderRoot.querySelector<HTMLElement>('.scroller');
+    const pageRows = Math.max(1, Math.floor((scroller?.clientHeight ?? 0) / (layout.tileHeight + this.#gap)));
+    return { rows, sectionStarts, chapterStarts, pageRows };
+  }
+
+  /**
+   * Moves the selection by a key, as in a file manager: alone the slide moved to is selected,
+   * with `extend` (Shift) everything from the anchor to it. The slide comes into view and
+   * takes the focus. False when there is no slide that way.
+   */
+  #moveSelection(move: SelectionMove, extend: boolean): boolean {
+    const from = this.#cursor;
+    const ground = from === null ? null : this.#selectionGround();
+    if (from === null || !ground) return false;
+    const target = moveTarget(from, move, ground);
+    if (target === null) return false;
+    const order = ground.rows.flat().filter((index): index is number => index !== null);
+    const anchor = this.#selectionAnchor !== null && order.includes(this.#selectionAnchor) ? this.#selectionAnchor : from;
+    const next = clickSelection(this._selected, anchor, target, { toggle: false, extend }, order);
+    this.#setSelection(next.selected, next.anchor);
+    this.#selectionCursor = target;
+    this.#reveal(target, { focus: true });
+    return true;
   }
 
   #setSelection(selected: Set<number>, anchor: number | null): void {
     this.#selectionAnchor = anchor;
+    this.#selectionCursor = anchor;
     const same = selected.size === this._selected.size && [...selected].every((index) => this._selected.has(index));
     if (same) return;
     this._selected = selected;
@@ -2843,13 +2961,14 @@ export class SectileViewer extends LitElement {
   #applyHash(): void {
     const model = this._model;
     if (!model) return;
-    const { slide, selection } = parseHash(window.location.hash);
+    const { slide, selection } = readFragment(window.location.hash, this.#fragmentStyle);
     const selected = selection === null ? new Set<number>() : parseRanges(selection, model.frames.map((f) => f.label));
     const same = selected.size === this._selected.size && [...selected].every((index) => this._selected.has(index));
     if (!same) {
       // From the address, not from a click: no need to write it back.
       this._selected = selected;
       this.#selectionAnchor = null;
+      this.#selectionCursor = null;
     }
     if (slide !== null) {
       if (!this.goTo(slide)) this.#say(`Slide ${slide} was not found.`);
@@ -2858,10 +2977,14 @@ export class SectileViewer extends LitElement {
     }
   }
 
+  get #fragmentStyle(): LinkFragment {
+    return this.linkFragment === 'query' ? 'query' : 'own';
+  }
+
   /** Address of this page with a link to one slide, keeping the selection out of it. */
   #linkTo(label: string): string {
     const url = new URL(window.location.href);
-    url.hash = formatHash({ slide: label, selection: null });
+    url.hash = writeFragment(url.hash, { slide: label, selection: null }, this.#fragmentStyle);
     return url.href;
   }
 
@@ -2869,7 +2992,7 @@ export class SectileViewer extends LitElement {
   #writeHash(change: { slide?: string | null; selection?: string | null }): void {
     try {
       const url = new URL(window.location.href);
-      url.hash = formatHash({ ...parseHash(url.hash), ...change });
+      url.hash = writeFragment(url.hash, { ...readFragment(url.hash, this.#fragmentStyle), ...change }, this.#fragmentStyle);
       history.replaceState(history.state, '', url.href);
     } catch {
       // Some embedding contexts forbid changing the address; the link button still works.
@@ -3003,7 +3126,7 @@ export class SectileViewer extends LitElement {
 
         <div class="body">
           ${this._tocOpen && model
-            ? guard([model, current, this.#shown], () => this.#renderToc(model, current))
+            ? guard([model, current, this.#shown, this.tocNumbers], () => this.#renderToc(model, current))
             : nothing}
           <div class="scroller" tabindex="-1" @scroll=${this.#onScroll}
             @pointerdown=${(event: PointerEvent) => {
@@ -3428,9 +3551,8 @@ export class SectileViewer extends LitElement {
                 if (!heading) {
                   return html`<tr class="outside"><th scope="row">${outsideName(row.place!, stats.kind)}</th>${cells(row)}</tr>`;
                 }
-                const colour = chapterIndex(model, heading) % CHAPTER_COLOURS;
-                return html`<tr>
-                  <th scope="row" style="border-left-color:var(--_chapter-strong-${colour})">
+                return html`<tr class=${row.part ? 'part' : nothing}>
+                  <th scope="row" style="border-left-color:${chapterStrong(model, heading)}">
                     <button class="info-go" title="Go to ${heading.title}" @click=${() => {
                       if (this._narrow) this._infoOpen = false;
                       this.#scrollToHeading(heading);
@@ -3489,21 +3611,23 @@ export class SectileViewer extends LitElement {
   }
 
   #renderToc(model: DocumentModel, current: Heading | null): TemplateResult {
+    const pages = this.tocNumbers === 'pages';
     return html`
       <nav class="toc" aria-label="Table of contents" data-testid="toc">
         <ul>
           ${model.headings.map((heading) => html`
             <li>
-              <button class="toc-entry level-${Math.min(4, heading.level)} ${this.#shown && !this.#shown.has(heading.id) ? 'dim' : ''}"
-                style="padding-left:${12 + (heading.level - 1) * 14}px;border-left-color:var(--_chapter-strong-${chapterIndex(model, heading) % CHAPTER_COLOURS})"
+              <button class="toc-entry rank-${Math.min(4, heading.rank)} ${this.#shown && !this.#shown.has(heading.id) ? 'dim' : ''}"
+                style="padding-left:${12 + (Math.max(1, heading.rank) - 1) * 14}px;border-left-color:${chapterStrong(model, heading)}"
                 aria-current=${heading === current ? 'location' : nothing}
-                data-count=${this.#counts.get(heading.id) ?? 0} aria-label=${heading.title}
+                data-count=${pages ? nothing : this.#counts.get(heading.id) ?? 0}
+                data-page=${pages ? model.frames[heading.frameIndex]?.label ?? nothing : nothing} aria-label=${heading.title}
                 @click=${() => this.#scrollToHeading(heading)}><span class="toc-title">${heading.title}</span></button>
             </li>
             ${model.leafBookmarks === 'part' ? heading.frames.flatMap((frame) => frame.parts.map((part) => html`
               <li>
                 <button class="toc-entry part ${this._matches && !this._matches.has(frame.index) ? 'dim' : ''}" data-testid="toc-part"
-                  style="padding-left:${12 + heading.level * 14}px;border-left-color:var(--_chapter-strong-${chapterIndex(model, heading) % CHAPTER_COLOURS})"
+                  style="padding-left:${12 + Math.max(1, heading.rank) * 14}px;border-left-color:${chapterStrong(model, heading)}"
                   title="${part} (page ${frame.label})"
                   @click=${() => { this.#reveal(frame.index, { mark: true }); if (this._narrow) this._tocOpen = false; }}>
                   <span class="part-title">${part}</span><span class="part-page">${frame.label}</span></button>
@@ -3516,7 +3640,6 @@ export class SectileViewer extends LitElement {
     const top = row.top + this.#padding;
     if (row.kind === 'heading') {
       const { heading } = row;
-      const level = Math.min(6, heading.level);
       const button = html`
         <button class="heading-button" data-fk="h${heading.id}" aria-expanded=${row.collapsed ? 'false' : 'true'}
           data-count=${this.#counts.get(heading.id) ?? 0} aria-label=${heading.title + this.#foldedMarksName(heading, row.collapsed)}
@@ -3526,7 +3649,7 @@ export class SectileViewer extends LitElement {
           ${row.collapsed ? this.#renderMarkCount(this.#marksBelow.get(heading.id) ?? [], 'heading-marks') : nothing}
         </button>`;
       const style = `top:${top}px;height:${row.height}px;left:${this.#padding}px;right:${this.#padding}px`;
-      return headingElement(level, `row heading level-${level}`, style, heading.id, button);
+      return headingElement(this.#elementLevel(heading), `row heading rank-${Math.min(6, heading.rank)}`, style, heading.id, button);
     }
     if (row.kind === 'ghost') {
       const width = this._tileWidth;
@@ -3697,9 +3820,17 @@ export class SectileViewer extends LitElement {
     return html`<div class="folder" aria-hidden="true" data-folder=${heading.id} style=${style}></div>`;
   }
 
+  /**
+   * The level of a heading's element: its rank, a chapter an `h1`; in a deck with parts one
+   * deeper, so that a part is the `h1` and a chapter an `h2`.
+   */
+  #elementLevel(heading: Heading): number {
+    return Math.min(6, Math.max(1, heading.rank + (this._model?.parts ? 1 : 0)));
+  }
+
   /** Index of a heading's chapter among the chapter colours. */
   #chapterColour(heading: Heading): number {
-    return this._model ? chapterIndex(this._model, heading) % CHAPTER_COLOURS : 0;
+    return this._model ? Math.max(0, chapterIndex(this._model, heading)) % CHAPTER_COLOURS : 0;
   }
 
   /**
@@ -3748,7 +3879,6 @@ export class SectileViewer extends LitElement {
         : html`<div class="folder-tab again ${size}" style="left:${start}px;max-width:${end - start}px;height:${line + 1}px;${colour}"
             aria-hidden="true" title=${heading.title} data-again=${heading.id}>${view}</div>`;
     }
-    const level = Math.min(6, heading.level);
     const button = html`
       <button class="heading-button" data-fk="h${heading.id}" aria-expanded="false"
         data-count=${this.#counts.get(heading.id) ?? 0} aria-label=${heading.title + this.#foldedMarksName(heading, true)} title=${heading.title}
@@ -3759,7 +3889,7 @@ export class SectileViewer extends LitElement {
       </button>`;
     const narrow = end - start < NAME_COUNT_MIN_WIDTH ? 'no-count' : '';
     const style = `left:${start}px;max-width:${end - start}px;height:${line + 1}px;${colour}`;
-    return headingElement(level, `folder-tab level-${level} ${size} ${narrow}`, style, heading.id, button);
+    return headingElement(this.#elementLevel(heading), `folder-tab rank-${Math.min(6, heading.rank)} ${size} ${narrow}`, style, heading.id, button);
   }
 
   /**
@@ -3781,7 +3911,6 @@ export class SectileViewer extends LitElement {
       return html`<div class="group-name again ${size}" style=${style} aria-hidden="true" title=${heading.title}
         data-again=${heading.id}>↳ ${heading.title}</div>`;
     }
-    const level = Math.min(6, heading.level);
     const collapsed = this._collapsed.has(heading.id);
     const button = html`
       <button class="heading-button" data-fk="h${heading.id}" aria-expanded=${collapsed ? 'false' : 'true'}
@@ -3791,7 +3920,7 @@ export class SectileViewer extends LitElement {
         <span class="heading-text">${heading.title}</span>
       </button>`;
     const narrow = width < NAME_COUNT_MIN_WIDTH ? 'no-count' : '';
-    return headingElement(level, `group-name level-${level} ${size} ${narrow}`, style, heading.id, button);
+    return headingElement(this.#elementLevel(heading), `group-name rank-${Math.min(6, heading.rank)} ${size} ${narrow}`, style, heading.id, button);
   }
 
   /** A cell of a row; `inFolder` when it lies in the folder of a section. */
@@ -4074,6 +4203,34 @@ const rowKey = (row: Row): string =>
 const cellKey = (cell: Cell): string =>
   cell.kind === 'tile' ? tileKey(cell.tile) : `${cell.kind === 'stub' ? 's' : 'g'}${cell.heading.id}`;
 
+/**
+ * The move of the selection a key stands for: the arrows, Home and End, the page keys, and
+ * with Ctrl the arrows by section (left, right) and by chapter (up, down). Shift, which
+ * extends the selection, is left to the caller.
+ */
+function selectionMoveOf(event: KeyboardEvent): SelectionMove | null {
+  if (event.ctrlKey) {
+    switch (event.key) {
+      case 'ArrowLeft': return 'previousSection';
+      case 'ArrowRight': return 'nextSection';
+      case 'ArrowUp': return 'previousChapter';
+      case 'ArrowDown': return 'nextChapter';
+      default: return null;
+    }
+  }
+  switch (event.key) {
+    case 'ArrowLeft': return 'left';
+    case 'ArrowRight': return 'right';
+    case 'ArrowUp': return 'up';
+    case 'ArrowDown': return 'down';
+    case 'Home': return 'home';
+    case 'End': return 'end';
+    case 'PageUp': return 'pageUp';
+    case 'PageDown': return 'pageDown';
+    default: return null;
+  }
+}
+
 /** A heading element of this level: a row of its own, or the name of a group. */
 function headingElement(level: number, cls: string, style: string, id: number, content: TemplateResult): TemplateResult {
   switch (level) {
@@ -4104,7 +4261,6 @@ function countFrames(model: DocumentModel): Map<number, number> {
   return counts;
 }
 
-/** Position of a heading's chapter among the top-level headings. */
 /** The last part of an address, as the name of a PDF without a title. */
 function fileNameOf(src: string | null): string {
   if (!src) return '';
@@ -4117,10 +4273,16 @@ function fileNameOf(src: string | null): string {
   }
 }
 
+/** Position of a heading's chapter among the chapters of the deck; -1 for a part. */
 function chapterIndex(model: DocumentModel, heading: Heading): number {
-  let h = heading;
-  while (h.parent) h = h.parent;
-  return Math.max(0, model.roots.indexOf(h));
+  const chapter = chapterOf(heading);
+  return chapter ? model.chapters.indexOf(chapter) : -1;
+}
+
+/** The strong colour of a heading's chapter, as a CSS value; none for a part. */
+function chapterStrong(model: DocumentModel, heading: Heading): string {
+  const index = chapterIndex(model, heading);
+  return index < 0 ? 'transparent' : `var(--_chapter-strong-${index % CHAPTER_COLOURS})`;
 }
 
 /** The row at this index, or the nearest one that holds a heading or tiles. */

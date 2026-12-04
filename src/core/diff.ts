@@ -48,13 +48,31 @@ export function labelTokens(labels: Iterable<string>): Set<string> {
 }
 
 /**
+ * A citation by number: `[41]`, a list `[41, 42]` or a range `[41–43]`, standing as its own
+ * word. Before it the start of the text, white space or `(`; after it no letter and no digit.
+ * No white space before a comma (`[1 , 25]` is an interval) and no hyphen (`[0-9]` is a
+ * character class), so numbers in brackets that hang on a word, such as `key[0]`, are none.
+ */
+const CITATION = /(?<=^|[\s(])\[\d+(?:(?:,\s*|–)\d+)*\](?![\p{L}\p{N}])/gu;
+
+/**
+ * The numbers of citations as placeholders: `[41]` becomes `[#]`, `[41, 42]` becomes `[#, #]`.
+ * A new reference early in a deck shifts the numbers of all later citations, which is no
+ * change of their slides. How many numbers a citation holds still counts.
+ */
+export function maskCitations(text: string): string {
+  return text.replace(CITATION, (citation) => citation.replace(/\d+/g, '#').replace(/,\s*/g, ', '));
+}
+
+/**
  * Slide text for comparing: words separated by single spaces, without the page labels of
- * the slide's own document. Slides print their label and overview slides list the labels of
- * sections; these shift when a slide is inserted, which is no change of the slide.
+ * the slide's own document and with the numbers of citations masked. Slides print their label
+ * and overview slides list the labels of sections; these shift when a slide is inserted, which
+ * is no change of the slide. So do the numbers of citations when a reference is added.
  */
 export function normalizeText(text: string, tokens: ReadonlySet<string>): string {
   const words: string[] = [];
-  for (const word of text.split(/\s+/)) {
+  for (const word of maskCitations(text).split(/\s+/)) {
     if (word === '') continue;
     if (tokens.size > 0) {
       const bare = word.replace(EDGES, '');

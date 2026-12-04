@@ -18,6 +18,16 @@ async function openDeck(page: Page, path = './'): Promise<void> {
   await expect.poll(() => page.evaluate(() => '__ready' in window)).toBe(true);
 }
 
+/**
+ * A browser in which the reader opened the selection panel before: it is closed until then.
+ * A choice stored since (a test hides the panel) is left alone.
+ */
+async function withSelectionPanel(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    if (window.localStorage.getItem('sectile.selection') === null) window.localStorage.setItem('sectile.selection', '1');
+  });
+}
+
 const tile = (page: Page, label: string): Locator => page.locator(`.tile[data-label="${label}"]`);
 const dialog = (page: Page): Locator => page.locator('sectile-lightbox dialog');
 const lightboxLabel = (page: Page): Locator => page.getByTestId('lightbox-label');
@@ -238,11 +248,14 @@ test.describe('zoom', () => {
     await page.locator('.scroller').evaluate((el) => { el.scrollTop = 1500; });
     await expect(page.locator('.tile').first()).toBeVisible();
     // A tile well inside the viewport (rows above and below it are rendered too).
-    const label = await page.locator('.scroller').evaluate((scroller) => {
+    // The grid draws the rows of the new place a moment after the scroll.
+    const inside = () => page.locator('.scroller').evaluate((scroller) => {
       const top = scroller.getBoundingClientRect().top;
-      const inside = [...scroller.querySelectorAll('.tile')].find((t) => t.getBoundingClientRect().top - top > 200);
-      return inside!.getAttribute('data-label');
+      const found = [...scroller.querySelectorAll('.tile')].find((t) => t.getBoundingClientRect().top - top > 200);
+      return found?.getAttribute('data-label') ?? null;
     });
+    await expect.poll(inside).not.toBeNull();
+    const label = await inside();
     const target = tile(page, label!);
     const box = (await target.boundingBox())!;
     const y = box.y + box.height / 2;
@@ -797,7 +810,46 @@ test.describe('search', () => {
   });
 });
 
+test.describe('the selection panel on demand', () => {
+  test('stays closed when a slide is clicked, and opens from the toolbar (scenarios: Closed after a click, Opened on demand)', async ({ page }) => {
+    await openDeck(page);
+    await tile(page, '0:02').locator('.thumb').click();
+    await expect(tile(page, '0:02')).toHaveClass(/selected/);
+    const toggle = page.getByTestId('selection-toggle');
+    await expect(toggle).toHaveText('1');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByTestId('selection')).toHaveCount(0);
+    // More slides: still no panel.
+    await tile(page, '0:04').locator('.thumb').click({ modifiers: ['Shift'] });
+    await expect(toggle).toHaveText('3');
+    await expect(page.getByTestId('selection')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await tile(page, '0:02').locator('.thumb').click();
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByTestId('selection')).toContainText('1 slide');
+    await expect(page.getByTestId('selection-text')).toHaveText('0:02');
+  });
+
+  test('stays open once opened, for the next selection and the next visit (scenario: Stays open)', async ({ page }) => {
+    await openDeck(page);
+    await tile(page, '0:02').locator('.thumb').click();
+    await page.getByTestId('selection-toggle').click();
+    await expect(page.getByTestId('selection')).toBeVisible();
+    await page.getByTestId('selection-clear').click();
+    await expect(page.getByTestId('selection')).toHaveCount(0);
+    await tile(page, '0:03').locator('.thumb').click();
+    await expect(page.getByTestId('selection-text')).toHaveText('0:03');
+    await page.reload();
+    await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
+    await tile(page, '0:05').locator('.thumb').click();
+    await expect(page.getByTestId('selection-text')).toHaveText('0:05');
+  });
+});
+
 test.describe('selecting slides', () => {
+  test.beforeEach(async ({ page }) => { await withSelectionPanel(page); });
+
   const selectedLabels = (page: Page) =>
     page.locator('.tile.selected').evaluateAll((tiles) => [...new Set(tiles.map((t) => t.getAttribute('data-label')))]);
   const hash = (page: Page) => decodeURIComponent(new URL(page.url()).hash);
@@ -1013,6 +1065,8 @@ test.describe('selecting slides', () => {
 });
 
 test.describe('links between slides', () => {
+  test.beforeEach(async ({ page }) => { await withSelectionPanel(page); });
+
   // The fixture: 2:02 links to 0:02 and 3:01; 0:06 and 3:02 link to 2:02; 1:02 links to 3:01.
   const related = (page: Page, kind: 'link-to' | 'link-from') =>
     page.locator(`.tile.${kind}`).evaluateAll((tiles) => [...new Set(tiles.map((t) => t.getAttribute('data-label')))]);

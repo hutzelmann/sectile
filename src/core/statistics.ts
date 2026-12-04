@@ -4,7 +4,7 @@
  */
 import type { DocumentModel, Frame, Heading } from './model.js';
 
-/** What the rows of the table are, by the level of their headings. */
+/** What the rows of the table are, by the rank of their headings. */
 export type StatisticsKind = 'chapter' | 'section' | 'subsection';
 
 /**
@@ -14,9 +14,9 @@ export type StatisticsKind = 'chapter' | 'section' | 'subsection';
 export type OutsidePlace = 'before' | 'after' | 'outside';
 
 export interface StatisticsCounts {
-  /** Headings of level 2 below the row's heading. */
+  /** Sections (headings of rank 2) below the row's heading. */
   sections: number;
-  /** Headings of level 3 and deeper below the row's heading. */
+  /** Subsections (headings of rank 3 and deeper) below the row's heading. */
   subsections: number;
   slides: number;
   pages: number;
@@ -27,11 +27,16 @@ export interface StatisticsRow extends StatisticsCounts {
   heading: Heading | null;
   /** Set when `heading` is null. */
   place: OutsidePlace | null;
+  /**
+   * True for the row of a part: it stands above the rows of its chapters and holds their
+   * sums. It counts neither in the totals nor among the rows the totals name.
+   */
+  part: boolean;
 }
 
 export interface DeckStatistics {
   kind: StatisticsKind;
-  /** In reading order. Empty for a PDF without headings. */
+  /** In reading order, the row of a part before those of its chapters. Empty for a PDF without headings. */
   rows: StatisticsRow[];
   /** All slides and pages of the PDF; sections and subsections of all rows. */
   total: StatisticsCounts & { headings: number };
@@ -39,7 +44,7 @@ export interface DeckStatistics {
   columns: { sections: boolean; subsections: boolean; pages: boolean };
 }
 
-const kindOf = (level: number): StatisticsKind => (level <= 1 ? 'chapter' : level === 2 ? 'section' : 'subsection');
+const kindOf = (rank: number): StatisticsKind => (rank <= 1 ? 'chapter' : rank === 2 ? 'section' : 'subsection');
 
 const pagesOf = (frames: readonly Frame[]): number => frames.reduce((sum, frame) => sum + frame.pages.length, 0);
 
@@ -48,8 +53,8 @@ function countBelow(heading: Heading): { sections: number; subsections: number; 
   let subsections = 0;
   const frames = [...heading.frames];
   for (const child of heading.children) {
-    if (child.level === 2) sections++;
-    else if (child.level >= 3) subsections++;
+    if (child.rank === 2) sections++;
+    else if (child.rank >= 3) subsections++;
     const below = countBelow(child);
     sections += below.sections;
     subsections += below.subsections;
@@ -59,22 +64,33 @@ function countBelow(heading: Heading): { sections: number; subsections: number; 
 }
 
 /**
- * The rows are the headings of level 1. While there is just one of them and it has
- * sub-headings, its sub-headings are the rows instead, so the table never has a single row.
- * Slides under none of the rows' headings form a row before the first, and one after the last.
+ * The rows are the chapters, at the top of the outline or in a part. While there is just one
+ * row and its heading has sub-headings, these are the rows instead, so the table never has a
+ * single row. Slides under none of the rows' headings form a row before the first, and one
+ * after the last. While the rows are chapters, each part has a row above those of its chapters.
  */
 export function deckStatistics(model: DocumentModel): DeckStatistics {
-  let rowHeadings: Heading[] = model.roots;
+  let rowHeadings: Heading[] = model.chapters;
   while (rowHeadings.length === 1 && rowHeadings[0].children.length > 0) rowHeadings = rowHeadings[0].children;
-  const kind = kindOf(rowHeadings[0]?.level ?? 1);
+  const kind = kindOf(rowHeadings[0]?.rank ?? 1);
 
   const rows: StatisticsRow[] = [];
   const inRows = new Set<number>();
   for (const heading of rowHeadings) {
     const below = countBelow(heading);
     for (const frame of below.frames) inRows.add(frame.index);
+    // A part starts with its first chapter: its row holds what lies below all of them.
+    const opening: Heading[] = [];
+    for (let h = heading; h.parent && h.parent.rank === 0 && h.parent.children[0] === h; h = h.parent) opening.unshift(h.parent);
+    for (const part of opening) {
+      const sums = countBelow(part);
+      rows.push({
+        heading: part, place: null, part: true, sections: sums.sections, subsections: sums.subsections,
+        slides: sums.frames.length, pages: pagesOf(sums.frames),
+      });
+    }
     rows.push({
-      heading, place: null, sections: below.sections, subsections: below.subsections,
+      heading, place: null, part: false, sections: below.sections, subsections: below.subsections,
       slides: below.frames.length, pages: pagesOf(below.frames),
     });
   }
@@ -86,13 +102,13 @@ export function deckStatistics(model: DocumentModel): DeckStatistics {
     const before = outside.filter((frame) => frame.index < first);
     const rest = outside.filter((frame) => frame.index >= first);
     const outsideRow = (frames: Frame[], place: OutsidePlace): StatisticsRow => ({
-      heading: null, place, sections: 0, subsections: 0, slides: frames.length, pages: pagesOf(frames),
+      heading: null, place, part: false, sections: 0, subsections: 0, slides: frames.length, pages: pagesOf(frames),
     });
     if (before.length > 0) rows.unshift(outsideRow(before, 'before'));
     if (rest.length > 0) rows.push(outsideRow(rest, rest.every((frame) => frame.index > last) ? 'after' : 'outside'));
   }
 
-  const sum = (key: 'sections' | 'subsections') => rows.reduce((total, row) => total + row[key], 0);
+  const sum = (key: 'sections' | 'subsections') => rows.reduce((total, row) => total + (row.part ? 0 : row[key]), 0);
   const total = {
     headings: rowHeadings.length,
     sections: sum('sections'),

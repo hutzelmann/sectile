@@ -94,3 +94,85 @@ export function clickSelection(
   }
   return { selected: new Set([target]), anchor: target };
 }
+
+/** Where a key moves the selection, seen from the slide it was moved to last. */
+export type SelectionMove =
+  | 'left' | 'right' | 'up' | 'down' | 'home' | 'end' | 'pageUp' | 'pageDown'
+  | 'previousSection' | 'nextSection' | 'previousChapter' | 'nextChapter';
+
+/** What the moves go by: the grid as it is laid out, and where sections and chapters start. */
+export interface SelectionGround {
+  /**
+   * The rows of tiles from top to bottom, each with the slide in every column, null where
+   * a column holds no slide (a pile, a placeholder).
+   */
+  rows: readonly (readonly (number | null)[])[];
+  /** Slides that are the first shown of their section, and of their chapter. */
+  sectionStarts: ReadonlySet<number>;
+  chapterStarts: ReadonlySet<number>;
+  /** Rows a page key moves by; at least 1. */
+  pageRows: number;
+}
+
+/**
+ * The slide a key moves to from `from`, or null when there is none that way (the first slide
+ * has none to its left) or `from` has no tile. Left and right follow the reading order across
+ * rows; up and down keep the column, or take the nearest slide of the row where that column is
+ * empty, and pass rows without slides. A page key moves by `pageRows` rows and stops at the
+ * first or last row. A section key goes to the first slide of the section before or after;
+ * from the middle of a section, back goes to its own first slide.
+ */
+export function moveTarget(from: number, move: SelectionMove, ground: SelectionGround): number | null {
+  const order: number[] = [];
+  const place = new Map<number, { first: [number, number]; last: [number, number] }>();
+  ground.rows.forEach((row, r) => row.forEach((slide, c) => {
+    if (slide === null) return;
+    const known = place.get(slide);
+    if (known) known.last = [r, c];
+    else { place.set(slide, { first: [r, c], last: [r, c] }); order.push(slide); }
+  }));
+  const at = order.indexOf(from);
+  if (at < 0) return null;
+  const pick = (index: number): number | null => (index >= 0 && index < order.length && index !== at ? order[index] : null);
+  /** The slide of a row nearest to a column. */
+  const inRow = (r: number, column: number): number | null => {
+    let best: number | null = null;
+    let distance = Infinity;
+    ground.rows[r].forEach((slide, c) => {
+      if (slide !== null && slide !== from && Math.abs(c - column) < distance) { best = slide; distance = Math.abs(c - column); }
+    });
+    return best;
+  };
+  /** Moves by `count` rows that hold another slide, as far as there are any. */
+  const byRows = (direction: 1 | -1, count: number): number | null => {
+    const [row, column] = direction > 0 ? place.get(from)!.last : place.get(from)!.first;
+    let found: number | null = null;
+    let left = count;
+    for (let r = row + direction; r >= 0 && r < ground.rows.length && left > 0; r += direction) {
+      const slide = inRow(r, column);
+      if (slide === null) continue;
+      found = slide;
+      left--;
+    }
+    return found;
+  };
+  const start = (starts: ReadonlySet<number>, direction: 1 | -1): number | null => {
+    for (let i = at + direction; i >= 0 && i < order.length; i += direction) if (starts.has(order[i])) return order[i];
+    // Before the first start there is only the first slide.
+    return direction < 0 ? pick(0) : null;
+  };
+  switch (move) {
+    case 'left': return pick(at - 1);
+    case 'right': return pick(at + 1);
+    case 'home': return pick(0);
+    case 'end': return pick(order.length - 1);
+    case 'up': return byRows(-1, 1);
+    case 'down': return byRows(1, 1);
+    case 'pageUp': return byRows(-1, Math.max(1, ground.pageRows));
+    case 'pageDown': return byRows(1, Math.max(1, ground.pageRows));
+    case 'previousSection': return start(ground.sectionStarts, -1);
+    case 'nextSection': return start(ground.sectionStarts, 1);
+    case 'previousChapter': return start(ground.chapterStarts, -1);
+    default: return start(ground.chapterStarts, 1);
+  }
+}
