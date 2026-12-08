@@ -20,6 +20,9 @@ sections as headings between them.
   work. When whole columns fill the row, they keep filling it as the contents, the map or the
   window change its width, with as many columns as come closest to the chosen size. Large
   slides lose a column rather than shrink: two columns become one when the contents open.
+- Present: the button in the corner of an enlarged slide, or `F`, shows the slide alone on the
+  full screen, with the keys you know from PowerPoint. `Esc` leads back. A rebuild of the PDF does
+  not end the presentation.
 - Select slides as you select files (click, Ctrl+click, Shift+click). A button in the toolbar
   shows how many are selected; it opens a panel with the selection as a page range such as
   `0:02-0:05, 1:03` and a copy button, ready to paste into another program. The panel stays
@@ -409,8 +412,25 @@ screenful of rows, `Ctrl+←` `Ctrl+→` to the first slide of the section befor
 the slide, `Ctrl+C` copies the selection as its range. Without a selection the arrows scroll.
 
 Keys: `+` `-` zoom, `/` search, `Esc` clear search. In the lightbox: `←` `→` step, `↑` `↓`
-slide, `Home` `End`, `Esc` close, `B` before and after on a changed slide. Ctrl+wheel and pinch
-zoom the grid.
+slide, `Home` `End`, `Esc` close, `B` before and after on a changed slide, `F` present. Ctrl+wheel
+and pinch zoom the grid.
+
+While presenting:
+
+| Key | |
+|---|---|
+| `→` `↓` `Page Down` `Space` `Enter` `N`, click | one step forward |
+| `←` `↑` `Page Up` `Shift+Space` `Backspace` `P` | one step back |
+| `Shift+↓` `Shift+↑` | a whole slide forward or back |
+| `Home` `End` | first and last slide |
+| `2:14` `Enter` | to the slide with this page label |
+| `B` or `.`, `W` or `,` | black or white screen; the next key or click brings the slide back |
+| `Esc` `F` | back to the enlarged slide; so does the button that shows when the mouse moves or on a tap |
+
+Under a search, stepping goes through the slides found. On touch, swipe to step. `F5` reloads the
+page, also when a clicker sends it. The button is missing where the browser does not allow
+fullscreen: on an iPhone, and in a frame without `allow="fullscreen"`. A page that embeds sectile
+in an `<iframe>` should set it.
 
 ## Use the model without the viewer
 

@@ -555,15 +555,21 @@ export async function follow(viewer, file, watch, following = false, readSpotlig
 
   const events = new EventSource(`${api}events`);
   let leave = 0;
+  // Another page would end a presentation: go once it is over.
+  const goToLatest = () => {
+    if (document.fullscreenElement) document.addEventListener('fullscreenchange', goToLatest, { once: true });
+    else window.location.replace(FOLLOW);
+  };
   events.addEventListener('change', (event) => {
     if (JSON.parse(event.data).file === file) {
       // Built again itself: it is the latest, stay.
       clearTimeout(leave);
+      document.removeEventListener('fullscreenchange', goToLatest);
       void refresh();
     } else if (following) {
       // A build may write several PDFs; go to the last of them once it is quiet.
       clearTimeout(leave);
-      leave = setTimeout(() => window.location.replace(FOLLOW), 1500);
+      leave = setTimeout(goToLatest, 1500);
     }
     documents?.refill();
   });

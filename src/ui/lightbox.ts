@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from 'lit';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { headingPath, type DocumentModel, type Frame } from '../core/model.js';
+import { findFrameByLabel, headingPath, type DocumentModel, type Frame } from '../core/model.js';
+import { presentKey, type Blank, type PresentAction } from '../core/present.js';
 import { resolveDestination, type PdfDocumentLike } from '../pdf/load.js';
 import type { ThumbnailSource } from '../pdf/thumbs.js';
 import {
@@ -35,6 +36,11 @@ interface LinkBox {
 /** How long a sharp slide may stay while the next one is made, before a rough preview takes over. */
 const HOLD_MS = 140;
 
+/** How long the exit button and the mouse pointer stay after the last movement in the presentation. */
+const AWAKE_MS = 2000;
+/** How long a label that is being typed, or a message, stays on the screen. */
+const TYPED_MS = 5000;
+
 export interface LightboxPosition {
   frame: number;
   step: number;
@@ -42,7 +48,7 @@ export interface LightboxPosition {
 
 /**
  * Shows one slide large in a modal dialog. Steps through overlay steps and frames and
- * makes the links on the slide work.
+ * makes the links on the slide work. The presentation shows its stage on the full screen.
  */
 export class SectileLightbox extends LitElement {
   static properties = {
@@ -64,6 +70,11 @@ export class SectileLightbox extends LitElement {
     _links: { state: true },
     _size: { state: true },
     _aspect: { state: true },
+    _presenting: { state: true },
+    _awake: { state: true },
+    _blank: { state: true },
+    _typed: { state: true },
+    _message: { state: true },
   };
 
   declare model: DocumentModel | null;
@@ -95,6 +106,15 @@ export class SectileLightbox extends LitElement {
   declare _size: { width: number; height: number };
   /** Height by width of the page shown; pages of one PDF may differ. */
   declare _aspect: number | null;
+  /** True while the stage is on the full screen; follows the browser, see #onFullscreenChange. */
+  declare _presenting: boolean;
+  /** Whether the exit button and the mouse pointer show in the presentation. */
+  declare _awake: boolean;
+  declare _blank: Blank | null;
+  /** The page label typed so far in the presentation. */
+  declare _typed: string;
+  /** A message of the lightbox itself, such as that a label typed does not exist. */
+  declare _message: string;
 
   #renderedKey = '';
   #resize: ResizeObserver | null = null;
@@ -133,6 +153,20 @@ export class SectileLightbox extends LitElement {
     this._links = [];
     this._size = { width: 0, height: 0 };
     this._aspect = null;
+    this._presenting = false;
+    this._awake = false;
+    this._blank = null;
+    this._typed = '';
+    this._message = '';
+  }
+
+  /** True while the slide is shown alone on the full screen. */
+  get presenting(): boolean {
+    return this._presenting;
+  }
+
+  get #stage(): HTMLElement | null {
+    return this.renderRoot.querySelector<HTMLElement>('.stage');
   }
 
   get #dialog(): HTMLDialogElement | null {
@@ -164,6 +198,8 @@ export class SectileLightbox extends LitElement {
     window.removeEventListener('keydown', this.#onWindowKey, true);
     this.#resize?.disconnect();
     this.#resize = null;
+    // The browser ends fullscreen with the removal, but tells the document, not the stage.
+    this.#setPresenting(false);
     this.#forget();
     // A dialog removed while open keeps its "open" attribute and would come back non-modal.
     const dialog = this.#dialog;
@@ -193,6 +229,16 @@ export class SectileLightbox extends LitElement {
     const moved = changed.has('position')
       && (changed.get('position') as LightboxPosition | null | undefined)?.frame !== this.position?.frame;
     if (this._before && (moved || !this.#comparable)) this._before = false;
+  }
+
+  /** True when the signs of a comparison show: the presentation has none. */
+  get #comparing(): boolean {
+    return this.#comparable && !this._presenting;
+  }
+
+  /** True when the earlier version of the slide is on the screen. */
+  get #showsBefore(): boolean {
+    return this._before && this.#comparing;
   }
 
   #spotKey = '';
@@ -230,7 +276,7 @@ export class SectileLightbox extends LitElement {
   /** The side of the spotlight that belongs to the version shown, when there is something to dim. */
   get #spotSide(): { boxes: readonly SpotlightBox[]; moved: readonly SpotlightBox[]; size: PageSize } | null {
     const spot = this._spot;
-    if (!spot || !this.#comparable) return null;
+    if (!spot || !this.#comparing) return null;
     const side = this._before ? spot.regions.before : spot.regions.after;
     if (side.whole || side.boxes.length + side.moved.length === 0) return null;
     return { boxes: side.boxes, moved: side.moved, size: this._before ? spot.before : spot.after };
@@ -306,7 +352,17 @@ export class SectileLightbox extends LitElement {
     } else if (!this.position && dialog.open) {
       dialog.close();
     }
-    if (!this.position) window.removeEventListener('keydown', this.#onWindowKey, true);
+    if (!this.position) {
+      window.removeEventListener('keydown', this.#onWindowKey, true);
+      if (this._presenting) this.#leave();
+    }
+    if (changed.has('_presenting')) {
+      // The button that started it is off the screen; afterwards it has the focus again.
+      if (this._presenting) this.#stage?.focus({ preventScroll: true });
+      else if (changed.get('_presenting') === true && this.position) {
+        this.renderRoot.querySelector<HTMLElement>('.present')?.focus({ preventScroll: true });
+      }
+    }
     if (changed.has('doc') || (changed.has('position') && !this.position)) this.#forget();
     if (changed.has('thumbs') || changed.has('baseThumbs')) this.#dropSharp();
     if (changed.has('position')) {
@@ -315,7 +371,8 @@ export class SectileLightbox extends LitElement {
       if (old && now) this.#direction = now.frame < old.frame || (now.frame === old.frame && now.step < old.step) ? -1 : 1;
     }
     if (changed.has('_aspect')) this.#fit();
-    if (changed.has('position') || changed.has('_size') || changed.has('_before') || changed.has('basePage')) this.#show();
+    if (changed.has('position') || changed.has('_size') || changed.has('_before') || changed.has('basePage')
+      || changed.has('_presenting')) this.#show();
     if (changed.has('position') || changed.has('basePage') || changed.has('spotlight') || changed.has('baseThumbs')) this.#loadSpot();
     this.#drawSpot();
   }
@@ -395,7 +452,7 @@ export class SectileLightbox extends LitElement {
     const frame = this.#frame;
     const canvas = this.renderRoot.querySelector<HTMLCanvasElement>('canvas:not(.spot)');
     if (!frame || !canvas || !this.thumbs || !this.position || this._size.width === 0) return;
-    const before = this._before && this.baseThumbs !== null && this.basePage !== null;
+    const before = this.#showsBefore;
     const page = before ? this.basePage! : frame.pages[this.position.step];
     const pixels = Math.min(4096, Math.round(this._size.width * (window.devicePixelRatio || 1)));
     const name = `${before ? 'before' : 'now'}:${page}`;
@@ -479,7 +536,7 @@ export class SectileLightbox extends LitElement {
     };
     toward(this.#direction);
     toward(this.#direction === 1 ? -1 : 1);
-    if (this.baseThumbs !== null && this.basePage !== null) {
+    if (this.#comparing && this.baseThumbs !== null && this.basePage !== null) {
       jobs.push(this._before
         ? [`now:${frame.pages[this.position.step]}@${pixels}`, this.thumbs, frame.pages[this.position.step]]
         : [`before:${this.basePage}@${pixels}`, this.baseThumbs, this.basePage]);
@@ -573,9 +630,165 @@ export class SectileLightbox extends LitElement {
     if (other !== null) this.#go({ frame: other, step: this.model.frames[other].pages.length - 1 });
   }
 
+  // ---------------------------------------------------------------- presentation
+
+  #awakeTimer = 0;
+  #typedTimer = 0;
+  #wakeLock: WakeLockSentinel | null = null;
+  /** Where the mouse was seen last, to tell a movement from a layout that changed under it. */
+  #mouse: { x: number; y: number } | null = null;
+  #pointerType = 'mouse';
+  /** When the last presentation ended: an Escape pressed before that has done its work. */
+  #endedAt = -Infinity;
+
+  /** Shows the slide alone on the full screen. Needs a key press or click of the reader. */
+  #present(): void {
+    const stage = this.#stage;
+    if (!stage || !this.position || this._presenting || !document.fullscreenEnabled) return;
+    // The stage, not the dialog: the standard allows no dialog on the full screen.
+    stage.requestFullscreen({ navigationUI: 'hide' }).catch(() => this.#tell('The browser did not allow the full screen.'));
+  }
+
+  #leave(): void {
+    // Refused only when fullscreen has ended already.
+    if (this.#stage?.matches(':fullscreen')) document.exitFullscreen().catch(() => {});
+  }
+
+  /** The browser decides when the presentation starts and ends; this follows it. */
+  #onFullscreenChange(): void {
+    this.#setPresenting(this.#stage?.matches(':fullscreen') ?? false);
+    // Closed while the browser was still on its way to the full screen.
+    if (this._presenting && !this.position) this.#leave();
+  }
+
+  #setPresenting(on: boolean): void {
+    if (on === this._presenting) return;
+    this._presenting = on;
+    this._blank = null;
+    this.#type('');
+    if (on) {
+      this.#mouse = null;
+      this.#wake();
+      document.addEventListener('visibilitychange', this.#keepScreenOn);
+      void this.#keepScreenOn();
+    } else {
+      this.#endedAt = performance.now();
+      clearTimeout(this.#awakeTimer);
+      document.removeEventListener('visibilitychange', this.#keepScreenOn);
+      void this.#wakeLock?.release().catch(() => {});
+      this.#wakeLock = null;
+    }
+  }
+
+  /** Asks that the screen does not go dark. Browsers drop the lock when the page is hidden. */
+  #keepScreenOn = async (): Promise<void> => {
+    if (document.visibilityState !== 'visible' || !navigator.wakeLock) return;
+    try {
+      const lock = await navigator.wakeLock.request('screen');
+      if (!this._presenting || (this.#wakeLock && !this.#wakeLock.released)) await lock.release();
+      else this.#wakeLock = lock;
+    } catch {
+      // Refused, as on low battery: the presentation goes on without.
+    }
+  };
+
+  /** Shows the exit button and the mouse pointer for a moment. */
+  #wake(): void {
+    this._awake = true;
+    clearTimeout(this.#awakeTimer);
+    this.#awakeTimer = window.setTimeout(() => { this._awake = false; }, AWAKE_MS);
+  }
+
+  #onPointerMove(event: PointerEvent): void {
+    if (!this._presenting || event.pointerType !== 'mouse') return;
+    const last = this.#mouse;
+    this.#mouse = { x: event.screenX, y: event.screenY };
+    if (last && (last.x !== event.screenX || last.y !== event.screenY)) this.#wake();
+  }
+
+  #type(text: string): void {
+    this._typed = text;
+    this._message = '';
+    this.#fadeNote();
+  }
+
+  #tell(message: string): void {
+    this._typed = '';
+    this._message = message;
+    this.#fadeNote();
+  }
+
+  #fadeNote(): void {
+    clearTimeout(this.#typedTimer);
+    if (this._typed === '' && this._message === '') return;
+    this.#typedTimer = window.setTimeout(() => this.#type(''), TYPED_MS);
+  }
+
+  #onPresentKey(event: KeyboardEvent): void {
+    if (event.ctrlKey || event.metaKey || event.altKey || !this.model) return;
+    const target = event.composedPath()[0];
+    const on = target instanceof HTMLElement && this.renderRoot.contains(target) ? target.tagName : '';
+    if (this._blank === null && this._typed === ''
+      && ((event.key === 'Enter' && (on === 'A' || on === 'BUTTON')) || (event.key === ' ' && on === 'BUTTON'))) return;
+    const action = presentKey(event.key, event.shiftKey, {
+      typed: this._typed, blank: this._blank, labels: this.model.frames.map((frame) => frame.label),
+    });
+    if (!action) return;
+    event.preventDefault();
+    // A key held down steps on, but does not switch back and forth.
+    if (event.repeat && action.kind !== 'step' && action.kind !== 'slide' && action.kind !== 'type') return;
+    this.#perform(action);
+  }
+
+  #perform(action: PresentAction): void {
+    if (action.kind === 'type') {
+      this.#type(action.text);
+      return;
+    }
+    this.#type('');
+    switch (action.kind) {
+      case 'step': this.step(action.direction); break;
+      case 'slide': this.stepFrame(action.direction); break;
+      case 'first': this.#goFirst(); break;
+      case 'last': this.#goLast(); break;
+      case 'blank': this._blank = action.blank; break;
+      case 'resume': this._blank = null; break;
+      case 'leave': this.#leave(); break;
+      case 'goto': {
+        const frame = this.model ? findFrameByLabel(this.model, action.label) : null;
+        if (frame) this.#go({ frame: frame.index, step: 0 });
+        else this.#tell(`Slide ${action.label} was not found.`);
+      }
+    }
+  }
+
+  #onPresentClick(event: MouseEvent): void {
+    const control = (event.target as HTMLElement).closest('a, button');
+    if (control) {
+      // The next Enter is to step, not to follow the same link again.
+      if (control.tagName === 'A') this.#stage?.focus({ preventScroll: true });
+      return;
+    }
+    if (this._blank !== null) this.#perform({ kind: 'resume' });
+    else if (this.#pointerType === 'mouse') this.#perform({ kind: 'step', direction: 1 });
+  }
+
+  // ---------------------------------------------------------------- keys and pointer
+
+  #goFirst(): void {
+    if (this.order.length) this.#go({ frame: this.order[0], step: 0 });
+  }
+
+  #goLast(): void {
+    const last = this.order[this.order.length - 1];
+    if (last !== undefined && this.model) this.#go({ frame: last, step: this.model.frames[last].pages.length - 1 });
+  }
+
   #onWindowKey = (event: KeyboardEvent): void => {
     if (!this.position) return;
-    this.#onKey(event);
+    if (this._presenting) this.#onPresentKey(event);
+    else if (event.key === 'Escape' && (event.repeat || event.timeStamp < this.#endedAt)) event.preventDefault();
+    else this.#onKey(event);
     // Escape closes also where the browser's own handling of the dialog does not get it.
     if (event.key === 'Escape' && !event.defaultPrevented) {
       event.preventDefault();
@@ -597,18 +810,16 @@ export class SectileLightbox extends LitElement {
       case 'ArrowUp': this.stepFrame(-1); break;
       case 'b': case 'B': if (!this.#comparable) return; this.#setBefore(!this._before); break;
       case 's': case 'S': if (!this.#comparable || !this.spotlight) return; this.#toggleSpot(); break;
-      case 'Home': if (this.order.length) this.#go({ frame: this.order[0], step: 0 }); break;
-      case 'End': {
-        const last = this.order[this.order.length - 1];
-        if (last !== undefined && this.model) this.#go({ frame: last, step: this.model.frames[last].pages.length - 1 });
-        break;
-      }
+      case 'f': case 'F': if (!document.fullscreenEnabled) return; if (!event.repeat) this.#present(); break;
+      case 'Home': this.#goFirst(); break;
+      case 'End': this.#goLast(); break;
       default: return;
     }
     event.preventDefault();
   }
 
   #onPointerDown(event: PointerEvent): void {
+    this.#pointerType = event.pointerType;
     if (event.pointerType === 'mouse') return;
     this.#pointers++;
     // Two fingers are a pinch, not a swipe.
@@ -624,14 +835,28 @@ export class SectileLightbox extends LitElement {
     if (!start || start.id !== event.pointerId) return;
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
-    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) this.step(dx < 0 ? 1 : -1);
+    const swiped = Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5;
+    if (!this._presenting) {
+      if (swiped) this.step(dx < 0 ? 1 : -1);
+    } else if (!swiped) this.#wake();
+    else this.#perform(this._blank !== null ? { kind: 'resume' } : { kind: 'step', direction: dx < 0 ? 1 : -1 });
   }
 
   #requestClose(): void {
     this.dispatchEvent(new CustomEvent('close'));
   }
 
+  #onCancel(event: Event): void {
+    event.preventDefault();
+    if (this._presenting) this.#leave();
+    else this.#requestClose();
+  }
+
   #onDialogClick(event: MouseEvent): void {
+    if (this._presenting) {
+      this.#onPresentClick(event);
+      return;
+    }
     // A click on the dark area around the slide closes; the slide and controls do not.
     const target = event.target as HTMLElement;
     if (target === this.#dialog || target.classList.contains('stage')) this.#requestClose();
@@ -645,13 +870,16 @@ export class SectileLightbox extends LitElement {
     const first = frame !== null && position !== null && position.step === 0 && this.#neighbour(frame.index, -1) === null;
     const last = frame !== null && position !== null && position.step === steps - 1
       && this.#neighbour(frame.index, 1) === null;
+    const presenting = this._presenting;
+    const name = frame ? `Slide ${frame.label}${frame.title ? `: ${frame.title}` : ''}` : 'Slide';
+    const note = this._typed !== '' ? `Go to slide ${this._typed}` : this._message || (presenting ? '' : this.note);
     return html`
       <dialog
         aria-label=${frame ? `Slide ${frame.label}` : 'Slide'}
-        @cancel=${(event: Event) => { event.preventDefault(); this.#requestClose(); }}
+        @cancel=${this.#onCancel}
         @click=${this.#onDialogClick}
       >
-        <header>
+        <header ?inert=${presenting}>
           <div class="where" aria-live="polite">
             <span class="label" data-testid="lightbox-label">${frame?.label ?? ''}</span>
             ${steps > 1 && position ? html`<span class="steps">${position.step + 1} / ${steps}</span>` : nothing}
@@ -679,19 +907,23 @@ export class SectileLightbox extends LitElement {
               @click=${() => this.dispatchEvent(new CustomEvent('copy-link', { detail: frame.index }))}>
               ${icons.link}
             </button>` : nothing}
+          ${document.fullscreenEnabled ? html`
+            <button class="tool present" title="Present on the full screen (F)" aria-label="Present"
+              data-testid="lightbox-present" @click=${this.#present}>${icons.present}</button>` : nothing}
           <button class="tool" title="Close (Esc)" aria-label="Close" data-testid="lightbox-close"
             @click=${this.#requestClose}>${icons.close}</button>
         </header>
-        <div class="stage" @pointerdown=${this.#onPointerDown} @pointerup=${this.#onPointerUp}
-          @pointercancel=${this.#onPointerUp}>
-          <div class="slide ${this.#comparable ? (this._before ? 'before' : 'after') : ''}"
+        <div class="stage ${presenting && !this._awake ? 'idle' : ''}" tabindex=${presenting ? '-1' : nothing}
+          @fullscreenchange=${this.#onFullscreenChange} @pointermove=${this.#onPointerMove}
+          @pointerdown=${this.#onPointerDown} @pointerup=${this.#onPointerUp} @pointercancel=${this.#onPointerUp}>
+          <div class="slide ${this.#comparing ? (this._before ? 'before' : 'after') : ''}"
             style="width:${this._size.width}px;height:${this._size.height}px">
-            ${this.#comparable ? html`
+            ${this.#comparing ? html`
               <span class="version" data-testid="lightbox-version">${this._before
                 ? `Before${this.baseLabel ? ` · was ${this.baseLabel}` : ''}` : 'After · now'}${this.#spotNotes ? ` ${this.#spotNotes}` : ''}</span>` : nothing}
-            <canvas role="img" aria-label=${frame ? `Slide ${frame.label}${frame.title ? `: ${frame.title}` : ''}` : 'Slide'}></canvas>
+            <canvas role="img" aria-label=${name}></canvas>
             ${this.spotlight ? html`<canvas class="spot" data-testid="lightbox-spot" aria-hidden="true"></canvas>` : nothing}
-            ${(this._before ? [] : this._links).map((link) => {
+            ${(this.#showsBefore ? [] : this._links).map((link) => {
               const style = `left:${link.left}%;top:${link.top}%;width:${link.width}%;height:${link.height}%`;
               return link.url
                 ? html`<a class="pdf-link" style=${style} href=${link.url} target="_blank"
@@ -700,11 +932,17 @@ export class SectileLightbox extends LitElement {
                     @click=${(event: Event) => this.#followInternal(event, link.dest)}></a>`;
             })}
           </div>
+          ${presenting ? html`
+            ${this._blank !== null ? html`<div class="blank ${this._blank}" data-testid="present-blank"></div>` : nothing}
+            <div class="spoken" aria-live="polite">${this._blank !== null ? `Screen is ${this._blank}`
+              : `${name}${steps > 1 && position ? `, step ${position.step + 1} of ${steps}` : ''}`}</div>
+            <button class="tool leave" title="Leave the presentation (Esc)" aria-label="Leave the presentation"
+              data-testid="present-leave" @click=${this.#leave}>${icons.leave}</button>` : html`
           <button class="nav prev" aria-label="Previous" aria-disabled=${first ? 'true' : 'false'}
             @click=${() => this.step(-1)}>${icons.prev}</button>
           <button class="nav next" aria-label="Next" aria-disabled=${last ? 'true' : 'false'}
-            @click=${() => this.step(1)}>${icons.next}</button>
-          <div class="note" role="status" data-testid="lightbox-note" ?hidden=${this.note === ''}>${this.note}</div>
+            @click=${() => this.step(1)}>${icons.next}</button>`}
+          <div class="note" role="status" data-testid="lightbox-note" ?hidden=${note === ''}>${note}</div>
         </div>
       </dialog>
     `;
@@ -983,8 +1221,59 @@ export class SectileLightbox extends LitElement {
         pointer-events: none;
       }
     }
+    /* The presentation: the slide alone, on black, to the edges of the screen. */
+    .stage:fullscreen {
+      padding: 0;
+      background: #000;
+      outline: none;
+    }
+    .stage:fullscreen .slide {
+      box-shadow: none;
+    }
+    .stage.idle {
+      cursor: none;
+    }
+    .blank {
+      position: absolute;
+      z-index: 2;
+      inset: 0;
+    }
+    .blank.black { background: #000; }
+    .blank.white { background: #fff; }
+    .spoken {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .leave {
+      position: absolute;
+      z-index: 3;
+      top: 16px;
+      right: 16px;
+      width: 44px;
+      height: 44px;
+      background: rgb(20 22 26 / 0.75);
+      color: #fff;
+      box-shadow: 0 0 0 1px rgb(255 255 255 / 0.3);
+      transition: opacity 0.2s;
+    }
+    .leave:hover {
+      background: rgb(60 64 72 / 0.9);
+    }
+    /* Out of reach too: a tap where the button was only brings it back. */
+    .idle .leave:not(:hover, :focus-visible) {
+      opacity: 0;
+      pointer-events: none;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .leave { transition: none; }
+    }
     .note {
       position: absolute;
+      z-index: 3;
       left: 50%;
       bottom: 18px;
       transform: translateX(-50%);

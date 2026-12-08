@@ -345,9 +345,19 @@ test.describe('sectile watch', () => {
     await expect(page.getByTestId('document')).toHaveText('small.pdf');
     await expect(page.getByTestId('status')).toHaveText('Following builds');
     await expect(page.locator('.tile[data-label="0:02"]')).toHaveCount(0);
+    // Not during a presentation: that goes on, and the page changes after it
+    // (scenario: Another PDF built during a talk).
+    await page.locator('.tile .thumb').first().dblclick();
+    await page.getByTestId('lightbox-present').click();
+    const presenting = () => page.evaluate(() => document.fullscreenElement !== null);
+    await expect.poll(presenting).toBe(true);
     const deckBefore = await head('deck.pdf');
     write('deck.pdf', padded('deck.pdf', 'choice 2'));
     await expect.poll(() => head('deck.pdf')).not.toBe(deckBefore);
+    await page.waitForTimeout(2500); // longer than the page waits for a build to be over
+    expect(await presenting()).toBe(true);
+    await expect(page.getByTestId('document')).toHaveText('small.pdf');
+    await page.keyboard.press('Escape');
     await expect(page.getByTestId('document')).toHaveText('deck.pdf', { timeout: 15000 });
     await expect(tile(page, '0:02')).toBeVisible();
     await expect(page.getByTestId('status')).toHaveText('Following builds');

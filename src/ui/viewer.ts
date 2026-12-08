@@ -1460,6 +1460,12 @@ export class SectileViewer extends LitElement {
     for (const id of this._piled) if (moveHeading(id) >= 0) piled.add(moveHeading(id));
     const position = this._lightbox;
     const shown = position ? move(position.frame) : -1;
+    // A talk goes on when its slide is gone: at the nearest one before, else after.
+    let instead = -1;
+    if (position && shown < 0 && this.renderRoot.querySelector('sectile-lightbox')?.presenting) {
+      for (let i = position.frame - 1; instead < 0 && i >= 0; i--) instead = move(i);
+      for (let i = position.frame + 1; instead < 0 && i < old.frames.length; i++) instead = move(i);
+    }
 
     // Text and links of the slides that stay, so that search and relations do not flicker
     // while the new version is read.
@@ -1524,7 +1530,8 @@ export class SectileViewer extends LitElement {
     this._marked = this._marked !== null && move(this._marked) >= 0 ? move(this._marked) : null;
     this._ringed = this._ringed !== null && moveHeading(this._ringed) >= 0 ? moveHeading(this._ringed) : null;
     this._lightbox = position && shown >= 0
-      ? { frame: shown, step: Math.min(position.step, model.frames[shown].pages.length - 1) } : null;
+      ? { frame: shown, step: Math.min(position.step, model.frames[shown].pages.length - 1) }
+      : instead >= 0 ? { frame: instead, step: model.frames[instead].pages.length - 1 } : null;
     this._selected = moveAll(this._selected);
     this.#selectionAnchor = this.#selectionAnchor !== null && move(this.#selectionAnchor) >= 0 ? move(this.#selectionAnchor) : null;
     this.#selectionCursor = this.#selectionCursor !== null && move(this.#selectionCursor) >= 0 ? move(this.#selectionCursor) : null;
@@ -1543,7 +1550,7 @@ export class SectileViewer extends LitElement {
     this.dispatchEvent(new CustomEvent<ReadyDetail>('loaded', { detail, bubbles: true, composed: true }));
     this.dispatchEvent(new CustomEvent<ReadyDetail>('ready', { detail, bubbles: true, composed: true }));
     if (this.selection !== selectionBefore) this.#announceSelection();
-    if (this.deepLinks && position && shown < 0) this.#writeHash({ slide: null });
+    if (this.deepLinks && position && shown < 0) this.#writeHash({ slide: instead >= 0 ? model.frames[instead].label : null });
     void this.#indexText(id, doc, model);
   }
 
