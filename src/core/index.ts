@@ -16,3 +16,4 @@ export * from './keep.js';
 export * from './statistics.js';
 export * from './marks.js';
 export * from './present.js';
+export * from './pixels.js';

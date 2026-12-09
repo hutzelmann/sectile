@@ -494,3 +494,120 @@ test.describe('reloading in place', () => {
     await expect(page.getByTestId('changes-summary')).toHaveText('No changes');
   });
 });
+
+test.describe('previews across a rebuild', () => {
+  interface Previews { rendered: number; carried: number; confirmed: number; replaced: number; waiting: number }
+  const previews = (page: Page) => page.evaluate(() =>
+    (document.querySelector('sectile-viewer') as unknown as { previews: Previews }).previews);
+  /** A digest of the pixels of a slide's preview in the grid. */
+  const pixelsOf = (page: Page, label: string) => tile(page, label).locator('canvas.preview[data-ready]')
+    .evaluate(async (canvas: HTMLCanvasElement) => {
+      const data = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+      const digest = await crypto.subtle.digest('SHA-256', data);
+      return `${canvas.width}x${canvas.height}:${[...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
+    });
+  const checked = (page: Page) => expect.poll(async () => (await previews(page)).waiting, { timeout: 30000 }).toBe(0);
+  const settled = (page: Page) => expect(page.locator('canvas.preview:not([data-ready])')).toHaveCount(0);
+
+  test('swaps at once, the old previews standing in (scenarios: No wait for previews, Old preview stands in)', async ({ page }) => {
+    await openDeck(page);
+    await goTo(page, '2:07');
+    await settled(page);
+    const before = await pixelsOf(page, '2:07');
+    // Read in the same task as the swap: no rendering of the new version can have finished.
+    const right = await page.evaluate(async () => {
+      const viewer = document.querySelector('sectile-viewer') as unknown as HTMLElement & {
+        reload(url: string): Promise<boolean>; updateComplete: Promise<boolean>; previews: Previews;
+      };
+      const ok = await viewer.reload('deck-v2.pdf');
+      await viewer.updateComplete;
+      const root = viewer.shadowRoot!;
+      const canvas = root.querySelector<HTMLCanvasElement>('.tile[data-label="2:07"] canvas.preview');
+      const data = canvas?.dataset.ready ? canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data : null;
+      const digest = data ? await crypto.subtle.digest('SHA-256', data) : null;
+      return {
+        ok, previews: { ...viewer.previews },
+        pixels: digest ? `${canvas!.width}x${canvas!.height}:${[...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')}` : null,
+      };
+    });
+    expect(right.ok).toBe(true);
+    expect(right.previews.rendered).toBe(0);
+    expect(right.previews.carried).toBeGreaterThan(0);
+    expect(right.pixels).toBe(before);
+    expect(await goTo(page, '1:04')).toBe(true);
+    await expect(tile(page, '1:04').locator('canvas.preview[data-ready]')).toBeVisible();
+  });
+
+  test('confirms every preview of a version that looks the same (scenario: Unchanged version)', async ({ page }) => {
+    await openDeck(page);
+    await settled(page);
+    expect(await viewerDo(page, (viewer) => viewer.reload('deck-meta.pdf'))).toBe(true);
+    await checked(page);
+    const counts = await previews(page);
+    expect(counts.carried).toBeGreaterThan(0);
+    expect(counts.replaced).toBe(0);
+    expect(counts.confirmed).toBe(counts.carried);
+  });
+
+  test('replaces the preview of a changed slide in place and keeps its neighbours (scenarios: Changed slide, Counts add up)', async ({ page }) => {
+    await openDeck(page);
+    // 2:06 has a new picture in the second version; 2:05 and 2:07 are the same.
+    await goTo(page, '2:06');
+    await settled(page);
+    const before = { changed: await pixelsOf(page, '2:06'), left: await pixelsOf(page, '2:05'), right: await pixelsOf(page, '2:07') };
+    expect(await viewerDo(page, (viewer) => viewer.reload('deck-v2.pdf'))).toBe(true);
+    await expect.poll(() => pixelsOf(page, '2:06'), { timeout: 10000 }).not.toBe(before.changed);
+    await checked(page);
+    expect(await pixelsOf(page, '2:05')).toBe(before.left);
+    expect(await pixelsOf(page, '2:07')).toBe(before.right);
+    const counts = await previews(page);
+    expect(counts.replaced).toBeGreaterThan(0);
+    expect(counts.confirmed + counts.replaced).toBe(counts.carried);
+  });
+
+  test('checks a slide scrolled into view before those out of view (scenario: Scrolled into view)', async ({ page }) => {
+    await openDeck(page);
+    await settled(page);
+    // Every preview is made ahead, so that all of them are carried over.
+    await expect.poll(async () => (await previews(page)).rendered, { timeout: 30000 }).toBeGreaterThanOrEqual(54);
+    await goTo(page, '2:06');
+    await settled(page);
+    const before = await tile(page, '2:06').locator('canvas.preview').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+    await goTo(page, '0:01');
+    await settled(page);
+    // Reloaded at the top, then straight to the changed slide; wait for its new picture.
+    const waiting = await page.evaluate(async (old) => {
+      const viewer = document.querySelector('sectile-viewer') as unknown as HTMLElement & {
+        reload(url: string): Promise<boolean>; goTo(label: string): boolean; previews: Previews;
+      };
+      await viewer.reload('deck-v2.pdf');
+      viewer.goTo('2:06');
+      for (;;) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        const canvas = viewer.shadowRoot!.querySelector<HTMLCanvasElement>('.tile[data-label="2:06"] canvas.preview');
+        if (canvas?.dataset.ready && canvas.toDataURL() !== old) return viewer.previews.waiting;
+      }
+    }, before);
+    expect(waiting).toBeGreaterThan(0);
+  });
+
+  test('says in the bar how many slides are still checked, and marks no slide (scenarios: Checking, Done)', async ({ page }) => {
+    await openDeck(page);
+    await expect(page.getByTestId('search-status')).toHaveText('');
+    await settled(page);
+    const classes = await tile(page, '0:03').getAttribute('class');
+    const statuses: string[] = await page.evaluate(async () => {
+      const viewer = document.querySelector('sectile-viewer') as unknown as HTMLElement & {
+        reload(url: string): Promise<boolean>; updateComplete: Promise<boolean>;
+      };
+      await viewer.reload('deck-meta.pdf');
+      await viewer.updateComplete;
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      return [viewer.shadowRoot!.querySelector('[data-testid="search-status"]')!.textContent ?? ''];
+    });
+    expect(statuses[0]).toMatch(/checking \d+/);
+    expect(await tile(page, '0:03').getAttribute('class')).toBe(classes);
+    await checked(page);
+    await expect(page.getByTestId('search-status')).toHaveText('', { timeout: 20000 });
+  });
+});

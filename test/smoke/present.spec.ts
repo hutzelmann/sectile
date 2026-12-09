@@ -252,6 +252,46 @@ test.describe('presentation', () => {
     await expect.poll(() => decodeURIComponent(new URL(page.url()).hash)).toBe('#p=3:03');
   });
 
+  test('keeps the picture on the screen through a rebuild until the new one is drawn (scenario: Presenting through a build)', async ({ page }) => {
+    await openDeck(page);
+    // 2:06 has a new picture in the second version.
+    await present(page, '2:06');
+    await expect(sharp(page)).toBeVisible();
+    const canvas = () => page.locator('sectile-lightbox canvas:not(.spot)');
+    const old = await canvas().evaluate((c: HTMLCanvasElement) => c.toDataURL());
+    const seen = await page.evaluate(async () => {
+      const viewer = document.querySelector('sectile-viewer') as Viewer;
+      const lightbox = () => viewer.shadowRoot!.querySelector('sectile-lightbox')!.shadowRoot!;
+      const blankFrames = { count: 0, stop: false };
+      const blank = (c: HTMLCanvasElement | null): boolean => {
+        if (!c || c.width === 0 || c.height === 0) return true;
+        // A canvas never drawn on, or cleared, has only transparent pixels.
+        const data = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+        for (let i = 3; i < data.length; i += 4 * 97) if (data[i] !== 0) return false;
+        return true;
+      };
+      const look = () => {
+        if (blank(lightbox().querySelector<HTMLCanvasElement>('canvas:not(.spot)'))) blankFrames.count++;
+        if (!blankFrames.stop) requestAnimationFrame(look);
+      };
+      look();
+      await viewer.reload('deck-v2.pdf');
+      for (let i = 0; i < 600; i++) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        if (lightbox().querySelector('canvas[data-sharp="true"]')) break;
+      }
+      // A few frames more, in case the picture would go away after all.
+      for (let i = 0; i < 10; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+      blankFrames.stop = true;
+      return blankFrames.count;
+    });
+    expect(seen).toBe(0);
+    await expect(page.getByTestId('lightbox-label')).toHaveText('2:06');
+    await expect(sharp(page)).toBeVisible();
+    expect(await full(page)).toBe(true);
+    await expect.poll(() => canvas().evaluate((c: HTMLCanvasElement) => c.toDataURL())).not.toBe(old);
+  });
+
   test('ends when the host closes the lightbox or removes the viewer (scenario: Closed by the host)', async ({ page }) => {
     await openDeck(page);
     await present(page, '0:04');

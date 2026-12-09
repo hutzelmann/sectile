@@ -297,6 +297,7 @@ export class SectileViewer extends LitElement {
     _selectionOpen: { state: true },
     _changesOpen: { state: true },
     _linkCount: { state: true },
+    _checking: { state: true },
     _status: { state: true },
     _error: { state: true },
     _loadProgress: { state: true },
@@ -420,6 +421,8 @@ export class SectileViewer extends LitElement {
   declare _changesOpen: boolean;
   /** Number of links between slides found so far; grows while the PDF is read. */
   declare _linkCount: number;
+  /** Carried-over previews of slides in the grid that are not checked yet. */
+  declare _checking: number;
 
   declare _status: 'idle' | 'loading' | 'ready' | 'error';
   declare _error: string;
@@ -511,6 +514,7 @@ export class SectileViewer extends LitElement {
     this._selectionOpen = readStoredFlag(SELECTION_STORAGE_KEY) ?? false;
     this._changesOpen = readStoredFlag(CHANGES_STORAGE_KEY) ?? true;
     this._linkCount = 0;
+    this._checking = 0;
     this._status = 'idle';
     this._error = '';
     this._loadProgress = null;
@@ -619,11 +623,17 @@ export class SectileViewer extends LitElement {
    * How many previews are held ready and how many pixels they take, how many were rendered
    * and how many taken from the store; for diagnostics and tests.
    */
-  get previews(): { held: number; pixels: number; rendered: number; kept: number } {
-    const thumbs = this.#thumbs as (ThumbnailSource & { cachedCount?: number; cachedPixels?: number; renderedCount?: number; keptCount?: number }) | null;
+  get previews(): {
+    held: number; pixels: number; rendered: number; kept: number;
+    carried: number; confirmed: number; replaced: number; waiting: number;
+  } {
+    const thumbs = this.#thumbs as (ThumbnailSource & Partial<Pick<PdfThumbnailSource,
+      'cachedCount' | 'cachedPixels' | 'renderedCount' | 'keptCount' | 'carriedCount' | 'confirmedCount' | 'replacedCount' | 'provisionalPages'>>) | null;
     return {
       held: thumbs?.cachedCount ?? 0, pixels: thumbs?.cachedPixels ?? 0,
       rendered: thumbs?.renderedCount ?? 0, kept: thumbs?.keptCount ?? 0,
+      carried: thumbs?.carriedCount ?? 0, confirmed: thumbs?.confirmedCount ?? 0,
+      replaced: thumbs?.replacedCount ?? 0, waiting: thumbs?.provisionalPages?.size ?? 0,
     };
   }
 
@@ -1355,8 +1365,8 @@ export class SectileViewer extends LitElement {
 
   /**
    * Loads the PDF anew beside the one shown and swaps it in when its slides and headings
-   * are known and the previews in view are rendered. Until then, and if it fails, the old
-   * version stays.
+   * are known. Until then, and if it fails, the old version stays. Previews are not waited
+   * for: the old ones of the slides found again stand in (see `#carryPreviews`).
    */
   async #swap(): Promise<boolean> {
     const swapId = ++this.#swapId;
@@ -1383,7 +1393,7 @@ export class SectileViewer extends LitElement {
       const frameCount = buildModel({ ...raw, outline: [] }).frames.length;
       const model = buildModel(raw, { leafBookmarks: resolveLeafMode(raw, frameCount, this.leafBookmarks) });
       thumbs = await PdfThumbnailSource.create(doc, { enhance: !this.plainPreviews, kept: await keptUnder(this.cacheKey) });
-      if (live()) await this.#prewarm(thumbs, model);
+      // No wait for previews: those of the slides found again stand in until checked.
       if (!live()) throw new Error('Another load took over.');
       this.#adopt(task, doc, thumbs, model, url);
       this._bytes = bytes;
@@ -1396,26 +1406,6 @@ export class SectileViewer extends LitElement {
       if (live()) this.#say('The new version could not be read. The last one stays.');
       return false;
     }
-  }
-
-  /** Renders the previews that will be in view after the swap, so that it shows no gaps. */
-  async #prewarm(thumbs: PdfThumbnailSource, model: DocumentModel): Promise<void> {
-    const old = this._model;
-    if (!old || model.frames.length === 0) return;
-    const target = carryOver(old.frames, model.frames);
-    const width = Math.round(this.#renderWidth * pixelRatio());
-    const wanted = new Map<number, number>();
-    for (const row of this.#visibleRows().rows) {
-      if (row.kind !== 'tiles') continue;
-      for (const tile of row.tiles) {
-        const index = target[tile.frame.index] >= 0 ? target[tile.frame.index] : Math.min(tile.frame.index, model.frames.length - 1);
-        const frame = model.frames[index];
-        wanted.set(frame.pages[frame.pages.length - 1], width);
-      }
-    }
-    if (wanted.size === 0) return;
-    thumbs.want(wanted);
-    await Promise.race([thumbs.whenIdle(), new Promise((resolve) => setTimeout(resolve, 1500))]);
   }
 
   /**
@@ -1494,6 +1484,8 @@ export class SectileViewer extends LitElement {
       }
     }
 
+    // The previews of the slides found again stand in until checked.
+    this.#carryPreviews(old, model, target, thumbs);
     // The version shown so far may be what the host compares with next.
     this.#thumbs?.destroy();
     discard(this.#spare);
@@ -1552,6 +1544,57 @@ export class SectileViewer extends LitElement {
     if (this.selection !== selectionBefore) this.#announceSelection();
     if (this.deepLinks && position && shown < 0) this.#writeHash({ slide: instead >= 0 ? model.frames[instead].label : null });
     void this.#indexText(id, doc, model);
+  }
+
+  /**
+   * Hands the previews of the version shown over to the source of the new one, by page of the
+   * new version: within a slide found again, step by step from the last one, which is the one
+   * the grid shows. A source that makes no previews ahead takes only those in and near view.
+   */
+  #carryPreviews(old: DocumentModel, model: DocumentModel, target: readonly number[], thumbs: PdfThumbnailSource): void {
+    const source = this.#thumbs;
+    if (!(source instanceof PdfThumbnailSource)) return;
+    let near: Set<number> | null = null;
+    if (!thumbs.makesAhead) {
+      near = new Set();
+      for (const row of this.#visibleRows().rows) {
+        if (row.kind !== 'tiles') continue;
+        for (const tile of row.tiles) near.add(tile.frame.pages[tile.step]);
+        for (const page of this.#coverPages(row)) near.add(page);
+      }
+    }
+    const pageOf = new Map<number, number>();
+    old.frames.forEach((frame, i) => {
+      const now = target[i] >= 0 ? model.frames[target[i]] : undefined;
+      if (!now) return;
+      const steps = Math.min(frame.pages.length, now.pages.length);
+      for (let s = 1; s <= steps; s++) pageOf.set(frame.pages[frame.pages.length - s], now.pages[now.pages.length - s]);
+    });
+    const carried = new Map<number, Thumbnail>();
+    const left: Thumbnail[] = [];
+    for (const [page, thumbnail] of source.handOver()) {
+      const to = pageOf.get(page);
+      if (to !== undefined && !carried.has(to) && (!near || near.has(page))) carried.set(to, thumbnail);
+      else left.push(thumbnail);
+    }
+    for (const { image } of left) image.width = image.height = 0;
+    thumbs.carry(carried);
+  }
+
+  /** Carried-over previews of slides shown in the grid that are not checked yet. */
+  #countChecking(): number {
+    const thumbs = this.#thumbs;
+    const layout = this.#layout;
+    if (!(thumbs instanceof PdfThumbnailSource) || !layout) return 0;
+    const waiting = thumbs.provisionalPages;
+    if (waiting.size === 0) return 0;
+    let count = 0;
+    for (const row of layout.rows) {
+      if (row.kind !== 'tiles') continue;
+      for (const tile of row.tiles) if (waiting.has(tile.frame.pages[tile.step])) count++;
+      for (const page of this.#coverPages(row)) if (waiting.has(page)) count++;
+    }
+    return count;
   }
 
   // ---------------------------------------------------------------- comparing
@@ -2210,6 +2253,8 @@ export class SectileViewer extends LitElement {
   #paint(): void {
     const thumbs = this.#thumbs;
     if (!thumbs) return;
+    const checking = this.#countChecking();
+    if (checking !== this._checking) this._checking = checking;
     for (const canvas of this.renderRoot.querySelectorAll<HTMLCanvasElement>('canvas.preview')) {
       const page = Number(canvas.dataset.page);
       const thumbnail = thumbs.peek(page);
@@ -3601,11 +3646,12 @@ export class SectileViewer extends LitElement {
     const found = this.#searchMatches;
     // Little room beside the typed words on a phone: the count only.
     if (this._narrow) return found ? `${found.size}/${this._model.frames.length}` : '';
-    if (found) {
-      const reading = this._indexProgress < 1 ? ` · reading ${Math.round(this._indexProgress * 100)} %` : '';
-      return `${found.size} of ${this._model.frames.length}${reading}`;
-    }
-    return this._indexProgress < 1 ? `reading ${Math.round(this._indexProgress * 100)} %` : '';
+    const parts: string[] = [];
+    if (found) parts.push(`${found.size} of ${this._model.frames.length}`);
+    if (this._indexProgress < 1) parts.push(`reading ${Math.round(this._indexProgress * 100)} %`);
+    // Previews carried over a rebuild that are not checked against the new version yet.
+    if (this._checking > 0) parts.push(`checking ${this._checking}`);
+    return parts.join(' · ');
   }
 
   /** Heading path of the first thing visible in the grid. */

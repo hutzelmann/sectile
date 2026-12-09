@@ -1,5 +1,5 @@
 import { LitElement, css, html, nothing, type PropertyValues } from 'lit';
-import type { PDFDocumentProxy } from 'pdfjs-dist';
+import { TextLayer, type PDFDocumentProxy } from 'pdfjs-dist';
 import { findFrameByLabel, headingPath, type DocumentModel, type Frame } from '../core/model.js';
 import { presentKey, type Blank, type PresentAction } from '../core/present.js';
 import { resolveDestination, type PdfDocumentLike } from '../pdf/load.js';
@@ -117,6 +117,11 @@ export class SectileLightbox extends LitElement {
   declare _message: string;
 
   #renderedKey = '';
+  /**
+   * True after a new version of the PDF came in while a slide is shown: the picture on the
+   * screen stays until the new version's sharp one is drawn.
+   */
+  #keepShown = false;
   #resize: ResizeObserver | null = null;
   #swipe: { id: number; x: number; y: number } | null = null;
   #pointers = 0;
@@ -130,6 +135,10 @@ export class SectileLightbox extends LitElement {
   #holdUntil = 0;
   #holdTimer = 0;
   #direction: 1 | -1 = 1;
+  /** The selectable text over the slide: which page of which PDF it is for, and its page width in points. */
+  #text: { doc: PDFDocumentProxy; page: number; layer: TextLayer | null; width: number } | null = null;
+  /** True when the last press began on the slide: its click is not one beside the slide. */
+  #pressOnSlide = false;
 
   constructor() {
     super();
@@ -215,6 +224,7 @@ export class SectileLightbox extends LitElement {
     this.#holdUntil = 0;
     this.#renderedKey = '';
     this.#swipe = null;
+    this.#dropText();
     if (this._links.length) this._links = [];
     if (this._aspect !== null) this._aspect = null;
   }
@@ -363,6 +373,10 @@ export class SectileLightbox extends LitElement {
         this.renderRoot.querySelector<HTMLElement>('.present')?.focus({ preventScroll: true });
       }
     }
+    // A rebuild: the slide shown keeps its picture until the new version's is drawn.
+    if (this.position && ((changed.has('doc') && changed.get('doc')) || (changed.has('thumbs') && changed.get('thumbs')))) {
+      this.#keepShown = true;
+    }
     if (changed.has('doc') || (changed.has('position') && !this.position)) this.#forget();
     if (changed.has('thumbs') || changed.has('baseThumbs')) this.#dropSharp();
     if (changed.has('position')) {
@@ -372,9 +386,211 @@ export class SectileLightbox extends LitElement {
     }
     if (changed.has('_aspect')) this.#fit();
     if (changed.has('position') || changed.has('_size') || changed.has('_before') || changed.has('basePage')
-      || changed.has('_presenting')) this.#show();
+      || changed.has('_presenting') || changed.has('thumbs')) this.#show();
     if (changed.has('position') || changed.has('basePage') || changed.has('spotlight') || changed.has('baseThumbs')) this.#loadSpot();
     this.#drawSpot();
+    this.#syncText();
+  }
+
+  // ---------------------------------------------------------------- selectable text
+
+  /**
+   * Lays the text of the page shown over the slide, invisible but selectable, so that it can
+   * be copied. Only the current version has it, and not while presenting: there a click steps.
+   */
+  #syncText(): void {
+    const box = this.renderRoot.querySelector<HTMLElement>('.text');
+    const frame = this.#frame;
+    const doc = this.doc;
+    const page = frame && this.position && doc && !this.#showsBefore && !this._presenting
+      ? frame.pages[this.position.step] : undefined;
+    if (!box || page === undefined || !doc) {
+      this.#dropText();
+      return;
+    }
+    const text = this.#text;
+    if (text && text.doc === doc && text.page === page) {
+      this.#scaleText(box);
+      return;
+    }
+    this.#dropText();
+    const mine = { doc, page, layer: null as TextLayer | null, width: 0 };
+    this.#text = mine;
+    void (async () => {
+      try {
+        const proxy = await doc.getPage(page + 1);
+        const content = await proxy.getTextContent();
+        if (this.#text !== mine) return;
+        const viewport = proxy.getViewport({ scale: 1 });
+        mine.width = viewport.width;
+        const layer = new TextLayer({ textContentSource: content, container: box, viewport });
+        mine.layer = layer;
+        // Sized by the slide around it, scaled by a variable: a resize needs no new layer.
+        box.style.width = '';
+        box.style.height = '';
+        this.#scaleText(box);
+        await layer.render();
+        if (this.#text !== mine) return;
+        // Closes the text: while selecting, it covers the gaps between the runs, so that the
+        // selection follows the pointer instead of running to the end of the slide.
+        const end = document.createElement('div');
+        end.className = 'endOfContent';
+        box.append(end);
+      } catch {
+        // A slide whose text cannot be read is still a slide.
+      }
+    })();
+  }
+
+  #scaleText(box: HTMLElement): void {
+    const width = this.#text?.width ?? 0;
+    if (width > 0 && this._size.width > 0) box.style.setProperty('--total-scale-factor', String(this._size.width / width));
+  }
+
+  /** Removes the selectable text and a selection in it. */
+  #dropText(): void {
+    const text = this.#text;
+    if (!text) return;
+    this.#text = null;
+    text.layer?.cancel();
+    const box = this.renderRoot.querySelector<HTMLElement>('.text');
+    if (box) {
+      if (this.#selectionIn(box)) window.getSelection()?.removeAllRanges();
+      box.replaceChildren();
+      box.classList.remove('selecting');
+    }
+  }
+
+  /** The shadow roots from the document down to the lightbox's own. */
+  get #shadowRoots(): ShadowRoot[] {
+    const roots: ShadowRoot[] = [];
+    let root: Node = this.renderRoot;
+    while (root instanceof ShadowRoot) {
+      roots.push(root);
+      root = root.host.getRootNode();
+    }
+    return roots;
+  }
+
+  /**
+   * The selection's range as nodes inside the lightbox. Some browsers report a selection
+   * inside a shadow root on a host outside it; `getComposedRanges` tells where it really is.
+   */
+  #selectionRange(): AbstractRange | null {
+    const selection = window.getSelection() as (Selection & {
+      getComposedRanges?(options: { shadowRoots: ShadowRoot[] }): StaticRange[];
+    }) | null;
+    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
+    if (selection.getComposedRanges) {
+      try {
+        return selection.getComposedRanges({ shadowRoots: this.#shadowRoots })[0] ?? null;
+      } catch {
+        // An older form of the method: the range as the selection reports it.
+      }
+    }
+    return selection.getRangeAt(0);
+  }
+
+  /** True when the selection of the page lies (partly) in the element. */
+  #selectionIn(element: HTMLElement): boolean {
+    const range = this.#selectionRange();
+    return range !== null && (element.contains(range.startContainer) || element.contains(range.endContainer));
+  }
+
+  /** Selects the whole text of the slide shown. */
+  #selectAllText(): boolean {
+    const box = this.renderRoot.querySelector<HTMLElement>('.text');
+    if (!box || !this.#text || !box.firstChild) return false;
+    const selection = window.getSelection();
+    if (!selection) return false;
+    const range = document.createRange();
+    range.selectNodeContents(box);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    return true;
+  }
+
+  #onTextDown(event: PointerEvent): void {
+    if (event.button !== 0) return;
+    const box = event.currentTarget as HTMLElement;
+    // Where the selection begins, for a drag that leaves the slide (see #extendSelection).
+    const anchor = this.#caretAt(event.clientX, event.clientY);
+    box.classList.add('selecting');
+    // A drag beyond the slide would otherwise select the page behind the dialog: only the
+    // text of the slide stays selectable until the button is released.
+    const root = document.documentElement.style;
+    const before = root.getPropertyValue('user-select');
+    root.setProperty('user-select', 'none');
+    this.#dialog?.classList.add('selecting');
+    let frame = 0;
+    const move = (moved: PointerEvent): void => {
+      const { clientX: x, clientY: y } = moved;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => this.#extendSelection(box, anchor, x, y));
+    };
+    const end = (ended: PointerEvent): void => {
+      window.removeEventListener('pointermove', move, true);
+      window.removeEventListener('pointerup', end, true);
+      window.removeEventListener('pointercancel', end, true);
+      cancelAnimationFrame(frame);
+      const { clientX: x, clientY: y } = ended;
+      requestAnimationFrame(() => {
+        if (ended.type === 'pointerup') this.#extendSelection(box, anchor, x, y);
+        box.classList.remove('selecting');
+        this.#dialog?.classList.remove('selecting');
+        if (before) root.setProperty('user-select', before);
+        else root.removeProperty('user-select');
+      });
+    };
+    window.addEventListener('pointermove', move, true);
+    window.addEventListener('pointerup', end, true);
+    window.addEventListener('pointercancel', end, true);
+  }
+
+  /** The place in the text under a point of the screen. */
+  #caretAt(x: number, y: number): { node: Node; offset: number } | null {
+    const doc = document as Document & {
+      caretPositionFromPoint?(x: number, y: number, options?: { shadowRoots?: ShadowRoot[] }): { offsetNode: Node; offset: number } | null;
+    };
+    if (doc.caretPositionFromPoint) {
+      const caret = doc.caretPositionFromPoint(x, y, { shadowRoots: this.#shadowRoots });
+      return caret ? { node: caret.offsetNode, offset: caret.offset } : null;
+    }
+    const range = document.caretRangeFromPoint?.(x, y);
+    return range ? { node: range.startContainer, offset: range.startOffset } : null;
+  }
+
+  /**
+   * Beside the slide the browser finds no text and lets the selection jump. After its own
+   * update, the end of the selection goes to the text nearest to the point instead: on the
+   * line at that height, its end or start; above or below the slide, the first or last line.
+   */
+  #extendSelection(box: HTMLElement, anchor: { node: Node; offset: number } | null, x: number, y: number): void {
+    const rect = box.getBoundingClientRect();
+    if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return;
+    if (!anchor || !box.contains(anchor.node)) return;
+    const runs = [...box.querySelectorAll('span')]
+      .map((span) => ({ text: span.firstChild, rect: span.getBoundingClientRect() }))
+      .filter((run): run is { text: Text; rect: DOMRect } => run.text instanceof Text && run.rect.width > 0);
+    if (runs.length === 0) return;
+    const atY = Math.min(Math.max(y, rect.top), rect.bottom);
+    const gap = (run: { rect: DOMRect }): number => Math.max(run.rect.top - atY, atY - run.rect.bottom, 0);
+    const nearest = Math.min(...runs.map(gap));
+    const line = runs.filter((run) => gap(run) === nearest);
+    let node: Text;
+    let offset: number;
+    if (x > rect.right || (x >= rect.left && y > rect.bottom)) {
+      const run = line.reduce((a, b) => (b.rect.right > a.rect.right ? b : a));
+      [node, offset] = [run.text, run.text.length];
+    } else if (x < rect.left || y < rect.top) {
+      const run = line.reduce((a, b) => (b.rect.left < a.rect.left ? b : a));
+      [node, offset] = [run.text, 0];
+    } else return;
+    try {
+      window.getSelection()?.setBaseAndExtent(anchor.node, anchor.offset, node, offset);
+    } catch {
+      // A browser that cannot place the selection leaves it as it is.
+    }
   }
 
   /** Fits the slide into the stage, keeping the page's proportions. */
@@ -457,16 +673,19 @@ export class SectileLightbox extends LitElement {
     const pixels = Math.min(4096, Math.round(this._size.width * (window.devicePixelRatio || 1)));
     const name = `${before ? 'before' : 'now'}:${page}`;
     const key = `${name}@${pixels}`;
-    if (key === this.#renderedKey) return;
-    const samePage = this.#renderedKey.startsWith(`${name}@`);
+    if (key === this.#renderedKey && !this.#keepShown) return;
+    const keep = this.#keepShown;
+    this.#keepShown = false;
+    // After a rebuild the picture shown stays, as when the window is resized.
+    const samePage = keep || this.#renderedKey.startsWith(`${name}@`);
     this.#renderedKey = key;
     clearTimeout(this.#sharpTimer);
     clearTimeout(this.#holdTimer);
     this.#cancelPending(key);
     const thumbs = before ? this.baseThumbs! : this.thumbs;
 
-    if (!samePage) {
-      this._links = [];
+    if (!samePage || keep) {
+      if (!keep) this._links = [];
       // Links belong to the current version; the earlier one is only looked at.
       if (!before) void this.#loadLinks(page);
     }
@@ -509,7 +728,7 @@ export class SectileLightbox extends LitElement {
       });
     };
     // While the window is resized, wait until the size settles.
-    if (samePage) this.#sharpTimer = window.setTimeout(start, 120);
+    if (samePage && !keep) this.#sharpTimer = window.setTimeout(start, 120);
     else start();
   }
 
@@ -799,8 +1018,14 @@ export class SectileLightbox extends LitElement {
   };
 
   #onKey(event: KeyboardEvent): void {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
     const target = event.composedPath()[0];
+    if ((event.key === 'a' || event.key === 'A') && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) {
+      // The text of the slide, not the page behind the dialog. A field keeps its own.
+      const field = target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+      if (!field && this.#selectAllText()) event.preventDefault();
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     const onButton = target instanceof HTMLElement && (target.tagName === 'BUTTON' || target.tagName === 'A');
     switch (event.key) {
       case 'ArrowRight': case 'PageDown': this.step(1); break;
@@ -857,9 +1082,15 @@ export class SectileLightbox extends LitElement {
       this.#onPresentClick(event);
       return;
     }
-    // A click on the dark area around the slide closes; the slide and controls do not.
+    // A click on the dark area around the slide closes; the slide and controls do not. Nor
+    // does a press on the slide released beside it, as when selecting its text.
     const target = event.target as HTMLElement;
+    if (this.#pressOnSlide) return;
     if (target === this.#dialog || target.classList.contains('stage')) this.#requestClose();
+  }
+
+  #onPress(event: PointerEvent): void {
+    this.#pressOnSlide = event.target instanceof Element && event.target.closest('.slide') !== null;
   }
 
   protected render() {
@@ -878,6 +1109,7 @@ export class SectileLightbox extends LitElement {
         aria-label=${frame ? `Slide ${frame.label}` : 'Slide'}
         @cancel=${this.#onCancel}
         @click=${this.#onDialogClick}
+        @pointerdown=${this.#onPress}
       >
         <header ?inert=${presenting}>
           <div class="where" aria-live="polite">
@@ -923,6 +1155,7 @@ export class SectileLightbox extends LitElement {
                 ? `Before${this.baseLabel ? ` · was ${this.baseLabel}` : ''}` : 'After · now'}${this.#spotNotes ? ` ${this.#spotNotes}` : ''}</span>` : nothing}
             <canvas role="img" aria-label=${name}></canvas>
             ${this.spotlight ? html`<canvas class="spot" data-testid="lightbox-spot" aria-hidden="true"></canvas>` : nothing}
+            <div class="text textLayer" data-testid="lightbox-text" @pointerdown=${this.#onTextDown}></div>
             ${(this.#showsBefore ? [] : this._links).map((link) => {
               const style = `left:${link.left}%;top:${link.top}%;width:${link.width}%;height:${link.height}%`;
               return link.url
@@ -1191,6 +1424,81 @@ export class SectileLightbox extends LitElement {
     .pdf-link {
       position: absolute;
       border-radius: 2px;
+    }
+    /*
+     * The selectable text: transparent runs over the glyphs of the picture, as in the viewer of
+     * PDF.js (its pdf_viewer.css, which a shadow root does not see). Over the picture and the
+     * veil of the spotlight, under the links.
+     */
+    .textLayer {
+      color-scheme: only light;
+      position: absolute;
+      inset: 0;
+      overflow: clip;
+      text-align: initial;
+      line-height: 1;
+      letter-spacing: normal;
+      word-spacing: normal;
+      text-size-adjust: none;
+      -webkit-text-size-adjust: none;
+      forced-color-adjust: none;
+      transform-origin: 0 0;
+      caret-color: CanvasText;
+      z-index: 0;
+      --total-scale-factor: 1;
+      --min-font-size: 1;
+      --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+      --min-font-size-inv: calc(1 / var(--min-font-size));
+    }
+    .textLayer :is(span, br) {
+      color: transparent;
+      position: absolute;
+      white-space: pre;
+      cursor: text;
+      transform-origin: 0% 0%;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    .textLayer > :not(.markedContent),
+    .textLayer .markedContent span:not(.markedContent) {
+      z-index: 1;
+      --font-height: 0;
+      font-size: calc(var(--text-scale-factor) * var(--font-height));
+      --scale-x: 1;
+      --rotate: 0deg;
+      transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+    }
+    .textLayer .markedContent {
+      display: contents;
+    }
+    .textLayer span[role='img'] {
+      -webkit-user-select: none;
+      user-select: none;
+      cursor: default;
+    }
+    .textLayer ::selection {
+      background: rgb(0 0 255 / 0.25);
+      background: color-mix(in srgb, AccentColor, transparent 50%);
+      color: transparent;
+    }
+    .textLayer br::selection {
+      background: transparent;
+    }
+    .textLayer .endOfContent {
+      display: block;
+      position: absolute;
+      inset: 100% 0 0;
+      z-index: 0;
+      cursor: default;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .textLayer.selecting .endOfContent {
+      top: 0;
+    }
+    dialog.selecting {
+      -webkit-user-select: none;
+      user-select: none;
     }
     .pdf-link:hover {
       background: rgb(60 130 255 / 0.18);

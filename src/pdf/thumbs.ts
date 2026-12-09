@@ -1,4 +1,5 @@
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
+import { samePixels } from '../core/pixels.js';
 import { enhance, enhanceStrength } from './enhance.js';
 import { decodePicture, encodePicture, type RenderStore } from './store.js';
 
@@ -82,6 +83,15 @@ export class PdfThumbnailSource implements ThumbnailSource {
   /** Previews rendered with PDF.js, and previews taken from the store. */
   renderedCount = 0;
   keptCount = 0;
+  /**
+   * Pages whose preview was carried over from an earlier version of the PDF and is not
+   * checked yet: shown, but rendered again as if missing.
+   */
+  #provisional = new Set<number>();
+  /** Previews carried over, and of these the ones found the same and the ones replaced. */
+  carriedCount = 0;
+  confirmedCount = 0;
+  replacedCount = 0;
 
   constructor(doc: PDFDocumentProxy, aspect: number, options: PdfThumbnailOptions = {}) {
     this.#doc = doc;
@@ -117,6 +127,45 @@ export class PdfThumbnailSource implements ThumbnailSource {
     return hit;
   }
 
+  /**
+   * Gives up the previews held, for a source of the next version of the PDF to carry over.
+   * They are not cleared: the caller owns them now.
+   */
+  handOver(): Map<number, Thumbnail> {
+    const held = new Map(this.#cache);
+    this.#cache.clear();
+    this.#pixels = 0;
+    this.#provisional.clear();
+    return held;
+  }
+
+  /**
+   * Takes previews of an earlier version of the PDF, by page of this one. They are shown
+   * until checked: each is rendered again when wanted or made ahead, and kept when the new
+   * rendering looks the same, else replaced.
+   */
+  carry(previews: ReadonlyMap<number, Thumbnail>): void {
+    if (this.#destroyed) return;
+    for (const [page, thumbnail] of previews) {
+      if (thumbnail.image.width === 0) continue;
+      this.#store(page, thumbnail);
+      if (!this.#cache.has(page)) continue; // pushed out at once: no room
+      this.#provisional.add(page);
+      this.carriedCount++;
+    }
+    void this.#pump();
+  }
+
+  /** Whether previews out of view are made ahead when idle. */
+  get makesAhead(): boolean {
+    return this.#ahead;
+  }
+
+  /** Pages whose carried-over preview is not checked yet. */
+  get provisionalPages(): ReadonlySet<number> {
+    return this.#provisional;
+  }
+
   want(pages: ReadonlyMap<number, number>, later: ReadonlyMap<number, number> = new Map()): void {
     this.#wanted = pages;
     this.#later = this.#ahead ? later : new Map();
@@ -128,7 +177,7 @@ export class PdfThumbnailSource implements ThumbnailSource {
     for (const [page, wish] of this.#later) {
       const width = Math.max(1, Math.round(wish));
       const hit = this.#cache.get(page);
-      if (hit && Math.abs(hit.width - width) <= 1) continue;
+      if (hit && !this.#provisional.has(page) && Math.abs(hit.width - width) <= 1) continue;
       // Made ahead, a preview must not push out one that is there: when the cache is
       // full, that is all. A large zoom leaves room for the neighbourhood only.
       const size = width * Math.max(1, Math.round(width * this.aspect));
@@ -159,7 +208,7 @@ export class PdfThumbnailSource implements ThumbnailSource {
         const done = await this.#fillStep;
         this.#fillStep = null;
         if (this.#destroyed) return;
-        if (!done) this.#store(job.page, { image: blank(job.width, this.aspect), width: job.width });
+        if (!done) this.#put(job.page, { image: blank(job.width, this.aspect), width: job.width });
         this.onReady?.(job.page);
       }
     } finally {
@@ -235,6 +284,7 @@ export class PdfThumbnailSource implements ThumbnailSource {
       image.height = 0;
     }
     this.#cache.clear();
+    this.#provisional.clear();
     this.#pixels = 0;
     this.#settle();
   }
@@ -247,7 +297,7 @@ export class PdfThumbnailSource implements ThumbnailSource {
       // Only a preview of exactly the wanted width is shown pixel for pixel. A stretched one
       // is blurred, a squeezed one rough, so any other width is rendered anew; until then
       // the old preview stays on screen.
-      if (!hit || Math.abs(hit.width - width) > 1) return { page, width };
+      if (!hit || this.#provisional.has(page) || Math.abs(hit.width - width) > 1) return { page, width };
     }
     return null;
   }
@@ -263,7 +313,7 @@ export class PdfThumbnailSource implements ThumbnailSource {
         if (this.#destroyed) break;
         if (!done) {
           // Do not retry a failing page forever: remember an empty preview.
-          this.#store(job.page, { image: blank(job.width, this.aspect), width: job.width });
+          this.#put(job.page, { image: blank(job.width, this.aspect), width: job.width });
         }
         if (!this.#destroyed) this.onReady?.(job.page);
       }
@@ -290,7 +340,7 @@ export class PdfThumbnailSource implements ThumbnailSource {
       if (this.#destroyed) return true;
       if (image && image.width === width) {
         this.keptCount++;
-        this.#store(page, { image, width });
+        this.#put(page, { image, width });
         return true;
       }
     }
@@ -330,15 +380,46 @@ export class PdfThumbnailSource implements ThumbnailSource {
         drawn.height = 0;
       }
       this.renderedCount++;
-      // The bitmap is taken when encoding starts; the preview may go from the cache meanwhile.
-      if (kept) {
-        void encodePicture(image).then((blob) => blob && kept.store.putPicture(kept.key, 'preview', page, image.width, kept.variant, blob));
+      // Encoded from the canvas as it is: a preview that leaves the cache meanwhile is cleared
+      // only once it is encoded.
+      const encoded = kept
+        ? encodePicture(image).then((blob) => blob && kept.store.putPicture(kept.key, 'preview', page, image.width, kept.variant, blob))
+        : Promise.resolve();
+      if (!this.#put(page, { image, width: image.width }, false)) {
+        void encoded.finally(() => {
+          image.width = 0;
+          image.height = 0;
+        });
       }
-      this.#store(page, { image, width: image.width });
       return true;
     } catch {
       return false;
     }
+  }
+
+  /**
+   * Puts a fresh rendering into the cache. In the place of a carried-over preview that looks
+   * the same, the carried one stays, so that nothing on screen is drawn again; the fresh one
+   * is then cleared, unless `clear` is false, and false is returned.
+   */
+  #put(page: number, thumbnail: Thumbnail, clear = true): boolean {
+    if (this.#provisional.has(page)) {
+      this.#provisional.delete(page);
+      const old = this.#cache.get(page);
+      if (old && looksSame(old.image, thumbnail.image)) {
+        this.confirmedCount++;
+        // Marked as recently used, as a new one would be.
+        this.peek(page);
+        if (clear) {
+          thumbnail.image.width = 0;
+          thumbnail.image.height = 0;
+        }
+        return false;
+      }
+      this.replacedCount++;
+    }
+    this.#store(page, thumbnail);
+    return true;
   }
 
   #store(page: number, thumbnail: Thumbnail): void {
@@ -358,6 +439,7 @@ export class PdfThumbnailSource implements ThumbnailSource {
       value.image.width = 0;
       value.image.height = 0;
       this.#cache.delete(key);
+      this.#provisional.delete(key);
     }
   }
 
@@ -389,6 +471,18 @@ function pause(): Promise<void> {
     if (typeof requestIdleCallback === 'function') requestIdleCallback(() => resolve(), { timeout: 400 });
     else setTimeout(resolve, 40);
   });
+}
+
+/** True when two canvases hold the same picture, up to rounding noise. */
+function looksSame(a: HTMLCanvasElement, b: HTMLCanvasElement): boolean {
+  if (a.width !== b.width || a.height !== b.height || a.width === 0 || a.height === 0) return false;
+  try {
+    const one = a.getContext('2d')?.getImageData(0, 0, a.width, a.height);
+    const two = b.getContext('2d')?.getImageData(0, 0, b.width, b.height);
+    return !!one && !!two && samePixels(one.data, one.width, one.height, two.data, two.width, two.height);
+  } catch {
+    return false;
+  }
 }
 
 function blank(width: number, aspect: number): HTMLCanvasElement {

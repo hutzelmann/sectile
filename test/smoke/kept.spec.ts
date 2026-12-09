@@ -117,6 +117,31 @@ test.describe('kept renderings', () => {
     await expect(page.getByTestId('count-changed')).toHaveText('2 changed');
   });
 
+  test('keeps the previews confirmed after a reload under the new key (scenario: Reopened after a build)', async ({ page }) => {
+    const first = await openAll(page, './kept.html?file=deck.pdf&key=A');
+    await expect.poll(() => keptPictures(page), { timeout: 10000 }).toBe(first.rendered);
+    // A rebuild: the host names the new content and reloads.
+    const frames = await page.evaluate(async () => {
+      const viewer = document.querySelector('sectile-viewer') as unknown as {
+        cacheKey: string; reload(url: string): Promise<boolean>; model: { frames: unknown[] };
+      };
+      viewer.cacheKey = 'B';
+      await viewer.reload('deck-v2.pdf');
+      return viewer.model.frames.length;
+    });
+    await expect.poll(async () => {
+      const c = await page.evaluate(() => (document.querySelector('sectile-viewer') as unknown as {
+        previews: { held: number; waiting: number; carried: number; confirmed: number };
+      }).previews);
+      return c.waiting === 0 && c.held >= frames && c.carried > 0 && c.confirmed > 0;
+    }, { timeout: 30000 }).toBe(true);
+    await expect.poll(() => keptPictures(page), { timeout: 10000 }).toBeGreaterThanOrEqual(first.rendered + frames);
+
+    const again = await openAll(page, './kept.html?file=deck-v2.pdf&key=B');
+    expect(again.rendered).toBe(0);
+    expect(again.kept).toBe(again.frames);
+  });
+
   test('renders anew under another key', async ({ page }) => {
     const first = await openAll(page, './kept.html?file=deck.pdf&key=A');
     await expect.poll(() => keptPictures(page), { timeout: 10000 }).toBe(first.rendered);

@@ -165,6 +165,9 @@ you came from is shown and outlined for a moment; then the PDF shown, by course 
 builds"; then how long ago it was built, or "Following builds". The tab names the PDF the same
 way ("CRS Presentation"). When a PDF is rebuilt, the page takes the
 new version without a blank screen and keeps zoom, place, selection, search and folded sections.
+The slides keep their previews: each is checked against the new version in the background,
+the ones in view first, and only those that changed are drawn anew ("checking 12" in the
+search box while that runs).
 A note says what the build did ("Rebuilt: 3 changed, 1 new"), and the slides are flagged:
 a coloured strip and a word on the card, the same colours in the map, counts in a bar under the
 toolbar with "Only changes", previous and next change, "Select" (the page range of all changed
@@ -294,11 +297,13 @@ Methods: `goTo(pageLabel)`, `setZoom(width | { columns })`, `open(pageLabel, ste
 writable (`viewer.selection = '0:02-0:05, 1:03'`). Property `place`: the slide at the top of the
 grid, `{ slide, fraction, offset }`, readable and writable, also before the PDF is read: set it,
 then `src`, and the grid opens there. Properties `previews` and `readings` count what was
-rendered and read and what came from the store. `linksOf(pageLabel)` gives `{ to, from }`: the
+rendered and read and what came from the store; `previews` also counts the previews carried
+over the last `reload()` and how many of them were confirmed, replaced, or are still `waiting`. `linksOf(pageLabel)` gives `{ to, from }`: the
 labels of the slides a slide links to and of those that link to it.
 
 `reload(url?)` loads the PDF again and swaps the new version in: the old grid stays until the
-new one is ready, and zoom, place, selection, search, folded sections and an open lightbox are
+new one's slides and headings are known, the previews of slides found again stand in until
+each is checked against the new version (only changed ones are drawn anew), and zoom, place, selection, search, folded sections and an open lightbox are
 kept (a slide is found again by label and title, else by its title, else by its label). It
 resolves to `false` when the new version cannot be read; the old one then stays and a note says
 so. Pass a `url` when your server would answer the same address from a cache. `loaded` and
@@ -414,6 +419,11 @@ the slide, `Ctrl+C` copies the selection as its range. Without a selection the a
 Keys: `+` `-` zoom, `/` search, `Esc` clear search. In the lightbox: `←` `→` step, `↑` `↓`
 slide, `Home` `End`, `Esc` close, `B` before and after on a changed slide, `F` present. Ctrl+wheel
 and pinch zoom the grid.
+
+The text of the slide in the lightbox can be selected with the mouse or a long press and copied
+as on any web page; `Ctrl+A` selects all of it. It is the text the PDF holds, laid invisibly over
+the picture, so ligatures and formulas come out as the PDF has them. The earlier version of a
+changed slide and the presented slide have no selectable text.
 
 While presenting:
 
