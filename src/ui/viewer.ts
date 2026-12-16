@@ -3,7 +3,7 @@ import { guard } from 'lit/directives/guard.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { GlobalWorkerOptions, getDocument, type PDFDocumentLoadingTask, type PDFDocumentProxy } from 'pdfjs-dist';
 import {
-  buildModel, chapterOf, findFrameByLabel, headingPath, outlinePrefix, resolveLeafMode,
+  buildModel, chapterOf, findFrameByLabel, framesUnder, headingPath, outlinePrefix, resolveLeafMode,
   type DocumentModel, type Frame, type Heading, type LeafBookmarks,
 } from '../core/model.js';
 import {
@@ -13,6 +13,9 @@ import {
 import { trayOutline, type TrayRect } from '../core/tray.js';
 import { coverOf, coverStart, pictureShare } from '../core/cover.js';
 import { SearchIndex, visibleHeadings } from '../core/search.js';
+import type { Tag } from '../core/tags.js';
+import { addTagTerm, removeTagTerms, tagState } from '../core/query.js';
+import { tagStyle } from './tagstyle.js';
 import {
   clampZoom, fillNearest, fills, fitWidth, gapFor, sliderToZoom, snapZoom, zoomRange, zoomToSlider,
 } from '../core/zoom.js';
@@ -216,6 +219,18 @@ export interface MarkKindsDetail {
   hidden: string[];
 }
 
+/** The word with # being typed in the search box, and the entry of the tag list that is highlighted. */
+interface TagList {
+  /** Where the word begins and ends in the query. */
+  start: number;
+  end: number;
+  /** The word is `-#…`. */
+  minus: boolean;
+  /** What follows the #. */
+  typed: string;
+  highlight: number;
+}
+
 /** Detail of the `filter` event. */
 export interface FilterDetail {
   query: string;
@@ -320,6 +335,9 @@ export class SectileViewer extends LitElement {
     _ringed: { state: true },
     _note: { state: true },
     _narrow: { state: true },
+    _tagsOpen: { state: true },
+    _tagList: { state: true },
+    _pins: { state: true },
   };
 
   /** URL of the PDF. */
@@ -439,6 +457,12 @@ export class SectileViewer extends LitElement {
   declare _piled: ReadonlySet<number>;
   declare _unfolded: ReadonlySet<number>;
   declare _query: string;
+  /** The panel of tag chips is open. */
+  declare _tagsOpen: boolean;
+  /** The list of tags under the search box while a word that begins with # is typed. */
+  declare _tagList: TagList | null;
+  /** Pinned tags: their slides carry an edge in the tag's colour. For this deck and visit only. */
+  declare _pins: ReadonlySet<string>;
   declare _matches: Set<number> | null;
   declare _indexProgress: number;
   /** Share of the outline whose targets are known, 0..1. Headings appear as it grows. */
@@ -513,6 +537,9 @@ export class SectileViewer extends LitElement {
     // Closed until the reader opens it: a click on a slide brings up the toolbar button only.
     this._selectionOpen = readStoredFlag(SELECTION_STORAGE_KEY) ?? false;
     this._changesOpen = readStoredFlag(CHANGES_STORAGE_KEY) ?? true;
+    this._tagsOpen = false;
+    this._tagList = null;
+    this._pins = new Set();
     this._linkCount = 0;
     this._checking = 0;
     this._status = 'idle';
@@ -1161,6 +1188,8 @@ export class SectileViewer extends LitElement {
     this._matches = null;
     this.#searchMatches = null;
     this._query = '';
+    this._tagList = null;
+    this._pins = new Set();
     this._lightbox = null;
     this._marked = null;
     this._ringed = null;
@@ -1529,6 +1558,9 @@ export class SectileViewer extends LitElement {
     this.#selectionCursor = this.#selectionCursor !== null && move(this.#selectionCursor) >= 0 ? move(this.#selectionCursor) : null;
     this.#changeCursor = this.#changeCursor !== null && move(this.#changeCursor) >= 0 ? move(this.#changeCursor) : null;
     this.#searchMatches = index.query(this._query);
+    // Pins stay, but only on tags the new version still has.
+    const keys = new Set(model.tags.map((tag) => tag.key));
+    if ([...this._pins].some((key) => !keys.has(key))) this._pins = new Set([...this._pins].filter((key) => keys.has(key)));
     this._diff = diff;
     this.#diffStale = diff !== null;
     this._compare = this.base ? 'waiting' : 'off';
@@ -2364,8 +2396,9 @@ export class SectileViewer extends LitElement {
       event.preventDefault();
       return;
     }
-    if (event.key === 'Escape' && (this._options || this._removedOpen || this._infoOpen)) {
+    if (event.key === 'Escape' && (this._options || this._removedOpen || this._infoOpen || this._tagsOpen)) {
       this._options = false;
+      this._tagsOpen = false;
       this._removedOpen = false;
       if (this._infoOpen) this.#toggleInfo(false);
       event.preventDefault();
@@ -2721,6 +2754,7 @@ export class SectileViewer extends LitElement {
 
   #onSearchInput(event: Event): void {
     this._query = (event.target as HTMLInputElement).value;
+    if ((this._model?.tags.length ?? 0) > 0) this.#readTagWord(event.target as HTMLInputElement);
     clearTimeout(this.#queryTimer);
     this.#queryTimer = window.setTimeout(() => this.#runQuery(), 120);
   }
@@ -3092,6 +3126,7 @@ export class SectileViewer extends LitElement {
     const foldName = foldStep === 'open' ? 'Expand all sections' : foldStep === 'piles' ? 'Fold slides into piles' : 'Collapse all sections';
     const before = this.#beforeOf(this._lightbox);
     const downloadName = this._bytes === null ? 'Download PDF' : `Download PDF (${formatSize(this._bytes)})`;
+    const tagged = (model?.tags.length ?? 0) > 0;
 
     return html`
       <div class="root ${this._narrow ? 'narrow' : ''}" @keydown=${this.#onKeyDown}>
@@ -3116,7 +3151,15 @@ export class SectileViewer extends LitElement {
           <div class="search ${this.#searchStatus() === '' ? '' : 'has-status'} ${this._query === '' ? '' : 'filled'}">
             <span class="search-icon" aria-hidden="true">${icons.search}</span>
             <input type="search" placeholder="Search slides" aria-label="Search slides" data-testid="search"
-              .value=${this._query} @input=${this.#onSearchInput} ?disabled=${!model} />
+              .value=${this._query} @input=${this.#onSearchInput} ?disabled=${!model}
+              role=${tagged ? 'combobox' : nothing} aria-autocomplete=${tagged ? 'list' : nothing}
+              aria-expanded=${tagged ? (this._tagList ? 'true' : 'false') : nothing}
+              aria-controls=${tagged ? 'tag-list' : nothing}
+              aria-activedescendant=${this._tagList ? `tag-option-${this._tagList.highlight}` : nothing}
+              @keydown=${tagged ? this.#onTagListKey : nothing}
+              @keyup=${tagged ? this.#onSearchCaret : nothing} @click=${tagged ? this.#onSearchCaret : nothing}
+              @blur=${() => { if (this._tagList) this._tagList = null; }} />
+            ${this._tagList && model ? this.#renderTagList(model, this._tagList) : nothing}
             <span class="search-status" data-testid="search-status">${this.#searchStatus()}</span>
             ${this._query === '' ? nothing : html`
               <button class="search-clear" data-testid="search-clear" aria-label="Clear the search"
@@ -3125,6 +3168,7 @@ export class SectileViewer extends LitElement {
               title="Search options and syntax" aria-expanded=${this._options ? 'true' : 'false'}
               @click=${() => { this._options = !this._options; }}>${icons.options}</button>
           </div>
+          ${tagged ? this.#renderTagButton(model!) : nothing}
           <div class="zoom">
             <button class="tool" aria-label="Zoom out" title="Zoom out to the next full row" data-testid="zoom-out"
               ?disabled=${!layout || this._tileWidth <= range.min + 1} @click=${() => this.#snap('out')}>
@@ -3186,6 +3230,7 @@ export class SectileViewer extends LitElement {
               this.#follow = null;
               if (this._narrow && this._tocOpen) this._tocOpen = false;
               if (this._options) this._options = false;
+              if (this._tagsOpen) this._tagsOpen = false;
               if (this._infoOpen) this._infoOpen = false;
               if (this._removedOpen) this._removedOpen = false;
               if (this._markList && !(event.target as Element).closest?.('.marktag')) this._markList = null;
@@ -3255,6 +3300,7 @@ export class SectileViewer extends LitElement {
             </div>` : nothing}
           ${this._markList && model ? this.#renderMarkList(model) : nothing}
           ${this._options ? this.#renderOptions() : nothing}
+          ${this._tagsOpen && tagged ? this.#renderTagPanel(model!) : nothing}
           ${this._infoOpen && model
             ? guard([model, this._bytes, this._structure, this.src], () => this.#renderInfo(model))
             : nothing}
@@ -3619,6 +3665,7 @@ export class SectileViewer extends LitElement {
   }
 
   #renderOptions(): TemplateResult {
+    const tag = this._model?.tags[0] ?? null;
     return html`
       <div class="popover search-panel" data-testid="search-panel" role="group" aria-label="Search options">
         <label class="switch">
@@ -3636,7 +3683,230 @@ export class SectileViewer extends LitElement {
           <tr><th><code>-exam</code></th><td>leave out slides with this word</td></tr>
           <tr><th><code>"rye bread"</code></th><td>exactly these words, side by side</td></tr>
           <tr><th><code>rye OR wheat -"old version"</code></th><td>all of it together</td></tr>
+          ${tag ? html`
+            <tr data-testid="syntax-tag"><th><code>#${tag.key}</code></th><td>slides tagged “${tag.label}”; type <code>#</code> for the list of tags</td></tr>
+            <tr data-testid="syntax-tag-out"><th><code>-#${tag.key}</code></th><td>leave out slides tagged “${tag.label}”</td></tr>
+            <tr><th><code>"#include"</code></th><td>a word with <code>#</code> on the slides, in quotes</td></tr>` : nothing}
         </table>
+      </div>`;
+  }
+
+  // ---------------------------------------------------------------- tags
+
+  /** The tag button beside the search box, with the number of tags in the query or pinned. */
+  #renderTagButton(model: DocumentModel): TemplateResult {
+    const parsed = this.#index?.parse(this._query) ?? null;
+    const active = model.tags.filter((tag) => this._pins.has(tag.key) || (parsed !== null && tagState(parsed, tag.key) !== null)).length;
+    const name = `Tags of the slides${active > 0 ? `: ${active} in use` : ''}`;
+    return html`
+      <button class="tool ${active > 0 ? 'counted' : ''}" data-testid="tags-toggle" aria-label=${name} title=${name}
+        aria-expanded=${this._tagsOpen ? 'true' : 'false'}
+        @click=${() => { this._tagsOpen = !this._tagsOpen; }}>${icons.tag}${active > 0
+          ? html`<span class="count" data-testid="tags-count">${active}</span>` : nothing}</button>`;
+  }
+
+  /**
+   * A click on a chip: a tag in the query goes, with all its terms; any other is added, or
+   * left out with Alt. The query text stays the one filter.
+   */
+  #onChip(tag: Tag, leaveOut: boolean): void {
+    const index = this.#index;
+    if (!index) return;
+    const state = tagState(index.parse(this._query), tag.key);
+    this._query = state ? removeTagTerms(this._query, tag.key) : addTagTerm(this._query, tag.key, leaveOut);
+    this.#runQuery();
+  }
+
+  /** Opens, narrows or closes the tag list for the word at the caret. */
+  #readTagWord(input: HTMLInputElement): void {
+    const value = input.value;
+    const caret = input.selectionStart ?? value.length;
+    const start = value.lastIndexOf(' ', caret - 1) + 1;
+    const space = value.indexOf(' ', caret);
+    const end = space < 0 ? value.length : space;
+    const word = /^(-?)#(\S*)$/.exec(value.slice(start, end));
+    if (!word || this.#tagEntries(word[2]).length === 0) {
+      if (this._tagList) this._tagList = null;
+      return;
+    }
+    const same = this._tagList && this._tagList.start === start && this._tagList.typed === word[2];
+    this._tagList = { start, end, minus: word[1] === '-', typed: word[2], highlight: same ? this._tagList!.highlight : 0 };
+  }
+
+  /** The tags whose key or label begins with what was typed after the #, in the deck's order. */
+  #tagEntries(typed: string): Tag[] {
+    const begins = typed.toLowerCase();
+    return (this._model?.tags ?? []).filter((tag) => tag.key.startsWith(begins) || tag.label.toLowerCase().startsWith(begins));
+  }
+
+  #onSearchCaret = (event: Event): void => {
+    if (event instanceof KeyboardEvent && !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    this.#readTagWord(event.target as HTMLInputElement);
+  };
+
+  /** Arrow keys, Enter and Escape for the tag list while it is open. */
+  #onTagListKey = (event: KeyboardEvent): void => {
+    const list = this._tagList;
+    if (!list) return;
+    const entries = this.#tagEntries(list.typed);
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      this._tagList = { ...list, highlight: (list.highlight + step + entries.length) % entries.length };
+    } else if (event.key === 'Enter') {
+      const tag = entries[list.highlight];
+      if (tag) this.#pickTag(tag, event.target as HTMLInputElement);
+    } else if (event.key === 'Escape') {
+      // The list closes; the query stays. The next Escape clears the search, as before.
+      this._tagList = null;
+    } else {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  /** Puts `#key ` (or `-#key `) in place of the word being typed. */
+  #pickTag(tag: Tag, input: HTMLInputElement | null): void {
+    const list = this._tagList;
+    if (!list) return;
+    const term = `${list.minus ? '-' : ''}#${tag.key} `;
+    const before = this._query.slice(0, list.start);
+    const after = this._query.slice(list.end).replace(/^ +/, '');
+    this._query = before + term + after;
+    this._tagList = null;
+    this.#runQuery();
+    const caret = before.length + term.length;
+    void this.updateComplete.then(() => {
+      const field = input ?? this.renderRoot.querySelector<HTMLInputElement>('.search > input');
+      if (!field) return;
+      field.value = this._query;
+      field.focus();
+      field.setSelectionRange(caret, caret);
+    });
+  }
+
+  /** The list of tags under the search box, with the count each would give. */
+  #renderTagList(model: DocumentModel, list: TagList): TemplateResult {
+    const entries = this.#tagEntries(list.typed);
+    // Counted against the query without the word being typed: what picking an entry gives.
+    const rest = `${this._query.slice(0, list.start)} ${this._query.slice(list.end)}`;
+    const counts = this.#index?.tagCounts(rest) ?? new Map<string, number>();
+    return html`
+      <ul class="tag-list" id="tag-list" role="listbox" data-testid="tag-list" aria-label="Tags of ${model.title ?? 'this PDF'}">
+        ${entries.map((tag, i) => html`
+          <li class="tag-option ${i === list.highlight ? 'active' : ''}" id="tag-option-${i}" role="option"
+            aria-selected=${i === list.highlight ? 'true' : 'false'} data-tag=${tag.key} style=${tagStyle(tag.key)}
+            title=${tag.description ?? tag.label}
+            @mousedown=${(event: MouseEvent) => event.preventDefault()}
+            @click=${() => this.#pickTag(tag, null)}>
+            <i class="facet-dot" aria-hidden="true"></i><span class="tag-option-label">${tag.label}</span><span
+              class="tag-option-key">#${tag.key}</span><span class="facet-count">${counts.get(tag.key) ?? 0}</span>
+          </li>`)}
+      </ul>`;
+  }
+
+  #togglePin(key: string): void {
+    const pins = new Set(this._pins);
+    if (pins.has(key)) pins.delete(key);
+    else pins.add(key);
+    this._pins = pins;
+  }
+
+  /**
+   * The edge along the bottom of a card or pile with pinned tags: a segment per pinned tag
+   * among these, in the order of the deck's tags, at most three.
+   */
+  #renderPinEdge(keys: Iterable<string>): TemplateResult | typeof nothing {
+    if (this._pins.size === 0 || !this._model) return nothing;
+    const carried = new Set(keys);
+    const pinned = this._model.tags.filter((tag) => this._pins.has(tag.key) && carried.has(tag.key)).slice(0, 3);
+    if (pinned.length === 0) return nothing;
+    return html`<span class="pin-edge" data-testid="pin-edge" data-tags=${pinned.map((tag) => tag.key).join(' ')}
+      aria-hidden="true">${pinned.map((tag) => html`<i style=${tagStyle(tag.key)}></i>`)}</span>`;
+  }
+
+  /** The keys of the tags the slides of a pile carry. */
+  #pileTags(heading: Heading): Set<string> {
+    const keys = new Set<string>();
+    if (this._pins.size > 0) for (const frame of framesUnder(heading)) for (const key of frame.tags) keys.add(key);
+    return keys;
+  }
+
+  #tagTotalsMemo: { model: DocumentModel; totals: Map<string, number> } | null = null;
+
+  /** The frames that carry each tag: the largest count its chip can show. */
+  #tagTotals(model: DocumentModel): Map<string, number> {
+    if (this.#tagTotalsMemo?.model === model) return this.#tagTotalsMemo.totals;
+    const totals = new Map<string, number>();
+    for (const frame of model.frames) for (const key of frame.tags) totals.set(key, (totals.get(key) ?? 0) + 1);
+    this.#tagTotalsMemo = { model, totals };
+    return totals;
+  }
+
+  #tagCountsMemo: { index: SearchIndex; query: string; progress: number; counts: Map<string, number> } | null = null;
+
+  /** What each chip counts under the current query, kept until query or slide text change. */
+  #tagCounts(): Map<string, number> {
+    const index = this.#index;
+    if (!index) return new Map();
+    const memo = this.#tagCountsMemo;
+    if (memo && memo.index === index && memo.query === this._query && memo.progress === this._indexProgress) return memo.counts;
+    const counts = index.tagCounts(this._query);
+    this.#tagCountsMemo = { index, query: this._query, progress: this._indexProgress, counts };
+    return counts;
+  }
+
+  /** The deck's tags grouped by axis, in the order of the tags; tags without an axis last. */
+  #tagGroups(model: DocumentModel): { axis: string | null; tags: Tag[] }[] {
+    const groups: { axis: string | null; tags: Tag[] }[] = [];
+    for (const tag of model.tags) {
+      if (tag.axis === null) continue;
+      const group = groups.find((each) => each.axis === tag.axis);
+      if (group) group.tags.push(tag);
+      else groups.push({ axis: tag.axis, tags: [tag] });
+    }
+    const loose = model.tags.filter((tag) => tag.axis === null);
+    if (loose.length > 0) groups.push({ axis: null, tags: loose });
+    return groups;
+  }
+
+  /** The panel of tag chips behind the tag button: a group per axis. */
+  #renderTagPanel(model: DocumentModel): TemplateResult {
+    const counts = this.#tagCounts();
+    const totals = this.#tagTotals(model);
+    const parsed = this.#index?.parse(this._query) ?? null;
+    return html`
+      <div class="popover tags-panel" data-testid="tag-panel" role="group" aria-label="Tags of the slides">
+        ${this.#tagGroups(model).map((group) => html`
+          <div class="facet-group" data-axis=${group.axis ?? nothing}>
+            ${group.axis !== null ? html`<span class="facet-axis">${group.axis}</span>` : nothing}
+            ${group.tags.map((tag) => {
+              const count = counts.get(tag.key) ?? 0;
+              const state = parsed ? tagState(parsed, tag.key) : null;
+              return html`
+                <span class="facet ${state ?? ''} ${count === 0 ? 'none' : ''} ${this._pins.has(tag.key) ? 'pinned' : ''}"
+                  style="${tagStyle(tag.key)};--_digits:${String(totals.get(tag.key) ?? 0).length}"
+                  data-tag=${tag.key} data-testid="tag-chip">
+                  <button class="facet-main" aria-pressed=${state ? 'true' : 'false'}
+                    @click=${(event: MouseEvent) => this.#onChip(tag, event.altKey)}
+                    @keydown=${(event: KeyboardEvent) => {
+                      // Enter acts as a click, Alt+Enter as an Alt-click.
+                      if (event.key !== 'Enter') return;
+                      event.preventDefault();
+                      this.#onChip(tag, event.altKey);
+                    }}
+                    aria-label="${tag.label}: ${count} ${count === 1 ? 'slide' : 'slides'}${state === 'excluded' ? ', left out' : ''}"
+                    title=${tag.description ?? tag.label}>
+                    <i class="facet-dot" aria-hidden="true"></i><span class="facet-label">${tag.label}</span><span
+                      class="facet-count" data-testid="tag-count">${count}</span>
+                  </button>
+                  <button class="facet-pin" data-testid="tag-pin" aria-pressed=${this._pins.has(tag.key) ? 'true' : 'false'}
+                    aria-label="Pin ${tag.label}: mark its slides with an edge"
+                    title=${this._pins.has(tag.key) ? `Unpin ${tag.label}` : `Pin ${tag.label}: an edge in its colour on its slides`}
+                    @click=${() => this.#togglePin(tag.key)}>${icons.pin}</button>
+                </span>`;
+            })}
+          </div>`)}
       </div>`;
   }
 
@@ -4006,6 +4276,7 @@ export class SectileViewer extends LitElement {
     const marksName = marks.length > 0 ? `, ${this.#marksPhrase(marks)}` : '';
     const strip = marks.length > 0 ? this.#renderMarkStrip(kindsAmong(marks, this.#placed!), this.#imageHeight) : nothing;
     const count = this.#renderMarkCount(marks, 'pile-marks');
+    const pins = this.#renderPinEdge(this.#pileTags(heading));
     if (!cell.own && inFolder && heading.parent) {
       // A group in its section's folder has no name above it: the pile is the control, and its
       // caption names the group where a slide's names its title; the pages go to the tooltip.
@@ -4027,6 +4298,7 @@ export class SectileViewer extends LitElement {
             <span class="stub-count">${icons.layers}${frames.length}</span>
             ${count}
           </div>
+          ${pins}
         </button>`;
     }
     if (cell.own) {
@@ -4045,6 +4317,7 @@ export class SectileViewer extends LitElement {
             <span class="stub-count">${icons.layers}${frames.length}</span>
             ${count}
           </div>
+          ${pins}
         </button>`;
     }
     return html`
@@ -4062,6 +4335,7 @@ export class SectileViewer extends LitElement {
           <span class="stub-count" title=${slides}>${icons.layers}${frames.length}</span>
           ${count}
         </div>
+        ${pins}
       </div>`;
   }
 
@@ -4198,6 +4472,7 @@ export class SectileViewer extends LitElement {
               ?disabled=${this.overlays === 'expand'}
               @click=${() => this.#toggleUnfold(frame)}>${icons.layers}${whole ? steps : `${step + 1}/${steps}`}</button>` : nothing}
         </div>
+        ${this.#renderPinEdge(frame.tags)}
       </div>`;
   }
 

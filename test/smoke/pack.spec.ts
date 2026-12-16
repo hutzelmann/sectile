@@ -135,6 +135,47 @@ test.describe('sectile pack', () => {
     }
   });
 
+  test('--outside: a framed page offers the way out instead of the link back', async ({ page }) => {
+    const site = join(work, 'outside');
+    execFileSync('node', [join(repo, 'bin/sectile.mjs'), 'pack', join(repo, 'test/fixtures/out/small.pdf'),
+      '--back', 'https://moodle.example.org/course/view.php?id=7', '--back-label', 'Course',
+      '--outside', 'https://moodle.example.org/mod/resource/view.php?id=9', '-o', join(work, 'outside.zip')]);
+    unzip(readFileSync(join(work, 'outside.zip')), site);
+    // A host page that frames the viewer, as the Moodle app does with an HTML resource.
+    writeFileSync(join(site, 'frame.html'), '<!doctype html><iframe src="index.html" style="width:760px;height:600px"></iframe>');
+    const served = spawn('node', [join(repo, 'test/serve.mjs'), String(port + 2), '--only', site]);
+    try {
+      await new Promise<void>((resolve, reject) => {
+        served.stdout!.once('data', () => resolve());
+        served.once('exit', (code) => reject(new Error(`test server exited with code ${code}`)));
+      });
+      // On its own: the link back, no way out.
+      await page.goto(`http://127.0.0.1:${port + 2}/index.html`);
+      const alone = page.locator('sectile-viewer > a[slot="toolbar-start"]');
+      await expect(alone).toHaveCount(1);
+      await expect(alone).toHaveAttribute('href', 'https://moodle.example.org/course/view.php?id=7');
+      await expect(alone).toHaveAccessibleName('Course');
+
+      // In a frame: the way out only, opening outside the frame.
+      await page.goto(`http://127.0.0.1:${port + 2}/frame.html`);
+      const frame = page.frameLocator('iframe');
+      await expect(frame.locator('canvas.preview[data-ready]').first()).toBeVisible();
+      const out = frame.locator('sectile-viewer > a[slot="toolbar-start"]');
+      await expect(out).toHaveCount(1);
+      await expect(out).toHaveAttribute('href', 'https://moodle.example.org/mod/resource/view.php?id=9');
+      await expect(out).toHaveAttribute('target', '_system');
+      await expect(out).toHaveAccessibleName('Open in browser');
+      await expect(out).toBeVisible();
+    } finally {
+      served.kill();
+    }
+  });
+
+  test('refuses a link out that is no web address', () => {
+    expect(() => execFileSync('node', [join(repo, 'bin/sectile.mjs'), 'pack', join(repo, 'test/fixtures/out/small.pdf'),
+      '--outside', 'javascript:alert(1)', '-o', join(work, 'bad-out.zip')], { stdio: 'pipe' })).toThrow(/http or https/);
+  });
+
   test('refuses a link back that is no web address', () => {
     expect(() => execFileSync('node', [join(repo, 'bin/sectile.mjs'), 'pack', join(repo, 'test/fixtures/out/small.pdf'),
       '--back', 'javascript:alert(1)', '-o', join(work, 'bad.zip')], { stdio: 'pipe' })).toThrow(/http or https/);

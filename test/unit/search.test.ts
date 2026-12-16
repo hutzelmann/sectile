@@ -135,3 +135,67 @@ describe('search', async () => {
     expect(titles).toEqual(['2. Part 2', '2.1: Problem 4', '2.2: Problem 5', '2.3: Problem 6']);
   });
 });
+
+describe('searching by tag', async () => {
+  const model = buildModel(await rawFixture('tags.pdf'));
+  const index = new SearchIndex(model);
+  const labels = (query: string) => [...(index.query(query) ?? [])].sort((a, b) => a - b).map((i) => model.frames[i].label);
+  const tagged = (key: string) => model.frames.filter((frame) => frame.tags.includes(key)).map((frame) => frame.label);
+  const all = model.frames.map((frame) => frame.label);
+
+  it('combines tag terms with the syntax (requirement: Tag terms in the syntax)', () => {
+    expect(labels('#exam grading')).toEqual(['1:13']);
+    expect(labels('#exam | #homework')).toEqual(['1:03', '1:05', '1:13', '2:04', '2:09']);
+    expect(labels('-#grapnel')).toEqual(all.filter((label) => !['2:06', '3:02', '3:03'].includes(label)));
+    expect(labels('#task -#homework')).toEqual(['1:03', '1:13', '2:04']);
+  });
+
+  it('matches tags, never text (scenario: Tag, not text)', () => {
+    expect(labels('#exam')).toEqual(tagged('exam'));
+    expect(labels('#exam')).not.toContain('2:07');
+    expect(labels('exam')).toContain('2:07');
+  });
+
+  it('never matches tags with a plain word (scenario: Word, not tag)', () => {
+    expect(labels('homework')).toEqual([]);
+  });
+
+  it('matches a complete key exactly, in any case (scenarios: Complete key, Upper case)', () => {
+    expect(labels('#exam')).not.toContain('2:06');
+    expect(labels('#exam')).not.toContain('0:06');
+    expect(labels('#Exam')).toEqual(labels('#exam'));
+    expect(labels('#exan')).toEqual([]); // no typo tolerance
+  });
+
+  it('matches the beginning of a key typed in part (scenarios: On the way to a key, Unknown key)', () => {
+    expect(labels('#ex')).toEqual([...new Set([...tagged('exam'), ...tagged('example')])].sort(byLabel(model)));
+    expect(labels('#exma')).toEqual([]);
+    expect(labels('-#gr')).toEqual(labels('-#grapnel'));
+  });
+
+  it('searches #word as a word in a deck without tags (scenario: Deck without tags)', async () => {
+    const plain = new SearchIndex(buildModel(await rawFixture('deck.pdf')));
+    expect(plain.hasTags).toBe(false);
+    expect([...plain.query('#grading')!]).toEqual([...plain.query('grading')!]);
+    expect(plain.query('#grading')!.size).toBeGreaterThan(0);
+    expect(plain.tagCounts('grading').size).toBe(0);
+  });
+
+  it('counts what a chip would give (requirement: Live counts on chips)', () => {
+    const counts = (query: string) => Object.fromEntries(index.tagCounts(query));
+    // Empty query: the frames that carry each tag.
+    expect(counts('')).toEqual({ task: 5, exam: 3, homework: 2, example: 3, grapnel: 3 });
+    // Under #exam: its own chip counts as without its term; the others as added to it.
+    expect(counts('#exam')).toEqual({ task: 3, exam: 3, homework: 0, example: 1, grapnel: 0 });
+    // Under a word: the frames with the word that carry the tag.
+    expect(counts('grading')).toEqual({ task: 1, exam: 1, homework: 0, example: 1, grapnel: 0 });
+    // A tag left out counts as if it were required instead.
+    expect(counts('-#grapnel').grapnel).toBe(3);
+    expect(counts('-#grapnel').example).toBe(2);
+    // A tag required as one of several counts the matches that carry it.
+    expect(counts('#exam | #homework')).toMatchObject({ exam: 3, homework: 2, task: 5, example: 1 });
+  });
+});
+
+const byLabel = (model: DocumentModel) => (a: string, b: string) =>
+  findFrameByLabel(model, a)!.index - findFrameByLabel(model, b)!.index;

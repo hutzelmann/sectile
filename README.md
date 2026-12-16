@@ -70,6 +70,10 @@ sections as headings between them.
   in the grid and in the map. "Only these" hides everything else.
 - Typo-tolerant search over titles and slide text that reduces the grid to the matches, with
   `OR`, `-exclusion` and `"exact phrases"`.
+- Frame tags, where the PDF carries them (see [Frame tags](#frame-tags)): `#exam` finds the
+  slides tagged as exam tasks, `-#grapnel` leaves out the Grapnel walkthroughs. A tag button
+  beside the search box opens the tag chips with live counts; a list of tags while typing `#`;
+  pins that mark a tag's slides with a coloured edge without filtering the grid.
 - Each chapter has its own background colour, in the grid, the table of contents and the map, so
   the size of a chapter shows at a glance. Where chapters are wrapped in parts (a heading without
   a number whose sub-headings are numbered "1.", "2.", …), the colours still go by chapter, across
@@ -112,6 +116,11 @@ node bin/sectile.mjs pack crs-handout.pdf --keep-name \
   and `index.html` opens it by default.
 - `--back` puts a link at the start of the toolbar, an arrow named by `--back-label`: with
   *Display* "Open" the viewer fills the window, and this is the way back to the course.
+- `--outside` (with `--outside-label`, default "Open in browser") names a link out for a page shown
+  inside a frame. The Moodle app shows an HTML resource in a frame at most 768 pixels wide, where
+  the link back would fail. A framed page shows no link back; with `--outside` it shows this link
+  in its place, which opens outside the frame: from the app in the system browser, in a browser in
+  a new tab. The resource's own `mod/resource/view.php?id=…` is a good address.
 - Every packed PDF gets its SHA-256 as `cache-key`, so a student's second visit takes the
   previews and texts from the browser instead of rendering them again. A new PDF has a new key.
 - `--json` prints one line for scripts that upload the zip: `zip`, `bytes`, `files`, `sha256`
@@ -394,7 +403,9 @@ properties on the element: `--sectile-bg`, `--sectile-card`, `--sectile-card-bor
 `--sectile-change-added`, `--sectile-change-moved`, `--sectile-change-removed`, the tones of
 marks `--sectile-tone-neutral`, `--sectile-tone-info`, `--sectile-tone-success`,
 `--sectile-tone-warning`, `--sectile-tone-error`, and the
-six chapter backgrounds `--sectile-chapter-0` to `--sectile-chapter-5`.
+six chapter backgrounds `--sectile-chapter-0` to `--sectile-chapter-5`. Each frame tag has a
+colour derived from its key (see [Frame tags](#frame-tags)); `--sectile-tag-<key>`, such as
+`--sectile-tag-grapnel`, sets another one.
 
 Search syntax, also explained in the panel at the search box:
 
@@ -406,6 +417,7 @@ Search syntax, also explained in the panel at the search box:
 | `4:19` | exactly that slide; a page label is never matched loosely |
 | `"rye bread"` | exactly these words, side by side |
 | `rye OR wheat flour -"old version"` | (rye or wheat) and flour, without that phrase |
+| `#exam`, `-#grapnel` | in a deck with tags: slides tagged `exam`; slides not tagged `grapnel` |
 
 Mouse: click selects, Ctrl+click adds or removes, Shift+click extends, double click opens. A tap
 with a finger opens. On a focused card: `Enter` opens, `Space` selects, `Shift+Space` extends;
@@ -441,6 +453,69 @@ Under a search, stepping goes through the slides found. On touch, swipe to step.
 page, also when a clicker sends it. The button is missing where the browser does not allow
 fullscreen: on an iPhone, and in a frame without `allow="fullscreen"`. A page that embeds sectile
 in an `<iframe>` should set it.
+
+## Frame tags
+
+A PDF can say what kind of slide each slide is: an exam task, homework, a worked example, a
+walkthrough in some tool. sectile reads this from the custom entry `/SectileTags` of the PDF's
+document information, a JSON string in ASCII:
+
+```json
+{"version": 1,
+ "tags":  {"exam": {"label": "Exam", "axis": "task", "description": "A task from a past exam"}},
+ "pages": {"7:23": ["task", "exam"]}}
+```
+
+The entry is a text string in the Info dictionary, under the name `SectileTags`. Writing it as
+ASCII, with every other character as `\uXXXX`, keeps it safe from the PDF's string encodings.
+This is the whole format, version 1:
+
+| Field | Value | Meaning |
+|---|---|---|
+| `version` | the number `1` | required |
+| `tags` | object: key → object | the deck's tags, in the order they are listed |
+| `tags.<key>.label` | string, optional | the name shown; without it the key |
+| `tags.<key>.axis` | string, optional | the group of the tag in the tag panel |
+| `tags.<key>.description` | string, optional | the chip's tooltip |
+| `pages` | object: page label → array of keys | the tags of each slide; every step of a slide shares its label |
+
+- A key names a tag in the search as `#key`, so it holds no spaces. Keys are compared in lower
+  case and without surrounding spaces; of two entries that then agree, the first counts.
+- Strings are trimmed; an empty one counts as absent.
+- A key used in `pages` but not declared in `tags` is a tag whose label is its key, listed after
+  the declared ones. A declared tag that no page uses is not listed. A key given twice for one
+  page counts once, and a page's tags follow the order of the deck's tags.
+- A value of the wrong shape is skipped: a page that is no array, a key that is no string, a
+  `tags` entry that is no object (its tag keeps the key as label). A page label that the PDF
+  does not have tags nothing.
+- Other fields, such as the booleans `badge` and `internal` that a writer may add to a tag, are
+  ignored, as are unknown fields of the record.
+- A PDF without the entry, or with one that is no valid JSON, no object or of another version,
+  is shown as before, without a word about it.
+
+sectile only reads the record and works with any PDF that carries it.
+
+In a deck with tags:
+
+- `#key` in the search finds the slides with that tag, exactly; a key typed in part (`#ex`) finds
+  the slides with a tag that begins with it. Tags never match slide text, and words never match
+  tags. It combines with the rest: `#exam patching`, `#exam | #homework`, `#exam -#homework`,
+  `-#grapnel`. To search for a word with `#` on the slides, put it in quotes: `"#include"`.
+- Typing `#` opens a list of the tags with their counts; `↑` `↓` and `Enter` pick, `Esc` closes.
+  On touch, `-#` with the list is the way to leave a tag out.
+- The tag button beside the search box opens a panel with every tag, grouped by axis, and the
+  number of slides it would give under the current query; the button shows how many tags are in
+  the query or pinned. A click on a chip adds `#tag`, Alt+click `-#tag`, a click on a tag in the
+  query removes it; on a focused chip `Enter` and `Alt+Enter` do the same. `Esc` or a click into
+  the grid closes the panel.
+- The pin on a chip marks every slide with that tag by an edge in the tag's colour along the
+  bottom of its card, without hiding anything, so you see where the exam tasks sit in the
+  chapters. Several tags can be pinned. Pins last while the deck is shown, also across a rebuild.
+- Each tag has a colour derived from its key, the same in every deck, in a light and a dark
+  variant; `--sectile-tag-<key>` sets another one.
+
+`model.tags` lists the deck's tags and `frame.tags` the keys of each slide's tags, also in the
+model without the viewer.
 
 ## Use the model without the viewer
 

@@ -9,9 +9,11 @@ const esc = (s) => String(s).replace(/([\\()])/g, '\\$1');
  *             links?: Link[], name?: string, rects?: {rect: number[], color: number[]}[] }} Page
  * @typedef {{ title: string, page?: number, name?: string, children?: Outline[] }} Outline
  * @param {{ size: number[], pages: Page[], outline?: Outline[], labels?: boolean, title?: string,
- *           meta?: { producer?: string, created?: string, id?: string, subject?: string, keywords?: string } }} doc
+ *           meta?: { producer?: string, created?: string, id?: string, subject?: string, keywords?: string,
+ *                   custom?: Record<string, string> } }} doc
  *   `meta` sets what a rebuild changes without touching a page: producer, creation date, document id;
- *   and the Subject and Keywords of the Info dictionary.
+ *   the Subject and Keywords of the Info dictionary; and `custom` entries of the Info dictionary,
+ *   each a name and a string (ASCII), such as `SectileTags`.
  * @returns {Buffer}
  */
 export function writePdf(doc) {
@@ -107,7 +109,8 @@ export function writePdf(doc) {
     ? add(`<< /Title (${esc(doc.title)}) /Producer (${esc(meta.producer ?? 'sectile fixtures')})` +
       (meta.created ? ` /CreationDate (${esc(meta.created)})` : '') +
       (meta.subject ? ` /Subject (${esc(meta.subject)})` : '') +
-      (meta.keywords ? ` /Keywords (${esc(meta.keywords)})` : '') + ' >>')
+      (meta.keywords ? ` /Keywords (${esc(meta.keywords)})` : '') +
+      Object.entries(meta.custom ?? {}).map(([key, value]) => ` /${key} (${esc(value)})`).join('') + ' >>')
     : null;
 
   let out = '%PDF-1.5\n';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isEmptyQuery, parseQuery } from '../../src/core/query.js';
+import { addTagTerm, isEmptyQuery, parseQuery, removeTagTerms, tagState, type Term } from '../../src/core/query.js';
 import { buildModel, type RawDocument } from '../../src/core/model.js';
 import { SearchIndex } from '../../src/core/search.js';
 
@@ -97,5 +97,60 @@ describe('searching with the syntax', () => {
   it('gives no filter for an empty query and an empty set for no match', () => {
     expect(index.query('  OR  ')).toBeNull();
     expect(hits('zzzz OR qqqq')).toEqual([]);
+  });
+});
+
+describe('tag terms in the syntax', () => {
+  const read = (query: string, tags = true) => {
+    const parsed = parseQuery(query, { tags });
+    const show = (t: Term) => (t.tag ? `#${t.text}` : t.phrase ? `"${t.text}"` : t.text);
+    return { groups: parsed.groups.map((group) => group.map(show)), excluded: parsed.excluded.map(show) };
+  };
+
+  it('reads #key as a tag term that combines like a word', () => {
+    expect(read('#exam patching')).toEqual({ groups: [['#exam'], ['patching']], excluded: [] });
+    expect(read('#exam | #homework')).toEqual({ groups: [['#exam', '#homework']], excluded: [] });
+    expect(read('#exam OR grading')).toEqual({ groups: [['#exam', 'grading']], excluded: [] });
+    expect(read('-#grapnel')).toEqual({ groups: [], excluded: ['#grapnel'] });
+    expect(read('#exam -#homework')).toEqual({ groups: [['#exam']], excluded: ['#homework'] });
+  });
+
+  it('keeps a quoted # in a phrase, and ignores a # alone', () => {
+    expect(read('"#include"')).toEqual({ groups: [['"#include"']], excluded: [] });
+    expect(read('# a -#')).toEqual({ groups: [['a']], excluded: [] });
+    expect(isEmptyQuery(parseQuery('#', { tags: true }))).toBe(true);
+  });
+
+  it('reads #word as a word in a deck without tags', () => {
+    expect(read('#grading', false)).toEqual({ groups: [['#grading']], excluded: [] });
+    expect(parseQuery('#grading').groups[0][0].tag).toBeUndefined();
+  });
+});
+
+describe('chips edit the query', () => {
+  it('adds a tag term at the end (scenarios: Adding a tag, Leaving a tag out)', () => {
+    expect(addTagTerm('grading', 'exam')).toBe('grading #exam');
+    expect(addTagTerm('  ', 'grapnel', true)).toBe('-#grapnel');
+    expect(addTagTerm('a  ', 'exam')).toBe('a #exam');
+  });
+
+  it('removes every term on a tag with the OR that joined it (scenario: Removing a tag)', () => {
+    expect(removeTagTerms('#exam | #homework', 'exam')).toBe('#homework');
+    expect(removeTagTerms('#homework | #exam', 'exam')).toBe('#homework');
+    expect(removeTagTerms('a OR #exam b', 'exam')).toBe('a b');
+    expect(removeTagTerms('patching -#exam', 'exam')).toBe('patching');
+    expect(removeTagTerms('#Exam x #exam', 'exam')).toBe('x');
+    // Other tags, words, phrases and keys typed in part stay.
+    expect(removeTagTerms('#example "#exam" exam #ex', 'exam')).toBe('#example "#exam" exam #ex');
+    expect(removeTagTerms('#exam', 'exam')).toBe('');
+  });
+
+  it('tells how a query asks for a tag (scenario: Typed term)', () => {
+    const parsed = parseQuery('#exam | #homework -#grapnel', { tags: true });
+    expect(tagState(parsed, 'exam')).toBe('required');
+    expect(tagState(parsed, 'homework')).toBe('required');
+    expect(tagState(parsed, 'grapnel')).toBe('excluded');
+    expect(tagState(parsed, 'task')).toBeNull();
+    expect(tagState(parseQuery('#ex', { tags: true }), 'exam')).toBeNull();
   });
 });

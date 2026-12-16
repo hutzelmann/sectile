@@ -137,6 +137,14 @@ test.describe('presentation', () => {
     await expect(stage(page)).toBeFocused();
   });
 
+  test('follows a link to a frame with steps to its last step (scenario: Link to a frame with steps)', async ({ page }) => {
+    await openDeck(page, './?file=links.pdf');
+    await present(page, '1');
+    await page.locator('sectile-lightbox .pdf-link').first().click();
+    await at(page, '2 3/3');
+    expect(await full(page)).toBe(true);
+  });
+
   test('hides the exit button and the pointer until the mouse moves (scenario: Button fades)', async ({ page }) => {
     await openDeck(page);
     await present(page, '0:04');

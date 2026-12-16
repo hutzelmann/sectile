@@ -9,7 +9,8 @@ import { createHash } from 'node:crypto';
 import { crc32, deflateRawSync } from 'node:zlib';
 
 const USAGE = `Usage: sectile pack <deck.pdf> [more.pdf ...] [-o <out.zip>] [--keep-name]
-                   [--back <url>] [--back-label <text>] [--json]
+                   [--back <url>] [--back-label <text>]
+                   [--outside <url>] [--outside-label <text>] [--json]
 
 Writes a zip with the standalone viewer and the PDF as deck.pdf. Upload the zip to a
 Moodle File resource, unzip it there and set index.html as main file, or unpack it on
@@ -20,6 +21,10 @@ Without -o the zip is written beside the first PDF as <name>-sectile.zip.
   --keep-name         the first PDF keeps its name too; index.html opens it by default
   --back <url>        a link at the start of the toolbar, such as back to the course
   --back-label <text> its name (default "Back")
+  --outside <url>     shown instead of the link back while the page is inside a frame
+                      (the Moodle app shows HTML resources so): opens the address
+                      outside the frame, such as the resource's own view.php
+  --outside-label <text> its name (default "Open in browser")
   --json              print one line of JSON: zip, bytes, files, pdf, sectile, viewer
 Previews and texts are kept in the reader's browser under each PDF's SHA-256.
 
@@ -129,12 +134,16 @@ function pack(args) {
   let keepName = false;
   let back = null;
   let backLabel = 'Back';
+  let outside = null;
+  let outsideLabel = 'Open in browser';
   let json = false;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '-o' || args[i] === '--output') out = args[++i] ?? fail('-o needs a file name');
     else if (args[i] === '--keep-name') keepName = true;
     else if (args[i] === '--back') back = args[++i] ?? fail('--back needs an address');
     else if (args[i] === '--back-label') backLabel = args[++i] ?? fail('--back-label needs a text');
+    else if (args[i] === '--outside') outside = args[++i] ?? fail('--outside needs an address');
+    else if (args[i] === '--outside-label') outsideLabel = args[++i] ?? fail('--outside-label needs a text');
     else if (args[i] === '--json') json = true;
     else if (args[i].startsWith('-')) fail(`unknown option ${args[i]}\n\n${USAGE}`);
     else pdfs.push(args[i]);
@@ -142,6 +151,8 @@ function pack(args) {
   if (pdfs.length === 0) fail(`no PDF given\n\n${USAGE}`);
   if (back !== null && !/^https?:\/\/[^\s]+$/i.test(back)) fail(`--back needs an http or https address: ${back}`);
   if (!backLabel.trim()) fail('--back-label needs a text');
+  if (outside !== null && !/^https?:\/\/[^\s]+$/i.test(outside)) fail(`--outside needs an http or https address: ${outside}`);
+  if (!outsideLabel.trim()) fail('--outside-label needs a text');
 
   const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
   const standalone = join(root, 'dist/standalone');
@@ -174,6 +185,7 @@ function pack(args) {
 
   const config = { file: packed[0].name, keys };
   if (back !== null) config.back = { href: back, label: backLabel.trim() };
+  if (outside !== null) config.outside = { href: outside, label: outsideLabel.trim() };
   const index = entries.find((entry) => entry.name === 'index.html');
   try {
     index.data = Buffer.from(configureIndex(index.data.toString('utf8'), config), 'utf8');

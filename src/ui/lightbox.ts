@@ -809,7 +809,11 @@ export class SectileLightbox extends LitElement {
     const page = await resolveDestination(this.doc as unknown as PdfDocumentLike, dest);
     if (page === null || page < 0 || page >= this.model.numPages) return;
     const frame = this.model.frames[this.model.frameOfPage[page]];
-    this.#go({ frame: frame.index, step: frame.pages.indexOf(page) });
+    // A link to a frame lands on its first page (Beamer's frame labels do), but the frame is
+    // meant as a whole, as in the handout: show its final slide. A link to a later overlay
+    // keeps its page.
+    const step = frame.pages.indexOf(page);
+    this.#go({ frame: frame.index, step: step <= 0 ? frame.pages.length - 1 : step });
   }
 
   #go(position: LightboxPosition): void {

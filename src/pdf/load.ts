@@ -62,9 +62,20 @@ export async function readSkeleton(doc: PdfDocumentLike): Promise<{ raw: RawDocu
       return item;
     });
   const items = outline ? convert(outline) : [];
-  const info = (metadata?.info ?? {}) as { Title?: unknown };
+  const info = (metadata?.info ?? {}) as { Title?: unknown; Custom?: unknown };
   const title = typeof info.Title === 'string' && info.Title.trim() !== '' ? info.Title.trim() : null;
-  return { raw: { numPages: doc.numPages, labels, outline: items, title }, skeleton: { items, flat } };
+  const tagRecord = customEntry(info.Custom, 'SectileTags');
+  return { raw: { numPages: doc.numPages, labels, outline: items, title, tagRecord }, skeleton: { items, flat } };
+}
+
+/**
+ * A custom entry of the document information, when it is a string. PDF.js gives the custom
+ * entries as a Map; other loaders may give a plain object.
+ */
+function customEntry(custom: unknown, key: string): string | null {
+  const value = custom instanceof Map ? custom.get(key)
+    : custom && typeof custom === 'object' ? (custom as Record<string, unknown>)[key] : undefined;
+  return typeof value === 'string' ? value : null;
 }
 
 /**

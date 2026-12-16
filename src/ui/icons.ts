@@ -25,6 +25,10 @@ export const icons = {
   next: icon(svg`<path d="M9 5l7 7-7 7"/>`),
   layers: icon(svg`<path d="M12 4l9 5-9 5-9-5 9-5z"/><path d="M3 14l9 5 9-5"/>`),
   map: icon(svg`<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M8 7h8M8 11h5M8 15h8"/>`),
+  /** Tags of the deck: a label with a hole. */
+  tag: icon(svg`<path d="M4 4h7l9 9-7 7-9-9V4z"/><circle cx="8.5" cy="8.5" r="1.3"/>`),
+  /** Pinning a tag: its slides get an edge in its colour. */
+  pin: icon(svg`<path d="M9 4h6l-1 5 3 3H7l3-3-1-5z"/><path d="M12 12v8"/>`),
   options: icon(svg`<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>`),
   collapse: icon(svg`<path d="M7 5l5 4 5-4M7 19l5-4 5 4"/>`),
   /** Folding the groups: the same arrows, closing on one card. */

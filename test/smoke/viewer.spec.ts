@@ -650,6 +650,32 @@ test.describe('lightbox', () => {
     await expect(lightboxLabel(page)).toHaveText('3:01');
   });
 
+  test('shows a linked frame as in the handout, a linked step as it is (scenarios: Link to a frame with steps, Link to a later step, Link to a frame of one page)', async ({ page }) => {
+    await openDeck(page, './?file=links.pdf');
+    const steps = page.locator('sectile-lightbox .steps');
+    const links = page.locator('sectile-lightbox .pdf-link');
+    const from = async () => {
+      expect(await page.evaluate(() => (document.querySelector('sectile-viewer') as unknown as { open(l: string): boolean }).open('1'))).toBe(true);
+      await expect(lightboxLabel(page)).toHaveText('1');
+      await expect(links).toHaveCount(3);
+    };
+
+    await from();
+    await links.nth(0).click();
+    await expect(lightboxLabel(page)).toHaveText('2');
+    await expect(steps).toHaveText('3 / 3');
+
+    await from();
+    await links.nth(1).click();
+    await expect(lightboxLabel(page)).toHaveText('2');
+    await expect(steps).toHaveText('2 / 3');
+
+    await from();
+    await links.nth(2).click();
+    await expect(lightboxLabel(page)).toHaveText('3');
+    await expect(steps).toHaveCount(0);
+  });
+
   test('lets the host cancel the selection', async ({ page }) => {
     await openDeck(page);
     await page.evaluate(() => {
@@ -730,6 +756,13 @@ test.describe('navigation', () => {
     await expect(page.getByTestId('note')).toHaveText('Link to slide 0:04 copied.');
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(copied).toMatch(/\/\?file=deck\.pdf#p=0:04$/);
+  });
+
+  test('shows copy link on the tile pointed at only (scenario: Pointer on a tile)', async ({ page }) => {
+    await openDeck(page);
+    await tile(page, '0:04').hover();
+    await expect(tile(page, '0:04').locator('.copy')).toHaveCSS('opacity', '1');
+    await expect(tile(page, '0:02').locator('.copy')).toHaveCSS('opacity', '0');
   });
 
   test('goes to a slide on request of the host', async ({ page }) => {
@@ -1699,6 +1732,23 @@ test.describe('phone', () => {
     await expect(dialog(page)).toHaveAttribute('open', '');
     await page.getByTestId('lightbox-close').tap();
     await expect(dialog(page)).not.toHaveAttribute('open', '');
+  });
+
+  test('shows no copy link on tiles, and a tap on the corner opens the slide (scenario: Touch screen)', async ({ page }) => {
+    await openDeck(page);
+    expect(await page.evaluate(() => matchMedia('(any-hover: hover)').matches)).toBe(false);
+    const copies = page.locator('.tile .copy');
+    expect(await copies.count()).toBeGreaterThan(0);
+    for (const opacity of await copies.evaluateAll((els) => els.map((el) => getComputedStyle(el).opacity))) {
+      expect(opacity).toBe('0');
+    }
+    // The hidden button lies on the top right corner of the slide; the tap goes through it to the tile.
+    const corner = (await tile(page, '0:02').locator('.copy').boundingBox())!;
+    await page.touchscreen.tap(corner.x + corner.width / 2, corner.y + corner.height / 2);
+    await expect(dialog(page)).toHaveAttribute('open', '');
+    await expect(lightboxLabel(page)).toContainText('0:02');
+    await expect(page.getByRole('button', { name: 'Copy link to this slide' })).toBeVisible();
+    await expect(page.getByTestId('note')).not.toHaveText(/copied/);
   });
 });
 

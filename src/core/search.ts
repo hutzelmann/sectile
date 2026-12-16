@@ -1,6 +1,6 @@
 import MiniSearch from 'minisearch';
 import { headingPath, type DocumentModel, type Heading } from './model.js';
-import { isEmptyQuery, parseQuery, type Term } from './query.js';
+import { isEmptyQuery, parseQuery, type ParsedQuery, type Term } from './query.js';
 
 interface FrameDoc {
   id: number;
@@ -20,6 +20,8 @@ export class SearchIndex {
   #hasText: boolean[];
   /** Frames by page label, for queries that name a page. */
   #byLabel = new Map<string, number[]>();
+  /** Frames by tag key, in the order of the deck's tags. Empty for a deck without tags. */
+  #byTag = new Map<string, number[]>();
 
   constructor(readonly model: DocumentModel) {
     this.#index = new MiniSearch<FrameDoc>({
@@ -51,7 +53,19 @@ export class SearchIndex {
       if (list) list.push(frame.index);
       else this.#byLabel.set(frame.label, [frame.index]);
     }
+    for (const tag of model.tags) this.#byTag.set(tag.key, []);
+    for (const frame of model.frames) for (const key of frame.tags) this.#byTag.get(key)?.push(frame.index);
     this.#index.addAll(this.#docs);
+  }
+
+  /** True when the deck has tags, so that `#key` is a tag term. */
+  get hasTags(): boolean {
+    return this.#byTag.size > 0;
+  }
+
+  /** Reads a query with the syntax of this deck. */
+  parse(query: string): ParsedQuery {
+    return parseQuery(query, { tags: this.hasTags });
   }
 
   /** Sets the slide text of a frame: the text of all its steps together. */
@@ -84,12 +98,48 @@ export class SearchIndex {
    * For the syntax see `query.ts`: words, `OR` or `|`, `-word`, `"a phrase"`.
    */
   query(query: string): Set<number> | null {
-    const parsed = parseQuery(query);
+    return this.#evaluate(this.parse(query), new Map());
+  }
+
+  /**
+   * For each tag of the deck, the number of frames the query would match with that tag
+   * required and none of its other terms on that tag: what a click on its chip would give,
+   * and with an empty query the number of frames that carry the tag. A tag the query requires
+   * already, also as one of several joined by OR, counts the matches that carry it.
+   */
+  tagCounts(query: string): Map<string, number> {
+    const parsed = this.parse(query);
+    const cache = new Map<string, number[]>();
+    const counts = new Map<string, number>();
+    const matches = this.#evaluate(parsed, cache);
+    for (const [key, frames] of this.#byTag) {
+      const on = (term: Term) => term.tag === true && term.text.toLowerCase() === key;
+      if (matches && parsed.groups.some((group) => group.some(on))) {
+        // Required already, also as one of several: the matches that carry it.
+        counts.set(key, frames.filter((id) => matches.has(id)).length);
+        continue;
+      }
+      const groups = parsed.groups.map((group) => group.filter((term) => !on(term))).filter((group) => group.length > 0);
+      const excluded = parsed.excluded.filter((term) => !on(term));
+      const tag: Term = { text: key, phrase: false, tag: true };
+      counts.set(key, this.#evaluate({ groups: [...groups, [tag]], excluded }, cache)?.size ?? 0);
+    }
+    return counts;
+  }
+
+  /** Matching frames of a parsed query; `cache` keeps the frames of terms already looked up. */
+  #evaluate(parsed: ParsedQuery, cache: Map<string, number[]>): Set<number> | null {
     if (isEmptyQuery(parsed)) return null;
+    const find = (term: Term, tolerant: boolean) => {
+      const id = `${tolerant ? 1 : 0}${term.tag ? '#' : term.phrase ? '"' : ' '}${term.text}`;
+      let hits = cache.get(id);
+      if (!hits) cache.set(id, hits = this.#find(term, tolerant));
+      return hits;
+    };
     let result: Set<number> | null = null;
     for (const group of parsed.groups) {
       const any = new Set<number>();
-      for (const term of group) for (const id of this.#find(term, true)) any.add(id);
+      for (const term of group) for (const id of find(term, true)) any.add(id);
       if (result === null) {
         result = any;
       } else {
@@ -101,9 +151,23 @@ export class SearchIndex {
     result ??= new Set(this.#docs.map((doc) => doc.id));
     for (const term of parsed.excluded) {
       // Leaving out is strict: a typo-tolerant match would drop slides that merely look alike.
-      for (const id of this.#find(term, false)) result.delete(id);
+      for (const id of find(term, false)) result.delete(id);
     }
     return result;
+  }
+
+  /**
+   * A tag term means the frames that carry the tag, exactly when the key is complete; a key
+   * typed in part means the frames with a tag that begins with it, as for page labels.
+   * Never slide text: tags and text stay apart.
+   */
+  #findTag(text: string): number[] {
+    const key = text.toLowerCase();
+    const exact = this.#byTag.get(key);
+    if (exact) return exact;
+    const begins = new Set<number>();
+    for (const [other, frames] of this.#byTag) if (other.startsWith(key)) for (const id of frames) begins.add(id);
+    return [...begins];
   }
 
   /**
@@ -130,6 +194,7 @@ export class SearchIndex {
 
   /** Frames that contain one term. */
   #find(term: Term, tolerant: boolean): number[] {
+    if (term.tag) return this.#findTag(term.text);
     if (!term.phrase) {
       const pages = this.#findPage(term.text);
       if (pages) return pages;

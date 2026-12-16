@@ -3,6 +3,8 @@
  * Pure data in, pure data out. Nothing here touches the DOM or PDF.js.
  */
 
+import { parseTagRecord, type Tag } from './tags.js';
+
 /** One outline entry as read from the PDF. `page` is 0-based, or null when unresolved. */
 export interface RawOutlineItem {
   title: string;
@@ -22,6 +24,11 @@ export interface RawDocument {
   labels: readonly string[] | null;
   outline: readonly RawOutlineItem[];
   title: string | null;
+  /**
+   * The custom document information entry `SectileTags` as written in the PDF: a JSON string,
+   * or null (or missing) when the PDF has none. See `tags.ts`.
+   */
+  tagRecord?: string | null;
 }
 
 /**
@@ -50,6 +57,8 @@ export interface Frame {
   parts: string[];
   /** The heading this frame is listed under, or null for the leading group. */
   heading: Heading | null;
+  /** Keys of the frame's tags, in the order of {@link DocumentModel.tags}; empty without tags. */
+  tags: string[];
 }
 
 export interface Heading {
@@ -91,6 +100,8 @@ export interface DocumentModel {
   leafBookmarks: 'title' | 'heading' | 'part';
   /** Frame index for each page. */
   frameOfPage: number[];
+  /** The tags the deck's frames carry, in the order of the tag record; empty without one. */
+  tags: Tag[];
 }
 
 /** Leaf bookmarks per frame at or below which `auto` treats leaves as frame titles. */
@@ -110,7 +121,7 @@ function groupFrames(raw: RawDocument): { frames: Frame[]; frameOfPage: number[]
     if (last && given !== '' && last.label === label) {
       last.pages.push(page);
     } else {
-      frames.push({ index: frames.length, label, pages: [page], title: null, parts: [], heading: null });
+      frames.push({ index: frames.length, label, pages: [page], title: null, parts: [], heading: null, tags: [] });
     }
     frameOfPage.push(frames.length - 1);
   }
@@ -205,9 +216,28 @@ export function buildModel(raw: RawDocument, settings: ModelSettings = {}): Docu
   // Headings that point past the last frame (empty document or broken outline).
   while (nextHeading < headings.length) flow.push({ kind: 'heading', heading: headings[nextHeading++] });
 
+  const tags = applyTags(raw, frames);
   return {
     title: raw.title, numPages: raw.numPages, frames, headings, roots, chapters, parts, flow, leafBookmarks: leafMode, frameOfPage,
+    tags,
   };
+}
+
+/**
+ * Gives each frame the tags of its page label and returns the tags some frame carries. Labels
+ * of the record that name no frame are ignored, and so are tags only they carry.
+ */
+function applyTags(raw: RawDocument, frames: Frame[]): Tag[] {
+  const record = parseTagRecord(raw.tagRecord);
+  if (!record) return [];
+  const carried = new Set<string>();
+  for (const frame of frames) {
+    const keys = record.byLabel.get(frame.label);
+    if (!keys) continue;
+    frame.tags = [...keys];
+    for (const key of keys) carried.add(key);
+  }
+  return record.tags.filter((tag) => carried.has(tag.key));
 }
 
 /** The leading number of a title ("4.", "12", "4.2"), or null. */

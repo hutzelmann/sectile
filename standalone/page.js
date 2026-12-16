@@ -3,7 +3,8 @@ import { chooseFile, formatSize, isPlainPdfName, readSpotlight, renderCover } fr
 
 /**
  * What `sectile pack` wrote into index.html: the PDF shown by default, a cache key per PDF
- * (its SHA-256) and a link back, such as to the course. Absent or broken: nothing of it.
+ * (its SHA-256), a link back, such as to the course, and a link out of a frame. Absent or
+ * broken: nothing of it.
  */
 function readPackConfig() {
   try {
@@ -14,18 +15,41 @@ function readPackConfig() {
   }
 }
 
-/** The link back at the start of the toolbar, as an arrow; its text is the tooltip. */
-function backLink(back) {
-  if (!back || typeof back.href !== 'string' || !/^https?:\/\//i.test(back.href)) return null;
-  const label = typeof back.label === 'string' && back.label.trim() ? back.label.trim() : 'Back';
+const ARROW_BACK = '<path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/>';
+const OPEN_OUTSIDE = '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>';
+
+/** A link at the start of the toolbar, as an icon; its text is the tooltip. */
+function toolbarLink(setting, fallback, icon) {
+  if (!setting || typeof setting.href !== 'string' || !/^https?:\/\//i.test(setting.href)) return null;
+  const label = typeof setting.label === 'string' && setting.label.trim() ? setting.label.trim() : fallback;
   const link = document.createElement('a');
   link.slot = 'toolbar-start';
-  link.href = back.href;
+  link.href = setting.href;
   link.title = label;
   link.setAttribute('aria-label', label);
   link.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-    '<path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>';
+    `stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg>`;
+  return link;
+}
+
+/**
+ * Inside a frame (the Moodle app shows an HTML resource in a narrow one) the link back would load
+ * the course into the frame, which Moodle refuses. The link out takes its place: "_system" makes
+ * the app open it in the system browser instead of its own page again; a browser opens a new tab.
+ */
+function startLink(pack) {
+  let framed;
+  try {
+    framed = window.top !== window;
+  } catch {
+    framed = true;
+  }
+  if (!framed) return toolbarLink(pack.back, 'Back', ARROW_BACK);
+  const link = toolbarLink(pack.outside, 'Open in browser', OPEN_OUTSIDE);
+  if (link) {
+    link.target = '_system';
+    link.rel = 'noopener';
+  }
   return link;
 }
 
@@ -65,8 +89,8 @@ if (watch && !param && !watch.file) {
     if (!watch && packed) viewer.tocNumbers = 'pages';
     const key = pack.keys?.[choice.file];
     if (!watch && typeof key === 'string' && key) viewer.cacheKey = key;
-    const back = watch ? null : backLink(pack.back);
-    if (back) viewer.append(back);
+    const start = watch ? null : startLink(pack);
+    if (start) viewer.append(start);
     document.title = choice.file;
     // "loaded" comes with the first slides; the headings may follow much later on a slow line.
     viewer.addEventListener('loaded', (event) => {

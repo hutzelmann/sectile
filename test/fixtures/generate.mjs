@@ -272,6 +272,42 @@ export function plain() {
   return { size: A4, pages, labels: false };
 }
 
+/**
+ * Links into frames with overlay steps. Slide `1` links to the frame `2` by name, as a beamer
+ * frame label does (its first page), to the second of its three steps by page, and to the frame
+ * `3` of one page.
+ */
+export function links() {
+  const pages = [];
+  const frame = (label, steps, extra = {}) => {
+    for (let step = 1; step <= steps; step++) {
+      pages.push({
+        label, ...(step === 1 ? extra : {}),
+        lines: [{ text: `Frame ${label}`, size: 20 }, { text: `Slide ${label}, step ${step} of ${steps}`, size: 12 }],
+      });
+    }
+  };
+  frame('1', 1);
+  const from = pages[0];
+  from.lines.push(
+    { text: 'To frame 2', size: 12, x: 24, y: 60 },
+    { text: 'To step 2 of frame 2', size: 12, x: 160, y: 60 },
+    { text: 'To frame 3', size: 12, x: 330, y: 60 },
+  );
+  // Pages: 0 is `1`; 1, 2, 3 are the steps of `2`; 4 is `3`.
+  from.links = [
+    { rect: [20, 52, 140, 78], name: 'frame-2' },
+    { rect: [156, 52, 310, 78], page: 2 },
+    { rect: [326, 52, 440, 78], name: 'frame-3' },
+  ];
+  frame('2', 3, { name: 'frame-2' });
+  frame('3', 1, { name: 'frame-3' });
+  const outline = [{ title: '1. Links', page: 0, children: [
+    { title: 'Frame 1', page: 0 }, { title: 'Frame 2', page: 1 }, { title: 'Frame 3', page: 4 },
+  ] }];
+  return { size: SLIDE, pages, outline, title: 'Fixture Links' };
+}
+
 /** Labels 1, 2, 2, 2, 3 with a two-level outline; the first bookmark points at page 3. */
 export function small() {
   const labels = ['a', 'b', 'c', 'c', 'c', 'd', 'e'];
@@ -406,6 +442,52 @@ write('parts.pdf', parts());
 write('sheet.pdf', sheet());
 write('plain.pdf', plain());
 write('small.pdf', small());
+write('links.pdf', links());
+
+// Frame tags: the record /SectileTags in the Info dictionary, as a build writes it (ASCII JSON,
+// every other character as \uXXXX). Frames of the fixture deck: c:01 is a chapter's title,
+// c:02 to c:13 its frames; c:03, c:07 and c:11 have three steps, c:05, c:09 and c:13 two.
+// "Tide Exam Grading" are 1:13 (tagged) and 2:07 (untagged); no slide says "homework".
+const ascii = (json) => json.replace(/[^\x20-\x7e]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`);
+const tagRecord = (record) => ascii(JSON.stringify(record));
+const TAGS = {
+  task: { label: 'Task', axis: 'task', description: 'A task for the students', badge: false, internal: false },
+  exam: { label: 'Exam', axis: 'task', description: 'A task from a past exam', badge: false, internal: false },
+  homework: { label: 'Homework', axis: 'task', description: 'Übung for at home', badge: false, internal: false },
+  example: { label: 'Example', axis: 'role', description: 'A worked example', badge: false, internal: false },
+  grapnel: { label: 'Grapnel', axis: 'tool', description: 'A walkthrough in Grapnel', badge: false, internal: false },
+};
+const TAGGED = {
+  '0:06': ['example'],
+  '1:03': ['task', 'exam'],
+  '1:05': ['task', 'homework'],
+  '1:13': ['task', 'exam', 'example'],
+  '2:04': ['task', 'exam'],
+  '2:06': ['example', 'grapnel'],
+  '2:09': ['task', 'homework'],
+  '3:02': ['grapnel'],
+  '3:03': ['grapnel'],
+};
+const tagged = (doc, record) => ({ ...doc, meta: { ...doc.meta, custom: { SectileTags: record } } });
+const tagsJson = tagRecord({ version: 1, tags: TAGS, pages: TAGGED });
+write('tags.pdf', tagged(fixtureDeck, tagsJson));
+// Another deck that shares the tag exam, and has one of its own.
+write('tags-other.pdf', tagged(deck({ chapters: CHAPTERS.slice(0, 2), sections: 2, frames: 4, title: 'Fixture Handout' }),
+  tagRecord({
+    version: 1,
+    tags: { exam: TAGS.exam, lab: { label: 'Lab', axis: 'task', description: 'Done in the lab' } },
+    pages: { '1:03': ['exam'], '1:04': ['lab'] },
+  })));
+// Records sectile ignores: cut off, and of a version it does not know.
+write('tags-broken.pdf', tagged(fixtureDeck, tagsJson.slice(0, tagsJson.indexOf('"tags":') + 8)));
+write('tags-v2.pdf', tagged(fixtureDeck, tagRecord({ version: 2, tags: TAGS, pages: TAGGED })));
+// A valid record with odd entries: a page that is no list, a tag nobody declared, a label
+// without a frame, a declared tag no page uses.
+write('tags-odd.pdf', tagged(fixtureDeck, tagRecord({
+  version: 1,
+  tags: { exam: TAGS.exam, homework: TAGS.homework, unused: { label: 'Unused', axis: 'task' } },
+  pages: { '1:03': ['exam'], '1:05': 'exam', '2:06': ['draft'], '9:99': ['exam'] },
+})));
 
 // A course as a build folder holds it: presentation and handout begin with the same title
 // page; the lab is a course of its own whose name continues the course's.
