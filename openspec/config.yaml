@@ -1,0 +1,23 @@
+schema: spec-driven
+
+context: |
+  sectile shows a large PDF (lecture slides) as a zoomable grid of previews with the PDF's
+  sections as headings. It is a TypeScript package: a headless core and a Lit custom element,
+  plus a static standalone page for Moodle.
+  Rules are stated on the PDF outline and page labels only; no beamer-specific logic.
+  A slide is always named by its PDF page label, never by a running number.
+  Where the reference decks live is written in openspec/local.md, an untracked file of each
+  checkout. That tree is read-only: never write there, never copy files from it into this
+  repository. Tests use fixture PDFs generated in this repository.
+  "Tested" means: npm test (Vitest) green, the Playwright smoke tests green, npm run build clean.
+  Moodle behaviour is checked in a local podman container (moodlehq/moodle-php-apache:8.3 with
+  postgres:17), never against a production Moodle.
+  Commits: one item per commit, Conventional Commits.
+  Write artifacts in English, short sentences, no filler.
+
+rules:
+  proposal:
+    - State what is out of scope.
+  specs:
+    - Describe behaviour a reader or host page can observe; keep library and file names in design.md.
+    - Each scenario should be checkable by a unit test on a fixture PDF or a Playwright smoke test.

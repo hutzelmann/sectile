@@ -1,0 +1,143 @@
+# lightbox Specification
+
+## Purpose
+
+Shows one slide large over the grid, lets the reader step through slides and overlay steps, and
+lets a host program replace this behaviour.
+
+## Requirements
+
+### Requirement: Slide opens enlarged
+A double click on a tile, Enter on a focused tile, or a tap with a finger SHALL open its slide in
+a lightbox that fills the viewport and shows the heading path (for example chapter > section >
+title) and the page label. A single click with a mouse SHALL NOT open it; it selects (see
+slide-grid).
+
+#### Scenario: Double click on a tile
+- **WHEN** the reader double-clicks the tile `1:04` in section "2. Terminology" of chapter
+  "1. Introduction"
+- **THEN** the slide fills the viewport with "1. Introduction > 2. Terminology", its title and
+  `1:04`
+
+#### Scenario: Single click
+- **WHEN** the reader clicks the tile `1:04` once with a mouse
+- **THEN** no lightbox opens
+
+#### Scenario: Tap on a phone
+- **WHEN** the reader taps the tile `1:04` with a finger
+- **THEN** the slide opens enlarged
+
+### Requirement: Stepping through steps and frames
+In the lightbox, the left and right arrow keys and swipe gestures SHALL move to the next or
+previous step, and past the last or first step of a frame to the neighbouring frame. The up and
+down arrow keys SHALL move by whole frames, to the fully built slide. A collapsed tile SHALL open
+at its last step, the slide the tile shows.
+
+#### Scenario: Through overlay steps
+- **WHEN** a frame with three steps is open at step 1 and the reader presses the right arrow three
+  times
+- **THEN** steps 2 and 3 are shown, then the first step of the next frame
+
+#### Scenario: By whole frames
+- **WHEN** a frame is open and the reader presses the down arrow
+- **THEN** the last step of the next frame is shown
+
+### Requirement: Slides change at once
+A step to the next or previous slide SHALL show that slide sharp at once, without a rough
+picture in between. The lightbox SHALL prepare the slides one step away for this while the
+reader looks at the current one. Where a slide is not prepared, as after a jump, the slide
+before SHALL stay until the new one is sharp, for at most a moment; then a rough picture MAY
+stand in.
+
+#### Scenario: Next slide
+- **WHEN** the reader has looked at a slide for a second and presses the right arrow
+- **THEN** the next slide shows sharp at once
+
+#### Scenario: Holding a key down
+- **WHEN** the reader holds the right arrow down
+- **THEN** the lightbox keeps showing slides passing, sharp or rough, and ends sharp
+
+### Requirement: Keys work wherever focus is
+While the lightbox is open, its keys SHALL work whether or not keyboard focus lies inside it, and
+the grid behind SHALL NOT react to them.
+
+#### Scenario: Focus left on the page
+- **WHEN** the lightbox is open, focus is on the page behind it, and the reader presses the right
+  arrow
+- **THEN** the next step or slide is shown
+
+### Requirement: Stepping follows the search filter
+While a search filter is active, stepping SHALL move through the frames shown in the grid only.
+
+#### Scenario: Filtered grid
+- **WHEN** a query leaves the frames `1:04` and `3:02` in the grid, `1:04` is open and the reader
+  presses the down arrow
+- **THEN** `3:02` is shown
+
+### Requirement: Closing
+Escape or a click outside the slide SHALL close the lightbox, and the grid SHALL then show the
+frame last viewed. The Escape that leaves a presentation SHALL NOT close the lightbox as well,
+also when the key is held down.
+
+#### Scenario: Closing after moving on
+- **WHEN** the reader opens `1:04`, moves to `1:09` and presses Escape
+- **THEN** the lightbox closes and the tile `1:09` is visible in the grid
+
+#### Scenario: Escape held down
+- **WHEN** the reader holds Escape down while presenting
+- **THEN** the presentation ends and the lightbox stays open
+
+### Requirement: Focus stays in the lightbox
+While the lightbox is open, keyboard focus SHALL stay inside it; on closing, focus SHALL return to
+the tile of the frame last viewed.
+
+#### Scenario: Tab key
+- **WHEN** the reader presses Tab repeatedly in the open lightbox
+- **THEN** focus cycles through the lightbox controls and never reaches the grid behind it
+
+#### Scenario: Last slide
+- **WHEN** the reader activates "Next" on the last slide
+- **THEN** nothing moves, and the arrow keys and Escape still work
+
+### Requirement: Each page at its own proportions
+The enlarged slide SHALL have the proportions of the page shown, also when pages of one PDF
+differ, and SHALL never show content of a PDF that was shown before.
+
+#### Scenario: Source changed
+- **WHEN** a slide of one PDF was open, the host sets another `src`, and the reader opens the
+  first slide of the new PDF
+- **THEN** the new slide is shown, at the proportions of its page
+
+### Requirement: PDF links work
+Links on the enlarged slide SHALL work: a link to a place in the same PDF SHALL show the target
+frame, and a link to a web address SHALL open in a new tab. A link to the first page of a frame
+with several steps SHALL show its last step, as the handout shows the frame; a link to a later
+step SHALL show that step.
+
+#### Scenario: Internal link
+- **WHEN** the reader clicks a link that points at the frame `3:02`
+- **THEN** the lightbox shows `3:02`
+
+#### Scenario: Web link
+- **WHEN** the reader clicks a link to `https://example.org`
+- **THEN** that address opens in a new tab and the lightbox stays open
+
+#### Scenario: Link to a frame with steps
+- **WHEN** the reader clicks a link to the first page of the frame `2` with three steps
+- **THEN** the lightbox shows `2` at step 3 of 3
+
+#### Scenario: Link to a later step
+- **WHEN** the reader clicks a link to the second page of the frame `2` with three steps
+- **THEN** the lightbox shows `2` at step 2 of 3
+
+#### Scenario: Link to a frame of one page
+- **WHEN** the reader clicks a link to the frame `3` of one page
+- **THEN** the lightbox shows `3`, without steps
+
+### Requirement: Host can replace the lightbox
+Before opening a slide, the viewer SHALL fire a cancelable `select` event that carries the frame,
+the step and the page label. When the host cancels the event, the lightbox SHALL NOT open.
+
+#### Scenario: Cancelled selection
+- **WHEN** a host page cancels the `select` event and the reader clicks a tile
+- **THEN** the host receives the page label of that tile and no lightbox opens
