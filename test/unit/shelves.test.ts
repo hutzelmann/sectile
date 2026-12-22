@@ -47,6 +47,44 @@ describe('shelves from file names', () => {
   });
 });
 
+describe('names with spaces', () => {
+  const exam = '20240101 Test XYZ_Lab-Work';
+
+  it('shares a whole name that another continues after a space, without cutting inside it', () => {
+    const input = files(`${exam} with answers.pdf`, `${exam}.pdf`);
+    expect(outline(input)).toEqual([`${exam}: ${exam}.pdf, with answers`]);
+    expect(shelve(input)[0].entries.map((entry) => entry.label)).toEqual([`${exam}.pdf`, 'With answers']);
+  });
+
+  it('keeps it whole beside names that share only its beginning', () => {
+    expect(outline(files(`${exam}.pdf`, `${exam} with answers.pdf`, '20240101 Test XYZ_Theory.pdf'))).toEqual([
+      '20240101 Test XYZ: Theory',
+      `${exam}: ${exam}.pdf, with answers`,
+    ]);
+  });
+
+  it('puts every continuation on the shelf of the shortest whole name', () => {
+    expect(outline(files('Big Talk.pdf', 'Big Talk draft.pdf', 'Big Talk draft old.pdf')))
+      .toEqual(['Big Talk: Big Talk.pdf, draft, draft old']);
+  });
+
+  it('takes a dash between spaces as no part of the kind', () => {
+    expect(outline(files('Big Talk - b.pdf', 'Big Talk - a.pdf', 'Big Talk.pdf'))).toEqual(['Big Talk: Big Talk.pdf, a, b']);
+  });
+
+  it('does not share words where no whole name ends', () => {
+    expect(shelfOf('lecture one', ['lecture two'])).toBeNull();
+    expect(shelfOf('abc-week one', ['abc-week two'])).toEqual({ key: 'abc', kind: 'week one' });
+    expect(outline(files('Big Talk.pdf', 'Big Talks.pdf'))).toEqual(['-: Big Talk.pdf, Big Talks.pdf']);
+  });
+
+  it('does not take a numbered copy as a continuation', () => {
+    expect(outline(files('deck.pdf', 'deck (2).pdf'))).toEqual(['-: deck (2).pdf, deck.pdf']);
+    expect(outline(files('crs-handout.pdf', 'crs-handout (2).pdf', 'crs-sheets.pdf')))
+      .toEqual(['crs: handout, sheets, handout (2)']);
+  });
+});
+
 describe('PDFs that share no prefix', () => {
   it('shelves a lone name with a separator by its name without the last part', () => {
     expect(outline(files('crs-lab-solutions.pdf', 'deck.pdf'))).toEqual(['crs-lab: solutions', '-: deck.pdf']);

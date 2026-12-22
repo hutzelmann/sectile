@@ -414,6 +414,73 @@ export function revise(doc) {
   return { ...doc, pages, outline: unbind(outline) };
 }
 
+/**
+ * A talk as a presentation program exports it, the normal case of the web page: one bookmark
+ * per page on one level, every second one a placeholder, no page labels, and a title that says
+ * nothing and that every part shares.
+ */
+export function talk(part, titles) {
+  const pages = [];
+  const outline = titles.map((title, i) => {
+    pages.push({ bg: TINTS[part % TINTS.length], lines: [{ text: title, size: 20 }, { text: `talk_part${part}, page ${i + 1}`, size: 12 }] });
+    return { title: i % 2 === 1 ? `Slide number ${i + 1}` : title, page: i };
+  });
+  return { size: SLIDE, pages, outline, labels: false, title: 'Presentation' };
+}
+
+/** A talk with more bookmarks than pages, in two levels: a parent points where its first child does. */
+export function talkNotes() {
+  const pages = Array.from({ length: 10 }, (_, i) => ({
+    bg: TINTS[3], lines: [{ text: TOPICS[i], size: 20 }, { text: `talk_notes, page ${i + 1}`, size: 12 }],
+  }));
+  let next = 0;
+  const outline = [3, 2, 3, 2].map((size, part) => {
+    const children = Array.from({ length: size }, () => ({ title: TOPICS[next], page: next++ }));
+    return { title: `Part ${part + 1} of the notes`, page: children[0].page, children };
+  });
+  return { size: SLIDE, pages, outline, labels: false, title: 'Talk notes' };
+}
+
+/**
+ * One page that needs what PDF.js loads besides its worker: the JPEG 2000 and the JBIG2 decoder
+ * and the data of a standard font that no system has (ZapfDingbats). Not the colour engine for
+ * ICC profiles: PDF.js uses it only where it is given CMaps, which sectile does not ship. Written by hand: `writePdf` knows no images.
+ * The pictures are 64 by 64: a red to blue gradient (opj_compress) and a black square (jbig2 -p).
+ */
+export function decoders() {
+  const jpx = Buffer.from('AAAADGpQICANCocKAAAAFGZ0eXBqcDIgAAAAAGpwMiAAAAAtanAyaAAAABZpaGRyAAAAQAAAAEAAAw8HAAAAAAAPY29scgEAAAAAABAAAAGkanAyY/9P/1EALwAAAAAAQAAAAEAAAAAAAAAAAAAAAEAAAABAAAAAAAAAAAAAAw8BAQ8BAQ8BAf9SAAwAAAABAQUEBAAB/1wAE0CAiIiQiIiQiIiQiIiQiIiQ/2QAJQABQ3JlYXRlZCBieSBPcGVuSlBFRyB2ZXJzaW9uIDIuNS40/5AACgAAAAABHQAB/5PP/DAUCJDemEff+JAwCz2LMOaf/3jASAPj4llwYNr/B4Cj/wYDAAs9izDmn6P/BgMADBfJmHNPgKH/QYKAA3/dUZ5Sd7b4v6H/QYJAAM/VUZ5Sd7cHgKD/YAIgPaY0WxDcWISz7mS2D318H1eg/2ACYD5ioq2IbixCWfcyWwe+vg99xFeAoH+CAJ2sKUEAwxgGDIUY6bkHZVYMTYBxAUOOWN3q5OsNxf9/oH+CEJ2WqQEAwxgGDIUY6bkHZVYMTYBxAUXH/M24BGnZfN+fkYCgP5Hw4Y1ip3/YXa9AAAABhHWAaQl612QFCNMkEg9N+AFyI6A/kZDhjAqjf9hdr0AAAAGEdYBpCX31S7e+MU48/9k=', 'base64');
+  const jbig2 = Buffer.from('AAAAADAAAQAAABMAAABAAAAAQAAAAAAAAAAAAQAAAAAAASYAAQAAADAAAABAAAAAQAAAAAAAAAAAAAAD//3/Av7+/qojeuduL1nHptI//3//f/9veMJg/6w=', 'base64');
+  const stream = (dictionary, data) => Buffer.concat([
+    Buffer.from(`<< ${dictionary} /Length ${data.length} >>\nstream\n`), Buffer.from(data), Buffer.from('\nendstream'),
+  ]);
+  const image = (filter, extra) => `/Type /XObject /Subtype /Image /Width 64 /Height 64 /Filter /${filter}${extra}`;
+  const content = 'q 110 0 0 110 30 110 cm /Jpx Do Q q 110 0 0 110 170 110 cm /Jbig Do Q ' +
+    'BT /Dingbats 40 Tf 30 45 Td (abcde) Tj ET';
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${SLIDE.join(' ')}] /Contents 4 0 R /Resources << ` +
+      '/XObject << /Jpx 5 0 R /Jbig 6 0 R >> /Font << /Dingbats 7 0 R >> >> >>',
+    stream('', content),
+    stream(image('JPXDecode', ''), jpx),
+    stream(image('JBIG2Decode', ' /ColorSpace /DeviceGray /BitsPerComponent 1'), jbig2),
+    '<< /Type /Font /Subtype /Type1 /BaseFont /ZapfDingbats >>',
+  ];
+  const chunks = [Buffer.from('%PDF-1.7\n')];
+  const offsets = [];
+  let length = chunks[0].length;
+  objects.forEach((body, i) => {
+    const chunk = Buffer.concat([Buffer.from(`${i + 1} 0 obj\n`), Buffer.from(body), Buffer.from('\nendobj\n')]);
+    offsets.push(length);
+    chunks.push(chunk);
+    length += chunk.length;
+  });
+  const table = offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('');
+  chunks.push(Buffer.from(`xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${table}` +
+    `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${length}\n%%EOF\n`));
+  return Buffer.concat(chunks);
+}
+
 const write = (name, doc) => {
   const bytes = writePdf(doc);
   writeFileSync(join(out, name), bytes);
@@ -443,6 +510,10 @@ write('sheet.pdf', sheet());
 write('plain.pdf', plain());
 write('small.pdf', small());
 write('links.pdf', links());
+write('talk_part1.pdf', talk(1, TOPICS.slice(0, 12)));
+write('talk_part2.pdf', talk(2, TOPICS.slice(7, 16)));
+write('talk_notes.pdf', talkNotes());
+writeFileSync(join(out, 'decoders.pdf'), decoders());
 
 // Frame tags: the record /SectileTags in the Info dictionary, as a build writes it (ASCII JSON,
 // every other character as \uXXXX). Frames of the fixture deck: c:01 is a chapter's title,

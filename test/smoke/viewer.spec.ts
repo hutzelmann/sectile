@@ -1705,6 +1705,20 @@ test.describe('standalone page', () => {
     });
   }
 
+  test('names and downloads a PDF by the file name the host gives', async ({ page }) => {
+    const about = async () => {
+      await page.getByTestId('info-toggle').click();
+      return page.getByTestId('info-name');
+    };
+    await openDeck(page, './kept.html?file=plain.pdf');
+    await expect(await about()).toHaveText('plain.pdf');
+    await openDeck(page, './kept.html?file=plain.pdf');
+    await page.evaluate(() => { (document.querySelector('sectile-viewer') as unknown as { fileName: string }).fileName = 'notes.pdf'; });
+    await expect(await about()).toHaveText('notes.pdf');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('download').click()]);
+    expect(download.suggestedFilename()).toBe('notes.pdf');
+  });
+
   test('downloads the PDF that is shown', async ({ page }) => {
     await openDeck(page);
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('download').click()]);

@@ -27,6 +27,7 @@
   },
   "files": [
     "dist",
+    "!dist/site",
     "bin",
     "LICENSE",
     "README.md"
@@ -34,7 +35,7 @@
   "scripts": {
     "fixtures": "node test/fixtures/generate.mjs",
     "typecheck": "tsc --noEmit",
-    "build": "npm run typecheck && vite build && tsc -p tsconfig.build.json && vite build --config vite.standalone.config.ts",
+    "build": "npm run typecheck && vite build && tsc -p tsconfig.build.json && vite build --config vite.standalone.config.ts && node web/build.mjs",
     "pretest": "npm run fixtures",
     "test": "vitest run",
     "test:ui": "npm run fixtures && npm run build && playwright test",

@@ -10,6 +10,14 @@ export interface Cover {
   kept: boolean;
 }
 
+/** Why a PDF has no cover: it needs a password, it is damaged, or it cannot be read otherwise. */
+export type CoverProblem = 'password' | 'damaged' | 'unreadable';
+
+interface Probe {
+  cover: Cover | null;
+  problem: CoverProblem | null;
+}
+
 /** Version of the code that draws covers; bump it with any change to how a cover looks. */
 const COVER_VERSION = 1;
 
@@ -21,6 +29,11 @@ const COVER_VERSION = 1;
  * a cover kept under it is taken as it is, and a rendered one is kept.
  */
 export async function renderCover(url: string, width: number, key?: string | null): Promise<Cover | null> {
+  return (await probeCover(url, width, key)).cover;
+}
+
+/** As {@link renderCover}, and with the reason when there is no cover. */
+export async function probeCover(url: string, width: number, key?: string | null): Promise<Probe> {
   const store = key ? await RenderStore.open() : null;
   const variant = `c${COVER_VERSION}`;
   if (store && key) {
@@ -28,16 +41,17 @@ export async function renderCover(url: string, width: number, key?: string | nul
     store.use(key)();
     const blob = await store.picture(key, 'cover', 0, width, variant);
     const canvas = blob ? await decodePicture(blob) : null;
-    if (canvas) return { canvas, pages: 0, kept: true };
+    if (canvas) return { cover: { canvas, pages: 0, kept: true }, problem: null };
   }
-  const cover = await render(url, width);
+  const probe = await render(url, width);
+  const { cover } = probe;
   if (cover && store && key) {
     void encodePicture(cover.canvas).then((blob) => blob && store.putPicture(key, 'cover', 0, width, variant, blob));
   }
-  return cover;
+  return probe;
 }
 
-async function render(url: string, width: number): Promise<Cover | null> {
+async function render(url: string, width: number): Promise<Probe> {
   const base = import.meta.url;
   if (!GlobalWorkerOptions.workerSrc) GlobalWorkerOptions.workerSrc = new URL('pdf.worker.js', base).href;
   const task = getDocument({
@@ -59,10 +73,16 @@ async function render(url: string, width: number): Promise<Cover | null> {
     canvas.width = Math.max(1, Math.round(viewport.width));
     canvas.height = Math.max(1, Math.round(viewport.height));
     await page.render({ canvas, viewport, background: '#fff' }).promise;
-    return { canvas, pages: doc.numPages, kept: false };
-  } catch {
-    return null;
+    return { cover: { canvas, pages: doc.numPages, kept: false }, problem: null };
+  } catch (error) {
+    return { cover: null, problem: problemOf(error) };
   } finally {
     await task.destroy().catch(() => {});
   }
+}
+
+/** What an error of PDF.js says about the PDF, by the error's name. */
+function problemOf(error: unknown): CoverProblem {
+  const name = (error as { name?: string } | null)?.name;
+  return name === 'PasswordException' ? 'password' : name === 'InvalidPDFException' ? 'damaged' : 'unreadable';
 }

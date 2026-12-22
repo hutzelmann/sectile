@@ -50,12 +50,25 @@ export function kindLabel(kind: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+/** What a numbered copy adds to a name, as in "name (2)": such a copy does not continue it. */
+const COPY_NUMBER = /^ \(\d+\)$/;
+
+/** Whether `longer` is the whole of `name`, then a space and more. */
+const continuesAfterSpace = (longer: string, name: string): boolean =>
+  longer.startsWith(`${name} `) && !COPY_NUMBER.test(longer.slice(name.length));
+
 /**
- * The shelf of one PDF: the longest prefix of its name, ending before a separator or the
- * whole name, that another name equals or continues with a separator. Failing that, the name
- * without its last part; null when the name has no separator.
+ * The shelf of one PDF. Where one whole name continues another after a space, the shorter name
+ * is the shelf and is not cut further; of several such names the shortest. Otherwise: the
+ * longest prefix of its name, ending before a separator or the whole name, that another name
+ * equals or continues with a separator. Failing that, the name without its last part; null
+ * when the name has no separator.
  */
 export function shelfOf(stem: string, others: readonly string[]): { key: string; kind: string } | null {
+  const [whole] = others.filter((other) => continuesAfterSpace(stem, other)).sort((a, b) => a.length - b.length);
+  // A dash after the space, as in "name - more", is no part of the kind.
+  if (whole !== undefined) return { key: whole, kind: stem.slice(whole.length).replace(/^[\s_-]+/, '') };
+  if (others.some((other) => continuesAfterSpace(other, stem))) return { key: stem, kind: '' };
   const candidates: number[] = [];
   for (let i = 1; i < stem.length; i++) if (isSeparator(stem[i])) candidates.push(i);
   candidates.push(stem.length);

@@ -91,6 +91,14 @@ sections as headings between them.
 
 Status: first version. See [what is untested](#what-is-untested).
 
+## Try it in the browser
+
+The web page opens PDFs from your own device, with a button or by dragging them onto it. Several
+PDFs of a course are listed on shelves, as cards with their first page; one at a time is open in
+the viewer, and the toolbar switches between them. The files stay on the device: nothing is
+uploaded, and a reload forgets them, so you add them again. Its address is added here when the
+page is published.
+
 ## Put a deck on Moodle
 
 ```sh
@@ -148,7 +156,8 @@ node bin/sectile.mjs watch build --base released         # also compare with rel
 ```
 
 The address shows the PDFs of the folder on shelves, one per course, as cards with their first
-page. Each shelf is a tray, and trays stand side by side where they fit. A shelf holds the PDFs whose names share a prefix up to a `-` or `_`: `crs-handout.pdf`,
+page. Each shelf is a tray, and trays stand side by side where they fit. A shelf holds the PDFs whose names share a prefix up to a `-` or `_`, or one whole name that another
+continues after a space (`talk.pdf` and `talk with answers.pdf`): `crs-handout.pdf`,
 `crs-sheets.pdf` and `crs-solutions.pdf` make the shelf "crs", and `crs-lab-sheets.pdf`
 with `crs-lab-handout.pdf` the shelf "crs-lab". The rest of the name is the kind, and the card
 says it ("Handout", "Instruction reference"). The shelf is named by the PDFs' Keywords (from
@@ -271,6 +280,7 @@ In a project with a bundler, `import 'sectile'` registers the element and uses y
 | Attribute | Values | Meaning |
 |---|---|---|
 | `src` | URL | The PDF. |
+| `file-name` | text | The PDF's file name, for an address that has none, such as a `blob:` address: it names a PDF without a title, and a download is saved under it. Default: the last part of `src`. |
 | `leaf-bookmarks` | `auto` (default), `title`, `heading`, `part` | Bookmarks without children as tile titles, as headings, or as parts of the page they point at. `auto` takes `title` when there is about one such bookmark per slide, `part` when there are more (an exercise sheet with several problems on a page: the page's card names them and the contents list them), `heading` when there are few. |
 | `overlays` | `collapse` (default), `expand` | One tile per slide, or one per page. |
 | `zoom` | number | Tile width in CSS pixels. Default: the level of the last visit, else columns that fill the row. A width at which whole columns fill the row keeps the row filled when its width changes; `setZoom({ columns })` likewise. |
@@ -326,6 +336,10 @@ choice: the next visit starts from what the reader last chose with the button. A
 closes the bar at first, say while it holds only switched-off kinds of marks, should stop
 writing it once `bartoggle` tells that the reader chose. Elements with `slot="toolbar-start"`
 appear at the start of the toolbar; links and buttons there look like its tools.
+
+For a list of PDFs, the library has `renderCover(url, width)`, the first page as a canvas with
+the page count, and `probeCover(url, width)`, which gives `{ cover, problem }`: `problem` says why
+there is no cover, `password`, `damaged` or `unreadable`.
 
 ### Lay marks over a deck
 
@@ -554,9 +568,11 @@ and the search index.
 
 ```sh
 npm test            # unit tests (Vitest); generates the fixture PDFs first
-npm run build       # type check, library in dist/lib, standalone folder in dist/standalone
+npm run build       # type check, library in dist/lib, standalone folder in dist/standalone,
+                    # web page in dist/site
 npm run test:ui     # smoke tests in Chromium and Firefox (Playwright)
 npm run serve       # http://127.0.0.1:4173/ with the fixture decks; ?file=sheet.pdf
+                    # http://127.0.0.1:4173/sectile/ is the web page (dist/site)
 node test/serve.mjs 4173 <folder>   # also serve the PDFs of a folder, read-only
 node test/decks.mjs <file.pdf> ...  # how sectile reads real PDFs
 node test/perf.mjs <url>            # loading and scrolling times
@@ -570,12 +586,14 @@ its README.
 
 Requirements, decisions and measurements live in OpenSpec: `openspec/changes/viewer-v1/`,
 `openspec/changes/watch-and-changes/`, `openspec/changes/watch-shelves/`,
-`openspec/changes/marks/` and `openspec/changes/bar-control/`
+`openspec/changes/marks/`, `openspec/changes/bar-control/` and `openspec/changes/web-page/`
 (`proposal.md`, `design.md`, `specs/`, `tasks.md`).
 
 Layout: `src/core` (model, layout, zoom, search; no DOM, no PDF.js), `src/pdf` (PDF.js adapter:
 structure, text, previews), `src/ui` (Lit elements), `standalone/` (the page for Moodle),
-`bin/sectile.mjs` (pack), `bin/watch.mjs` and `standalone/watch.js` (watch: server and page).
+`bin/sectile.mjs` (pack), `bin/watch.mjs` and `standalone/watch.js` (watch: server and page),
+`web/` (the web page; `web/build.mjs` writes `dist/site/`). `.github/workflows/site.yml` tests
+every push and publishes `dist/site/` from `main`.
 
 ## What is untested
 
@@ -586,6 +604,9 @@ structure, text, previews), `src/ui` (Lit elements), `standalone/` (the page for
   (the CMaps are not shipped).
 - Moodle versions other than 5.0, and a Moodle behind a proxy that strips range requests. The
   viewer then still works but waits for the whole PDF.
+- The web page on real phones and tablets, and dragging into it from a real file manager.
+- The workflow's deploy job, and its test job on a GitHub runner: there is no repository on
+  GitHub yet.
 
 ## Licence
 

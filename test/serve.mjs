@@ -5,6 +5,7 @@
 // With --only, just the given folders are served.
 // The same files are also served under /sub/deck/, as a site serves a library under a path of
 // its own (the smoke test of embedding).
+// Under /sectile/ only dist/site is served, the web page as GitHub Pages would serve it.
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
@@ -17,18 +18,23 @@ const ranges = !args.includes('--no-range');
 const extra = args.filter((a) => !/^\d+$/.test(a) && !a.startsWith('--')).map((a) => resolve(a));
 const roots = args.includes('--only')
   ? extra
-  : [resolve(here, '../dist/standalone'), resolve(here, 'fixtures/out'), resolve(here, 'smoke'), ...extra];
+  : [resolve(here, '../dist/standalone'), resolve(here, 'fixtures/out'), resolve(here, 'smoke'), resolve(here, 'fixtures/static'), ...extra];
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript',
   '.pdf': 'application/pdf', '.wasm': 'application/wasm', '.css': 'text/css', '.json': 'application/json',
+  '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8',
 };
 
 /** A prefix under which the same files are served too. */
 const SUB_PATH = '/sub/deck/';
 
-const find = (path) => {
-  for (const root of roots) {
+/** Where the web page is served, from its own folder alone. */
+const SITE_PATH = '/sectile/';
+const site = resolve(here, '../dist/site');
+
+const find = (path, folders) => {
+  for (const root of folders) {
     const file = join(root, path);
     if (!file.startsWith(root)) continue;
     try {
@@ -42,9 +48,11 @@ const find = (path) => {
 createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   let path = normalize(decodeURIComponent(url.pathname));
-  if (path.startsWith(SUB_PATH)) path = path.slice(SUB_PATH.length - 1);
+  const onSite = path.startsWith(SITE_PATH);
+  if (onSite) path = path.slice(SITE_PATH.length - 1);
+  else if (path.startsWith(SUB_PATH)) path = path.slice(SUB_PATH.length - 1);
   if (path.endsWith('/')) path += 'index.html';
-  const hit = find(path);
+  const hit = find(path, onSite ? [site] : roots);
   if (!hit) {
     res.writeHead(404).end('not found');
     return;

@@ -215,3 +215,11 @@ describe('fixtures read through PDF.js (scenario: Headless use)', () => {
     expect(model.frames[0].heading).toBeNull();
   });
 });
+
+describe('a talk with one bookmark per page and no page labels', () => {
+  it('has a slide per page, named by its number, and no headings', async () => {
+    const model = buildModel(await rawFixture('talk_part1.pdf'));
+    expect(model.frames.map((f) => f.label)).toEqual(Array.from({ length: 12 }, (_, i) => String(i + 1)));
+    expect(model.headings).toEqual([]);
+  });
+});

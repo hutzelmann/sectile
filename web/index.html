@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <!-- Only the page's own files: connect-src keeps "nothing is uploaded" true even against a
+         mistake in a later change. 'unsafe-inline' styles are the viewer's style attributes,
+         'wasm-unsafe-eval' PDF.js's image decoders. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; connect-src 'self' blob:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'" />
+    <title>sectile</title>
+    <link rel="icon" href="./icon.svg" />
+    <link rel="stylesheet" href="./page.css" />
+    <script type="module" src="./page.js"></script>
+  </head>
+  <body>
+    <header>
+      <span class="name"><img src="./icon.svg" alt="" width="20" height="20" draggable="false" /> sectile</span>
+      <div class="actions" id="list-actions" hidden>
+        <button type="button" class="primary" data-testid="add">Add PDFs</button>
+        <button type="button" data-testid="remove-all">Remove all</button>
+      </div>
+    </header>
+
+    <main id="view">
+      <noscript><p class="column">This page needs JavaScript: it reads your PDFs in the browser.</p></noscript>
+      <section id="empty" class="column">
+        <h1>Large PDFs at a glance</h1>
+        <p class="lead">See every slide of a lecture at once: zoom from an overview to a single slide,
+          jump by section, search the text.</p>
+        <p class="choose">
+          <button type="button" class="primary" data-testid="choose">Choose PDFs</button>
+          <span class="drag-hint" data-testid="drag-hint">or drag them here</span>
+        </p>
+        <p><strong>Your files stay on this device. Nothing is uploaded.</strong></p>
+        <p>Any PDF works. Where a PDF has bookmarks, they become its sections.</p>
+        <ul class="tips">
+          <li>Choose several files of one course: they are listed together.</li>
+          <li>Double-click or tap a slide to enlarge it.</li>
+          <li>Press <kbd>F</kbd> to present.</li>
+        </ul>
+      </section>
+      <section id="list" class="shelves" hidden>
+        <h1>Your PDFs</h1>
+        <section id="refused" data-testid="refused" aria-label="Files not added" hidden>
+          <p>Not added:</p>
+          <ul></ul>
+          <button type="button" data-testid="refused-dismiss">Dismiss</button>
+        </section>
+        <div id="shelves"></div>
+      </section>
+      <!-- Over the viewer for a screen reader: the PDF shown has a heading of the page. -->
+      <h1 id="deck-title" class="unseen" hidden></h1>
+    </main>
+
+    <footer>
+      <p>sectile runs in your browser and sends nothing anywhere.</p>
+      <p class="about">
+        <span data-testid="version">__VERSION__</span>
+        <a href="./LICENSE-sectile.txt">Licence (MIT)</a>
+        <a href="./LICENSE-pdfjs.txt">PDF.js licence</a>
+        <!--source-->
+      </p>
+    </footer>
+
+    <input type="file" id="picker" class="unseen" data-testid="picker" multiple
+      accept="application/pdf,.pdf" tabindex="-1" aria-hidden="true" />
+    <p id="status" class="note" role="status" data-testid="status"></p>
+    <div id="veil" data-testid="veil" aria-hidden="true" hidden><p>Drop to add PDFs</p></div>
+  </body>
+</html>

@@ -283,6 +283,7 @@ export class SectileViewer extends LitElement {
     deepLinks: { type: Boolean, attribute: 'deep-links' },
     linkFragment: { type: String, attribute: 'link-fragment' },
     cacheKey: { attribute: 'cache-key' },
+    fileName: { attribute: 'file-name' },
     baseCacheKey: { attribute: 'base-cache-key' },
     workerSrc: { type: String, attribute: 'worker-src' },
     noDownload: { type: Boolean, attribute: 'no-download' },
@@ -362,6 +363,11 @@ export class SectileViewer extends LitElement {
    * same key. Without one, nothing is kept beyond the page.
    */
   declare cacheKey: string | null;
+  /**
+   * The PDF's file name, for an address that has none, such as a `blob:` address. Names a PDF
+   * without a title, and a download is saved under it. Without it the address is used.
+   */
+  declare fileName: string | null;
   /** Names the content of the version compared with (`base`), as `cacheKey` does for the one shown. */
   declare baseCacheKey: string | null;
   /** URL of the PDF.js worker script. Defaults to `pdf.worker.js` beside the script. */
@@ -509,6 +515,7 @@ export class SectileViewer extends LitElement {
     this.cacheKey = null;
     this.baseCacheKey = null;
     this.workerSrc = null;
+    this.fileName = null;
     this.noDownload = false;
     this.emptySections = 'hide';
     this.tocNumbers = 'slides';
@@ -3214,7 +3221,7 @@ export class SectileViewer extends LitElement {
             aria-label="About this PDF" title="About this PDF" ?disabled=${!layout || !model}
             @click=${() => this.#toggleInfo()}>${icons.info}</button>
           ${this.src && !this.noDownload ? html`
-            <a class="tool" href=${this.src} download aria-label=${downloadName} title=${downloadName}
+            <a class="tool" href=${this.src} download=${this.fileName ?? ''} aria-label=${downloadName} title=${downloadName}
               data-testid="download">${icons.download}</a>` : nothing}
         </div>
 
@@ -3613,7 +3620,7 @@ export class SectileViewer extends LitElement {
   /** The popover "About this PDF": name and size of the PDF, and a table of its parts. */
   #renderInfo(model: DocumentModel): TemplateResult {
     const stats = deckStatistics(model);
-    const name = model.title ?? fileNameOf(this.src);
+    const name = model.title ?? this.fileName ?? fileNameOf(this.src);
     const size = this._bytes === null ? '' : formatSize(this._bytes);
     const reading = this._structure < 1 ? `reading sections ${Math.round(this._structure * 100)}\u00a0%` : '';
     const { columns } = stats;
