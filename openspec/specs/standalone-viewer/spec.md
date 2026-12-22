@@ -116,3 +116,22 @@ standalone page other than the script, the worker and the decoder folders.
 #### Scenario: Reload with a new address
 - **WHEN** that page calls `reload('../sub/deck/deck-v2.pdf?v=2')`
 - **THEN** the new version is shown and zoom, place and selection are kept
+
+### Requirement: A way out of a frame
+A packed page SHALL show no link back while it is shown inside a frame. When the pack names a link
+out, a page inside a frame SHALL show that link at the start of the toolbar, named by its label, and
+following it SHALL open its address outside the frame. A page that is not inside a frame SHALL not
+show the link out.
+
+#### Scenario: Framed
+- **WHEN** a page packed with a link back and a link out is shown in a frame of another page
+- **THEN** the toolbar starts with the link out, which names its address and opens outside the
+  frame, and shows no link back
+
+#### Scenario: Not framed
+- **WHEN** the same page is opened on its own
+- **THEN** the toolbar starts with the link back and shows no link out
+
+#### Scenario: Address refused
+- **WHEN** `sectile pack` is given a link out that is not an http or https address
+- **THEN** the command fails and writes no zip

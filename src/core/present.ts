@@ -58,6 +58,8 @@ function command(key: string): PresentAction | null {
  * null for a key that means nothing there, such as Shift alone or F5.
  */
 export function presentKey(key: string, shift: boolean, state: PresentState): PresentAction | null {
+  // Counts code points on purpose: one typed character, whatever it takes to encode it.
+  // oxlint-disable-next-line typescript/no-misused-spread
   const character = [...key].length === 1;
   const moved = move(key, shift);
   if (state.blank !== null) {

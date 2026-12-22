@@ -96,8 +96,8 @@ export function deckStatistics(model: DocumentModel): DeckStatistics {
   }
 
   if (rows.length > 0) {
-    const first = Math.min(...[...inRows], Number.POSITIVE_INFINITY);
-    const last = Math.max(...[...inRows], Number.NEGATIVE_INFINITY);
+    const first = Math.min(...inRows, Number.POSITIVE_INFINITY);
+    const last = Math.max(...inRows, Number.NEGATIVE_INFINITY);
     const outside = model.frames.filter((frame) => !inRows.has(frame.index));
     const before = outside.filter((frame) => frame.index < first);
     const rest = outside.filter((frame) => frame.index >= first);

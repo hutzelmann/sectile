@@ -7,7 +7,7 @@ import { decodePicture, encodePicture, type RenderStore } from './store.js';
  * Version of the code that draws previews (rendering, oversampling, sharpening). Bump it with
  * any change to how a preview looks: kept previews of another version are never shown.
  */
-export const PREVIEW_VERSION = 1;
+const PREVIEW_VERSION = 1;
 
 /** A rendered preview of one page. */
 export interface Thumbnail {
@@ -458,7 +458,7 @@ export class PdfThumbnailSource implements ThumbnailSource {
  * small previews, where it matters; not at all for large ones, where letters have enough
  * pixels and the cost would be high.
  */
-export function oversampling(width: number): number {
+function oversampling(width: number): number {
   return width < 700 ? 2 : width < 1100 ? 1.5 : 1;
 }
 

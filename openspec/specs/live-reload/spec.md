@@ -10,11 +10,16 @@ of what they were doing.
 ### Requirement: Reload in place
 The viewer SHALL offer a method that loads the PDF again and swaps the new version in. Until the
 new version's slides and headings are known, the old grid SHALL stay on screen; the viewer SHALL
-NOT show an empty grid or a loading message in between.
+NOT show an empty grid or a loading message in between. The swap SHALL NOT wait for previews of
+the new version to be rendered.
 
 #### Scenario: No blank screen
 - **WHEN** a host asks to reload while the grid shows slides
 - **THEN** from frame to frame the grid holds slides with previews, and no loading message
+
+#### Scenario: No wait for previews
+- **WHEN** the deck is reloaded as its second version and rendering previews is held back
+- **THEN** the method resolves, and the inserted slide `1:04` is in the grid
 
 ### Requirement: What is kept
 A reload SHALL keep the zoom level, the slide at the top of the view at its place, the selection,
@@ -68,3 +73,57 @@ nearest earlier slide that is still there SHALL be shown, else the nearest later
 #### Scenario: Slide gone
 - **WHEN** the slide presented does not exist in the second version
 - **THEN** the nearest earlier slide shows on the full screen
+
+### Requirement: Previews carried over
+After a reload, a slide that is found in the new version SHALL show the preview its slide had
+before, step by step, until the new version's preview is ready. A slide without an earlier
+preview SHALL be rendered as on a first load.
+
+#### Scenario: Old preview stands in
+- **WHEN** `2:07` is in view with its preview and the deck is reloaded as its second version
+- **THEN** in the first frame after the swap `2:07` shows a preview, and it is the one shown before
+
+#### Scenario: New slide
+- **WHEN** the deck is reloaded as its second version
+- **THEN** the inserted slide `1:04` gets a preview of its own when it comes into view
+
+### Requirement: Only changed previews are replaced
+Each preview carried over SHALL be compared with a rendering of the new version. A preview whose
+new rendering looks the same SHALL stay on screen without being drawn again. A preview that
+differs SHALL be replaced in place, with no blank frame in between.
+
+#### Scenario: Unchanged version
+- **WHEN** the deck is reloaded as a version that differs only in its metadata, and the checks are done
+- **THEN** every carried-over preview was confirmed and none was replaced
+
+#### Scenario: Changed slide
+- **WHEN** a changed slide of the second version is in view and the deck is reloaded as that version
+- **THEN** its tile shows the new preview once checked, and the unchanged slides around it were confirmed, not replaced
+
+### Requirement: Order of the checks
+Carried-over previews in view SHALL be checked first. The others SHALL be checked when the page
+is idle, the way previews out of view are made ahead, and at once when they come into view.
+
+#### Scenario: Scrolled into view
+- **WHEN** after a reload the reader scrolls to a slide whose preview is not checked yet
+- **THEN** it is checked before any slide out of view
+
+### Requirement: Progress of the checks
+While carried-over previews are being checked, the bar SHALL say how many are left. When all are
+checked, it SHALL say nothing about them. Slides SHALL NOT carry a mark while they wait.
+
+#### Scenario: Checking
+- **WHEN** the deck is reloaded and previews are still being checked
+- **THEN** the bar shows the number of slides still to check, and no tile is marked
+
+#### Scenario: Done
+- **WHEN** all carried-over previews are checked
+- **THEN** the bar shows nothing about checking
+
+### Requirement: Lightbox picture across a reload
+An open lightbox or a running presentation SHALL keep the picture it shows until the new
+version's picture of that slide is drawn. It SHALL NOT go blank in between.
+
+#### Scenario: Presenting through a build
+- **WHEN** `2:07` is presented and the deck is reloaded as its second version
+- **THEN** from frame to frame the full screen shows a picture of `2:07`, and finally the new version's sharp one

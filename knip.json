@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  // Entries knip cannot find by itself: pages load these scripts, and people run these by hand.
+  "entry": ["standalone/page.js", "web/page.js", "test/{diff,perf}.mjs", "test/moodle/*.mjs"],
+  "project": ["{src,web,bin,standalone,scripts,test}/**/*.{ts,js,mjs}", "*.ts"],
+  // A throwaway probe that is zipped and uploaded as it is, and the types of web/collection.js.
+  "ignore": ["test/moodle/probe/**", "web/collection.d.ts"],
+  // Exists only beside the built viewer.
+  "ignoreUnresolved": ["./sectile.js"],
+  // Named only by the types emitted into dist/; lit brings it.
+  "ignoreDependencies": ["lit-html"]
+}

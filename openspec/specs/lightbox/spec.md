@@ -77,7 +77,8 @@ While a search filter is active, stepping SHALL move through the frames shown in
 ### Requirement: Closing
 Escape or a click outside the slide SHALL close the lightbox, and the grid SHALL then show the
 frame last viewed. The Escape that leaves a presentation SHALL NOT close the lightbox as well,
-also when the key is held down.
+also when the key is held down. A press that starts on the slide and is released beside it, as
+when selecting text, SHALL NOT close the lightbox.
 
 #### Scenario: Closing after moving on
 - **WHEN** the reader opens `1:04`, moves to `1:09` and presses Escape
@@ -86,6 +87,11 @@ also when the key is held down.
 #### Scenario: Escape held down
 - **WHEN** the reader holds Escape down while presenting
 - **THEN** the presentation ends and the lightbox stays open
+
+#### Scenario: Selection ends beside the slide
+- **WHEN** the reader presses the mouse on the text of the slide, drags beyond the slide's edge
+  and releases it there
+- **THEN** the lightbox stays open and the text dragged across is selected
 
 ### Requirement: Focus stays in the lightbox
 While the lightbox is open, keyboard focus SHALL stay inside it; on closing, focus SHALL return to
@@ -141,3 +147,31 @@ the step and the page label. When the host cancels the event, the lightbox SHALL
 #### Scenario: Cancelled selection
 - **WHEN** a host page cancels the `select` event and the reader clicks a tile
 - **THEN** the host receives the page label of that tile and no lightbox opens
+
+### Requirement: Slide text can be copied
+The text of the slide shown in the lightbox SHALL be selectable with the mouse and by touch, and
+SHALL be copied with the browser's keys and menu, in reading order as the PDF gives it. The
+slide SHALL look the same as without this. Ctrl+A (Command+A) SHALL select the text of the slide
+shown and nothing else. A selection SHALL go when another slide or step is shown. Text SHALL NOT
+be selectable on the earlier version of a changed slide and while presenting. PDF links SHALL
+keep working.
+
+#### Scenario: Selecting a line
+- **WHEN** the reader opens `0:03` at its first step and drags the mouse across the line "Slide 0:03, step 1 of 3"
+- **THEN** the selection holds that text, and the lightbox stays open at `0:03`
+
+#### Scenario: Select all
+- **WHEN** the reader opens `0:03` at its first step and presses Ctrl+A
+- **THEN** the selection holds the title and "Slide 0:03, step 1 of 3", and no text of the grid
+
+#### Scenario: Next step
+- **WHEN** text on `0:03` is selected and the reader presses the right arrow
+- **THEN** step 2 is shown and nothing is selected
+
+#### Scenario: Looks unchanged
+- **WHEN** the reader opens a slide
+- **THEN** no text of the selectable layer is visible over the picture of the slide
+
+#### Scenario: Presenting
+- **WHEN** the reader presents a slide and clicks on its text
+- **THEN** the next step is shown and nothing is selected

@@ -6,6 +6,7 @@ export type FileChoice =
   | { ok: true; file: string }
   | { ok: false; reason: string };
 
+// oxlint-disable-next-line no-control-regex -- a plain name holds no control character
 const PLAIN_NAME = /^[^/\\:?#%\u0000-\u001f]+\.pdf$/i;
 
 /** True for a plain PDF file name: no folder, no scheme, no leading dot. */

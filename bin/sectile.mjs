@@ -173,6 +173,7 @@ function pack(args) {
     if (data.subarray(0, 5).toString('latin1') !== '%PDF-') fail(`not a PDF file: ${path}`);
     const name = i === 0 && !keepName ? 'deck.pdf' : basename(path);
     // The same rule as the viewer's ?file= parameter, so that every packed PDF can be opened.
+    // oxlint-disable-next-line no-control-regex -- a plain name holds no control character
     if (!/^[^/\\:?#%\u0000-\u001f]+\.pdf$/i.test(name) || name.startsWith('.')) {
       fail(`${name} cannot be opened with ?file=; rename it (no ":", "?", "#", "%" and no leading dot)`);
     }

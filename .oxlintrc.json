@@ -1,0 +1,34 @@
+{
+  // Few rules, each for real mistakes. Length and complexity limits are in limits.json,
+  // checked by scripts/check-limits.mjs.
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import"],
+  "categories": { "correctness": "error" },
+  "options": { "typeAware": true },
+  "rules": {
+    "eqeqeq": ["error", "smart"],
+    "import/no-cycle": "error",
+    "typescript/no-misused-promises": ["error", { "checksVoidReturn": false }],
+    "typescript/switch-exhaustiveness-check": ["error", { "considerDefaultExhaustiveForUnions": true }],
+    // Lit binds the methods a template names, so passing them unbound is how templates are written.
+    "typescript/unbound-method": "off"
+  },
+  "overrides": [
+    {
+      "files": ["test/**"],
+      "rules": {
+        // Playwright asks for an empty pattern where a test needs no fixture.
+        "no-empty-pattern": "off",
+        // Page helpers are built from strings to run inside the browser.
+        "typescript/no-implied-eval": "off",
+        "typescript/require-array-sort-compare": "off",
+        "typescript/no-base-to-string": "off"
+      }
+    },
+    {
+      // Plain script has no types for this rule to judge by.
+      "files": ["**/*.js", "**/*.mjs"],
+      "rules": { "typescript/restrict-template-expressions": "off" }
+    }
+  ]
+}

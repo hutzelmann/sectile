@@ -156,3 +156,59 @@ at least one has a leading number, and each such number has one component, such 
 - **THEN** "Part I · Basics" is a chapter
 - **AND** built from the entries up to and with "1. Principles", "Part I · Basics" is a part
   and "1. Principles" a chapter
+
+### Requirement: Tags from the document information
+The model SHALL read the tag record from the custom entry `SectileTags` of the PDF's document
+information: a JSON object with `version` 1, `tags` (each tag's key with its label, axis and
+description) and `pages` (each page label with the keys of its tags). The model SHALL list the
+deck's tags in the order of the record, and each frame SHALL carry the tags of its page label,
+in that order.
+
+#### Scenario: Tagged deck
+- **WHEN** the model is built from the tagged fixture deck
+- **THEN** it lists the tags `task`, `exam`, `homework`, `example` and `grapnel` with their labels
+  and axes, in that order, and the frame `1:03` carries `task` and `exam`
+
+#### Scenario: Overlay steps
+- **WHEN** a tagged frame has three steps that share its page label
+- **THEN** the frame carries its tags once, and no step is a frame of its own
+
+### Requirement: What the record does not declare
+A tag named in `pages` but missing from `tags` SHALL be listed after the others, labelled with
+its key and without an axis. A page label that names no frame SHALL be ignored.
+
+#### Scenario: Undeclared tag
+- **WHEN** the record maps `2:06` to `draft`, and `tags` has no `draft`
+- **THEN** the model lists `draft` last, labelled "draft", and `2:06` carries it
+
+#### Scenario: Label without a frame
+- **WHEN** the record maps `9:99` to `exam`, and the deck has no slide `9:99`
+- **THEN** the model is built as without that entry
+
+### Requirement: No record, no tags
+A PDF without the entry SHALL yield a model without tags, whose frames carry none, and everything
+else SHALL be as before. An entry that is not valid JSON, has another version, or is no object
+SHALL count as no entry. Within a valid record, an entry of the wrong shape SHALL be skipped and
+the rest kept. None of this SHALL be reported to the reader.
+
+#### Scenario: Deck without tags
+- **WHEN** the model is built from the fixture deck
+- **THEN** it lists no tags, and its frames, headings and titles are the same as before this
+  change
+
+#### Scenario: Broken record
+- **WHEN** the model is built from a fixture whose entry is `{"version": 1, "tags": ` (cut off),
+  and from one whose `version` is 2
+- **THEN** both models list no tags, and the viewer shows both decks without an error
+
+#### Scenario: One bad entry
+- **WHEN** the record maps `1:03` to `["exam"]` and `1:05` to `"exam"` (no list)
+- **THEN** `1:03` carries `exam`, and `1:05` carries no tag
+
+### Requirement: Tags without a user interface
+The tags of the model SHALL be available without a DOM, from the same headless core.
+
+#### Scenario: Headless tags
+- **WHEN** the core is loaded in a test runner without a browser DOM and given the tagged fixture
+  deck
+- **THEN** it returns the deck's tags and the tags of each frame

@@ -77,7 +77,7 @@ function add(given) {
     state.entries.push(...entries);
     state.refused.push(...refused);
     say(intakeNote(entries.length, refused, ignored));
-    probeNext();
+    void probeNext();
     await show(entries);
   }).catch((error) => console.error(error));
   return adding;
@@ -382,7 +382,7 @@ function undoRemove() {
   for (const { entry, index } of removed) state.entries.splice(index, 0, entry);
   say('');
   showList(removed[0].entry.id);
-  probeNext();
+  void probeNext();
 }
 
 // ---------------------------------------------------------------- the status line

@@ -11,7 +11,7 @@ import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const WATCH_USAGE = `Usage: sectile watch <folder-or-pdf> [--port N] [--base <folder>] [--keep N] [--done <file>] [--spotlight <program>] [--kinds <list>] [--title <name>] [--open]
+const WATCH_USAGE = `Usage: sectile watch <folder-or-pdf> [--port N] [--base <folder>] [--keep N] [--done <file>] [--spotlight <program>] [--kinds <list>] [--title <name>] [--open]
 
 Serves the viewer for the PDFs of a folder on http://127.0.0.1:<port>/ and updates open
 pages when a PDF is rebuilt. Slides that changed are flagged against an earlier state:
@@ -95,7 +95,7 @@ function fileSize(file) {
  * Name of the git repository that holds a folder: the first folder upwards with a `.git`
  * entry, a folder or, in a worktree, a file. Null outside a repository.
  */
-export function repositoryName(folder) {
+function repositoryName(folder) {
   for (let dir = resolve(folder); ; dir = dirname(dir)) {
     if (existsSync(join(dir, '.git'))) return basename(dir);
     if (dirname(dir) === dir) return null;
@@ -103,14 +103,14 @@ export function repositoryName(folder) {
 }
 
 /** A path as one writes it: inside the home folder from `~`. */
-export function homePath(path, home = homedir()) {
+function homePath(path, home = homedir()) {
   if (!home || home === sep) return path;
   if (path === home) return '~';
   return path.startsWith(home + sep) ? `~${sep}${path.slice(home.length + 1)}` : path;
 }
 
 /** The file below `root` that a URL path names, or null when the path leaves the root. */
-export function safeJoin(root, path) {
+function safeJoin(root, path) {
   const file = resolve(root, `.${sep}${path}`);
   return file === root || file.startsWith(root + sep) ? file : null;
 }
@@ -162,7 +162,7 @@ async function edges(file, size) {
  * Starts the server. Resolves when it listens; the returned object stops it.
  * @param {{ target: string, port?: number, base?: string | null, keep?: number, kinds?: string | null, title?: string | null, log?: (line: string) => void }} options
  */
-export async function startWatch(options) {
+async function startWatch(options) {
   const { SnapshotRing, isPlainPdfName, looksComplete, settle, DEFAULT_KEEP, DEFAULT_KINDS, parseKinds, shelve } = await import('../dist/lib/core.js');
   const log = options.log ?? console.log;
   const target = resolve(options.target);
@@ -488,7 +488,7 @@ export async function startWatch(options) {
   const timer = setInterval(() => {
     if (looking) return;
     looking = true;
-    look(undefined).finally(() => { looking = false; });
+    void look(undefined).finally(() => { looking = false; });
   }, POLL_MS);
   // Keeps proxies and the browser from closing an idle event stream.
   const beat = setInterval(() => { for (const res of clients) res.write(': still here\n\n'); }, 20000);

@@ -8,9 +8,9 @@
  */
 
 /** Full strength up to this width in device pixels, … */
-export const ENHANCE_FULL_BELOW = 450;
+const ENHANCE_FULL_BELOW = 450;
 /** … fading out to none at this width: large previews have enough pixels per letter. */
-export const ENHANCE_NONE_FROM = 900;
+const ENHANCE_NONE_FROM = 900;
 
 const SHARPEN = 0.6;
 const GAMMA = 1.4;

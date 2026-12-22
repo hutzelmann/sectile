@@ -73,3 +73,21 @@ it, and SHALL render the first page of a PDF whose bytes changed.
 #### Scenario: One rebuilt
 - **WHEN** `crs-sheets.pdf` was built since the list was last open
 - **THEN** only the first page of `crs-sheets.pdf` is rendered
+
+### Requirement: Previews confirmed after a reload are kept
+With a key, a preview carried over a reload and confirmed SHALL be kept under the key of the new
+version, as a rendered one is. Opening the new version again with its key SHALL then render none
+of the confirmed previews.
+
+#### Scenario: Reopened after a build
+- **WHEN** the deck is reloaded from key `A` to key `B`, the previews in view are confirmed, and the page is opened again with `B`
+- **THEN** the previews in view are taken from the store and none of them is rendered
+
+### Requirement: Counts of carried-over previews
+The property `previews` SHALL also tell how many previews were carried over by the last reload,
+how many of them were confirmed, how many were replaced, and how many are still waiting to be
+checked.
+
+#### Scenario: Counts add up
+- **WHEN** the deck is reloaded and all checks are done
+- **THEN** carried over equals confirmed plus replaced, and none is waiting

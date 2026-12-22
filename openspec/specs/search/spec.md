@@ -87,11 +87,17 @@ with it. Typo tolerance SHALL NOT apply to exclusions.
 
 ### Requirement: Syntax help
 The search box SHALL offer a panel that explains the syntax with examples and holds the options
-of the search. The panel SHALL close on Escape and on a click into the grid.
+of the search. The panel SHALL close on Escape and on a click into the grid. In a deck with tags,
+the panel SHALL also explain `#tag` and `-#tag` with a tag of that deck.
 
 #### Scenario: Opening the help
 - **WHEN** the reader activates the options button in the search box
 - **THEN** a panel lists examples for all words, `OR`, exclusion and phrases
+
+#### Scenario: Help in a tagged deck
+- **WHEN** the reader opens the panel in the tagged fixture deck
+- **THEN** it lists an example `#task` and an example `-#task`, and in the fixture deck without
+  tags it lists neither
 
 ### Requirement: Sections without a match
 By default a heading with no remaining frame below it SHALL be hidden. With the setting
@@ -174,3 +180,78 @@ tiles of the next group SHALL follow the placeholder in the same row.
 #### Scenario: Folded group under a kept search
 - **WHEN** "Topic 1" is folded, `emptySections` is `keep` and the same query is active
 - **THEN** "Topic 1" shows its stub and no placeholder
+
+### Requirement: Tag terms in the syntax
+In a deck with tags, a word that begins with `#` SHALL be a tag term. A tag term SHALL combine
+with the other terms as a word does: required, joined by `OR` or `|`, or left out with a minus.
+A `#` in double quotes SHALL be part of a phrase, and a `#` alone SHALL be ignored.
+
+#### Scenario: Tag and word
+- **WHEN** the reader types `#exam grading` in the tagged fixture deck
+- **THEN** the frames tagged `exam` that contain "grading" are shown and no other
+
+#### Scenario: One of two tags
+- **WHEN** the reader types `#exam | #homework` in the tagged fixture deck
+- **THEN** the frames tagged `exam` and the frames tagged `homework` are shown and no other
+
+#### Scenario: Tag left out
+- **WHEN** the reader types `-#grapnel` in the tagged fixture deck
+- **THEN** every frame is shown except those tagged `grapnel`
+
+#### Scenario: Tag without another
+- **WHEN** the reader types `#task -#homework` in the tagged fixture deck
+- **THEN** the frames tagged `task` are shown except those also tagged `homework`
+
+### Requirement: A tag term finds tagged frames
+A tag term `#key` SHALL match the frames that carry the tag `key`, without regard to upper and
+lower case. A complete key SHALL match exactly: no typo tolerance and no tag that merely begins
+with it. A tag term SHALL NOT match slide text, titles or headings, and a plain word SHALL NOT
+match tags.
+
+#### Scenario: Tag, not text
+- **WHEN** the reader types `#exam` in the tagged fixture deck, where the frame `2:07` "Exam and
+  Grading 2.2.2" carries no tag
+- **THEN** exactly the frames tagged `exam` are shown, and `2:07` is not
+
+#### Scenario: Word, not tag
+- **WHEN** the reader types `homework` in the tagged fixture deck, where no slide contains the
+  word
+- **THEN** no frame is shown, also none tagged `homework`
+
+#### Scenario: Complete key
+- **WHEN** the tagged fixture deck has the tags `exam` and `example`, and the reader types `#exam`
+- **THEN** a frame tagged `example` and not `exam` is not shown
+
+#### Scenario: Upper case
+- **WHEN** the reader types `#Exam`
+- **THEN** the same frames are shown as for `#exam`
+
+### Requirement: A key typed in part
+A tag term whose key is no complete key of the deck SHALL match the frames with a tag whose key
+begins with it, and nothing when there is none. This SHALL hold for exclusions too.
+
+#### Scenario: On the way to a key
+- **WHEN** the reader has typed `#ex` in the tagged fixture deck
+- **THEN** the frames tagged `exam` and those tagged `example` are shown
+
+#### Scenario: Unknown key
+- **WHEN** the reader types `#exma`
+- **THEN** the grid is empty and the note says that nothing was found
+
+### Requirement: Hash words in a deck without tags
+In a deck without tags, a word that begins with `#` SHALL be searched as before this change.
+
+#### Scenario: Deck without tags
+- **WHEN** the reader types `#grading` in the fixture deck without tags
+- **THEN** the same frames are shown as for `grading`
+
+### Requirement: Room for the typed words
+The search box SHALL leave room for the typed words beside its count and its buttons at every
+width of the viewer, with or without tags: at least 36 pixels with a query typed. Where the
+toolbar is short of room, the zoom slider SHALL give way first; the toolbar SHALL NOT overflow.
+
+#### Scenario: Phone and medium widths
+- **WHEN** the fixture deck, with or without tags, is shown at 390, 640, 768 and 1280 pixels and
+  the reader types `grading anchor`
+- **THEN** the search box keeps at least 36 pixels for the words, and nothing in the toolbar is
+  cut off

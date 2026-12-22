@@ -66,7 +66,7 @@ const TRAY_RADIUS = 6;
 /** Width below which the name of a group shows no number of slides. */
 const NAME_COUNT_MIN_WIDTH = 120;
 /** Number of chapter background colours; chapters take them in turn. */
-export const CHAPTER_COLOURS = 6;
+const CHAPTER_COLOURS = 6;
 /** Heights of heading rows by rank: the divider of a part first, then a chapter, a section, deeper ones. */
 const HEADING_HEIGHTS = [46, 76, 52, 42, 36, 34, 34] as const;
 const DEFAULT_TILE_WIDTH = 220;

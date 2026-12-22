@@ -591,7 +591,7 @@ const PILE_MOST = 14;
  * of 500 (14 and 11 px), and solutions of 90 pages from sheets of 20 (6 and 4 px). None for a
  * single page.
  */
-export const pileThickness = (pages, most) => (!pages || pages <= 1 || !most
+const pileThickness = (pages, most) => (!pages || pages <= 1 || !most
   ? 0 : Math.max(1, Math.round(PILE_MOST * Math.cbrt(Math.min(1, pages / most)))));
 
 /** The pile as shadows: a sheet every two pixels, the last one at the full thickness. */
