@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { coverOf, coverStart, pictureShare } from '../../src/core/cover.js';
-import { PICTURE_GRID, pictureSignature } from '../../src/core/diff.js';
+import { PICTURE_GRID, pictureSignature } from '../../src/core/pixels.js';
 
 /**
  * A slide as pixels, 64 by 36: a ground of one brightness and filled rectangles on it, each

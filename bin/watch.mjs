@@ -2,49 +2,16 @@
 // open pages when a PDF was rebuilt, and keeps a few earlier states of each to compare with.
 // A working view, not a history: the states live in a temporary folder and go when the
 // server stops.
-import { execFile, spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { spawn } from 'node:child_process';
 import { createReadStream, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
-import { copyFile, mkdir, open, readFile, readdir, rename, rm, stat } from 'node:fs/promises';
+import { readFile, readdir, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-const WATCH_USAGE = `Usage: sectile watch <folder-or-pdf> [--port N] [--base <folder>] [--keep N] [--done <file>] [--spotlight <program>] [--kinds <list>] [--title <name>] [--open]
-
-Serves the viewer for the PDFs of a folder on http://127.0.0.1:<port>/ and updates open
-pages when a PDF is rebuilt. Slides that changed are flagged against an earlier state:
-the previous build (default), the start of the session, or a state you pinned.
-
-  --port N         port to listen on (default 4178)
-  --base <folder>  also compare with the PDFs of the same name in this folder
-  --keep N         builds kept per PDF besides the start and a pinned one (default 8)
-  --done <file>    a file the build writes last, with {name} for the PDF's name without
-                   ".pdf". A PDF newer than it is still being built and is not taken up.
-                   For latexmk, which writes the PDF once per pass:
-                     --done '<auxdir>/{name}.fdb_latexmk'
-                   Without the option, <name>.fdb_latexmk beside the PDF is used if there.
-  --spotlight <program>
-                   a program that finds where two pages differ. Before and After of a
-                   changed slide then dim everything else. It is called as
-                     <program> regions <before.pdf> <page> <page> <after.pdf> <page> <page>
-                   (pages from 1) and prints JSON: per side "before" and "after" the "notes"
-                   and one entry in "pages" with "boxes" and "moved" (left, top, right,
-                   bottom in points from the top left), "mostly" and "extra".
-                   A ".py" file is run with python3 -I, a ".js" or ".mjs" file with node.
-  --kinds <list>   order of the kinds on a shelf, comma-separated (default
-                   presentation,handout,slides,notes,sheets,exercises,solutions)
-  --title <name>   name of the list (default: the git repository that holds the folder,
-                   else the folder's name)
-  --open           open the page in the browser
-
-The list of a folder puts its PDFs on shelves, one per prefix of their names that they
-share: crs-handout.pdf and crs-sheets.pdf go on the shelf "crs" as handout and sheets.
-A shelf is named by the Keywords of its PDFs, or else by the prefix.
-
-The earlier states are copies in a temporary folder. They are deleted when the server
-stops. Nothing is written into the watched folder or the base folder.`;
+import { spotRunner } from './spotlight.mjs';
+import { WATCH_USAGE, parseWatchArgs } from './watch-args.mjs';
+import { buildWatcher, stateStore } from './watch-states.mjs';
 
 /** Everything of the server's own lives under this path prefix. */
 const API = '/__sectile/';
@@ -115,12 +82,6 @@ function safeJoin(root, path) {
   return file === root || file.startsWith(root + sep) ? file : null;
 }
 
-async function hashOf(file) {
-  const hash = createHash('sha256');
-  for await (const chunk of createReadStream(file)) hash.update(chunk);
-  return hash.digest('hex');
-}
-
 /** PDF.js for Node, loaded the first time a PDF's fields are read. */
 let pdfjs = null;
 
@@ -145,25 +106,48 @@ async function readFields(file) {
   }
 }
 
-async function edges(file, size) {
-  const handle = await open(file, 'r');
-  try {
-    const head = Buffer.alloc(Math.min(8, size));
-    const tail = Buffer.alloc(Math.min(1024, size));
-    await handle.read(head, 0, head.length, 0);
-    await handle.read(tail, 0, tail.length, size - tail.length);
-    return { head, tail };
-  } finally {
-    await handle.close();
-  }
+/**
+ * Runs the work on a file and keeps its failure from stopping the server: the failure is
+ * reported once, and again only after the work has given true, a state taken up.
+ */
+function reportingOnce(log) {
+  const failed = new Set();
+  return async (name, work) => {
+    try {
+      if (await work()) failed.delete(name);
+    } catch (error) {
+      if (!failed.has(name)) log(`could not take up ${name}: ${error.message}`);
+      failed.add(name);
+    }
+  };
+}
+
+/** The work as a function that does nothing while its last call still runs. */
+function oneAtATime(work) {
+  let running = false;
+  return () => {
+    if (running) return;
+    running = true;
+    void work().finally(() => { running = false; });
+  };
+}
+
+/** The order of the kinds on a shelf: what `--kinds` names, else the default. */
+function kindsOf(option, { DEFAULT_KINDS, parseKinds }) {
+  if (!option) return DEFAULT_KINDS;
+  const kinds = parseKinds(option);
+  if (kinds.length === 0) throw new Error('--kinds needs at least one kind');
+  return kinds;
 }
 
 /**
  * Starts the server. Resolves when it listens; the returned object stops it.
- * @param {{ target: string, port?: number, base?: string | null, keep?: number, kinds?: string | null, title?: string | null, log?: (line: string) => void }} options
+ * @param {{ target: string, port?: number, base?: string | null, keep?: number, quiet?: number, merge?: number, done?: string | null, busy?: string | null, spotlight?: string | null, kinds?: string | null, title?: string | null, log?: (line: string) => void }} options
  */
 async function startWatch(options) {
-  const { SnapshotRing, isPlainPdfName, looksComplete, settle, DEFAULT_KEEP, DEFAULT_KINDS, parseKinds, shelve } = await import('../dist/lib/core.js');
+  const logic = await import('../dist/lib/watch-logic.js');
+  const core = await import('../dist/lib/core.js');
+  const { settle, DEFAULT_KEEP, isPlainPdfName, shelve } = { ...core, ...logic };
   const log = options.log ?? console.log;
   const target = resolve(options.target);
   const single = statSync(target).isFile() ? basename(target) : null;
@@ -172,106 +156,33 @@ async function startWatch(options) {
   const baseFolder = options.base ? resolve(options.base) : null;
   if (baseFolder && !statSync(baseFolder).isDirectory()) throw new Error(`${baseFolder} is not a folder`);
   const keep = options.keep ?? DEFAULT_KEEP;
-  const kinds = options.kinds ? parseKinds(options.kinds) : DEFAULT_KINDS;
+  const kinds = kindsOf(options.kinds, core);
   const name = options.title?.trim() || repositoryName(folder) || basename(folder);
-  if (kinds.length === 0) throw new Error('--kinds needs at least one kind');
-  // The file a build writes last, per PDF. A build tool that runs the typesetter several
-  // times leaves a whole PDF after each pass; only the last one is the build.
-  const doneFile = (name) => {
-    const stem = name.replace(/\.pdf$/i, '');
-    return options.done ? resolve(options.done.replaceAll('{name}', stem)) : join(folder, `${stem}.fdb_latexmk`);
-  };
   // The program that finds where two pages differ, and what it said, by the bytes compared.
   const spotlight = options.spotlight ? resolve(options.spotlight) : null;
   if (spotlight && !statSync(spotlight).isFile()) throw new Error(`${spotlight} is not a file`);
-  const spotAnswers = new Map();
-  const spotRegions = (beforePdf, beforePage, afterPdf, afterPage, key) => {
-    const known = spotAnswers.get(key);
-    if (known) return known;
-    const args = ['regions', beforePdf, beforePage, beforePage, afterPdf, afterPage, afterPage].map(String);
-    const [program, first] = /\.py$/i.test(spotlight) ? ['python3', ['-I', spotlight]]
-      : /\.m?js$/i.test(spotlight) ? [process.execPath, [spotlight]] : [spotlight, []];
-    const answer = new Promise((done) => {
-      execFile(program, [...first, ...args], { timeout: 60000, maxBuffer: 16 * 1024 * 1024 }, (error, stdout) => {
-        try {
-          done(error ? null : JSON.parse(stdout));
-        } catch {
-          done(null);
-        }
-      });
-    });
-    spotAnswers.set(key, answer);
-    // A bounded memory, and no memory of a failure.
-    void answer.then((value) => { if (value === null) spotAnswers.delete(key); });
-    if (spotAnswers.size > 400) spotAnswers.delete(spotAnswers.keys().next().value);
-    return answer;
-  };
-  /** True while the PDF is newer than the file that marks the end of its build. */
-  const stillBuilding = (name, pdfTime) => {
-    try {
-      return statSync(doneFile(name)).mtimeMs < pdfTime;
-    } catch {
-      return false; // no such file: nothing to wait for
-    }
-  };
+  const spotRegions = spotRunner(spotlight);
+  const stillBuilding = buildWatcher(options, logic.stillBuilding);
   const port = options.port ?? 4178;
   const standalone = resolve(dirname(fileURLToPath(import.meta.url)), '../dist/standalone');
   const store = mkdtempSync(join(tmpdir(), 'sectile-watch-'));
 
-  /** @type {Map<string, { name: string, dir: string, ring: any, settling: any, busy: boolean, next: number, fields: any }>} */
-  const files = new Map();
-  let dirs = 0;
   const clients = new Set();
   const broadcast = (event, data) => {
     for (const res of clients) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
   };
-  const pathOf = (entry, snapshot) => join(entry.dir, `${snapshot.id}.pdf`);
-
-  /** Copies the file as it is now and records it, unless it is unfinished or nothing new. */
-  async function capture(name, stamp) {
-    let entry = files.get(name);
-    if (entry?.busy) return false;
-    if (!entry) {
-      entry = { name, dir: join(store, String(dirs++)), ring: null, settling: undefined, busy: false, next: 0, fields: null };
-      await mkdir(entry.dir, { recursive: true });
-      files.set(name, entry);
-    }
-    entry.busy = true;
-    const part = join(entry.dir, 'incoming.part');
-    try {
-      await copyFile(join(folder, name), part);
-      const copied = await stat(part);
-      const after = await stat(join(folder, name));
-      // Written to while it was copied: the next look takes it up again.
-      if (after.size !== stamp.size || after.mtimeMs !== stamp.mtimeMs || copied.size !== stamp.size) return false;
-      const { head, tail } = await edges(part, copied.size);
-      if (!looksComplete(head, tail)) return false;
-      const snapshot = { id: String(entry.next), hash: await hashOf(part), time: Math.round(stamp.mtimeMs) };
-      if (!entry.ring) {
-        entry.ring = new SnapshotRing(snapshot, keep);
-        entry.next++;
-        await rename(part, pathOf(entry, snapshot));
-        broadcast('files', {});
-        learn(name);
-        return true;
-      }
-      const { added, dropped } = entry.ring.add(snapshot);
-      // The same bytes as before: no build, no notice.
-      if (!added) return false;
-      entry.next++;
-      await rename(part, pathOf(entry, snapshot));
-      for (const old of dropped) await rm(pathOf(entry, old), { force: true });
+  const { files, pathOf, capture } = stateStore({
+    logic, folder, store, keep, merge: options.merge,
+    appeared: (name) => {
+      broadcast('files', {});
+      learn(name);
+    },
+    built: (name, snapshot) => {
       log(`rebuilt ${name}`);
       broadcast('change', { file: name, id: snapshot.id, time: snapshot.time });
       learn(name);
-      return true;
-    } catch {
-      return false;
-    } finally {
-      await rm(part, { force: true }).catch(() => {});
-      entry.busy = false;
-    }
-  }
+    },
+  });
 
   // The fields of each PDF's current state, read one file at a time after its build was
   // announced, so that a notice never waits for them. Pages learn of them by "files".
@@ -310,33 +221,42 @@ async function startWatch(options) {
     }
   }
 
-  /** One look at the folder. With `quiet` 0 a file counts as written at once. */
-  async function look(quiet) {
-    for (const name of await names()) {
-      let info;
-      try {
-        info = await stat(join(folder, name));
-      } catch {
-        continue;
+  const guard = reportingOnce(log);
+  /** One look at the folder. At the start a file counts as written at once. */
+  async function look(atStart) {
+    for (const name of await names()) await guard(name, () => lookAt(name, atStart));
+  }
+
+  async function lookAt(name, atStart) {
+    const quiet = atStart ? 0 : options.quiet;
+    let info;
+    try {
+      info = await stat(join(folder, name));
+    } catch {
+      return;
+    }
+    if (!info.isFile()) return;
+    const stamp = { size: info.size, mtimeMs: info.mtimeMs };
+    const entry = files.get(name);
+    // At the start whatever lies there is shown; later a PDF of an unfinished build waits.
+    if (!atStart && stillBuilding(name, info.mtimeMs)) return;
+    const before = entry ? entry.settling : pending.get(name);
+    let { state, ready } = settle(before, stamp, Date.now(), quiet);
+    if (atStart && !before) ({ state, ready } = settle(state, stamp, Date.now(), 0));
+    if (entry) entry.settling = state;
+    else pending.set(name, state);
+    if (ready) {
+      // A look that fails is made again: the state counts as not yet settled.
+      const taken = await capture(name, stamp, atStart).catch((error) => {
+        pending.delete(name);
+        throw error;
+      });
+      const made = files.get(name);
+      if (made) {
+        made.settling = state;
+        pending.delete(name);
       }
-      if (!info.isFile()) continue;
-      const stamp = { size: info.size, mtimeMs: info.mtimeMs };
-      const entry = files.get(name);
-      // At the start whatever lies there is shown; later a PDF of an unfinished build waits.
-      if (quiet !== 0 && stillBuilding(name, info.mtimeMs)) continue;
-      const before = entry ? entry.settling : pending.get(name);
-      let { state, ready } = settle(before, stamp, Date.now(), quiet);
-      if (quiet === 0 && !before) ({ state, ready } = settle(state, stamp, Date.now(), 0));
-      if (entry) entry.settling = state;
-      else pending.set(name, state);
-      if (ready) {
-        await capture(name, stamp);
-        const made = files.get(name);
-        if (made) {
-          made.settling = state;
-          pending.delete(name);
-        }
-      }
+      return taken;
     }
   }
   /** Settling state of files that have no snapshot yet. */
@@ -483,13 +403,8 @@ async function startWatch(options) {
     sendFile(req, res, file, size);
   });
 
-  await look(0);
-  let looking = false;
-  const timer = setInterval(() => {
-    if (looking) return;
-    looking = true;
-    void look(undefined).finally(() => { looking = false; });
-  }, POLL_MS);
+  await look(true);
+  const timer = setInterval(oneAtATime(() => look(false)), POLL_MS);
   // Keeps proxies and the browser from closing an idle event stream.
   const beat = setInterval(() => { for (const res of clients) res.write(': still here\n\n'); }, 20000);
 
@@ -521,32 +436,12 @@ async function startWatch(options) {
 
 /** The command: parses the arguments, starts the server and stops it on Ctrl+C. */
 export async function watchCommand(args, fail) {
-  let target = null;
-  const options = { port: undefined, base: null, keep: undefined, done: null, spotlight: null, kinds: null, title: null };
-  let openPage = false;
-  const number = (name, value) => {
-    const n = Number(value);
-    if (!Number.isInteger(n) || n < 1) fail(`${name} needs a whole number`);
-    return n;
-  };
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--port') options.port = number('--port', args[++i]);
-    else if (args[i] === '--keep') options.keep = number('--keep', args[++i]);
-    else if (args[i] === '--spotlight') options.spotlight = args[++i] ?? fail('--spotlight needs a program');
-    else if (args[i] === '--done') options.done = args[++i] ?? fail('--done needs a file name');
-    else if (args[i] === '--kinds') options.kinds = args[++i] ?? fail('--kinds needs a list of kinds');
-    else if (args[i] === '--title') options.title = args[++i] ?? fail('--title needs a name');
-    else if (args[i] === '--base') options.base = args[++i] ?? fail('--base needs a folder');
-    else if (args[i] === '--open') openPage = true;
-    else if (args[i] === '-h' || args[i] === '--help') return console.log(WATCH_USAGE);
-    else if (args[i].startsWith('-')) fail(`unknown option ${args[i]}\n\n${WATCH_USAGE}`);
-    else if (target === null) target = args[i];
-    else fail(`only one folder or PDF can be watched\n\n${WATCH_USAGE}`);
-  }
+  const { target, options, open: openPage, help } = parseWatchArgs(args, fail);
+  if (help) return console.log(WATCH_USAGE);
   if (target === null) fail(`no folder or PDF given\n\n${WATCH_USAGE}`);
   if (!existsSync(target)) fail(`no such file or folder: ${target}`);
   const here = dirname(fileURLToPath(import.meta.url));
-  if (!existsSync(join(here, '../dist/standalone/index.html')) || !existsSync(join(here, '../dist/lib/core.js'))) {
+  if (!existsSync(join(here, '../dist/standalone/index.html')) || !existsSync(join(here, '../dist/lib/watch-logic.js'))) {
     fail('the viewer is not built. Run "npm run build" first.');
   }
   let running;

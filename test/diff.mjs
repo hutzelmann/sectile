@@ -2,9 +2,8 @@
 // Read-only. Usage: node test/diff.mjs <base.pdf> <current.pdf> [--list]   (run "npm run build" first)
 import { readFileSync } from 'node:fs';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import {
-  buildModel, diffSlides, extractFrameText, readRawDocument, slideSignatures, summarizeChanges,
-} from '../dist/lib/reader.js';
+import { buildModel, extractFrameText, readRawDocument } from '../dist/lib/reader.js';
+import { diffSlides, slideSignatures, summarizeChanges } from '../dist/lib/watch-logic.js';
 
 const files = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
 if (files.length !== 2) {

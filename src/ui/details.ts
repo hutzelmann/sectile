@@ -1,0 +1,54 @@
+/* The details of the events of `<sectile-viewer>`, and the values of its properties that are objects. */
+import type { DocumentModel } from '../core/model.js';
+
+/** A place in the grid, see `SectileViewer.place`. */
+export interface Place {
+  slide: string;
+  fraction?: number;
+  offset?: number;
+}
+
+/** Detail of the `select` event: the slide the reader activated. */
+export interface SelectDetail {
+  /** Index of the frame in the document model. */
+  frameIndex: number;
+  /** Overlay step, 0-based. */
+  step: number;
+  /** 0-based page index in the PDF. */
+  pageIndex: number;
+  /** PDF page label of the slide. */
+  pageLabel: string;
+  title: string | null;
+}
+
+/** Detail of the `loaded` and `ready` events. */
+export interface ReadyDetail {
+  title: string | null;
+  frames: number;
+  pages: number;
+  model: DocumentModel;
+}
+
+/** Detail of the `selectionchange` event. */
+export interface SelectionDetail {
+  /** Page labels of the selected slides, in document order. */
+  labels: string[];
+  /** The same as text with ranges, e.g. `0:02-0:05, 1:03`. */
+  text: string;
+  /** Indices of the selected frames in the document model. */
+  frames: number[];
+}
+
+/** Detail of the `bartoggle` event. */
+export interface BarToggleDetail {
+  /** True when the bar is open now. */
+  open: boolean;
+}
+
+/** Detail of the `filter` event. */
+export interface FilterDetail {
+  query: string;
+  /** Number of frames shown. */
+  count: number;
+  total: number;
+}

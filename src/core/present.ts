@@ -1,7 +1,11 @@
+/*
+ * The keys that move through the slides, one mapping for the presentation and the lightbox.
+ */
+
 /** What the screen shows instead of the slide. */
 export type Blank = 'black' | 'white';
 
-/** What a key does in the presentation. */
+/** What a key does in the presentation; in the lightbox too, where the screen is never blank. */
 export type PresentAction =
   | { kind: 'step'; direction: 1 | -1 }
   | { kind: 'slide'; direction: 1 | -1 }
@@ -26,13 +30,16 @@ export interface PresentState {
 const forward: PresentAction = { kind: 'step', direction: 1 };
 const back: PresentAction = { kind: 'step', direction: -1 };
 
+/** The way each arrow key goes: forward or back. */
+const ARROWS: Readonly<Record<string, 1 | -1>> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+
 /** Keys that step, go to an end or leave, whatever was typed. */
 function move(key: string, shift: boolean): PresentAction | null {
+  // With Shift an arrow goes by a whole slide.
+  if (Object.hasOwn(ARROWS, key)) return { kind: shift ? 'slide' : 'step', direction: ARROWS[key] };
   switch (key) {
-    case 'ArrowRight': case 'PageDown': return forward;
-    case 'ArrowLeft': case 'PageUp': return back;
-    case 'ArrowDown': return shift ? { kind: 'slide', direction: 1 } : forward;
-    case 'ArrowUp': return shift ? { kind: 'slide', direction: -1 } : back;
+    case 'PageDown': return forward;
+    case 'PageUp': return back;
     case ' ': return shift ? back : forward;
     case 'Home': return { kind: 'first' };
     case 'End': return { kind: 'last' };
@@ -54,7 +61,8 @@ function command(key: string): PresentAction | null {
 }
 
 /**
- * The action of a key (`KeyboardEvent.key`) in the presentation, as in presentation programs;
+ * The action of a key (`KeyboardEvent.key`) in the presentation and the lightbox, as in
+ * presentation programs;
  * null for a key that means nothing there, such as Shift alone or F5.
  */
 export function presentKey(key: string, shift: boolean, state: PresentState): PresentAction | null {

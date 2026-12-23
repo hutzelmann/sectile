@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { installMarks } from './extensions.js';
 
 // Frame tags (openspec/changes/frame-tags). The tagged fixture deck (tags.pdf) is the fixture
 // deck with a record: task, exam, homework (axis task), example (role), grapnel (tool).
@@ -351,6 +352,7 @@ test.describe('pinned tags', () => {
   test('a pin and a mark on one slide keep their edges', async ({ page }) => {
     await openDeck(page);
     await openPanel(page);
+    await installMarks(page);
     await page.evaluate(() => {
       const viewer = document.querySelector('sectile-viewer') as unknown as { marks: unknown; markKinds: unknown };
       viewer.markKinds = [{ kind: 'open', tone: 'warning' }];

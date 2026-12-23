@@ -1,7 +1,7 @@
 // The web page: shows the PDFs the visitor gives it, without sending them anywhere. It uses the
 // viewer through its public interface only, and keeps nothing: what it knows of the PDFs is in
 // memory and ends with the page.
-import { formatSize, probeCover, shelve } from './sectile.js';
+import { LECTURE_KINDS, formatSize, probeCover, shelve } from './sectile.js';
 import { HASH_LIMIT, cardName, choiceTexts, intake, intakeNote, looksLikePdf, problemText } from './collection.js';
 
 /** @typedef {{ id: number, file: File, name: string, size: number, modified: number,
@@ -138,7 +138,7 @@ function setWorker() {
 /** The entries in the order the list shows them, by shelf. */
 function shelves() {
   const byName = new Map(state.entries.map((entry) => [entry.name, entry]));
-  return shelve(state.entries.map(({ name }) => ({ name }))).map((shelf) => ({
+  return shelve(state.entries.map(({ name }) => ({ name })), LECTURE_KINDS).map((shelf) => ({
     ...shelf, entries: shelf.entries.map(({ name, label }) => ({ entry: byName.get(name), label })),
   }));
 }

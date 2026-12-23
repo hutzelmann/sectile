@@ -92,6 +92,19 @@ export class SnapshotRing {
   }
 
   /**
+   * Takes a new state in the place of the current one, which belonged to the same build and is
+   * no build of its own: what came before it and a pinned state stay. Returns whether it was
+   * added and which state fell out.
+   */
+  replaceHead(snapshot: Snapshot): { added: boolean; dropped: Snapshot[] } {
+    const head = this.head;
+    if (snapshot.hash === head.hash) return { added: false, dropped: [] };
+    if (this.#builds.length === 0) this.#start = snapshot;
+    else this.#builds[this.#builds.length - 1] = snapshot;
+    return { added: true, dropped: head === this.#pinned ? [] : [head] };
+  }
+
+  /**
    * Pins a kept state, so that it stays when it grows old. Pinning again moves the pin;
    * the state pinned before falls out if it is older than the builds kept. Returns null
    * when there is no state with this id.

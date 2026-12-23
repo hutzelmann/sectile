@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { installChanges, installMarks } from './extensions.js';
 
 // Marks a host page lays over slides (openspec/changes/marks). The fixture deck: chapter c has
 // its title slide c:01 and twelve slides c:02 to c:13; the second slide of each section has
@@ -32,6 +33,7 @@ async function openDeck(page: Page, path = './'): Promise<void> {
     document.addEventListener('selectionchange', (event) => { (w.__selection ??= []).push((event as CustomEvent).detail); });
   });
   await page.goto(path);
+  await installMarks(page);
   await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
   await expect.poll(() => page.evaluate(() => '__ready' in window)).toBe(true);
 }
@@ -169,6 +171,7 @@ test.describe('marks of the host page', () => {
   test('marks and change flags on one card, in one bar', async ({ page }) => {
     await openDeck(page, './?file=deck-v2.pdf');
     await setMarks(page, [{ id: 1, label: '0:04', kind: 'open' }], legend);
+    await installChanges(page);
     await viewerDo(page, (viewer) => { viewer.base = 'deck.pdf'; });
     await expect.poll(() => viewerDo(page, (viewer) => viewer.changes?.complete === true)).toBe(true);
     await expect(tile(page, '0:04')).toHaveAttribute('data-change', 'changed');
@@ -196,6 +199,7 @@ test.describe('marks of the host page', () => {
     await page.setViewportSize({ width: 360, height: 740 });
     await openDeck(page, './?file=deck-v2.pdf');
     await setMarks(page, [{ id: 1, label: '0:04', kind: 'open' }, { id: 2, label: '0:05', kind: 'later' }], legend);
+    await installChanges(page);
     await viewerDo(page, (viewer) => { viewer.base = 'deck.pdf'; });
     await expect.poll(() => viewerDo(page, (viewer) => viewer.changes?.complete === true)).toBe(true);
     const changes = page.getByTestId('changes-group');
@@ -429,9 +433,11 @@ test.describe('marks of the host page', () => {
     expect(await viewerDo(page, (viewer) => viewer.marksIn('0:02'))).toEqual([]);
     await viewerDo(page, (viewer) => viewer.goTo('2:06'));
     await tile(page, '2:06').locator('.thumb').click();
-    const detail = (await events<{ text: string; marks: Mark[] }>(page, '__selection')).at(-1)!;
+    const detail = (await events<{ text: string }>(page, '__selection')).at(-1)!;
     expect(detail.text).toBe('2:06');
-    expect(detail.marks.map((m) => m.id)).toEqual(['b', 'c']);
+    // The event carries the range; the marks on it are asked for.
+    expect('marks' in detail).toBe(false);
+    expect((await viewerDo(page, (viewer, range) => viewer.marksIn(range), detail.text)).map((m) => m.id)).toEqual(['b', 'c']);
   });
 
   test('setting marks again keeps the view and renders no preview again', async ({ page }) => {

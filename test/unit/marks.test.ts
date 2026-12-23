@@ -3,7 +3,7 @@ import { buildModel, type RawDocument } from '../../src/core/model.js';
 import {
   countByKind, describeCounts, kindsAmong, marksByHeading, marksInRange, marksOnStep, placeMarks, shownMarks,
   type Mark, type MarkKind,
-} from '../../src/core/marks.js';
+} from '../../src/marks/logic.js';
 
 // Seven pages: 0:01, 1:01 (three steps), 1:02, 2:01, 2:02, and 1:01 once more far behind.
 const raw: RawDocument = {

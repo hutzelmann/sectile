@@ -28,19 +28,40 @@ slide-grid).
 - **THEN** the slide opens enlarged
 
 ### Requirement: Stepping through steps and frames
-In the lightbox, the left and right arrow keys and swipe gestures SHALL move to the next or
-previous step, and past the last or first step of a frame to the neighbouring frame. The up and
-down arrow keys SHALL move by whole frames, to the fully built slide. A collapsed tile SHALL open
-at its last step, the slide the tile shows.
+In the lightbox, the keys that move through the slides SHALL be those of the presentation: Right,
+Down, Page Down, Space, Enter and `N`, and swipe gestures, SHALL move one step forward; Left, Up,
+Page Up, Shift+Space, Backspace and `P` one step back; past the last or first step of a frame to
+the neighbouring frame. Shift with any arrow key SHALL move by whole frames, to the fully built
+slide. Home and End SHALL go to the first and the last slide. Typing a page label and Enter SHALL
+go to that slide as while presenting, with the same display and note. Enter and Space on a
+focused button or link SHALL belong to that control, except while a label is typed. Keys an
+installed extension takes SHALL go to it first. The keys that blank the screen SHALL do nothing
+in the lightbox. On opening, no button SHALL have the focus, so that Space and Enter step.
 
 #### Scenario: Through overlay steps
 - **WHEN** a frame with three steps is open at step 1 and the reader presses the right arrow three
   times
 - **THEN** steps 2 and 3 are shown, then the first step of the next frame
 
-#### Scenario: By whole frames
-- **WHEN** a frame is open and the reader presses the down arrow
+#### Scenario: Keys as in the presentation
+- **WHEN** `0:03` with three steps is opened at step 1 and the reader presses Down twice and Enter
+- **THEN** steps 2 and 3 show, then the first step of `0:04`
+
+#### Scenario: By whole slides
+- **WHEN** `0:03` is open and the reader presses Shift with the right or the down arrow
 - **THEN** the last step of the next frame is shown
+
+#### Scenario: Going to a slide
+- **WHEN** the reader types `2:05` and presses Enter
+- **THEN** `2:05` shows
+
+#### Scenario: Only in the presentation
+- **WHEN** the reader presses `W` in the lightbox
+- **THEN** the screen stays as it is
+
+#### Scenario: A focused control
+- **WHEN** the Close button has the focus and the reader presses Space
+- **THEN** the lightbox closes
 
 ### Requirement: Slides change at once
 A step to the next or previous slide SHALL show that slide sharp at once, without a rough
@@ -71,7 +92,7 @@ While a search filter is active, stepping SHALL move through the frames shown in
 
 #### Scenario: Filtered grid
 - **WHEN** a query leaves the frames `1:04` and `3:02` in the grid, `1:04` is open and the reader
-  presses the down arrow
+  presses Shift+Down
 - **THEN** `3:02` is shown
 
 ### Requirement: Closing

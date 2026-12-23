@@ -1,0 +1,193 @@
+/*
+ * The contract an extension of the viewer is written against. An extension is a plain object;
+ * what exists many times on screen it describes as data, which the viewer draws, and for what
+ * exists once it gets an empty element to fill. Types only, and no type of a UI library.
+ */
+import type { DocumentModel, Frame, Heading } from '../core/model.js';
+
+/** Draws into an element of the viewer. Called on every update of the viewer while the place
+ *  is shown; it must be cheap when nothing changed. The viewer empties the element when the
+ *  place goes away. */
+export type Surface = (host: HTMLElement) => void;
+
+export interface Extension {
+  /** Names it. Also names its slots in the bar (`<id>-start`, `<id>-actions`), its test ids
+   *  and what it keeps in the browser. */
+  readonly id: string;
+  /** CSS for everything it draws. Adopted into the shadow roots of viewer and lightbox. In it
+   *  `var(--sectile-…)` of a colour is the colour in use: the page's, else the default. */
+  readonly styles?: string;
+  /** Called once by `use()`. May return what undoes it. */
+  setup?(viewer: ViewerContext): void | (() => void);
+  /** The slides are known, the outline grew, the PDF was reloaded (`was`: the one before, open
+   *  until this call returns), or the PDF went (null). */
+  document?(deck: Deck | null, was: Deck | null): void;
+  /** The slides it lets through, or null for all. The grid shows what search and every
+   *  extension let through. */
+  filter?(): Filter | null;
+  /** What it draws on a card, a pile or a heading that is in view. */
+  decorate?(target: Target): Decoration | null;
+  /** Its colour for a slide or pile on the map, as a CSS value, or null. Several colours share
+   *  the box. Colours of the theme are named as in `styles`: `var(--sectile-tone-info)`. */
+  mapColour?(target: Target): string | null;
+  /** Its section of the bar under the toolbar. */
+  readonly bar?: BarSection;
+  /** Its panels, shown in the row of popovers; opened with `viewer.panel(name)`. */
+  readonly panels?: Readonly<Record<string, Surface>>;
+  /** What it adds to the lightbox. */
+  readonly lightbox?: LightboxPart;
+  /** The viewer went to a slide (`goTo`, a link, the contents, an extension's `reveal`), or
+   *  the reader turned the wheel or pointed into the map. For an extension that steps through slides:
+   *  where it was no
+   *  longer holds. */
+  moved?(by: 'reveal' | 'wheel'): void;
+  /** A key was pressed and no text is being typed. True: it is handled. Asked before the
+   *  viewer's own keys. */
+  key?(event: KeyboardEvent, where: 'grid' | 'lightbox'): boolean;
+}
+
+export type Target =
+  /** A card or a box of the map. `step` is null where it stands for the whole slide. `small`:
+   *  it has no room for words. */
+  | { kind: 'slide'; frame: Frame; step: number | null; small: boolean }
+  /** A pile, a folder tab, the name of a group or a heading row. `frames` are the slides it
+   *  stands for: those in the pile, else all under the heading. `folded` says whether they
+   *  are hidden. */
+  | { kind: 'group'; heading: Heading; frames: readonly Frame[]; folded: boolean;
+      as: 'pile' | 'tab' | 'name' | 'row' };
+
+export interface Decoration {
+  /** Class names for the card itself. */
+  class?: string;
+  /** `data-*` attributes for the card itself, without the prefix. */
+  data?: Readonly<Record<string, string>>;
+  /** Words added to the card's accessible name. */
+  label?: string;
+  pieces?: readonly Piece[];
+}
+
+/** One element the core draws for the extension. */
+export interface Piece {
+  /** `strip`: along the left edge of the picture. `picture`: over the picture. `caption`: in
+   *  the caption, after the title. `edge`: along the bottom of the card. */
+  at: 'strip' | 'picture' | 'caption' | 'edge';
+  class: string;
+  text?: string;
+  /** Name of one of the viewer's icons, or SVG markup. */
+  icon?: string;
+  title?: string;
+  /** Accessible name. A piece without one, and without `press`, is hidden from assistive
+   *  technology. */
+  label?: string;
+  data?: Readonly<Record<string, string>>;
+  style?: string;
+  /** The element drawn, where it has no `press`; default `span`. */
+  element?: 'span' | 'i' | 'b';
+  /** Pieces inside this one; their `at` is ignored. */
+  parts?: readonly Piece[];
+  /** Makes it a button. */
+  press?(event: MouseEvent): void;
+  /** For a button that opens a panel. */
+  expanded?: boolean;
+}
+
+export interface Filter {
+  frames: ReadonlySet<number>;
+  /** Said in the empty grid when this filter left nothing and no query is typed. */
+  empty?: string;
+  /** The viewer has to show a slide this filter hides: switch the filter off, at once. */
+  lift?(): void;
+}
+
+export interface BarSection {
+  /** The name of its group in the bar, and of the bar's button where it is the only section. */
+  label: string;
+  /** Its word in the button's name where the bar holds several; else `label`. */
+  name?: string;
+  /** Where the section stands among the others, the lower the earlier; default 100. Equal
+   *  ones stand in the order installed. */
+  order?: number;
+  /** Shown on the bar's button in the toolbar, which the core draws from the sections. */
+  icon: string;
+  /** False: the section has nothing to show. */
+  present(): boolean;
+  /** The number on the bar's button in the toolbar. */
+  count?(): number | null;
+  /** Words after the name of the bar's button, such as what is switched off. */
+  note?(): string;
+  render: Surface;
+}
+
+export interface Position { frame: number; step: number }
+
+export interface LightboxPart {
+  /** Drawn beside the count of steps, for a slide that has several. */
+  steps?(host: HTMLElement, at: Position): void;
+  /** Drawn in the header, after the label and path of the slide. */
+  header?(host: HTMLElement, at: Position): void;
+  /** A layer over the slide, of its size, that takes no pointer events. */
+  overlay?(host: HTMLElement, at: Position, size: { width: number; height: number }): void;
+  /**
+   * Another slide to show in place of this one, such as its earlier version in another deck.
+   * The lightbox then shows no links and no text layer. With `held` it stays on this slide and
+   * only makes the other one ready, so that a switch to it shows at once. The presentation on
+   * the full screen shows neither this nor the overlay.
+   */
+  picture?(at: Position): { deck: Deck; frame: number; step: number; held?: boolean } | null;
+  /** A class name for the element that holds the slide, such as for a frame around it. */
+  slideClass?(at: Position): string | null;
+  /** The lightbox closed. */
+  closed?(): void;
+}
+
+/** What is open: the slides of one PDF, later of several (section 7.6). Slides are addressed
+ *  by their index in `model.frames` and a step, never by a page number. */
+export interface Deck {
+  /** The PDFs it is made of, in order; `model.frames[i].source` indexes this list. */
+  readonly sources: readonly { key: string; url: string; title: string | null }[];
+  readonly model: DocumentModel;
+  /** The text of every slide; resolves when all of it is read. */
+  texts(progress?: (share: number) => void): Promise<readonly string[]>;
+  /** A small picture signature of a step of a slide, for telling two apart. */
+  signature(frame: number, step: number): Promise<Uint8Array | null>;
+  /** Width and height of a step of a slide in points. */
+  pageSize(frame: number, step: number): Promise<{ width: number; height: number } | null>;
+}
+export interface OpenedDeck extends Deck { close(): void }
+
+/** What an extension may ask of the viewer. */
+export interface ViewerContext {
+  /** The `<sectile-viewer>`: for listening to its events and for slotted content. */
+  readonly element: HTMLElement;
+  readonly deck: Deck | null;
+  /** Indices of the slides in the grid now, in order. */
+  readonly shown: readonly number[];
+  readonly selection: ReadonlySet<number>;
+  /** The slide at the top of what is in view; null before there are slides. */
+  readonly top: number | null;
+  select(frames: Iterable<number>): void;
+  /** Scrolls to a slide; `mark` rings it. */
+  reveal(frame: number, options?: { mark?: boolean; centre?: boolean }): void;
+  /** Opens a slide in the lightbox. */
+  open(frame: number, step?: number): void;
+  readonly lightbox: Position | null;
+  /** The extension's data changed: ask it again and draw. With `keepPlace` what is in view
+   *  stays where it is while the grid changes around it; with `show` the grid, once drawn,
+   *  scrolls so that this slide is in view, opening nothing. */
+  refresh(options?: { keepPlace?: boolean; show?: number }): void;
+  /** The SVG markup of one of the viewer's icons, as `Piece.icon` names them. */
+  icon(name: string): string;
+  /** Shows one of the extension's panels, or none. Escape and a click in the grid close it;
+   *  focus then returns to where it was. */
+  panel(name: string | null): void;
+  readonly openPanel: string | null;
+  /** A short note at the bottom of the viewer. */
+  say(note: string): void;
+  /** Fires an event on the element. Returns false when it was cancelled. */
+  emit(type: string, detail: unknown, cancelable?: boolean): boolean;
+  /** Opens another PDF beside the one shown. The viewer keeps the PDF shown before the last
+   *  reload for a while and hands that one out when its address is asked for. */
+  openDeck(url: string, options?: { cacheKey?: string | null }): Promise<OpenedDeck>;
+  /** Small values kept in this browser, under the extension's id. */
+  readonly kept: { get(key: string): string | null; set(key: string, value: string | null): void };
+}

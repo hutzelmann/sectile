@@ -1,37 +1,20 @@
-import { LitElement, css, html, nothing, type PropertyValues } from 'lit';
+import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { TextLayer, type PDFDocumentProxy } from 'pdfjs-dist';
-import { findFrameByLabel, headingPath, type DocumentModel, type Frame } from '../core/model.js';
-import { presentKey, type Blank, type PresentAction } from '../core/present.js';
+import { findFrame, headingPath, type DocumentModel, type Frame } from '../core/model.js';
+import type { Blank, PresentAction } from '../core/present.js';
+import { isField, moveAction } from './lightboxkeys.js';
 import { resolveDestination, type PdfDocumentLike } from '../pdf/load.js';
 import type { ThumbnailSource } from '../pdf/thumbs.js';
-import {
-  SPOTLIGHT_DIM, SPOTLIGHT_GROW, SPOTLIGHT_MOVED_GROW, SPOTLIGHT_MOVED_LEVEL, SPOTLIGHT_MOVED_SOFT, SPOTLIGHT_SOFT,
-  type SpotlightBox, type SpotlightProvider, type SpotlightRegions,
-} from '../core/spotlight.js';
 import { icons } from './icons.js';
-import type { Mark, MarkTone } from '../core/marks.js';
+import type { Deck, LightboxPart } from './extension.js';
+import { adoptSheets } from './host.js';
+import type { LightboxPosition, LinkBox } from './lightbox.types.js';
+import { fillParts, offerKey, otherPicture, partElements, slideClasses } from './lightboxparts.js';
 
-/** A mark of the slide in the lightbox, as the viewer settled it. */
-export interface LightboxMark {
-  mark: Mark;
-  /** Name of its kind. */
-  name: string;
-  tone: MarkTone;
-  /** Its step, or null for a mark on the whole slide. */
-  step: number | null;
-}
+export type { LightboxPosition };
 
-type PageSize = { width: number; height: number };
+import { lightboxStyles } from './lightbox.styles.js';
 import { theme } from './theme.js';
-
-interface LinkBox {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-  url: string | null;
-  dest: string | unknown[] | null;
-}
 
 /** How long a sharp slide may stay while the next one is made, before a rough preview takes over. */
 const HOLD_MS = 140;
@@ -40,11 +23,6 @@ const HOLD_MS = 140;
 const AWAKE_MS = 2000;
 /** How long a label that is being typed, or a message, stays on the screen. */
 const TYPED_MS = 5000;
-
-export interface LightboxPosition {
-  frame: number;
-  step: number;
-}
 
 /**
  * Shows one slide large in a modal dialog. Steps through overlay steps and frames and
@@ -59,14 +37,10 @@ export class SectileLightbox extends LitElement {
     position: { attribute: false },
     copyLinks: { type: Boolean },
     note: { type: String },
-    baseThumbs: { attribute: false },
-    basePage: { attribute: false },
-    baseLabel: { type: String },
-    spotlight: { attribute: false },
-    marks: { attribute: false },
-    _before: { state: true },
-    _spot: { state: true },
-    _spotOn: { state: true },
+    pictureOf: { attribute: false },
+    revision: { attribute: false },
+    parts: { attribute: false },
+    extensionStyles: { attribute: false },
     _links: { state: true },
     _size: { state: true },
     _aspect: { state: true },
@@ -86,22 +60,13 @@ export class SectileLightbox extends LitElement {
   declare copyLinks: boolean;
   /** A short message to show over the slide, such as "Link copied". */
   declare note: string;
-  /** Renders the earlier version of the deck, when the slide shown changed against it. */
-  declare baseThumbs: ThumbnailSource | null;
-  /** Page (0-based) of the earlier version that holds the slide shown, or null when it has none. */
-  declare basePage: number | null;
-  /** Page label of that slide in the earlier version. */
-  declare baseLabel: string;
-  /** Tells where the slide shown differs from its earlier version; null: nothing is dimmed. */
-  declare spotlight: SpotlightProvider | null;
-  /** The shown marks of the slide shown, those on a step included. */
-  declare marks: readonly LightboxMark[];
-  /** What differs on the slide shown, with the page sizes in points, once it is known. */
-  declare _spot: { key: string; regions: SpotlightRegions; before: PageSize; after: PageSize } | null;
-  /** Whether what did not change is dimmed. */
-  declare _spotOn: boolean;
-  /** True while the earlier version of the slide is shown. */
-  declare _before: boolean;
+  /** Renders the slides of another deck large, for a picture of an extension. */
+  declare pictureOf: ((deck: Deck) => ThumbnailSource | null) | null;
+  /** Counts up when what the extensions draw changed. */
+  declare revision: number;
+  /** What extensions add, and the sheets of their styles. */
+  declare parts: readonly LightboxPart[];
+  declare extensionStyles: readonly CSSStyleSheet[];
   declare _links: LinkBox[];
   declare _size: { width: number; height: number };
   /** Height by width of the page shown; pages of one PDF may differ. */
@@ -149,16 +114,12 @@ export class SectileLightbox extends LitElement {
     this.position = null;
     this.copyLinks = false;
     this.note = '';
-    this.baseThumbs = null;
-    this.basePage = null;
-    this.baseLabel = '';
-    this.spotlight = null;
-    this.marks = [];
-    this._spot = null;
+    this.pictureOf = null;
+    this.revision = 0;
+    this.parts = [];
+    this.extensionStyles = [];
     // On whenever the page is opened: turning it off is for a look at the plain slide, not a
     // setting. An "off" that outlived the visit would hide the feature.
-    this._spotOn = true;
-    this._before = false;
     this._links = [];
     this._size = { width: 0, height: 0 };
     this._aspect = null;
@@ -229,125 +190,31 @@ export class SectileLightbox extends LitElement {
     if (this._aspect !== null) this._aspect = null;
   }
 
-  /** True when the slide shown has an earlier version to look at. */
-  get #comparable(): boolean {
-    return this.baseThumbs !== null && this.basePage !== null;
+  /** The slide an extension shows in place of this one, or holds ready; not in the presentation. */
+  #picture: { thumbs: ThumbnailSource; page: number; name: string; held: boolean } | null = null;
+  /** A number for each other deck, so that its pictures are told apart. */
+  readonly #decks = new WeakMap<Deck, number>();
+  #deckCount = 0;
+
+  #askPicture(): void {
+    this.#picture = null;
+    const picture = this._presenting ? null : otherPicture(this.parts, this.position);
+    const thumbs = picture && this.pictureOf?.(picture.deck);
+    const page = picture?.deck.model.frames[picture.frame]?.pages[picture.step];
+    if (!picture || !thumbs || page === undefined) return;
+    let id = this.#decks.get(picture.deck);
+    if (id === undefined) this.#decks.set(picture.deck, id = ++this.#deckCount);
+    this.#picture = { thumbs, page, name: `deck${id}:${page}`, held: picture.held === true };
+  }
+
+  /** The other slide on the screen, if one is. */
+  get #shownPicture(): { thumbs: ThumbnailSource; page: number; name: string } | null {
+    return this.#picture && !this.#picture.held ? this.#picture : null;
   }
 
   protected willUpdate(changed: PropertyValues): void {
-    // Each slide opens in its current version.
-    const moved = changed.has('position')
-      && (changed.get('position') as LightboxPosition | null | undefined)?.frame !== this.position?.frame;
-    if (this._before && (moved || !this.#comparable)) this._before = false;
-  }
-
-  /** True when the signs of a comparison show: the presentation has none. */
-  get #comparing(): boolean {
-    return this.#comparable && !this._presenting;
-  }
-
-  /** True when the earlier version of the slide is on the screen. */
-  get #showsBefore(): boolean {
-    return this._before && this.#comparing;
-  }
-
-  #spotKey = '';
-
-  /** Asks where the slide shown differs from its earlier version. */
-  #loadSpot(): void {
-    const frame = this.#frame;
-    const provider = this.spotlight;
-    const basePage = this.basePage;
-    const page = frame && this.position ? frame.pages[this.position.step] : null;
-    const key = provider && this.thumbs && this.baseThumbs && page !== null && page !== undefined && basePage !== null
-      ? `${page}:${basePage}` : '';
-    // The same pages of the same two versions, asked of the same tool: nothing new to learn.
-    const asked = [provider, this.thumbs, this.baseThumbs] as const;
-    if (key === this.#spotKey && asked.every((value, i) => value === this.#spotAsked[i])) return;
-    this.#spotKey = key;
-    this.#spotAsked = asked;
-    if (this._spot) this._spot = null;
-    if (key === '') return;
-    const thumbs = this.thumbs!;
-    const baseThumbs = this.baseThumbs!;
-    void Promise.all([
-      provider!({ page: page!, basePage: basePage! }),
-      thumbs.pageSize?.(page!) ?? null,
-      baseThumbs.pageSize?.(basePage!) ?? null,
-    ]).then(([regions, after, before]) => {
-      if (this.#spotKey !== key || !regions || !after || !before) return;
-      this._spot = { key, regions, before, after };
-    }).catch(() => {
-      // No answer: before and after show as they are.
-    });
-  }
-  #spotAsked: readonly unknown[] = [];
-
-  /** The side of the spotlight that belongs to the version shown, when there is something to dim. */
-  get #spotSide(): { boxes: readonly SpotlightBox[]; moved: readonly SpotlightBox[]; size: PageSize } | null {
-    const spot = this._spot;
-    if (!spot || !this.#comparing) return null;
-    const side = this._before ? spot.regions.before : spot.regions.after;
-    if (side.whole || side.boxes.length + side.moved.length === 0) return null;
-    return { boxes: side.boxes, moved: side.moved, size: this._before ? spot.before : spot.after };
-  }
-
-  /** Remarks of the spotlight tool on the version shown. */
-  get #spotNotes(): string {
-    const spot = this._spot;
-    if (!spot || !this._spotOn) return '';
-    return (this._before ? spot.regions.before : spot.regions.after).notes.join(' ');
-  }
-
-  /**
-   * Dims what did not change: a dark veil over the slide with soft-edged holes where it
-   * changed, and half-open ones where something only moved.
-   */
-  #drawSpot(): void {
-    const canvas = this.renderRoot.querySelector<HTMLCanvasElement>('canvas.spot');
-    if (!canvas) return;
-    const side = this._spotOn ? this.#spotSide : null;
-    const width = Math.round(this._size.width * Math.min(2, window.devicePixelRatio || 1));
-    const height = Math.round(this._size.height * Math.min(2, window.devicePixelRatio || 1));
-    const key = side ? `${this._spot!.key}:${this._before}:${width}x${height}` : '';
-    if (key === (canvas.dataset.key ?? '')) return;
-    canvas.dataset.key = key;
-    canvas.toggleAttribute('data-lit', side !== null);
-    const context = canvas.getContext('2d');
-    if (!side || !context || width === 0) {
-      canvas.width = canvas.height = 0;
-      return;
-    }
-    canvas.width = width;
-    canvas.height = height;
-    const scale = width / side.size.width;
-    context.fillStyle = `rgb(0 0 0 / ${1 - SPOTLIGHT_DIM})`;
-    context.fillRect(0, 0, width, height);
-    context.globalCompositeOperation = 'destination-out';
-    const open = (boxes: readonly SpotlightBox[], grow: number, soft: number, level: number): void => {
-      if (boxes.length === 0) return;
-      const g = grow * scale;
-      context.filter = `blur(${(soft * scale).toFixed(1)}px)`;
-      context.fillStyle = `rgb(0 0 0 / ${level})`;
-      // One path, so that areas that overlap are opened once.
-      context.beginPath();
-      for (const [x0, y0, x1, y1] of boxes) {
-        context.roundRect(x0 * scale - g, y0 * scale - g, (x1 - x0) * scale + 2 * g, (y1 - y0) * scale + 2 * g, g);
-      }
-      context.fill('nonzero');
-    };
-    open(side.moved, SPOTLIGHT_MOVED_GROW, SPOTLIGHT_MOVED_SOFT, SPOTLIGHT_MOVED_LEVEL);
-    open(side.boxes, SPOTLIGHT_GROW, SPOTLIGHT_SOFT, 1);
-    context.filter = 'none';
-    context.globalCompositeOperation = 'source-over';
-  }
-
-  #toggleSpot(): void {
-    this._spotOn = !this._spotOn;
-  }
-
-  #setBefore(before: boolean): void {
-    if (this.#comparable) this._before = before;
+    if (!this.position && changed.get('position')) for (const part of this.parts) part.closed?.();
+    this.#askPicture();
   }
 
   protected updated(changed: PropertyValues): void {
@@ -355,6 +222,8 @@ export class SectileLightbox extends LitElement {
     if (!dialog) return;
     if (this.position && !dialog.open) {
       dialog.showModal();
+      // Not on a button of the header, which Space and Enter would press instead of stepping.
+      dialog.focus({ preventScroll: true });
       this.#fit();
       // Keys are taken from the whole window while the lightbox is open. Not every browser
       // moves focus into a dialog when it opens, and the reader may click outside it.
@@ -363,6 +232,7 @@ export class SectileLightbox extends LitElement {
       dialog.close();
     }
     if (!this.position) {
+      this.#type('');
       window.removeEventListener('keydown', this.#onWindowKey, true);
       if (this._presenting) this.#leave();
     }
@@ -378,18 +248,17 @@ export class SectileLightbox extends LitElement {
       this.#keepShown = true;
     }
     if (changed.has('doc') || (changed.has('position') && !this.position)) this.#forget();
-    if (changed.has('thumbs') || changed.has('baseThumbs')) this.#dropSharp();
+    if (changed.has('thumbs')) this.#dropSharp();
     if (changed.has('position')) {
       const old = changed.get('position') as LightboxPosition | null | undefined;
       const now = this.position;
       if (old && now) this.#direction = now.frame < old.frame || (now.frame === old.frame && now.step < old.step) ? -1 : 1;
     }
     if (changed.has('_aspect')) this.#fit();
-    if (changed.has('position') || changed.has('_size') || changed.has('_before') || changed.has('basePage')
-      || changed.has('_presenting') || changed.has('thumbs')) this.#show();
-    if (changed.has('position') || changed.has('basePage') || changed.has('spotlight') || changed.has('baseThumbs')) this.#loadSpot();
-    this.#drawSpot();
+    if (['position', '_size', '_presenting', 'thumbs', 'revision'].some((key) => changed.has(key))) this.#show();
     this.#syncText();
+    adoptSheets(this.renderRoot as ShadowRoot, this.extensionStyles);
+    fillParts(this.renderRoot, this.parts, this.position, this._size);
   }
 
   // ---------------------------------------------------------------- selectable text
@@ -402,7 +271,7 @@ export class SectileLightbox extends LitElement {
     const box = this.renderRoot.querySelector<HTMLElement>('.text');
     const frame = this.#frame;
     const doc = this.doc;
-    const page = frame && this.position && doc && !this.#showsBefore && !this._presenting
+    const page = frame && this.position && doc && !this.#shownPicture && !this._presenting
       ? frame.pages[this.position.step] : undefined;
     if (!box || page === undefined || !doc) {
       this.#dropText();
@@ -666,12 +535,12 @@ export class SectileLightbox extends LitElement {
 
   #show(): void {
     const frame = this.#frame;
-    const canvas = this.renderRoot.querySelector<HTMLCanvasElement>('canvas:not(.spot)');
+    const canvas = this.renderRoot.querySelector<HTMLCanvasElement>('.slide > canvas');
     if (!frame || !canvas || !this.thumbs || !this.position || this._size.width === 0) return;
-    const before = this.#showsBefore;
-    const page = before ? this.basePage! : frame.pages[this.position.step];
+    const other = this.#shownPicture;
+    const page = other ? other.page : frame.pages[this.position.step];
     const pixels = Math.min(4096, Math.round(this._size.width * (window.devicePixelRatio || 1)));
-    const name = `${before ? 'before' : 'now'}:${page}`;
+    const name = other ? other.name : `now:${page}`;
     const key = `${name}@${pixels}`;
     if (key === this.#renderedKey && !this.#keepShown) return;
     const keep = this.#keepShown;
@@ -682,12 +551,12 @@ export class SectileLightbox extends LitElement {
     clearTimeout(this.#sharpTimer);
     clearTimeout(this.#holdTimer);
     this.#cancelPending(key);
-    const thumbs = before ? this.baseThumbs! : this.thumbs;
+    const thumbs = other ? other.thumbs : this.thumbs;
 
     if (!samePage || keep) {
       if (!keep) this._links = [];
-      // Links belong to the current version; the earlier one is only looked at.
-      if (!before) void this.#loadLinks(page);
+      // Links belong to the slide itself; another in its place is only looked at.
+      if (!other) void this.#loadLinks(page);
     }
     const ready = this.#sharp.get(key);
     if (ready) {
@@ -705,7 +574,7 @@ export class SectileLightbox extends LitElement {
       // blurred picture; without one, or when the moment is over, the grid's preview shows.
       const rough = (): void => {
         if (this.#renderedKey !== key) return;
-        const preview = before ? null : this.thumbs?.peek(page);
+        const preview = other ? null : this.thumbs?.peek(page);
         if (preview && preview.image.width > 0) this.#paint(canvas, preview.image as HTMLCanvasElement);
         else canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
         this.#holdsSharp = false;
@@ -755,10 +624,12 @@ export class SectileLightbox extends LitElement {
     };
     toward(this.#direction);
     toward(this.#direction === 1 ? -1 : 1);
-    if (this.#comparing && this.baseThumbs !== null && this.basePage !== null) {
-      jobs.push(this._before
-        ? [`now:${frame.pages[this.position.step]}@${pixels}`, this.thumbs, frame.pages[this.position.step]]
-        : [`before:${this.basePage}@${pixels}`, this.baseThumbs, this.basePage]);
+    const picture = this.#picture;
+    if (picture) {
+      const page = frame.pages[this.position.step];
+      jobs.push(picture.held
+        ? [`${picture.name}@${pixels}`, picture.thumbs, picture.page]
+        : [`now:${page}@${pixels}`, this.thumbs, page]);
     }
     const run = async (): Promise<void> => {
       for (const [name, thumbs, page] of jobs) {
@@ -817,6 +688,8 @@ export class SectileLightbox extends LitElement {
   }
 
   #go(position: LightboxPosition): void {
+    // Going elsewhere drops a label begun.
+    if (this._typed !== '') this.#type('');
     this.dispatchEvent(new CustomEvent<LightboxPosition>('navigate', { detail: position }));
   }
 
@@ -947,20 +820,18 @@ export class SectileLightbox extends LitElement {
     this.#typedTimer = window.setTimeout(() => this.#type(''), TYPED_MS);
   }
 
-  #onPresentKey(event: KeyboardEvent): void {
-    if (event.ctrlKey || event.metaKey || event.altKey || !this.model) return;
-    const target = event.composedPath()[0];
-    const on = target instanceof HTMLElement && this.renderRoot.contains(target) ? target.tagName : '';
-    if (this._blank === null && this._typed === ''
-      && ((event.key === 'Enter' && (on === 'A' || on === 'BUTTON')) || (event.key === ' ' && on === 'BUTTON'))) return;
-    const action = presentKey(event.key, event.shiftKey, {
+  /** The keys that move, the same in the lightbox and in the presentation. */
+  #onMoveKey(event: KeyboardEvent): void {
+    if (!this.model) return;
+    const action = moveAction(event, this.renderRoot, this._presenting, {
       typed: this._typed, blank: this._blank, labels: this.model.frames.map((frame) => frame.label),
     });
     if (!action) return;
     event.preventDefault();
     // A key held down steps on, but does not switch back and forth.
     if (event.repeat && action.kind !== 'step' && action.kind !== 'slide' && action.kind !== 'type') return;
-    this.#perform(action);
+    if (action.kind === 'leave' && !this._presenting) this.#present();
+    else this.#perform(action);
   }
 
   #perform(action: PresentAction): void {
@@ -978,7 +849,7 @@ export class SectileLightbox extends LitElement {
       case 'resume': this._blank = null; break;
       case 'leave': this.#leave(); break;
       case 'goto': {
-        const frame = this.model ? findFrameByLabel(this.model, action.label) : null;
+        const frame = this.model ? findFrame(this.model, action.label) : null;
         if (frame) this.#go({ frame: frame.index, step: 0 });
         else this.#tell(`Slide ${action.label} was not found.`);
       }
@@ -1009,8 +880,9 @@ export class SectileLightbox extends LitElement {
 
   #onWindowKey = (event: KeyboardEvent): void => {
     if (!this.position) return;
-    if (this._presenting) this.#onPresentKey(event);
+    if (this._presenting) this.#onMoveKey(event);
     else if (event.key === 'Escape' && (event.repeat || event.timeStamp < this.#endedAt)) event.preventDefault();
+    else if (offerKey(this, event)) event.preventDefault();
     else this.#onKey(event);
     // Escape closes also where the browser's own handling of the dialog does not get it.
     if (event.key === 'Escape' && !event.defaultPrevented) {
@@ -1025,26 +897,11 @@ export class SectileLightbox extends LitElement {
     const target = event.composedPath()[0];
     if ((event.key === 'a' || event.key === 'A') && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) {
       // The text of the slide, not the page behind the dialog. A field keeps its own.
-      const field = target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
-      if (!field && this.#selectAllText()) event.preventDefault();
+      if (!isField(target) && this.#selectAllText()) event.preventDefault();
       return;
     }
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
-    const onButton = target instanceof HTMLElement && (target.tagName === 'BUTTON' || target.tagName === 'A');
-    switch (event.key) {
-      case 'ArrowRight': case 'PageDown': this.step(1); break;
-      case 'ArrowLeft': case 'PageUp': this.step(-1); break;
-      case ' ': if (onButton) return; this.step(event.shiftKey ? -1 : 1); break;
-      case 'ArrowDown': this.stepFrame(1); break;
-      case 'ArrowUp': this.stepFrame(-1); break;
-      case 'b': case 'B': if (!this.#comparable) return; this.#setBefore(!this._before); break;
-      case 's': case 'S': if (!this.#comparable || !this.spotlight) return; this.#toggleSpot(); break;
-      case 'f': case 'F': if (!document.fullscreenEnabled) return; if (!event.repeat) this.#present(); break;
-      case 'Home': this.#goFirst(); break;
-      case 'End': this.#goLast(); break;
-      default: return;
-    }
-    event.preventDefault();
+    // A field keeps its own keys.
+    if (!isField(target)) this.#onMoveKey(event);
   }
 
   #onPointerDown(event: PointerEvent): void {
@@ -1097,7 +954,7 @@ export class SectileLightbox extends LitElement {
     this.#pressOnSlide = event.target instanceof Element && event.target.closest('.slide') !== null;
   }
 
-  protected render() {
+  protected render(): TemplateResult {
     const frame = this.#frame;
     const position = this.position;
     const path = frame ? headingPath(frame.heading).map((h) => h.title) : [];
@@ -1110,6 +967,7 @@ export class SectileLightbox extends LitElement {
     const note = this._typed !== '' ? `Go to slide ${this._typed}` : this._message || (presenting ? '' : this.note);
     return html`
       <dialog
+        tabindex="-1"
         aria-label=${frame ? `Slide ${frame.label}` : 'Slide'}
         @cancel=${this.#onCancel}
         @click=${this.#onDialogClick}
@@ -1119,25 +977,12 @@ export class SectileLightbox extends LitElement {
           <div class="where" aria-live="polite">
             <span class="label" data-testid="lightbox-label">${frame?.label ?? ''}</span>
             ${steps > 1 && position ? html`<span class="steps">${position.step + 1} / ${steps}</span>` : nothing}
-            ${steps > 1 && position ? this.#renderMarkSteps(steps, position.step) : nothing}
+            ${steps > 1 && position ? partElements(this.parts, 'steps') : nothing}
             <span class="path" data-testid="lightbox-path">
               ${[...path, ...(frame?.title ? [frame.title] : [])].join(' › ')}
             </span>
           </div>
-          ${this.#renderMarks(position?.step ?? 0)}
-          ${this.#comparable ? html`
-            <div class="versions" role="group" aria-label="Version of this slide" data-testid="lightbox-versions">
-              <button aria-pressed=${this._before ? 'true' : 'false'} data-testid="lightbox-before"
-                title="Show this slide as it was (B)" @click=${() => this.#setBefore(true)}>Before</button>
-              <button aria-pressed=${this._before ? 'false' : 'true'} data-testid="lightbox-after"
-                title="Show this slide as it is now (B)" @click=${() => this.#setBefore(false)}>After</button>
-            </div>
-            ${this.spotlight ? html`
-              <div class="versions">
-                <button aria-pressed=${this._spotOn ? 'true' : 'false'} data-testid="lightbox-spotlight"
-                  title="Dim what did not change, so the change stands out (S)"
-                  @click=${() => this.#toggleSpot()}>Spotlight</button>
-              </div>` : nothing}` : nothing}
+          ${partElements(this.parts, 'header')}
           ${this.copyLinks && frame ? html`
             <button class="tool" title="Copy link to this slide" aria-label="Copy link to this slide"
               @click=${() => this.dispatchEvent(new CustomEvent('copy-link', { detail: frame.index }))}>
@@ -1152,15 +997,12 @@ export class SectileLightbox extends LitElement {
         <div class="stage ${presenting && !this._awake ? 'idle' : ''}" tabindex=${presenting ? '-1' : nothing}
           @fullscreenchange=${this.#onFullscreenChange} @pointermove=${this.#onPointerMove}
           @pointerdown=${this.#onPointerDown} @pointerup=${this.#onPointerUp} @pointercancel=${this.#onPointerUp}>
-          <div class="slide ${this.#comparing ? (this._before ? 'before' : 'after') : ''}"
+          <div class="slide ${presenting ? '' : slideClasses(this.parts, position)}"
             style="width:${this._size.width}px;height:${this._size.height}px">
-            ${this.#comparing ? html`
-              <span class="version" data-testid="lightbox-version">${this._before
-                ? `Before${this.baseLabel ? ` · was ${this.baseLabel}` : ''}` : 'After · now'}${this.#spotNotes ? ` ${this.#spotNotes}` : ''}</span>` : nothing}
             <canvas role="img" aria-label=${name}></canvas>
-            ${this.spotlight ? html`<canvas class="spot" data-testid="lightbox-spot" aria-hidden="true"></canvas>` : nothing}
+            ${presenting ? nothing : partElements(this.parts, 'overlay')}
             <div class="text textLayer" data-testid="lightbox-text" @pointerdown=${this.#onTextDown}></div>
-            ${(this.#showsBefore ? [] : this._links).map((link) => {
+            ${(this.#shownPicture ? [] : this._links).map((link) => {
               const style = `left:${link.left}%;top:${link.top}%;width:${link.width}%;height:${link.height}%`;
               return link.url
                 ? html`<a class="pdf-link" style=${style} href=${link.url} target="_blank"
@@ -1185,422 +1027,7 @@ export class SectileLightbox extends LitElement {
     `;
   }
 
-  /** The marks of the slide shown, as tags: those on the slide, and those on the step shown. */
-  #renderMarks(step: number) {
-    const marks = this.marks.filter((mark) => mark.step === null || mark.step === step);
-    if (marks.length === 0) return nothing;
-    return html`
-      <div class="marks" role="group" aria-label="Marks" data-testid="lightbox-marks">
-        ${marks.map(({ mark, name, tone, step: at }) => {
-          const line = `${name}${at === null ? '' : ` (step ${at + 1})`}${mark.text ? `: ${mark.text}` : ''}`;
-          return html`<button class="marktag tone-${tone}" data-testid="lightbox-mark" aria-label=${line} title=${line}
-            @click=${() => this.dispatchEvent(new CustomEvent<Mark>('mark-activate', { detail: mark }))}>${name}</button>`;
-        })}
-      </div>`;
-  }
-
-  /** A pip per step, filled for the steps that hold marks of their own. */
-  #renderMarkSteps(steps: number, current: number) {
-    // The marks come most important first: the first on a step gives its tone.
-    const marked = new Map<number, MarkTone>();
-    for (const mark of this.marks) if (mark.step !== null && !marked.has(mark.step)) marked.set(mark.step, mark.tone);
-    if (marked.size === 0) return nothing;
-    const name = `Steps with marks: ${[...marked.keys()].sort((a, b) => a - b).map((step) => step + 1).join(', ')}`;
-    return html`<span class="mark-steps" data-testid="lightbox-mark-steps" role="img" aria-label=${name} title=${name}>${
-      Array.from({ length: steps }, (_, step) => html`<i class="${marked.has(step) ? `has tone-${marked.get(step)}` : ''} ${step === current ? 'current' : ''}"></i>`)}</span>`;
-  }
-
-  static styles = [theme, css`
-    dialog {
-      width: 100vw;
-      height: 100vh;
-      height: 100dvh;
-      max-width: none;
-      max-height: none;
-      margin: 0;
-      padding: 0;
-      border: 0;
-      background: var(--_lightbox-bg);
-      color: var(--_lightbox-fg);
-      overflow: hidden;
-    }
-    dialog[open] {
-      display: flex;
-      flex-direction: column;
-    }
-    dialog::backdrop {
-      background: var(--_lightbox-bg);
-    }
-    header {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 8px 12px 8px 20px;
-      min-height: 52px;
-      box-sizing: border-box;
-    }
-    .where {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      align-items: baseline;
-      gap: 10px;
-      white-space: nowrap;
-    }
-    .label {
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: rgb(255 255 255 / 0.14);
-      font-size: 12px;
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-    }
-    .steps {
-      opacity: 0.7;
-      font-variant-numeric: tabular-nums;
-    }
-    .mark-steps {
-      display: inline-flex;
-      align-self: center;
-      gap: 3px;
-    }
-    .mark-steps i {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      box-sizing: border-box;
-      border: 1px solid rgb(255 255 255 / 0.45);
-    }
-    .mark-steps i.has {
-      border-color: var(--_tone);
-      background: var(--_tone);
-    }
-    .mark-steps i.current {
-      outline: 1.5px solid var(--_lightbox-fg);
-      outline-offset: 1px;
-    }
-    .marks {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      min-width: 0;
-    }
-    .marktag {
-      max-width: 220px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      padding: 2px 10px 3px;
-      border: 1.5px solid var(--_tone);
-      border-radius: 999px;
-      background: color-mix(in srgb, var(--_tone) 28%, transparent);
-      color: var(--_lightbox-fg);
-      font: inherit;
-      font-size: 12.5px;
-      font-weight: 650;
-      cursor: pointer;
-    }
-    .marktag:focus-visible {
-      outline: 2px solid var(--_lightbox-fg);
-      outline-offset: 2px;
-    }
-    .tone-neutral { --_tone: var(--_tone-neutral); }
-    .tone-info { --_tone: var(--_tone-info); }
-    .tone-success { --_tone: var(--_tone-success); }
-    .tone-warning { --_tone: var(--_tone-warning); }
-    .tone-error { --_tone: var(--_tone-error); }
-    .path {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      opacity: 0.85;
-    }
-    .tool, .nav {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      border: 0;
-      border-radius: 6px;
-      background: transparent;
-      color: inherit;
-      cursor: pointer;
-    }
-    .tool {
-      width: 36px;
-      height: 36px;
-      flex: none;
-      border-radius: 8px;
-    }
-    .tool:hover, .nav:hover:not([aria-disabled='true']) {
-      background: rgb(255 255 255 / 0.16);
-    }
-    .tool:focus-visible, .nav:focus-visible, .pdf-link:focus-visible {
-      outline: 2px solid var(--_accent);
-      outline-offset: 1px;
-    }
-    .stage {
-      position: relative;
-      flex: 1;
-      min-height: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0 24px 24px;
-      touch-action: pan-y pinch-zoom;
-    }
-    @media (max-width: 640px) {
-      .stage { padding: 0 8px 8px; }
-      header { padding-left: 12px; }
-    }
-    .slide {
-      position: relative;
-      flex: none;
-      background: #fff;
-      /* Square, like the slide: rounded corners would cut off what is drawn into them. */
-      overflow: hidden;
-      box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 16px 48px rgb(0 0 0 / 0.6);
-    }
-    canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-    }
-    /* The veil of the spotlight lies over the slide and under its links. */
-    canvas.spot {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-    }
-    canvas.spot:not([data-lit]) {
-      display: none;
-    }
-    /* Before and after: a switch in the header, and a frame and a tag on the slide itself. */
-    .versions {
-      flex: none;
-      display: inline-flex;
-      margin-right: 6px;
-      border-radius: 8px;
-      box-shadow: 0 0 0 1px rgb(255 255 255 / 0.25);
-      overflow: hidden;
-    }
-    .versions button {
-      height: 30px;
-      padding: 0 12px;
-      border: 0;
-      background: transparent;
-      color: inherit;
-      font: inherit;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .versions button:hover {
-      background: rgb(255 255 255 / 0.16);
-    }
-    .versions button[aria-pressed='true'] {
-      background: #f1f3f5;
-      color: #16181c;
-    }
-    .versions button:focus-visible {
-      outline: 2px solid var(--_accent);
-      outline-offset: -2px;
-    }
-    .slide.after {
-      box-shadow: 0 0 0 3px var(--_change-changed), 0 16px 48px rgb(0 0 0 / 0.6);
-    }
-    .slide.before {
-      box-shadow: 0 0 0 3px var(--_change-removed), 0 16px 48px rgb(0 0 0 / 0.6);
-    }
-    .version {
-      position: absolute;
-      z-index: 1;
-      top: 0;
-      left: 0;
-      padding: 3px 10px 4px;
-      background: var(--_change-changed);
-      color: var(--_change-fg);
-      font-size: 12px;
-      font-weight: 700;
-      pointer-events: none;
-    }
-    .before .version {
-      background: var(--_change-removed);
-    }
-    .pdf-link {
-      position: absolute;
-      border-radius: 2px;
-    }
-    /*
-     * The selectable text: transparent runs over the glyphs of the picture, as in the viewer of
-     * PDF.js (its pdf_viewer.css, which a shadow root does not see). Over the picture and the
-     * veil of the spotlight, under the links.
-     */
-    .textLayer {
-      color-scheme: only light;
-      position: absolute;
-      inset: 0;
-      overflow: clip;
-      text-align: initial;
-      line-height: 1;
-      letter-spacing: normal;
-      word-spacing: normal;
-      text-size-adjust: none;
-      -webkit-text-size-adjust: none;
-      forced-color-adjust: none;
-      transform-origin: 0 0;
-      caret-color: CanvasText;
-      z-index: 0;
-      --total-scale-factor: 1;
-      --min-font-size: 1;
-      --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
-      --min-font-size-inv: calc(1 / var(--min-font-size));
-    }
-    .textLayer :is(span, br) {
-      color: transparent;
-      position: absolute;
-      white-space: pre;
-      cursor: text;
-      transform-origin: 0% 0%;
-      -webkit-user-select: text;
-      user-select: text;
-    }
-    .textLayer > :not(.markedContent),
-    .textLayer .markedContent span:not(.markedContent) {
-      z-index: 1;
-      --font-height: 0;
-      font-size: calc(var(--text-scale-factor) * var(--font-height));
-      --scale-x: 1;
-      --rotate: 0deg;
-      transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
-    }
-    .textLayer .markedContent {
-      display: contents;
-    }
-    .textLayer span[role='img'] {
-      -webkit-user-select: none;
-      user-select: none;
-      cursor: default;
-    }
-    .textLayer ::selection {
-      background: rgb(0 0 255 / 0.25);
-      background: color-mix(in srgb, AccentColor, transparent 50%);
-      color: transparent;
-    }
-    .textLayer br::selection {
-      background: transparent;
-    }
-    .textLayer .endOfContent {
-      display: block;
-      position: absolute;
-      inset: 100% 0 0;
-      z-index: 0;
-      cursor: default;
-      -webkit-user-select: none;
-      user-select: none;
-    }
-    .textLayer.selecting .endOfContent {
-      top: 0;
-    }
-    dialog.selecting {
-      -webkit-user-select: none;
-      user-select: none;
-    }
-    .pdf-link:hover {
-      background: rgb(60 130 255 / 0.18);
-      outline: 1px solid rgb(60 130 255 / 0.6);
-    }
-    .nav {
-      position: absolute;
-      top: 50%;
-      width: 44px;
-      height: 44px;
-      margin-top: -22px;
-      border-radius: 50%;
-      background: rgb(20 22 26 / 0.6);
-      color: #fff;
-      backdrop-filter: blur(6px);
-      box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14);
-    }
-    .nav.prev { left: 34px; }
-    .nav.next { right: 34px; }
-    .nav[aria-disabled='true'] {
-      opacity: 0.25;
-      cursor: default;
-    }
-    @media (hover: none) {
-      /* Touch readers swipe; the buttons stay for assistive technology. */
-      .nav:not(:focus-visible) {
-        opacity: 0;
-        pointer-events: none;
-      }
-    }
-    /* The presentation: the slide alone, on black, to the edges of the screen. */
-    .stage:fullscreen {
-      padding: 0;
-      background: #000;
-      outline: none;
-    }
-    .stage:fullscreen .slide {
-      box-shadow: none;
-    }
-    .stage.idle {
-      cursor: none;
-    }
-    .blank {
-      position: absolute;
-      z-index: 2;
-      inset: 0;
-    }
-    .blank.black { background: #000; }
-    .blank.white { background: #fff; }
-    .spoken {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-    .leave {
-      position: absolute;
-      z-index: 3;
-      top: 16px;
-      right: 16px;
-      width: 44px;
-      height: 44px;
-      background: rgb(20 22 26 / 0.75);
-      color: #fff;
-      box-shadow: 0 0 0 1px rgb(255 255 255 / 0.3);
-      transition: opacity 0.2s;
-    }
-    .leave:hover {
-      background: rgb(60 64 72 / 0.9);
-    }
-    /* Out of reach too: a tap where the button was only brings it back. */
-    .idle .leave:not(:hover, :focus-visible) {
-      opacity: 0;
-      pointer-events: none;
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .leave { transition: none; }
-    }
-    .note {
-      position: absolute;
-      z-index: 3;
-      left: 50%;
-      bottom: 18px;
-      transform: translateX(-50%);
-      max-width: 90%;
-      padding: 8px 14px;
-      border-radius: 8px;
-      background: #f1f3f5;
-      color: #16181c;
-      box-shadow: 0 2px 12px rgb(0 0 0 / 0.4);
-      overflow-wrap: anywhere;
-    }
-    .note[hidden] {
-      display: none;
-    }
-  `];
+  static styles = [theme, ...lightboxStyles];
 }
 
 customElements.define('sectile-lightbox', SectileLightbox);

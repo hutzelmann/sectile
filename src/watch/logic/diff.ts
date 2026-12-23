@@ -70,9 +70,11 @@ export function maskCitations(text: string): string {
  * and overview slides list the labels of sections; these shift when a slide is inserted, which
  * is no change of the slide. So do the numbers of citations when a reference is added.
  */
-export function normalizeText(text: string, tokens: ReadonlySet<string>): string {
+export function normalizeText(
+  text: string, tokens: ReadonlySet<string>, normalize: (text: string) => string = maskCitations,
+): string {
   const words: string[] = [];
-  for (const word of maskCitations(text).split(/\s+/)) {
+  for (const word of normalize(text).split(/\s+/)) {
     if (word === '') continue;
     if (tokens.size > 0) {
       const bare = word.replace(EDGES, '');
@@ -86,15 +88,19 @@ export function normalizeText(text: string, tokens: ReadonlySet<string>): string
   return words.join(' ');
 }
 
-/** Signatures for the frames of one document, given the text of each frame. */
+/**
+ * Signatures for the frames of one document, given the text of each frame. `normalize` says
+ * what else in a text is no change of its slide; it replaces the masking of citations.
+ */
 export function slideSignatures(
   frames: readonly { label: string; title: string | null }[],
   texts: readonly (string | undefined)[],
+  normalize?: (text: string) => string,
 ): SlideSignature[] {
   const tokens = labelTokens(frames.map((frame) => frame.label));
   return frames.map((frame, i) => ({
-    title: frame.title === null ? null : normalizeText(frame.title, tokens),
-    text: dropOwnLabel(normalizeText(texts[i] ?? '', tokens), tokens.has(frame.label) ? null : frame.label),
+    title: frame.title === null ? null : normalizeText(frame.title, tokens, normalize),
+    text: dropOwnLabel(normalizeText(texts[i] ?? '', tokens, normalize), tokens.has(frame.label) ? null : frame.label),
   }));
 }
 
@@ -294,99 +300,5 @@ export function summarizeChanges(
   };
 }
 
-// ---------------------------------------------------------------- carrying state over
-
-/**
- * Where the slides of an old version are in a new one, for what the reader had selected,
- * folded or in view: for each old frame the index of the new frame, or -1 when it is gone.
- * A slide is found by label and title together, else by a title that only one slide has on
- * either side (its label shifted), else by its label alone (its title changed).
- */
-export function carryOver(
-  old: readonly { label: string; title: string | null }[],
-  now: readonly { label: string; title: string | null }[],
-): number[] {
-  const target: number[] = old.map(() => -1);
-  const used: boolean[] = now.map(() => false);
-  const pass = (keyOf: (frame: { label: string; title: string | null }) => string | null, unique: boolean) => {
-    const places = new Map<string, number[]>();
-    now.forEach((frame, j) => {
-      const key = used[j] ? null : keyOf(frame);
-      if (key === null) return;
-      const list = places.get(key);
-      if (list) list.push(j);
-      else places.set(key, [j]);
-    });
-    const wanted = new Map<string, number>();
-    old.forEach((frame, i) => {
-      const key = target[i] === -1 ? keyOf(frame) : null;
-      if (key !== null) wanted.set(key, (wanted.get(key) ?? 0) + 1);
-    });
-    old.forEach((frame, i) => {
-      const key = target[i] === -1 ? keyOf(frame) : null;
-      const list = key === null ? undefined : places.get(key);
-      if (!list || list.length === 0) return;
-      if (unique && (wanted.get(key!) !== 1 || list.length !== 1)) return;
-      const j = list.shift()!;
-      target[i] = j;
-      used[j] = true;
-    });
-  };
-  pass((frame) => `${frame.label}\u0000${frame.title ?? ''}`, false);
-  pass((frame) => frame.title, true);
-  pass((frame) => frame.label, false);
-  return target;
-}
-
-// ---------------------------------------------------------------- pictures
-
-/** Columns and rows of the grid a small rendering of a slide is reduced to. */
-export const PICTURE_GRID = { columns: 16, rows: 9 } as const;
-
-/**
- * How far two pictures of a slide may differ and still count as equal. A cell is the mean
- * brightness (0 to 255) of a sixteenth by a ninth of the slide. A page number whose digits
- * changed moves one or two cells by a few steps; a replaced figure moves many by far more.
- */
-export const PICTURE_TOLERANCE = { cell: 12, total: 40 } as const;
-
-/**
- * Reduces RGBA pixels to a coarse grid of mean brightness, one byte per cell, row by row.
- * Two renderings of the same slide give nearly the same grid; see {@link picturesDiffer}.
- */
-export function pictureSignature(
-  rgba: ArrayLike<number>, width: number, height: number,
-  columns: number = PICTURE_GRID.columns, rows: number = PICTURE_GRID.rows,
-): Uint8Array {
-  const sums = new Float64Array(columns * rows);
-  const counts = new Uint32Array(columns * rows);
-  for (let y = 0; y < height; y++) {
-    const row = Math.min(rows - 1, Math.floor((y * rows) / height));
-    for (let x = 0; x < width; x++) {
-      const cell = row * columns + Math.min(columns - 1, Math.floor((x * columns) / width));
-      const at = (y * width + x) * 4;
-      sums[cell] += 0.299 * rgba[at] + 0.587 * rgba[at + 1] + 0.114 * rgba[at + 2];
-      counts[cell]++;
-    }
-  }
-  const grid = new Uint8Array(columns * rows);
-  for (let i = 0; i < grid.length; i++) grid[i] = counts[i] ? Math.round(sums[i] / counts[i]) : 0;
-  return grid;
-}
-
-/**
- * True when two picture signatures differ by more than the tolerance: one cell by more
- * than `cell`, or all cells together by more than `total`.
- */
-export function picturesDiffer(
-  a: Uint8Array, b: Uint8Array, tolerance: { cell: number; total: number } = PICTURE_TOLERANCE,
-): boolean {
-  if (a.length !== b.length) return true;
-  let total = 0;
-  for (let i = 0; i < a.length; i++) {
-    const delta = Math.abs(a[i] - b[i]);
-    if (delta > tolerance.cell) return true;
-    total += delta;
-  }
-  return total > tolerance.total;
-}
+export { carryOver } from '../../core/carry.js';
+export { PICTURE_GRID, PICTURE_TOLERANCE, pictureSignature, picturesDiffer } from '../../core/pixels.js';

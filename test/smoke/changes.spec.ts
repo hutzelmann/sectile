@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { installChanges } from './extensions.js';
 
 interface Changes {
   counts: Record<'same' | 'changed' | 'added' | 'moved' | 'removed', number>;
@@ -23,6 +24,7 @@ async function openDeck(page: Page, path = './'): Promise<void> {
     document.addEventListener('changes', (event) => { (w.__changes ??= []).push((event as CustomEvent).detail); });
   });
   await page.goto(path);
+  await installChanges(page);
   await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
   await expect.poll(() => page.evaluate(() => '__ready' in window)).toBe(true);
 }
@@ -609,5 +611,46 @@ test.describe('previews across a rebuild', () => {
     expect(await tile(page, '0:03').getAttribute('class')).toBe(classes);
     await checked(page);
     await expect(page.getByTestId('search-status')).toHaveText('', { timeout: 20000 });
+  });
+});
+
+test.describe('the comparison as an extension', () => {
+  test('flags the changed slides for any page that installs it (scenario: Installed by any page)', async ({ page }) => {
+    await openDeck(page, './?file=deck-v2.pdf');
+    await compareWith(page, 'deck.pdf');
+    await expect(tile(page, '0:04').getByTestId('change-chip')).toHaveText('changed');
+    await expect(page.getByTestId('count-added')).toHaveText('1 new');
+  });
+
+  test('loads no second PDF and gives no members where no page installs it (scenario: Not installed)', async ({ page }) => {
+    const asked: string[] = [];
+    page.on('request', (request) => { asked.push(request.url()); });
+    await page.goto('./?file=deck-v2.pdf');
+    await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
+    const members = await page.locator('sectile-viewer').evaluate((viewer) =>
+      ['base', 'baseCacheKey', 'changes', 'changesOnly', 'spotlight'].filter((name) => name in viewer));
+    expect(members).toEqual([]);
+    expect([...new Set(asked.map((url) => new URL(url).pathname.split('/').pop()!).filter((name) => name.endsWith('.pdf')))]).toEqual(['deck-v2.pdf']);
+  });
+
+  test('takes what counts as the same text from the page (scenario: Citations kept)', async ({ page }) => {
+    const changedWith = async (normalize: boolean) => {
+      await page.goto('./?file=article-v2.pdf');
+      return page.evaluate(async (keep) => {
+        const source = './watch.js';
+        const { changes } = await import(source) as {
+          changes(options?: { normalize(text: string): string }): { base: string; result: { complete: boolean; changed: string[] } | null };
+        };
+        await customElements.whenDefined('sectile-viewer');
+        const viewer = document.querySelector('sectile-viewer') as unknown as { use<T>(extension: T): T };
+        const compare = viewer.use(changes(keep ? { normalize: (text) => text } : undefined));
+        compare.base = 'article.pdf';
+        while (compare.result?.complete !== true) await new Promise((resolve) => setTimeout(resolve, 50));
+        return compare.result.changed;
+      }, normalize);
+    };
+    const masked = await changedWith(false);
+    const kept = await changedWith(true);
+    expect(kept.filter((label) => !masked.includes(label))).toHaveLength(1);
   });
 });

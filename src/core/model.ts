@@ -3,7 +3,10 @@
  * Pure data in, pure data out. Nothing here touches the DOM or PDF.js.
  */
 
+import { STRUCTURE_READERS, isPartTitle, type Structure, type StructureReader } from './structure.js';
 import { parseTagRecord, type Tag } from './tags.js';
+
+export { AUTO_TITLE_MAX_RATIO, AUTO_TITLE_MIN_RATIO, resolveLeafMode } from './structure.js';
 
 /** One outline entry as read from the PDF. `page` is 0-based, or null when unresolved. */
 export interface RawOutlineItem {
@@ -40,13 +43,19 @@ export type LeafBookmarks = 'auto' | 'title' | 'heading' | 'part';
 
 export interface ModelSettings {
   leafBookmarks?: LeafBookmarks;
+  /** How pages and bookmarks are read (see `structure.ts`); `auto` is `labels`. */
+  structure?: 'auto' | 'labels' | 'pages' | StructureReader;
 }
 
 /** A slide: one or more consecutive pages that share a page label. */
 export interface Frame {
   index: number;
-  /** PDF page label. This is the name of the slide everywhere. */
+  /** PDF page label, as the PDF prints it. Two slides may have the same one. */
   label: string;
+  /** What addresses the slide: its label, made unique (see `uniqueNames`). */
+  name: string;
+  /** Index in {@link DocumentModel.sources} of the PDF that holds its pages. */
+  source: number;
   /** 0-based page indices of the overlay steps, in order. */
   pages: number[];
   title: string | null;
@@ -83,8 +92,17 @@ export type FlowItem =
   | { kind: 'heading'; heading: Heading }
   | { kind: 'frame'; frame: Frame };
 
+/** One of the PDFs a model is made of. */
+export interface Source {
+  /** Tells the PDFs of a deck apart; '' for the only one. */
+  key: string;
+  title: string | null;
+  numPages: number;
+}
+
 export interface DocumentModel {
   title: string | null;
+  sources: Source[];
   numPages: number;
   frames: Frame[];
   /** All headings in document order. */
@@ -104,78 +122,75 @@ export interface DocumentModel {
   tags: Tag[];
 }
 
-/** Leaf bookmarks per frame at or below which `auto` treats leaves as frame titles. */
-export const AUTO_TITLE_MAX_RATIO = 1.5;
-/** Leaf bookmarks per frame below which `auto` treats leaves as headings of longer sections. */
-export const AUTO_TITLE_MIN_RATIO = 0.5;
-
-function groupFrames(raw: RawDocument): { frames: Frame[]; frameOfPage: number[] } {
-  const frames: Frame[] = [];
-  const frameOfPage: number[] = [];
-  const usable = raw.labels !== null && raw.labels.length === raw.numPages;
-  for (let page = 0; page < raw.numPages; page++) {
-    const given = usable ? raw.labels![page] : '';
-    const label = given !== '' && given !== undefined ? given : String(page + 1);
-    const last = frames[frames.length - 1];
-    // Pages without a label of their own never merge.
-    if (last && given !== '' && last.label === label) {
-      last.pages.push(page);
-    } else {
-      frames.push({ index: frames.length, label, pages: [page], title: null, parts: [], heading: null, tags: [] });
-    }
-    frameOfPage.push(frames.length - 1);
-  }
-  return { frames, frameOfPage };
-}
-
-function countLeaves(items: readonly RawOutlineItem[]): number {
-  let n = 0;
-  for (const item of items) n += item.children.length ? countLeaves(item.children) : item.branch ? 0 : 1;
-  return n;
-}
-
-export function resolveLeafMode(
-  raw: RawDocument, frameCount: number, setting: LeafBookmarks,
-): 'title' | 'heading' | 'part' {
-  if (setting !== 'auto') return setting;
-  if (frameCount === 0) return 'heading';
-  const ratio = countLeaves(raw.outline) / frameCount;
-  if (ratio < AUTO_TITLE_MIN_RATIO) return 'heading';
-  // More leaves than frames: several share a page. As headings all but the last of a page
-  // would stand over nothing.
-  return ratio <= AUTO_TITLE_MAX_RATIO ? 'title' : 'part';
-}
-
 /** Joins the parts of a page into its title. */
 export const PART_SEPARATOR = ' · ';
 
 export function buildModel(raw: RawDocument, settings: ModelSettings = {}): DocumentModel {
-  const { frames, frameOfPage } = groupFrames(raw);
-  const leafMode = resolveLeafMode(raw, frames.length, settings.leafBookmarks ?? 'auto');
+  const chosen = settings.structure ?? 'auto';
+  // `auto`, and a name from an attribute that no reader has, mean `labels`.
+  const reader = typeof chosen === 'function' ? chosen : STRUCTURE_READERS[chosen === 'pages' ? 'pages' : 'labels'];
+  return assemble([{ raw, structure: reader(raw, settings) }]);
+}
 
+/** A PDF and what its structure reader made of it. */
+interface Part { raw: RawDocument; structure: Structure }
+
+/** Makes one model of the PDFs of a deck; for now of exactly one. */
+function assemble(parts: readonly Part[]): DocumentModel {
+  if (parts.length !== 1) throw new Error('a model is made of exactly one PDF');
+  const [{ raw, structure }] = parts;
+  const { frames, frameOfPage } = makeFrames(structure);
+  const { headings, roots, events } = readOutline(structure, raw.numPages, frames, frameOfPage);
+  rankHeadings(headings, structure);
+  const chapters = headings.filter((heading) => heading.rank === 1);
+  const hasParts = headings.some((heading) => heading.rank === 0);
+  const flow = makeFlow(frames, headings, events);
+  const tags = applyTags(raw, frames);
+  return {
+    title: raw.title, sources: [{ key: '', title: raw.title, numPages: raw.numPages }], numPages: raw.numPages, frames, headings, roots, chapters, parts: hasParts, flow,
+    leafBookmarks: structure.leaves, frameOfPage, tags,
+  };
+}
+
+function makeFrames(structure: Structure): { frames: Frame[]; frameOfPage: number[] } {
+  const frameOfPage: number[] = [];
+  const frames = structure.slides.map(({ label, name, pages }, index): Frame => {
+    for (const page of pages) frameOfPage[page] = index;
+    return { index, label, name, source: 0, pages: [...pages], title: null, parts: [], heading: null, tags: [] };
+  });
+  return { frames, frameOfPage };
+}
+
+/** Sets the heading under which the frames from `frameIndex` on are listed. */
+interface OwnerEvent { frameIndex: number; owner: Heading | null }
+
+/** Makes headings of the outline and gives the frames the titles of their bookmarks. */
+function readOutline(structure: Structure, numPages: number, frames: Frame[], frameOfPage: readonly number[]) {
   const headings: Heading[] = [];
   const roots: Heading[] = [];
-  // Events in outline order. Each sets the heading under which following frames are listed.
-  const events: { frameIndex: number; owner: Heading | null }[] = [];
+  const events: OwnerEvent[] = [];
   let position = 0;
+
+  const nameFrame = (title: string) => {
+    const frame = frames[position];
+    if (!frame) return;
+    frame.parts.push(title);
+    if (structure.leaves === 'part') frame.title = frame.parts.join(PART_SEPARATOR);
+    else if (frame.title === null) frame.title = title;
+  };
 
   const walk = (items: readonly RawOutlineItem[], parent: Heading | null, level: number) => {
     for (const item of items) {
-      const resolved = item.page !== null && item.page >= 0 && item.page < raw.numPages;
+      const resolved = item.page !== null && item.page >= 0 && item.page < numPages;
       if (resolved) {
         // An outline that jumps backwards keeps its place in reading order.
         position = Math.max(position, frameOfPage[item.page!]);
       }
       const isLeaf = item.children.length === 0 && item.branch !== true;
-      if (isLeaf && leafMode !== 'heading') {
+      if (isLeaf && structure.leaves !== 'heading') {
         // A bookmark that points nowhere (a web link, a broken target) names no slide.
         if (!resolved) continue;
-        const frame = frames[position];
-        if (frame) {
-          frame.parts.push(item.title);
-          if (leafMode === 'part') frame.title = frame.parts.join(PART_SEPARATOR);
-          else if (frame.title === null) frame.title = item.title;
-        }
+        nameFrame(item.title);
         events.push({ frameIndex: position, owner: parent });
         continue;
       }
@@ -188,16 +203,22 @@ export function buildModel(raw: RawDocument, settings: ModelSettings = {}): Docu
       walk(item.children, heading, level + 1);
     }
   };
-  walk(raw.outline, null, 1);
-  // Headings come parents first, so a parent's rank is known before its children's.
+  walk(structure.outline, null, 1);
+  return { headings, roots, events };
+}
+
+/** Headings come parents first, so a parent's rank is known before its children's. */
+function rankHeadings(headings: readonly Heading[], structure: Structure): void {
   for (const heading of headings) {
     const parent = heading.parent;
-    heading.rank = isPart(heading) && (!parent || parent.rank === 0) ? 0
-      : !parent || parent.rank === 0 ? 1 : parent.rank + 1;
+    const top = !parent || parent.rank === 0;
+    const part = top && structure.isPart(heading.title, heading.children.map((child) => child.title));
+    heading.rank = part ? 0 : top ? 1 : parent.rank + 1;
   }
-  const chapters = headings.filter((heading) => heading.rank === 1);
-  const parts = headings.some((heading) => heading.rank === 0);
+}
 
+/** Headings and frames in reading order; puts each frame under its heading. */
+function makeFlow(frames: readonly Frame[], headings: readonly Heading[], events: readonly OwnerEvent[]): FlowItem[] {
   const flow: FlowItem[] = [];
   let nextHeading = 0;
   let nextEvent = 0;
@@ -215,12 +236,7 @@ export function buildModel(raw: RawDocument, settings: ModelSettings = {}): Docu
   }
   // Headings that point past the last frame (empty document or broken outline).
   while (nextHeading < headings.length) flow.push({ kind: 'heading', heading: headings[nextHeading++] });
-
-  const tags = applyTags(raw, frames);
-  return {
-    title: raw.title, numPages: raw.numPages, frames, headings, roots, chapters, parts, flow, leafBookmarks: leafMode, frameOfPage,
-    tags,
-  };
+  return flow;
 }
 
 /**
@@ -240,20 +256,9 @@ function applyTags(raw: RawDocument, frames: Frame[]): Tag[] {
   return record.tags.filter((tag) => carried.has(tag.key));
 }
 
-/** The leading number of a title ("4.", "12", "4.2"), or null. */
-function leadingNumber(title: string): string | null {
-  return /^(\d+(?:\.\d+)*\.?)\s+\S/.exec(title.trim())?.[1] ?? null;
-}
-
-/**
- * Whether a heading wraps chapters, as a `\part` does: its title has no leading number, and
- * among its sub-headings at least one has a leading number and all those that do have one of
- * a single component ("4." or "12", not "4.2"). Only at the top or inside another part.
- */
+/** Whether a heading wraps chapters, by the rule of {@link isPartTitle}. */
 export function isPart(heading: Heading): boolean {
-  if (leadingNumber(heading.title) !== null) return false;
-  const numbers = heading.children.map((child) => leadingNumber(child.title)).filter((n): n is string => n !== null);
-  return numbers.length > 0 && numbers.every((n) => /^\d+\.?$/.test(n));
+  return isPartTitle(heading.title, heading.children.map((child) => child.title));
 }
 
 /** The chapter (heading of rank 1) a heading lies in; null for a part and outside chapters. */
@@ -297,9 +302,14 @@ export function headingPath(heading: Heading | null): Heading[] {
   return path;
 }
 
-/** First frame with this page label, or null. */
+/** The frame of this name, or null. */
+export function findFrame(model: DocumentModel, name: string): Frame | null {
+  return model.frames.find((frame) => frame.name === name) ?? null;
+}
+
+/** The same as {@link findFrame}: a label that no earlier slide has is that slide's name. */
 export function findFrameByLabel(model: DocumentModel, label: string): Frame | null {
-  return model.frames.find((frame) => frame.label === label) ?? null;
+  return findFrame(model, label);
 }
 
 /** All frames under a heading, including those of its sub-headings. */

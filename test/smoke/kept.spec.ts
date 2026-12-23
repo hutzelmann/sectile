@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { keptFacts } from './store.js';
 
 interface Counts { held: number; rendered: number; kept: number; frames: number }
 
@@ -20,25 +21,6 @@ const keptPictures = (page: Page) => page.evaluate(() => new Promise<number>((re
   };
   request.onerror = () => resolve(-1);
 }));
-
-/** Pages whose text and whose picture signature are kept under a key. */
-const keptFacts = (page: Page, key: string) => page.evaluate((key) => new Promise<{ texts: number; pictures: number }>((resolve) => {
-  const request = indexedDB.open('sectile-kept');
-  request.onsuccess = () => {
-    const db = request.result;
-    if (!db.objectStoreNames.contains('facts')) return resolve({ texts: 0, pictures: 0 });
-    const get = db.transaction('facts').objectStore('facts').get(key);
-    get.onsuccess = () => {
-      db.close();
-      const record = get.result as { texts: unknown[]; pictures: unknown[] } | undefined;
-      resolve({
-        texts: record ? record.texts.filter((text) => typeof text === 'string').length : 0,
-        pictures: record ? record.pictures.filter((picture) => picture !== undefined).length : 0,
-      });
-    };
-  };
-  request.onerror = () => resolve({ texts: -1, pictures: -1 });
-}), key);
 
 const readings = (page: Page) => page.evaluate(() =>
   (document.querySelector('sectile-viewer') as unknown as { readings: { read: number; kept: number; pictures: number; keptPictures: number } }).readings);

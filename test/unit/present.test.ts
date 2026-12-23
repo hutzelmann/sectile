@@ -15,6 +15,13 @@ describe('keys of the presentation', () => {
     expect(press(' ', {}, true)).toEqual({ kind: 'step', direction: -1 });
     expect(press('ArrowDown', {}, true)).toEqual({ kind: 'slide', direction: 1 });
     expect(press('ArrowUp', {}, true)).toEqual({ kind: 'slide', direction: -1 });
+    expect(press('ArrowRight', {}, true)).toEqual({ kind: 'slide', direction: 1 });
+    expect(press('ArrowLeft', {}, true)).toEqual({ kind: 'slide', direction: -1 });
+    // With Shift the page keys and Home and End do as without.
+    expect(press('PageDown', {}, true)).toEqual({ kind: 'step', direction: 1 });
+    expect(press('PageUp', {}, true)).toEqual({ kind: 'step', direction: -1 });
+    expect(press('Home', {}, true)).toEqual({ kind: 'first' });
+    expect(press('ArrowRight', { typed: '2' }, true)).toEqual({ kind: 'slide', direction: 1 });
     expect(press('Home')).toEqual({ kind: 'first' });
     expect(press('End')).toEqual({ kind: 'last' });
   });

@@ -1,8 +1,6 @@
-import { LitElement, css, html, nothing, type PropertyValues } from 'lit';
-import type { Layout } from '../core/layout.js';
+import { LitElement, css, html, type PropertyValues, type TemplateResult } from 'lit';
+import type { Layout, TileSpec } from '../core/layout.js';
 import type { Relations } from '../core/links.js';
-import type { ChangeStatus } from '../core/diff.js';
-import { MARK_TONES, type MarkTone } from '../core/marks.js';
 import { cellOwner, rowAt } from '../core/layout.js';
 import { theme } from './theme.js';
 
@@ -28,19 +26,81 @@ export interface MinimapGeometry {
   selected?: ReadonlySet<number>;
   /** What the selected frames link to and what links to them; drawn in their colours. */
   relations?: Relations;
-  /**
-   * What became of each frame against an earlier version, or null when that is not shown.
-   * Changed, new and moved slides are drawn in their colours, below selection and links.
-   */
-  changes?: readonly ChangeStatus[] | null;
-  /**
-   * The tone of the most important shown mark of a slide (`step` null), or of one step where
-   * the grid shows steps as tiles; null for none. Without it no slide is drawn as marked.
-   * A slide with a change too is drawn half in each, the mark on the left.
-   */
-  markTone?: ((frame: number, step: number | null) => MarkTone | null) | null;
-  /** The tone of the most important shown mark among the slides of a heading's pile. */
-  pileTone?: ((heading: number) => MarkTone | null) | null;
+  /** The colours extensions give a slide or pile, as CSS values; several share its box. */
+  colours?: (frame: number, step: number | null) => string[];
+  pileColours?: (heading: number) => string[];
+}
+
+interface Box { x: number; y: number; width: number; height: number }
+
+/** Fills a box in equal vertical parts, one per colour. */
+function fillParts(context: CanvasRenderingContext2D, colours: readonly string[], { x, y, width, height }: Box): void {
+  const part = width / colours.length;
+  colours.forEach((colour, i) => {
+    context.fillStyle = colour;
+    context.fillRect(x + i * part, y, part, height);
+  });
+}
+
+/** The dashed outline of a box, in vertical parts where it has several colours. */
+function outline(context: CanvasRenderingContext2D, colours: readonly string[], { x, y, width, height }: Box): void {
+  const part = width / colours.length;
+  context.lineWidth = 1;
+  context.setLineDash([2, 2]);
+  colours.forEach((colour, i) => {
+    context.save();
+    if (colours.length > 1) {
+      context.beginPath();
+      context.rect(x + i * part, y, part, height);
+      context.clip();
+    }
+    context.strokeStyle = colour;
+    context.strokeRect(x + 0.5, y + 0.5, Math.max(1, width - 1), Math.max(1, height - 1));
+    context.restore();
+  });
+  context.setLineDash([]);
+}
+
+/** The colours of one drawing of the map. */
+interface Palette {
+  slide: string;
+  muted: string;
+  mark: string;
+  accent: string;
+  linkTo: string;
+  linkFrom: string;
+  colourOf(value: string): string;
+}
+
+/** The colour of what the reader is after, a selected, linked or marked slide; else null. */
+function ownColour(g: MinimapGeometry, palette: Palette, index: number): string | null {
+  if (g.selected?.has(index)) return palette.accent;
+  if (g.relations?.to.has(index)) return palette.linkTo;
+  if (g.relations?.from.has(index)) return palette.linkFrom;
+  return index === g.marked ? palette.mark : null;
+}
+
+/** The colours of the extensions for one box. */
+function flagColours(g: MinimapGeometry, palette: Palette, spec: TileSpec): string[] {
+  const index = spec.frame.index;
+  return (g.colours?.(index, spec.whole ? null : spec.step) ?? []).map((value) => palette.colourOf(value));
+}
+
+/** The box of one slide, or of one step where the grid shows steps as tiles. */
+function drawTile(context: CanvasRenderingContext2D, g: MinimapGeometry, palette: Palette, spec: TileSpec, box: Box): void {
+  const index = spec.frame.index;
+  // Slightly see-through, so the chapter colour behind stays readable. Under a search,
+  // slides that do not match are mere shades.
+  const dimmed = g.matches !== null && !g.matches.has(index);
+  const own = ownColour(g, palette, index);
+  const parts = own ? [] : flagColours(g, palette, spec);
+  const faint = dimmed ? 0.22 : g.matches ? 1 : 0.82;
+  const flagged = dimmed ? 0.5 : 1;
+  context.globalAlpha = own ? 1 : parts.length > 0 ? flagged : faint;
+  context.fillStyle = own ?? (dimmed ? palette.muted : palette.slide);
+  if (parts.length > 0) fillParts(context, parts, box);
+  else context.fillRect(box.x, box.y, box.width, box.height);
+  context.globalAlpha = 1;
 }
 
 /**
@@ -150,16 +210,26 @@ export class SectileMinimap extends LitElement {
       const probe = this.renderRoot.querySelector<HTMLElement>(`.probe.${name}`);
       return probe ? getComputedStyle(probe).color : '#888';
     };
+    /** The colour a CSS value stands for here, such as one with custom properties. */
+    const resolved = new Map<string, string>();
+    const colourOf = (value: string): string => {
+      let found = resolved.get(value);
+      const probe = this.renderRoot.querySelector<HTMLElement>('.probe.any');
+      if (found === undefined && probe) {
+        probe.style.color = '';
+        probe.style.color = value;
+        found = getComputedStyle(probe).color;
+        resolved.set(value, found);
+      }
+      return found ?? '#888';
+    };
     const slide = colour('slide');
     const muted = colour('muted');
     const mark = colour('mark');
     const accent = colour('accent');
     const linkTo = colour('link-to');
     const linkFrom = colour('link-from');
-    const changeColours = { changed: colour('changed'), added: colour('added'), moved: colour('moved') };
-    const tones = g.markTone || g.pileTone
-      ? Object.fromEntries(MARK_TONES.map((tone) => [tone, colour(`tone-${tone}`)])) as Record<MarkTone, string>
-      : null;
+    const palette: Palette = { slide, muted, mark, accent, linkTo, linkFrom, colourOf };
     const { x: sx, y: sy } = this.#scale;
     const left = g.padding * sx;
     const tile = Math.max(1, g.tileWidth * sx);
@@ -209,44 +279,12 @@ export class SectileMinimap extends LitElement {
         row.cells.forEach((cell, column) => {
           if (cell.kind !== 'tile') {
             // The stub of a folded group, the placeholder of an empty one: an outline, in the
-            // tone of the marks a pile holds.
-            const tone = cell.kind === 'stub' && tones ? g.pileTone?.(cell.heading.id) ?? null : null;
-            context.strokeStyle = tone ? tones![tone] : muted;
-            context.lineWidth = 1;
-            context.setLineDash([2, 2]);
-            context.strokeRect(left + column * pitch + 0.5, below + 0.5, Math.max(1, tile - 1), Math.max(1, height - 1));
-            context.setLineDash([]);
+            // colours extensions give a pile.
+            const colours = (cell.kind === 'stub' ? g.pileColours?.(cell.heading.id) ?? [] : []).map(colourOf);
+            outline(context, colours.length > 0 ? colours : [muted], { x: left + column * pitch, y: below, width: tile, height });
             return;
           }
-          const spec = cell.tile;
-          // Slightly see-through, so the chapter colour behind stays readable. Under a
-          // search, slides that do not match are mere shades.
-          const dimmed = g.matches !== null && !g.matches.has(spec.frame.index);
-          const index = spec.frame.index;
-          const chosen = g.selected?.has(index) === true;
-          const to = g.relations?.to.has(index) === true;
-          const from = g.relations?.from.has(index) === true;
-          const status = g.changes?.[index];
-          const change = status && status !== 'same' ? changeColours[status] : null;
-          const markTone = tones && g.markTone ? g.markTone(index, spec.whole ? null : spec.step) : null;
-          const marked = markTone ? tones![markTone] : null;
-          const own = index === g.marked || chosen || to || from;
-          context.globalAlpha = own ? 1
-            : change || marked ? (dimmed ? 0.5 : 1) : dimmed ? 0.22 : g.matches ? 1 : 0.82;
-          context.fillStyle = chosen ? accent : to ? linkTo : from ? linkFrom : index === g.marked ? mark
-            : marked ?? change ?? (dimmed ? muted : slide);
-          const x = left + column * pitch;
-          const width = Math.max(1, tile - 0.5);
-          if (!own && marked && change) {
-            // Marked and changed: the mark on the left half, as on the card, the change on the right.
-            const half = Math.max(0.5, width / 2);
-            context.fillRect(x, below, half, height);
-            context.fillStyle = change;
-            context.fillRect(x + half, below, width - half, height);
-          } else {
-            context.fillRect(x, below, width, height);
-          }
-          context.globalAlpha = 1;
+          drawTile(context, g, palette, cell.tile, { x: left + column * pitch, y: below, width: Math.max(1, tile - 0.5), height });
         });
       } else if (row.kind === 'ghost') {
         const height = Math.max(1, (row.height - g.captionHeight) * sy - 0.5);
@@ -325,7 +363,7 @@ export class SectileMinimap extends LitElement {
     this.dispatchEvent(new CustomEvent<number>('seek', { detail: scrollTop }));
   }
 
-  protected render() {
+  protected render(): TemplateResult {
     const { y: sy } = this.#scale;
     const top = this.viewTop * sy;
     const height = this.viewHeight > 0 ? Math.max(6, this.viewHeight * sy) : 0;
@@ -337,12 +375,9 @@ export class SectileMinimap extends LitElement {
         <canvas></canvas>
         <div class="view" data-testid="minimap-view" ?hidden=${height === 0}
           style="top:${top}px;height:${height}px"></div>
-        <span class="probe slide"></span>
+        <span class="probe slide"></span><span class="probe any"></span>
         <span class="probe muted"></span><span class="probe mark"></span><span class="probe accent"></span>
         <span class="probe link-to"></span><span class="probe link-from"></span>
-        <span class="probe changed"></span><span class="probe added"></span><span class="probe moved"></span>
-        ${this.geometry?.markTone || this.geometry?.pileTone
-          ? MARK_TONES.map((tone) => html`<span class="probe tone-${tone}" style="color:var(--_tone-${tone})"></span>`) : nothing}
         ${[0, 1, 2, 3, 4, 5].map((i) => html`<span class="probe c${i}" style="color:var(--_chapter-${i})"></span>`)}
       </div>
     `;
@@ -390,9 +425,6 @@ export class SectileMinimap extends LitElement {
     .probe.accent { color: var(--_accent); }
     .probe.link-to { color: var(--_link-to); }
     .probe.link-from { color: var(--_link-from); }
-    .probe.changed { color: var(--_change-changed); }
-    .probe.added { color: var(--_change-added); }
-    .probe.moved { color: var(--_change-moved); }
   `];
 }
 

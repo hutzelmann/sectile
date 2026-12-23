@@ -3,8 +3,8 @@
  * their kinds in the order of a legend, and counts per kind and per heading.
  * Pure data in, pure data out. The viewer knows nothing of what a mark stands for.
  */
-import type { DocumentModel, Frame, Heading } from './model.js';
-import { parseRanges } from './selection.js';
+import type { DocumentModel, Frame, Heading } from '../core/model.js';
+import { parseRanges } from '../core/selection.js';
 
 /** The fixed palette a kind takes its colour from. */
 export type MarkTone = 'neutral' | 'info' | 'success' | 'warning' | 'error';
@@ -22,7 +22,7 @@ export interface Mark {
   id: string | number;
   /** PDF page label of the slide. */
   label: string;
-  /** Names an entry of the legend (`markKinds`). */
+  /** Names an entry of the legend (`kinds`). */
   kind: string;
   /** Plain text, shown in tooltips, lists and the lightbox. */
   text?: string;
@@ -115,7 +115,7 @@ function usable(mark: unknown): mark is Mark {
  * `goTo` does. A step must be a whole number from 0 to the frame's last step.
  */
 export function placeMarks(
-  frames: readonly Pick<Frame, 'label' | 'pages'>[],
+  frames: readonly Pick<Frame, 'name' | 'pages'>[],
   marks: readonly Mark[],
   legend: readonly MarkKind[] | null | undefined,
 ): PlacedMarks {
@@ -124,7 +124,7 @@ export function placeMarks(
   const kindOf = new Map(kinds.map((kind) => [kind.kind, kind]));
   const first = new Map<string, number>();
   frames.forEach((frame, index) => {
-    if (!first.has(frame.label)) first.set(frame.label, index);
+    first.set(frame.name, index);
   });
   const slide = new Map<number, Mark[]>();
   const steps = new Map<number, Mark[]>();
@@ -221,8 +221,8 @@ export function marksByHeading(
  * The marks on the slides of a range text, all kinds, in document order: on each slide
  * those on the slide first, then those on a step.
  */
-export function marksInRange(frames: readonly Pick<Frame, 'label'>[], placed: PlacedMarks, range: string): Mark[] {
-  const indices = [...parseRanges(range, frames.map((frame) => frame.label))].sort((a, b) => a - b);
+export function marksInRange(frames: readonly Pick<Frame, 'name'>[], placed: PlacedMarks, range: string): Mark[] {
+  const indices = [...parseRanges(range, frames.map((frame) => frame.name))].sort((a, b) => a - b);
   return marksOfFrames(placed, indices);
 }
 

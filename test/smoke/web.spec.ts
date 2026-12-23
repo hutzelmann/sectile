@@ -2,6 +2,7 @@ import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test as base, type Locator, type Page } from '@playwright/test';
+import { chooseAfter } from './chooser.js';
 
 const fixture = (name: string) => fileURLToPath(new URL(`../fixtures/${name === 'locked.pdf' ? 'static' : 'out'}/${name}`, import.meta.url));
 /** A file as the picker gives it, under any name. */
@@ -102,8 +103,7 @@ test.describe('the list', () => {
   test('adds more with "Add PDFs" (scenario: Adding in the list with the picker)', async ({ page }) => {
     await pick(page, 'talk_part1.pdf', 'talk_part2.pdf');
     await expect(cards(page)).toHaveCount(2);
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByTestId('add').click()]);
-    await chooser.setFiles(fixture('plain.pdf'));
+    await chooseAfter(page, () => page.getByTestId('add').click(), fixture('plain.pdf'));
     await expect(cards(page)).toHaveCount(3);
     await expect(card(page, 'plain.pdf')).toBeFocused();
   });
@@ -325,8 +325,7 @@ test.describe('adding while a PDF is open', () => {
       const icon = (await page.getByTestId(id).locator('svg').boundingBox())!;
       expect([icon.width, icon.height]).toEqual([18, 18]);
     }
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByTestId('deck-add').click()]);
-    await chooser.setFiles(fixture('plain.pdf'));
+    await chooseAfter(page, () => page.getByTestId('deck-add').click(), fixture('plain.pdf'));
     await expect(status(page)).toHaveText('1 PDF added.');
     await expect(deckSelect(page).locator('option')).toHaveText(['Part1', 'plain.pdf']);
     await expect(deckSelect(page)).toBeVisible();
@@ -574,8 +573,7 @@ test.describe('keyboard, names and focus', () => {
 
   test('does everything with the keyboard alone (scenario: Keyboard only)', async ({ page }) => {
     await tabTo(page, page.getByTestId('choose'));
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Enter')]);
-    await chooser.setFiles(TALK.map(fixture));
+    await chooseAfter(page, () => page.keyboard.press('Enter'), TALK.map(fixture));
     await covered(page, 3);
     await tabTo(page, card(page, 'talk_part2.pdf'));
     await page.keyboard.press('Space');

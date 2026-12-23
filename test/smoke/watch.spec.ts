@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
@@ -6,44 +6,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { built, openWatched, readyCount, startWatch, stateOf, stopWatch } from './serve-watch.js';
+import { keptFacts } from './store.js';
 
 const repo = fileURLToPath(new URL('../..', import.meta.url));
 /** A size as the viewer writes it, for the fixtures, which are all below 1 MB. */
 const kB = (bytes: number) => `${Math.max(1, Math.round(bytes / 1e3))}\u00a0kB`;
 const fixture = (name: string) => readFileSync(join(repo, 'test/fixtures/out', name));
-
-interface State {
-  head: { id: string; time: number };
-  previous: { id: string } | null;
-  start: { id: string };
-  pinned: { id: string } | null;
-  builds: { id: string }[];
-  baseFolder: boolean;
-}
-
-/** Starts `sectile watch` and waits until it has printed its address. */
-async function startWatch(args: string[], env: NodeJS.ProcessEnv = process.env): Promise<{ server: ChildProcess; output: () => string }> {
-  const server = spawn('node', [join(repo, 'bin/sectile.mjs'), 'watch', ...args], { env });
-  let text = '';
-  server.stdout!.on('data', (chunk) => { text += String(chunk); });
-  server.stderr!.on('data', (chunk) => { text += String(chunk); });
-  await new Promise<void>((resolve, reject) => {
-    server.stdout!.on('data', () => { if (text.includes('until the server stops')) resolve(); });
-    server.once('exit', (code) => reject(new Error(`sectile watch exited with code ${code}: ${text}`)));
-  });
-  return { server, output: () => text };
-}
-
-const stopWatch = (server: ChildProcess) => new Promise<void>((resolve) => {
-  if (server.exitCode !== null) return resolve();
-  server.once('exit', () => resolve());
-  server.kill('SIGINT');
-});
-
-const stateOf = async (origin: string, file = 'deck.pdf'): Promise<State> =>
-  (await fetch(`${origin}/__sectile/state?file=${file}`)).json() as Promise<State>;
-/** Waits until the server has taken up a build as the state with this id. */
-const built = (origin: string, id: string) => expect.poll(async () => (await stateOf(origin)).head.id).toBe(id);
 
 const tile = (page: Page, label: string) => page.locator(`.tile[data-label="${label}"]`);
 const summaryText = (page: Page) => page.getByTestId('changes-summary');
@@ -56,20 +25,8 @@ async function chooseSince(page: Page, value: string): Promise<void> {
   await expect(sinceMenu(page)).toBeHidden();
 }
 const flagged = (page: Page) => page.locator('.tile[data-change]').count();
-const readyCount = (page: Page) => page.evaluate(() => (window as unknown as { __ready?: number }).__ready ?? 0);
 const goTo = (page: Page, label: string) => page.evaluate((l) =>
   (document.querySelector('sectile-viewer') as unknown as { goTo(label: string): boolean }).goTo(l), label);
-
-async function openWatched(page: Page, url: string): Promise<void> {
-  await page.addInitScript(() => {
-    const w = window as unknown as { __ready?: number };
-    document.addEventListener('ready', () => { w.__ready = (w.__ready ?? 0) + 1; });
-  });
-  await page.goto(url);
-  await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
-  await expect.poll(() => readyCount(page)).toBe(1);
-  await expect(page.getByTestId('search-status')).toHaveText('');
-}
 
 test.describe('sectile watch', () => {
   // One worker: the block starts its own server on a fixed port and rewrites one folder.
@@ -92,7 +49,8 @@ test.describe('sectile watch', () => {
     copyFileSync(join(repo, 'test/fixtures/out/deck.pdf'), join(folder, 'deck.pdf'));
     copyFileSync(join(repo, 'test/fixtures/out/small.pdf'), join(folder, 'small.pdf'));
     writeFileSync(join(folder, 'notes.txt'), 'not a PDF');
-    ({ server, output } = await startWatch([folder, '--port', String(port), '--keep', '3']));
+    // The tests here build in quick succession and count each build: none is merged into another.
+    ({ server, output } = await startWatch([folder, '--port', String(port), '--keep', '3', '--merge', '0']));
     store = /earlier states in (\S+) until/.exec(output())![1];
   });
 
@@ -161,11 +119,9 @@ test.describe('sectile watch', () => {
     await expect(tile(page, '2:06')).toHaveAttribute('data-change', 'changed');
     // The viewer keeps what it renders under the bytes: the new ones shown, the old ones compared with.
     const sha = (name: string) => createHash('sha256').update(fixture(name)).digest('hex');
-    const keys = await page.evaluate(() => {
-      const viewer = document.querySelector('sectile-viewer') as unknown as { cacheKey: string; baseCacheKey: string };
-      return [viewer.cacheKey, viewer.baseCacheKey];
-    });
-    expect(keys).toEqual([sha('deck-v2.pdf'), sha('deck.pdf')]);
+    const shownUnder = await page.evaluate(() => (document.querySelector('sectile-viewer') as unknown as { cacheKey: string }).cacheKey);
+    expect(shownUnder).toBe(sha('deck-v2.pdf'));
+    await expect.poll(async () => (await keptFacts(page, sha('deck.pdf'))).pictures).toBeGreaterThan(0);
     await goTo(page, '1:04');
     await expect(tile(page, '1:04').locator('.title')).toHaveText('An Inserted Slide');
     await expect(tile(page, '1:04').getByTestId('change-chip')).toHaveText('new');
@@ -415,7 +371,7 @@ test.describe('sectile watch of a folder of courses', () => {
       copyFileSync(join(repo, 'test/fixtures/out', name), join(folder, name));
       utimesSync(join(folder, name), before, before);
     }
-    ({ server } = await startWatch([folder, '--port', String(port)]));
+    ({ server } = await startWatch([folder, '--port', String(port), '--kinds', 'lecture']));
   });
 
   test.afterAll(async () => {
@@ -675,6 +631,17 @@ test.describe('sectile watch of a folder of courses', () => {
     try {
       const { shelves } = await listing(`http://127.0.0.1:${port}`);
       expect(shelves[0].entries.map((entry) => entry.label)).toEqual(['Sheets', 'Handout', 'Glossary terms', 'Presentation']);
+    } finally {
+      await stopWatch(own);
+    }
+  });
+
+  test('orders the kinds alphabetically without --kinds (scenario: Default order)', async ({}, testInfo) => {
+    const port = 4380 + testInfo.parallelIndex;
+    const { server: own } = await startWatch([folder, '--port', String(port)]);
+    try {
+      const { shelves } = await listing(`http://127.0.0.1:${port}`);
+      expect(shelves[0].entries.map((entry) => entry.label)).toEqual(['Glossary terms', 'Handout', 'Presentation', 'Sheets']);
     } finally {
       await stopWatch(own);
     }

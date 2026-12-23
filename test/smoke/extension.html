@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>An extension in plain script</title>
+    <style>
+      html, body { height: 100%; margin: 0; }
+      sectile-viewer { height: 100vh; }
+    </style>
+    <!-- The whole contract, used from a page without a build step: nothing is imported but the viewer. -->
+    <script type="module">
+      import './sectile.js';
+
+      const odd = (frame) => frame.index % 2 === 1;
+      let viewer_;
+      const demo = {
+        id: 'demo',
+        word: 'odd',
+        styles: '.demo-chip { color: rgb(255, 0, 0); } .demo-pile { font-weight: 700; }',
+        setup(viewer) {
+          viewer_ = viewer;
+          return () => { window.__disposed = true; };
+        },
+        document(deck) { window.__slides = deck ? deck.model.frames.length : null; },
+        decorate(target) {
+          if (target.kind === 'group') {
+            return target.as === 'pile' ? { pieces: [{ at: 'caption', class: 'demo-pile', text: `${target.frames.length} demo` }] } : null;
+          }
+          if (!odd(target.frame)) return null;
+          return {
+            data: { demo: 'yes' },
+            label: 'odd one',
+            pieces: [{ at: 'caption', class: 'demo-chip', text: this.word, label: 'Count', press: () => { window.__pressed = (window.__pressed ?? 0) + 1; } }],
+          };
+        },
+        mapColour: (target) => (target.kind === 'slide' && target.frame.index === 0 ? 'rgb(255, 0, 0)' : null),
+        filter() {
+          if (window.__none) return { frames: new Set(), empty: 'Nothing odd.' };
+          if (!window.__only) return null;
+          return { frames: new Set(viewer_.deck.model.frames.filter(odd).map((frame) => frame.index)), empty: 'Nothing odd.' };
+        },
+        bar: {
+          label: 'Demo',
+          icon: 'flag',
+          present: () => true,
+          count: () => 7,
+          render(host) {
+            if (host.firstChild) return;
+            const button = document.createElement('button');
+            button.textContent = 'About';
+            button.addEventListener('click', () => viewer_.panel('about'));
+            host.append('Demo ', button);
+          },
+        },
+        panels: { about: (host) => { host.textContent = 'About demo'; } },
+        lightbox: {
+          header: (host, at) => { host.textContent = `Demo: ${viewer_.deck.model.frames[at.frame].name}`; },
+          overlay: (host, at, size) => { host.textContent = `${Math.round(size.width)}`; },
+        },
+        key(event) {
+          if (event.key !== 'x') return false;
+          window.__keyed = (window.__keyed ?? 0) + 1;
+          return true;
+        },
+        /** For the tests: the data changed. */
+        change(word) {
+          this.word = word;
+          viewer_.refresh({ keepPlace: true });
+        },
+        refresh: () => viewer_.refresh({ keepPlace: true }),
+      };
+
+      const viewer = document.createElement('sectile-viewer');
+      window.__demo = viewer.use(demo);
+      viewer.setAttribute('src', 'deck.pdf');
+      document.body.append(viewer);
+    </script>
+  </head>
+  <body></body>
+</html>

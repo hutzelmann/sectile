@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readSpotlight } from '../../src/core/spotlight.js';
+import { readSpotlight } from '../../src/watch/logic/spotlight.js';
 
 const page = (extra: object = {}) => ({ page: 3, mostly: false, extra: false, boxes: [[10, 20, 30, 40]], moved: [], ...extra });
 

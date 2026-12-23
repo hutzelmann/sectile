@@ -567,7 +567,7 @@ test.describe('lightbox', () => {
     await expect(lightboxLabel(page)).toHaveText('0:03');
     await expect(page.locator('sectile-lightbox .steps')).toHaveText('3 / 3');
 
-    for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowDown');
+    for (let i = 0; i < 6; i++) await page.keyboard.press('Shift+ArrowDown');
     await expect(lightboxLabel(page)).toHaveText('0:09');
     await page.keyboard.press('Escape');
     await expect(dialog(page)).not.toHaveAttribute('open', '');
@@ -595,7 +595,7 @@ test.describe('lightbox', () => {
     await expect(page.locator('sectile-lightbox .steps')).toHaveText('2 / 2');
     await page.keyboard.press('ArrowLeft');
     await expect(page.locator('sectile-lightbox .steps')).toHaveText('1 / 2');
-    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Shift+ArrowDown');
     await expect(lightboxLabel(page)).toHaveText('0:06');
     // The grid behind does not react to the keys (no zoom on "+").
     const width = (await tile(page, '0:06').boundingBox())?.width;
@@ -838,7 +838,7 @@ test.describe('search', () => {
     const labels = await page.locator('.tile').evaluateAll((tiles) => tiles.map((t) => t.getAttribute('data-label')));
     expect(labels.length).toBeGreaterThan(1);
     await page.locator('.tile .thumb').first().dblclick();
-    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Shift+ArrowDown');
     await expect(lightboxLabel(page)).toHaveText(labels[1]!);
   });
 });
@@ -969,7 +969,7 @@ test.describe('selecting slides', () => {
       viewer.addEventListener('selectionchange', (event) => resolve((event as CustomEvent).detail), { once: true });
       viewer.selection = '0:02-0:04';
     }));
-    expect(seen).toEqual({ labels: ['0:02', '0:03', '0:04'], text: '0:02-0:04', frames: [3, 4, 5], marks: [] });
+    expect(seen).toEqual({ labels: ['0:02', '0:03', '0:04'], text: '0:02-0:04', frames: [3, 4, 5] });
     expect(await page.evaluate(() => (document.querySelector('sectile-viewer') as unknown as { selection: string }).selection))
       .toBe('0:02-0:04');
   });

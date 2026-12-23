@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   carryOver, diffSlides, labelTokens, maskCitations, normalizeText, pictureSignature, picturesDiffer, slideSignatures, summarizeChanges,
   textSimilarity, withVisualChanges, type SlideSignature,
-} from '../../src/core/diff.js';
+} from '../../src/watch/logic/diff.js';
 import { buildModel } from '../../src/core/model.js';
 import { readRawDocument, type PdfDocumentLike } from '../../src/pdf/load.js';
 import { extractFrameText } from '../../src/pdf/text.js';

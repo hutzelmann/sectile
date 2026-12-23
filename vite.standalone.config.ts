@@ -14,8 +14,6 @@ function copyStandaloneFiles(): Plugin {
     closeBundle() {
       cpSync(resolve(root, 'standalone/index.html'), resolve(out, 'index.html'));
       cpSync(resolve(root, 'standalone/page.js'), resolve(out, 'page.js'));
-      // Loaded only by a page that `sectile watch` serves; inert anywhere else.
-      cpSync(resolve(root, 'standalone/watch.js'), resolve(out, 'watch.js'));
       // ".js", not ".mjs": Moodle serves ".mjs" as plain text, which browsers refuse to run.
       cpSync(resolve(pdfjs, 'build/pdf.worker.min.mjs'), resolve(out, 'pdf.worker.js'));
       mkdirSync(resolve(out, 'wasm'), { recursive: true });

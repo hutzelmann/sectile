@@ -30,8 +30,11 @@ export interface Shelf {
   entries: ShelfEntry[];
 }
 
-/** Order of kinds within a shelf unless `--kinds` says otherwise. */
-export const DEFAULT_KINDS: readonly string[] = ['presentation', 'handout', 'slides', 'notes', 'sheets', 'exercises', 'solutions'];
+/** Order of kinds within a shelf unless `--kinds` says otherwise: none, they go alphabetically. */
+export const DEFAULT_KINDS: readonly string[] = [];
+
+/** The order the material of a lecture is usually read in; `--kinds lecture`. */
+export const LECTURE_KINDS: readonly string[] = ['presentation', 'handout', 'slides', 'notes', 'sheets', 'exercises', 'solutions'];
 
 export const OTHER_SHELF = 'Other PDFs';
 
@@ -39,9 +42,10 @@ const SEPARATOR = /[-_]/;
 const isSeparator = (char: string | undefined): boolean => char !== undefined && SEPARATOR.test(char);
 const stemOf = (name: string): string => name.replace(/\.pdf$/i, '');
 
-/** A comma-separated list of kinds, as `--kinds` takes it. */
+/** A comma-separated list of kinds, as `--kinds` takes it, or `lecture` for `LECTURE_KINDS`. */
 export function parseKinds(text: string): string[] {
-  return text.split(',').map((kind) => kind.trim().toLowerCase()).filter(Boolean);
+  const kinds = text.split(',').map((kind) => kind.trim().toLowerCase()).filter(Boolean);
+  return kinds.length === 1 && kinds[0] === 'lecture' ? [...LECTURE_KINDS] : kinds;
 }
 
 /** A kind in words: separators as spaces, the first letter capital. */

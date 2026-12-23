@@ -1,0 +1,183 @@
+import { css } from 'lit';
+
+/** Links, text, arrows, presentation and note. */
+export const lightboxRest = css`
+    .pdf-link {
+      position: absolute;
+      border-radius: 2px;
+    }
+    /*
+     * The selectable text: transparent runs over the glyphs of the picture, as in the viewer of
+     * PDF.js (its pdf_viewer.css, which a shadow root does not see). Over the picture and the
+     * veil of the spotlight, under the links.
+     */
+    .textLayer {
+      color-scheme: only light;
+      position: absolute;
+      inset: 0;
+      overflow: clip;
+      text-align: initial;
+      line-height: 1;
+      letter-spacing: normal;
+      word-spacing: normal;
+      text-size-adjust: none;
+      -webkit-text-size-adjust: none;
+      forced-color-adjust: none;
+      transform-origin: 0 0;
+      caret-color: CanvasText;
+      z-index: 0;
+      --total-scale-factor: 1;
+      --min-font-size: 1;
+      --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+      --min-font-size-inv: calc(1 / var(--min-font-size));
+    }
+    .textLayer :is(span, br) {
+      color: transparent;
+      position: absolute;
+      white-space: pre;
+      cursor: text;
+      transform-origin: 0% 0%;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    .textLayer > :not(.markedContent),
+    .textLayer .markedContent span:not(.markedContent) {
+      z-index: 1;
+      --font-height: 0;
+      font-size: calc(var(--text-scale-factor) * var(--font-height));
+      --scale-x: 1;
+      --rotate: 0deg;
+      transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+    }
+    .textLayer .markedContent {
+      display: contents;
+    }
+    .textLayer span[role='img'] {
+      -webkit-user-select: none;
+      user-select: none;
+      cursor: default;
+    }
+    .textLayer ::selection {
+      background: rgb(0 0 255 / 0.25);
+      background: color-mix(in srgb, AccentColor, transparent 50%);
+      color: transparent;
+    }
+    .textLayer br::selection {
+      background: transparent;
+    }
+    .textLayer .endOfContent {
+      display: block;
+      position: absolute;
+      inset: 100% 0 0;
+      z-index: 0;
+      cursor: default;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .textLayer.selecting .endOfContent {
+      top: 0;
+    }
+    dialog.selecting {
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .pdf-link:hover {
+      background: rgb(60 130 255 / 0.18);
+      outline: 1px solid rgb(60 130 255 / 0.6);
+    }
+    .nav {
+      position: absolute;
+      top: 50%;
+      width: 44px;
+      height: 44px;
+      margin-top: -22px;
+      border-radius: 50%;
+      background: rgb(20 22 26 / 0.6);
+      color: #fff;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14);
+    }
+    .nav.prev { left: 34px; }
+    .nav.next { right: 34px; }
+    .nav[aria-disabled='true'] {
+      opacity: 0.25;
+      cursor: default;
+    }
+    @media (hover: none) {
+      /* Touch readers swipe; the buttons stay for assistive technology. */
+      .nav:not(:focus-visible) {
+        opacity: 0;
+        pointer-events: none;
+      }
+    }
+    /* The presentation: the slide alone, on black, to the edges of the screen. */
+    .stage:fullscreen {
+      padding: 0;
+      background: #000;
+      outline: none;
+    }
+    .stage:fullscreen .slide {
+      box-shadow: none;
+    }
+    .stage.idle {
+      cursor: none;
+    }
+    .blank {
+      position: absolute;
+      z-index: 2;
+      inset: 0;
+    }
+    .blank.black { background: #000; }
+    .blank.white { background: #fff; }
+    .spoken {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .leave {
+      position: absolute;
+      z-index: 3;
+      top: 16px;
+      right: 16px;
+      width: 44px;
+      height: 44px;
+      background: rgb(20 22 26 / 0.75);
+      color: #fff;
+      box-shadow: 0 0 0 1px rgb(255 255 255 / 0.3);
+      transition: opacity 0.2s;
+    }
+    .leave:hover {
+      background: rgb(60 64 72 / 0.9);
+    }
+    /* Out of reach too: a tap where the button was only brings it back. */
+    .idle .leave:not(:hover, :focus-visible) {
+      opacity: 0;
+      pointer-events: none;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .leave { transition: none; }
+    }
+    .note {
+      position: absolute;
+      z-index: 3;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      max-width: 90%;
+      padding: 8px 14px;
+      border-radius: 8px;
+      background: #f1f3f5;
+      color: #16181c;
+      box-shadow: 0 2px 12px rgb(0 0 0 / 0.4);
+      overflow-wrap: anywhere;
+    }
+    .note[hidden] {
+      display: none;
+    }
+    /* What an extension draws there stands in the header like the rest. */
+    .ext-header, .ext-steps { display: contents; }
+    .ext-overlay { position: absolute; inset: 0; pointer-events: none; }
+`;

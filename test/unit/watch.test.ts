@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isPlainPdfName } from '../../src/core/fileparam.js';
-import { SnapshotRing, looksComplete, settle, type Snapshot } from '../../src/core/watch.js';
+import { SnapshotRing, looksComplete, settle, type Snapshot } from '../../src/watch/logic/snapshots.js';
 
 const snap = (id: string, hash = `hash-${id}`): Snapshot => ({ id, hash, time: Number(id) * 1000 });
 const ids = (ring: SnapshotRing): string[] => ring.list().map((snapshot) => snapshot.id);

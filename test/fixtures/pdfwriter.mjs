@@ -6,7 +6,7 @@ const esc = (s) => String(s).replace(/([\\()])/g, '\\$1');
 /**
  * @typedef {{ rect: number[], page?: number, name?: string, uri?: string }} Link
  * @typedef {{ label?: string, bg?: number[], lines?: {text: string, size?: number, x?: number, y?: number}[],
- *             links?: Link[], name?: string, rects?: {rect: number[], color: number[]}[] }} Page
+ *             links?: Link[], name?: string, rects?: {rect: number[], color: number[]}[], size?: number[] }} Page
  * @typedef {{ title: string, page?: number, name?: string, children?: Outline[] }} Outline
  * @param {{ size: number[], pages: Page[], outline?: Outline[], labels?: boolean, title?: string,
  *           meta?: { producer?: string, created?: string, id?: string, subject?: string, keywords?: string,
@@ -14,6 +14,7 @@ const esc = (s) => String(s).replace(/([\\()])/g, '\\$1');
  *   `meta` sets what a rebuild changes without touching a page: producer, creation date, document id;
  *   the Subject and Keywords of the Info dictionary; and `custom` entries of the Info dictionary,
  *   each a name and a string (ASCII), such as `SectileTags`.
+ *   A page without a `size` of its own has the document's. `labels: false` writes no page labels.
  * @returns {Buffer}
  */
 export function writePdf(doc) {
@@ -22,7 +23,6 @@ export function writePdf(doc) {
   const set = (num, body) => { objs[num - 1] = body; };
   const add = (body) => objs.push(body);
 
-  const [w, h] = doc.size;
   const catalog = reserve();
   const pagesRoot = reserve();
   const font = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
@@ -33,11 +33,12 @@ export function writePdf(doc) {
 
   doc.pages.forEach((page, i) => {
     const [r, g, b] = page.bg ?? [1, 1, 1];
-    let stream = `${r} ${g} ${b} rg 0 0 ${w} ${h} re f\n`;
+    const [width, height] = page.size ?? doc.size;
+    let stream = `${r} ${g} ${b} rg 0 0 ${width} ${height} re f\n`;
     // Filled rectangles (x, y, width, height), as a stand-in for a figure.
     for (const { rect, color } of page.rects ?? []) stream += `${color.join(' ')} rg ${rect.join(' ')} re f\n`;
     stream += '0 0 0 rg\n';
-    let y = h - 40;
+    let y = height - 40;
     for (const line of page.lines ?? []) {
       const size = line.size ?? 14;
       const ly = line.y ?? y;
@@ -52,7 +53,7 @@ export function writePdf(doc) {
       return add(`<< /Type /Annot /Subtype /Link /Rect [${link.rect.join(' ')}] /Border [0 0 0] ${action} >>`);
     });
     set(pageNums[i],
-      `<< /Type /Page /Parent ${pagesRoot} 0 R /MediaBox [0 0 ${w} ${h}] ` +
+      `<< /Type /Page /Parent ${pagesRoot} 0 R /MediaBox [0 0 ${width} ${height}] ` +
       `/Resources << /Font << /F1 ${font} 0 R >> >> /Contents ${content} 0 R` +
       (annots.length ? ` /Annots [${annots.map((a) => `${a} 0 R`).join(' ')}]` : '') + ' >>');
   });

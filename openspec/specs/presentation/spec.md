@@ -54,8 +54,9 @@ presentation SHALL end.
 
 ### Requirement: Stepping while presenting
 Right, Down, Page Down, Space, Enter, `N` and a mouse click SHALL go one step forward; Left, Up,
-Page Up, Shift+Space, Backspace and `P` one step back. Shift+Down and Shift+Up SHALL go by whole
-slides, Home and End to the first and the last slide. Swipes SHALL step as in the lightbox.
+Page Up, Shift+Space, Backspace and `P` one step back. Shift with any arrow key SHALL go by whole
+slides, to the fully built slide: with Right or Down forward, with Left or Up back. Home and End
+SHALL go to the first and the last slide. These keys are the lightbox's too (see lightbox). Swipes SHALL step as in the lightbox.
 Stepping SHALL go through the slides shown in the grid. A click on a link SHALL follow the link
 and not step; it SHALL show the step the lightbox shows for that link.
 

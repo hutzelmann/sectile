@@ -10,12 +10,21 @@ const CORE = /^src\/core\//;
 const PDF = /^src\/pdf\//;
 const PDFJS = /^pdfjs-dist($|\/)/;
 const LIT = /^lit($|\/)/;
+const MARKS = /^src\/marks\//;
+const WATCH = /^src\/watch\//;
+const CONTRACT = /^src\/ui\/extension\.js$/;
 
 const RULES: readonly Rule[] = [
   // Pure logic: no user interface, no PDF library.
   { files: CORE, allow: [CORE, /^minisearch$/] },
   { files: PDF, allow: [CORE, PDF, PDFJS] },
-  { files: /^src\/ui\//, allow: [/^src\//, LIT, PDFJS] },
+  // The contract: what an extension sees of the viewer.
+  { files: /^src\/ui\/extension\.ts$/, allow: [], typeOnly: [/^src\/core\/model\.js$/] },
+  // An extension: the pure logic, itself, and only the types of what it plugs into.
+  { files: MARKS, allow: [CORE, MARKS, LIT], typeOnly: [CONTRACT] },
+  // The watch part: as an extension.
+  { files: WATCH, allow: [CORE, WATCH, LIT], typeOnly: [CONTRACT] },
+  { files: /^src\/ui\//, allow: [CORE, PDF, /^src\/ui\//, LIT, PDFJS] },
   // The entries of the package.
   { files: /^src\/[^/]+$/, allow: [/^src\//] },
 ];

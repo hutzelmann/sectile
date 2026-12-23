@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_KINDS, kindLabel, parseKinds, shelfOf, shelve, type ShelfInput } from '../../src/core/shelves.js';
+import { DEFAULT_KINDS, LECTURE_KINDS, kindLabel, parseKinds, shelfOf, shelve, type ShelfInput } from '../../src/core/shelves.js';
 
 const files = (...names: string[]): ShelfInput[] => names.map((name) => ({ name }));
 /** Shelves as "key: kind, kind" lines, for short expectations. */
 const outline = (input: ShelfInput[], kinds?: string[]) =>
-  shelve(input, kinds).map((shelf) => `${shelf.key ?? '-'}: ${shelf.entries.map((entry) => entry.kind || entry.name).join(', ')}`);
+  shelve(input, kinds ?? LECTURE_KINDS).map((shelf) => `${shelf.key ?? '-'}: ${shelf.entries.map((entry) => entry.kind || entry.name).join(', ')}`);
 
 describe('shelves from file names', () => {
   it('groups courses by the longest prefix another file shares', () => {
@@ -136,9 +136,12 @@ describe('shelf headings from the documents', () => {
 describe('kinds in a fixed order', () => {
   const crs = files('crs-glossary-terms.pdf', 'crs-sheets.pdf', 'crs-handout.pdf', 'crs-presentation.pdf');
 
-  it('follows the default list, other kinds alphabetically after', () => {
-    expect(DEFAULT_KINDS).toEqual(['presentation', 'handout', 'slides', 'notes', 'sheets', 'exercises', 'solutions']);
-    expect(shelve(crs)[0].entries.map((entry) => entry.label)).toEqual(['Presentation', 'Handout', 'Sheets', 'Glossary terms']);
+  it('is alphabetical by default, and the lecture order is a list of its own', () => {
+    expect(DEFAULT_KINDS).toEqual([]);
+    expect(LECTURE_KINDS).toEqual(['presentation', 'handout', 'slides', 'notes', 'sheets', 'exercises', 'solutions']);
+    expect(parseKinds('lecture')).toEqual(LECTURE_KINDS);
+    expect(shelve(crs)[0].entries.map((entry) => entry.label)).toEqual(['Glossary terms', 'Handout', 'Presentation', 'Sheets']);
+    expect(shelve(crs, LECTURE_KINDS)[0].entries.map((entry) => entry.label)).toEqual(['Presentation', 'Handout', 'Sheets', 'Glossary terms']);
   });
 
   it('follows an own list', () => {

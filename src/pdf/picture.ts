@@ -1,5 +1,5 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { pictureSignature } from '../core/diff.js';
+import { pictureSignature } from '../core/pixels.js';
 
 /** Width in pixels of the small rendering a picture signature is taken from. */
 export const PICTURE_WIDTH = 64;

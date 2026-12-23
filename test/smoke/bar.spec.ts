@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { installMarks } from './extensions.js';
 
 // The host opens and closes the bar under the toolbar (openspec/changes/bar-control).
 
@@ -24,6 +25,7 @@ async function openDeck(page: Page, before?: string): Promise<void> {
     }
   }, before ?? '');
   await page.goto('./');
+  await installMarks(page);
   await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
   await expect.poll(() => page.evaluate(() => '__ready' in window)).toBe(true);
 }

@@ -4,7 +4,10 @@ const icon = (path: SVGTemplateResult) => svg`<svg class="icon" viewBox="0 0 24 
   fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
   aria-hidden="true">${path}</svg>`;
 
-export const icons = {
+/** Names the type of the icons as `lit` has it, so that the emitted types need no other package. */
+const typed = <Name extends string>(all: Record<Name, SVGTemplateResult>): Record<Name, SVGTemplateResult> => all;
+
+export const icons = typed({
   arrowOut: icon(svg`<path d="M5 12h13M13 6l6 6-6 6"/>`),
   arrowIn: icon(svg`<path d="M19 12H6M11 6l-6 6 6 6"/>`),
   focus: icon(svg`<path d="M4 6h16M7 12h10M10 18h4"/>`),
@@ -35,4 +38,4 @@ export const icons = {
   foldGroups: icon(svg`<path d="M8.5 3.5l3.5 2.8 3.5-2.8M8.5 20.5l3.5-2.8 3.5 2.8"/><rect x="6" y="9.5" width="12" height="5" rx="1"/>`),
   expand: icon(svg`<path d="M7 9l5-4 5 4M7 15l5 4 5-4"/>`),
   info: icon(svg`<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><path d="M12 7.6v.1"/>`),
-};
+});

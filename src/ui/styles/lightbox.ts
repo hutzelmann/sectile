@@ -1,0 +1,55 @@
+import { css } from 'lit';
+
+/** The dialog, its header and the label of the slide. */
+export const lightbox = css`
+    dialog {
+      /* It takes the focus on opening, so that the keys step. */
+      outline: none;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      max-width: none;
+      max-height: none;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: var(--_lightbox-bg);
+      color: var(--_lightbox-fg);
+      overflow: hidden;
+    }
+    dialog[open] {
+      display: flex;
+      flex-direction: column;
+    }
+    dialog::backdrop {
+      background: var(--_lightbox-bg);
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px 8px 20px;
+      min-height: 52px;
+      box-sizing: border-box;
+    }
+    .where {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      white-space: nowrap;
+    }
+    .label {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgb(255 255 255 / 0.14);
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .steps {
+      opacity: 0.7;
+      font-variant-numeric: tabular-nums;
+    }
+`;

@@ -14,72 +14,49 @@
   },
   "caps": {
     "files": {
-      "src/ui/lightbox.ts": 1612,
-      "src/ui/viewer.styles.ts": 2119,
-      "src/ui/viewer.ts": 4723,
-      "standalone/watch.js": 866,
+      "src/ui/lightbox.ts": 1039,
+      "src/ui/viewer.ts": 3444,
       "test/smoke/groups.spec.ts": 1149,
       "test/smoke/viewer.spec.ts": 1884,
-      "test/smoke/watch.spec.ts": 841,
-      "test/smoke/web.spec.ts": 819
+      "test/smoke/watch.spec.ts": 808,
+      "test/smoke/web.spec.ts": 817
     },
     "functionLines": {
       "bin/watch.mjs::(anonymous)": [
         106
       ],
-      "bin/watch.mjs::startWatch": 319,
+      "bin/watch.mjs::startWatch": 259,
       "src/core/layout.ts::computeLayout": 193,
-      "src/ui/lightbox.ts::render": 87,
-      "src/ui/minimap.ts::draw": 109,
-      "src/ui/viewer.ts::adopt": 119,
-      "src/ui/viewer.ts::load": 127,
-      "src/ui/viewer.ts::render": 214,
-      "src/ui/viewer.ts::renderCell": 84,
-      "standalone/watch.js::follow": 213,
-      "standalone/watch.js::showIndex": 230
+      "src/ui/minimap.ts::draw": 89,
+      "src/ui/viewer.ts::adopt": 100,
+      "src/ui/viewer.ts::load": 120,
+      "src/ui/viewer.ts::render": 167
     },
     "complexity": {
       "bin/sectile.mjs::pack": 30,
       "bin/watch.mjs::(anonymous)": [
         66
       ],
-      "bin/watch.mjs::startWatch": 20,
-      "bin/watch.mjs::watchCommand": 29,
-      "src/core/diff.ts::commonSubsequence": 17,
+      "bin/watch.mjs::startWatch": 18,
       "src/core/layout.ts::computeLayout": 74,
-      "src/core/model.ts::buildModel": 16,
       "src/core/present.ts::presentKey": 16,
       "src/core/tags.ts::parseTagRecord": 22,
-      "src/ui/lightbox.ts::loadSpot": 17,
-      "src/ui/lightbox.ts::onKey": 38,
-      "src/ui/lightbox.ts::onPresentKey": 19,
-      "src/ui/lightbox.ts::render": 51,
+      "src/ui/lightbox.ts::render": 39,
       "src/ui/lightbox.ts::show": 25,
-      "src/ui/lightbox.ts::updated": 41,
-      "src/ui/minimap.ts::(anonymous)": [
-        37
-      ],
+      "src/ui/lightbox.ts::updated": 31,
       "src/ui/minimap.ts::describe": 17,
-      "src/ui/viewer.ts::adopt": 57,
-      "src/ui/viewer.ts::applyFilter": 20,
+      "src/ui/viewer.ts::adopt": 51,
       "src/ui/viewer.ts::applyPending": 25,
       "src/ui/viewer.ts::foldPiles": 18,
-      "src/ui/viewer.ts::indexText": 19,
-      "src/ui/viewer.ts::onKeyDown": 55,
+      "src/ui/viewer.ts::indexText": 18,
+      "src/ui/viewer.ts::onKeyDown": 50,
       "src/ui/viewer.ts::onMapSeek": 17,
-      "src/ui/viewer.ts::openBase": 22,
       "src/ui/viewer.ts::previews": 18,
-      "src/ui/viewer.ts::render": 105,
-      "src/ui/viewer.ts::renderCell": 20,
-      "src/ui/viewer.ts::renderChanges": 34,
+      "src/ui/viewer.ts::render": 73,
       "src/ui/viewer.ts::renderRing": 16,
-      "src/ui/viewer.ts::renderTile": 34,
-      "src/ui/viewer.ts::reveal": 20,
-      "src/ui/viewer.ts::updated": 16,
-      "src/ui/viewer.ts::willUpdate": 71,
-      "standalone/watch.js::(anonymous)": [
-        21
-      ],
+      "src/ui/viewer.ts::renderTile": 22,
+      "src/ui/viewer.ts::willUpdate": 41,
+      "src/watch/logic/diff.ts::commonSubsequence": 17,
       "test/fixtures/generate.mjs::deck": 44,
       "test/fixtures/pdfwriter.mjs::writePdf": 16,
       "test/serve.mjs::(anonymous)": [

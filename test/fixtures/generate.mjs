@@ -3,6 +3,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { article, marp, marpFlat, pptx } from './anypdf.mjs';
 import { writePdf } from './pdfwriter.mjs';
 
 const out = join(dirname(fileURLToPath(import.meta.url)), 'out');
@@ -514,6 +515,11 @@ write('talk_part1.pdf', talk(1, TOPICS.slice(0, 12)));
 write('talk_part2.pdf', talk(2, TOPICS.slice(7, 16)));
 write('talk_notes.pdf', talkNotes());
 writeFileSync(join(out, 'decoders.pdf'), decoders());
+write('pptx.pdf', pptx());
+write('marp.pdf', marp());
+write('marp-flat.pdf', marpFlat());
+write('article.pdf', article());
+write('article-v2.pdf', article({ revised: true }));
 
 // Frame tags: the record /SectileTags in the Info dictionary, as a build writes it (ASCII JSON,
 // every other character as \uXXXX). Frames of the fixture deck: c:01 is a chapter's title,

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { installChanges } from './extensions.js';
 
 type Viewer = HTMLElement & {
   base: string | null; changes: { complete: boolean } | null;
@@ -24,7 +25,7 @@ const note = (page: Page): Locator => page.getByTestId('lightbox-note');
 const sharp = (page: Page): Locator => page.locator('sectile-lightbox canvas[data-sharp="true"]');
 const full = (page: Page): Promise<boolean> => stage(page).evaluate((el) => el.matches(':fullscreen'));
 const open = (page: Page, label: string, step = 0): Promise<boolean> => page.evaluate(([l, s]) =>
-  (document.querySelector('sectile-viewer') as Viewer).open(l as string, s as number), [label, step]);
+  (document.querySelector('sectile-viewer') as unknown as Viewer).open(l as string, s as number), [label, step]);
 
 /** The slide and step on the screen, as "0:03 2/3". */
 async function at(page: Page, expected: string): Promise<void> {
@@ -209,7 +210,7 @@ test.describe('presentation', () => {
     await expect(note(page)).toHaveText('Slide 99 was not found.');
     await expect(page.getByTestId('lightbox-label')).toHaveText('2:05');
 
-    await page.evaluate(() => (document.querySelector('sectile-viewer') as Viewer).search('0:06 OR 3:02'));
+    await page.evaluate(() => (document.querySelector('sectile-viewer') as unknown as Viewer).search('0:06 OR 3:02'));
     await expect(page.locator('.tile')).toHaveCount(2);
     await page.keyboard.press('Shift+ArrowDown');
     await expect(page.getByTestId('lightbox-label')).toHaveText('3:02');
@@ -219,8 +220,9 @@ test.describe('presentation', () => {
 
   test('shows a changed slide plain and keeps the comparison for later (scenario: Changed slide)', async ({ page }) => {
     await openDeck(page, './?file=deck-v2.pdf');
-    await page.evaluate(() => { (document.querySelector('sectile-viewer') as Viewer).base = 'deck.pdf'; });
-    await expect.poll(() => page.evaluate(() => (document.querySelector('sectile-viewer') as Viewer).changes?.complete)).toBe(true);
+    await installChanges(page);
+    await page.evaluate(() => { (document.querySelector('sectile-viewer') as unknown as Viewer).base = 'deck.pdf'; });
+    await expect.poll(() => page.evaluate(() => (document.querySelector('sectile-viewer') as unknown as Viewer).changes?.complete)).toBe(true);
     const version = page.getByTestId('lightbox-version');
     const picture = () => page.locator('sectile-lightbox canvas').first().evaluate((c: HTMLCanvasElement) => c.toDataURL());
     await present(page, '0:04');
@@ -243,7 +245,7 @@ test.describe('presentation', () => {
 
   test('goes on across a rebuild (scenarios: Slide moved, Slide gone)', async ({ page }) => {
     await openDeck(page);
-    const reload = (url: string) => page.evaluate((u) => (document.querySelector('sectile-viewer') as Viewer).reload(u), url);
+    const reload = (url: string) => page.evaluate((u) => (document.querySelector('sectile-viewer') as unknown as Viewer).reload(u), url);
     await present(page, '3:12');
     expect(await reload('deck-v2.pdf')).toBe(true);
     await expect(page.getByTestId('lightbox-label')).toHaveText('3:07');
@@ -268,7 +270,7 @@ test.describe('presentation', () => {
     const canvas = () => page.locator('sectile-lightbox canvas:not(.spot)');
     const old = await canvas().evaluate((c: HTMLCanvasElement) => c.toDataURL());
     const seen = await page.evaluate(async () => {
-      const viewer = document.querySelector('sectile-viewer') as Viewer;
+      const viewer = document.querySelector('sectile-viewer') as unknown as Viewer;
       const lightbox = () => viewer.shadowRoot!.querySelector('sectile-lightbox')!.shadowRoot!;
       const blankFrames = { count: 0, stop: false };
       const blank = (c: HTMLCanvasElement | null): boolean => {
@@ -303,7 +305,7 @@ test.describe('presentation', () => {
   test('ends when the host closes the lightbox or removes the viewer (scenario: Closed by the host)', async ({ page }) => {
     await openDeck(page);
     await present(page, '0:04');
-    await page.evaluate(() => (document.querySelector('sectile-viewer') as Viewer).close());
+    await page.evaluate(() => (document.querySelector('sectile-viewer') as unknown as Viewer).close());
     await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
     await expect(dialog(page)).not.toHaveAttribute('open', '');
     await expect(page.locator('.tile[data-label="0:04"]')).toBeInViewport();

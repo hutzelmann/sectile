@@ -1,5 +1,5 @@
 // The standalone page: shows deck.pdf from this folder, or the PDF named by ?file=.
-import { chooseFile, formatSize, isPlainPdfName, readSpotlight, renderCover } from './sectile.js';
+import { chooseFile, isPlainPdfName } from './sectile.js';
 
 /**
  * What `sectile pack` wrote into index.html: the PDF shown by default, a cache key per PDF
@@ -72,7 +72,7 @@ if (following) {
 if (watch && !param && !watch.file) {
   // A watched folder and no file chosen: list what is there.
   const { showIndex } = await import('./watch.js');
-  showIndex(watch, renderCover, formatSize);
+  showIndex(watch);
 } else {
   const choice = chooseFile(param, watch?.file ?? packedFile);
   if (!choice.ok) {
@@ -101,7 +101,7 @@ if (watch && !param && !watch.file) {
     });
     if (watch) {
       const { follow } = await import('./watch.js');
-      await follow(viewer, choice.file, watch, following, readSpotlight);
+      await follow(viewer, choice.file, watch, following);
     } else {
       viewer.src = choice.file;
     }
