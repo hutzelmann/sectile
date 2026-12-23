@@ -42,6 +42,7 @@ the element and uses your copies of `lit`, `pdfjs-dist` and `minisearch`. Name t
 | `deep-links` | flag | Read `#p=<label>` and `sel=<ranges>` from the address, keep them up to date as the reader opens and selects slides, offer "copy link". |
 | `link-fragment` | `own` (default), `query` | With `deep-links`: whose the fragment of the address is. `own`: the viewer's, `#p=2:14&sel=0:02-0:05`. `query`: for a host page that keeps its own place in the fragment; the viewer leaves everything up to the first `?` alone and reads and writes its part after it, `#deck/handout.pdf?p=2:14&sel=0:02-0:05`. The host's router has to pass over what follows the `?`, and to keep it when the host rewrites the fragment. |
 | `cache-key` | text | Names the content of the PDF, such as a hash of its bytes. With a key, previews, the text and the links of the pages are kept in the browser (IndexedDB) and taken from there on a later visit with the same key: nothing is rendered or read twice. Without one nothing is kept. Change the key when the bytes change. |
+| `deck-title` | text | The title of a lecture of several PDFs, given in the property [`sources`](lectures.md#in-your-own-page), which wins over `src`. |
 | `no-read-titles` | flag | Do not name slides by the heading read from them (see [Any PDF](any-pdf.md#titles-read-from-the-slides)). |
 | `worker-src` | URL | The PDF.js worker script. Default: `pdf.worker.js` beside the script. |
 | `no-download` | flag | Hide the download button. |

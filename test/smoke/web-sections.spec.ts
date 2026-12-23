@@ -20,6 +20,8 @@ test.describe('a sections file on the web page', () => {
   test('gives each PDF it names its sections (scenario: Together)', async ({ page }) => {
     await page.getByTestId('picker').setInputFiles([pdf('talk_part1.pdf'), pdf('talk_part2.pdf'), file()]);
     await expect(status(page)).toContainText('2 PDFs added. Sections for 2 PDFs added.');
+    // The two are one lecture and open as it; each is also a card of its own.
+    await page.getByTestId('all-pdfs').click();
     await expect(page.getByTestId('card')).toHaveCount(2);
     await expect(page.locator('#refused')).toBeHidden();
     await covered(page, 2);

@@ -1,8 +1,8 @@
 // The list: one card per PDF, by shelf, and the files that were not added.
 import { formatSize } from './sectile.js';
-import { cardName, problemText } from './collection.js';
+import { cardName, lectureNote, problemText } from './collection.js';
 import { $, element } from './dom.js';
-import { shelves, state } from './state.js';
+import { blocks, state } from './state.js';
 
 /** The date a file was last changed, where the names alone do not tell two PDFs apart. */
 function dateOf(entry) {
@@ -50,7 +50,7 @@ function cardOf(entry, label) {
 export function updateCard(entry) {
   const item = $(`#shelves li[data-id="${entry.id}"]`);
   if (!item) return;
-  const label = shelves().flatMap((shelf) => shelf.entries).find((other) => other.entry === entry).label;
+  const label = blocks().flatMap((block) => block.entries).find((other) => other.entry === entry).label;
   const card = item.querySelector('.card');
   // The same button is filled anew, so that the focus stays on it.
   if (!entry.problem) return fillCard(card, entry, label);
@@ -59,14 +59,67 @@ export function updateCard(entry) {
   if (focused) item.querySelector('.remove').focus();
 }
 
-export function drawShelves() {
-  const all = shelves();
-  $('#shelves').replaceChildren(...all.map((shelf) => {
-    const section = element('section', { 'data-testid': 'shelf' });
-    if (all.length > 1 || shelf.key !== null) section.append(element('h2', {}, shelf.name));
-    section.append(element('ul', { class: 'cards' }, ...shelf.entries.map(({ entry, label }) => cardOf(entry, label))));
-    return section;
-  }));
+/** What a lecture's PDFs are once separated, or a shelf's once combined; drawn anew, the focus stays. */
+function change(set, key, add, focus) {
+  if (add) set.add(key);
+  else set.delete(key);
+  drawShelves();
+  $(focus)?.focus();
+}
+
+function actionButton(testId, words, action, primary = false) {
+  const button = element('button', { type: 'button', 'data-testid': testId, ...(primary ? { class: 'primary' } : {}) }, words);
+  button.addEventListener('click', action);
+  return button;
+}
+
+/** What a block is made of: it stays the same when the block is combined or separated, and moves. */
+const madeOf = (block) => (block.kind === 'lecture' && !block.shelf ? `lecture:${block.key}` : `shelf:${block.shelf?.key ?? block.key ?? ''}`);
+const inBlock = (of, testId) => `#shelves [data-of="${CSS.escape(of)}"] [data-testid="${testId}"]`;
+
+/** The buttons of a block: what opens, separates or combines its PDFs. */
+function actionsOf(block, open) {
+  const at = madeOf(block);
+  if (block.kind === 'shelf') {
+    if (!block.canCombine) return [];
+    const count = block.entries.filter(({ entry }) => entry.cover && entry.cover.width > entry.cover.height).length;
+    return [actionButton('lecture-combine', `Combine ${count} PDFs into one overview`,
+      () => change(state.joined, block.key, true, inBlock(at, 'lecture-open')))];
+  }
+  if (!block.combined) {
+    return [actionButton('lecture-combine', `Combine ${block.entries.length} PDFs into one overview`,
+      () => change(state.apart, block.key, false, inBlock(at, 'lecture-open')))];
+  }
+  // One combined by hand goes back to being its shelf; a proposed one is remembered as separated.
+  const separate = () => (block.shelf
+    ? change(state.joined, block.shelf.key, false, inBlock(at, 'lecture-combine'))
+    : change(state.apart, block.key, true, inBlock(at, 'lecture-combine')));
+  return [
+    actionButton('lecture-open', 'Open as one overview', () => open(block.key), true),
+    actionButton('lecture-separate', 'Separate', separate),
+  ];
+}
+
+function blockOf(block, at, alone, open) {
+  const lecture = block.kind === 'lecture' && block.combined;
+  const section = element('section', { 'data-testid': lecture ? 'lecture' : 'shelf', 'data-block': String(at), 'data-of': madeOf(block) });
+  if (lecture) section.className = 'lecture';
+  const actions = actionsOf(block, open);
+  const head = [];
+  if (!alone || block.key !== null || actions.length > 0) head.push(element('h2', {}, block.name));
+  if (block.kind === 'lecture') head.push(element('p', { class: 'meta', 'data-testid': 'lecture-note' }, lectureNote(block)));
+  if (actions.length > 0) head.push(element('div', { class: 'actions' }, ...actions));
+  if (head.length > 0) section.append(element('div', { class: 'block-head' }, ...head));
+  section.append(element(lecture ? 'ol' : 'ul', { class: 'cards' },
+    ...block.entries.map(({ entry, label }) => cardOf(entry, label))));
+  return section;
+}
+
+/** Draws the blocks of the list; `open` opens the lecture of a key. */
+export function drawShelves(open = drawShelves.open) {
+  drawShelves.open = open;
+  const all = blocks();
+  $('#shelves').replaceChildren(...all.map((block, at) => blockOf(block, at, all.length === 1, open)));
 }
 
 const REFUSALS = { 'not-pdf': 'not a PDF', duplicate: 'already open' };

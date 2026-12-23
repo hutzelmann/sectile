@@ -73,6 +73,7 @@ node bin/sectile.mjs pack path/to/slides.pdf
 | | |
 |---|---|
 | [What the viewer does](docs/viewer.md) | grid, folding, contents, map and the rest in detail, and what is untested |
+| [A lecture in several PDFs](docs/lectures.md) | one overview of all chapters; exams stay apart |
 | [Keys, mouse and search](docs/keys.md) | |
 | [Any PDF](docs/any-pdf.md) | what bookmarks and page labels give |
 | [PDFs without sections](docs/sections.md) | let an AI assistant work them out; the sections file |

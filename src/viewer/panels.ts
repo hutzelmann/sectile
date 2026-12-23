@@ -25,6 +25,15 @@ interface InfoPanel {
   open(): void;
 }
 
+/**
+ * Several PDFs of which none has sections of its own. Contents and folding work, on the PDFs
+ * themselves, so nothing is dimmed: a line says what would add sections.
+ */
+function lackOfSections(model: DocumentModel): TemplateResult | typeof nothing {
+  const none = model.sources.length > 1 && model.headings.every((heading) => heading.rank === 1);
+  return none ? html`<p class="info-line" data-testid="info-no-sections">These PDFs have no sections. A sections file that names them adds them.</p>` : nothing;
+}
+
 function renderInfo({ model, name, bytes, structure, read, go, line, open }: InfoPanel): TemplateResult {
   const named = model.frames.filter((frame) => frame.title === null && read[frame.index]).length;
   const stats = deckStatistics(model);
@@ -74,6 +83,7 @@ function renderInfo({ model, name, bytes, structure, read, go, line, open }: Inf
         </table>`}
       ${named === 0 ? nothing : html`
         <p class="info-line" data-testid="info-read-titles">Titles read from the slides: ${named} of ${model.frames.length}</p>`}
+      ${lackOfSections(model)}
       ${line === null ? nothing : html`<button class="info-line-more" data-testid="structure-line" @click=${open}>${line}</button>`}
     </div>`;
 }

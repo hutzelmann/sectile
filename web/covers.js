@@ -1,6 +1,6 @@
 // The first pages for the cards, and the PDF.js worker of the page.
 import { probeCover } from './sectile.js';
-import { shelves, urlOf } from './state.js';
+import { blocks, urlOf } from './state.js';
 
 const COVER_WIDTH = 200;
 
@@ -38,7 +38,7 @@ export async function probeNext(probed) {
   probing = true;
   await setWorker();
   for (;;) {
-    const entry = shelves().flatMap((shelf) => shelf.entries).find((item) => !item.entry.probed)?.entry;
+    const entry = blocks().flatMap((block) => block.entries).find((item) => !item.entry.probed)?.entry;
     if (!entry) break;
     const { cover, problem } = await probeCover(urlOf(entry), COVER_WIDTH);
     entry.cover = cover?.canvas ?? null;

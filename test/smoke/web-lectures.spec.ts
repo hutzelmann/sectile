@@ -1,0 +1,124 @@
+/* Several PDFs of one lecture on the web page. */
+import { expect, type Page } from '@playwright/test';
+import { card, choose, covered, deckSelect, fixture, open, pick, test, viewer } from './web-helpers.js';
+
+const CHAPTERS = ['1-Networks', '2-Storage', '3-Passages', '4-Backups'].map((part) => `Offshore-Sailings-${part}.pdf`);
+const EXAMS = ['Exam-2025-Winter.pdf', 'Exam-2026-Summer.pdf'];
+
+const lecture = (page: Page) => page.getByTestId('lecture');
+const slides = (page: Page) => page.evaluate(() => document.querySelector('sectile-viewer')?.model?.frames.length ?? 0);
+
+test.describe('lectures in the list', () => {
+  test.beforeEach(async ({ page }) => {
+    await open(page);
+    await pick(page, ...EXAMS, ...CHAPTERS);
+    await covered(page, 6);
+  });
+
+  test('proposes the chapters as one lecture and leaves the exams a shelf', async ({ page }) => {
+    await expect(lecture(page)).toHaveCount(1);
+    await expect(lecture(page).getByRole('heading', { level: 2 })).toHaveText('Offshore Sailings');
+    await expect(lecture(page).getByTestId('lecture-note')).toHaveText('One lecture · 4 PDFs · 50 pages');
+    await expect(lecture(page).locator('.label')).toHaveText(['1 Networks', '2 Storage', '3 Passages', '4 Backups']);
+    await expect(page.getByTestId('shelf').locator('.label')).toHaveText(['2025 Winter', '2026 Summer']);
+    await expect(page.locator('#shelves > section').first()).toHaveAttribute('data-testid', 'lecture');
+    await expect(page.getByTestId('shelf').getByTestId('lecture-combine')).toHaveCount(0);
+  });
+
+  test('separates it and combines it again, with one press each', async ({ page }) => {
+    await page.getByTestId('lecture-separate').click();
+    await expect(lecture(page)).toHaveCount(0);
+    await expect(page.getByTestId('lecture-note')).toHaveText('4 separate PDFs');
+    const combine = page.getByTestId('lecture-combine');
+    await expect(combine).toHaveText('Combine 4 PDFs into one overview');
+    await expect(combine).toBeFocused();
+    await combine.click();
+    await expect(lecture(page)).toHaveCount(1);
+    await expect(page.getByTestId('lecture-open')).toBeFocused();
+  });
+
+  test('opens it as one overview, and Back leads to the list', async ({ page }) => {
+    await page.getByTestId('lecture-open').click();
+    await expect.poll(() => slides(page)).toBe(50);
+    await expect(page.locator('#deck-title')).toHaveText('Offshore Sailings');
+    await expect(viewer(page)).toBeFocused();
+    await expect(deckSelect(page).locator('option:checked')).toHaveText('Offshore Sailings: all 4 PDFs');
+    await page.goBack();
+    await expect(page.getByTestId('lecture-open')).toBeFocused();
+    await page.goForward();
+    await expect.poll(() => slides(page)).toBe(50);
+  });
+
+  test('switches from the lecture to one PDF of it and back', async ({ page }) => {
+    await page.getByTestId('lecture-open').click();
+    await expect.poll(() => slides(page)).toBe(50);
+    await choose(page, CHAPTERS[1]);
+    await expect.poll(() => slides(page)).toBe(13);
+    await deckSelect(page).selectOption({ label: 'Offshore Sailings: all 4 PDFs' });
+    await expect.poll(() => slides(page)).toBe(50);
+  });
+
+  test('opens a PDF of it alone from its card', async ({ page }) => {
+    await card(page, CHAPTERS[1]).click();
+    await expect.poll(() => slides(page)).toBe(13);
+  });
+});
+
+test.describe('files that are one lecture', () => {
+  test.beforeEach(async ({ page }) => { await open(page); });
+
+  test('open as it at once', async ({ page }) => {
+    await pick(page, ...CHAPTERS);
+    await expect.poll(() => slides(page)).toBe(50);
+    await page.getByTestId('all-pdfs').click();
+    await expect(lecture(page)).toHaveCount(1);
+  });
+
+  test('can be combined by hand where sectile proposes nothing', async ({ page }) => {
+    await pick(page, 'deck.pdf', 'talk_notes.pdf', 'talk_part1.pdf');
+    await covered(page, 3);
+    await expect(lecture(page)).toHaveCount(0);
+    const combine = page.getByTestId('lecture-combine');
+    await expect(combine).toHaveText('Combine 2 PDFs into one overview');
+    await combine.click();
+    await expect(lecture(page).locator('.label')).toHaveCount(2);
+    await page.getByTestId('lecture-open').click();
+    await expect.poll(() => slides(page)).toBeGreaterThan(12);
+    await page.getByTestId('all-pdfs').click();
+    await page.getByTestId('lecture-separate').click();
+    await expect(page.getByTestId('lecture-combine')).toBeFocused();
+  });
+});
+
+/** A sections file for chapters 2 and 1, in this order, under titles of its own. */
+const SECTIONS = `sectile: 1
+title: Systems
+---
+file: ${CHAPTERS[1]}
+title: Keeping data
+pages: 13
+
+3 Disks and more
+  4 Spinning disks
+---
+file: ${CHAPTERS[0]}
+title: Moving data
+pages: 16
+
+3 Wires
+  4 The layer model
+`;
+
+test('a sections file makes the lecture, with its order, its titles and its sections', async ({ page }) => {
+  await open(page);
+  await page.getByTestId('picker').setInputFiles([...CHAPTERS, ...EXAMS].map(fixture));
+  await covered(page, 6);
+  await page.getByTestId('picker').setInputFiles([{ name: 'systems.sections.txt', mimeType: 'text/plain', buffer: Buffer.from(SECTIONS) }]);
+  const block = lecture(page).first();
+  await expect(block.getByRole('heading', { level: 2 })).toHaveText('Systems');
+  await expect(block.locator('.label')).toHaveText(['1 Keeping data', '2 Moving data']);
+  await block.getByTestId('lecture-open').click();
+  await expect.poll(() => slides(page)).toBe(29);
+  await expect(page.locator('sectile-viewer .row.heading.rank-1').first()).toHaveText('Keeping data');
+  await expect(page.locator('sectile-viewer .row.heading.rank-2').first()).toHaveText('Disks and more');
+});

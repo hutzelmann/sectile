@@ -415,9 +415,10 @@ test.describe('syntax help', () => {
 });
 
 test.describe('no tags, no difference', () => {
-  /** A screenshot of the viewer once all slide text is read. */
+  /** A screenshot of the viewer once all slide text is read and all previews are drawn. */
   const settled = async (page: Page) => {
     await expect(page.getByTestId('search-status')).toHaveText('');
+    await expect(page.locator('canvas.preview:not([data-ready])')).toHaveCount(0);
     return page.locator('sectile-viewer').screenshot({ animations: 'disabled' });
   };
 

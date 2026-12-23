@@ -1,6 +1,6 @@
 /* Several PDFs as one overview. */
 import { expect, test, type Page } from '@playwright/test';
-import { installChanges } from './extensions.js';
+import { installChanges, installMarks } from './extensions.js';
 import { dialog, heading, lightboxLabel, openDeck, textRead } from './viewer-helpers.js';
 
 const CHAPTERS = ['Networks', 'Storage', 'Passages', 'Backups'];
@@ -159,4 +159,65 @@ test('a PDF of a lecture takes the previews kept when it was shown alone', async
   await page.goto(address([chapter('Storage'), alone], '&keep'));
   await expect.poll(async () => (await count()).held).toBeGreaterThanOrEqual(29);
   expect((await count()).kept).toBe(16);
+});
+
+test('each PDF of a lecture has its titles read by its own header and footer', async ({ page }) => {
+  await openDeck(page, address(['headed-deck.pdf', 'headed-deck-other.pdf']));
+  await textRead(page);
+  await expect(page.locator('.tile[data-frame="1"] .title')).toHaveText('The layer model');
+  await page.evaluate(() => document.querySelector('sectile-viewer')!.goTo('headed-deck-other/2'));
+  await expect(page.locator('.tile[data-frame="15"] .title')).toHaveText('The layer model');
+  for (const title of await page.locator('.tile .title').allTextContents()) expect(title).not.toMatch(/in Practice|for Beginners|^Page /);
+});
+
+test.describe('a lecture and missing sections', () => {
+  test('are not mentioned where a PDF has sections', async ({ page }) => {
+    await openDeck(page, address([chapter('Networks'), 'Offshore-Sailings-5-Wide.pdf']));
+    await page.getByTestId('info-toggle').click();
+    await expect(page.getByTestId('info')).toBeVisible();
+    await expect(page.getByTestId('info-no-sections')).toHaveCount(0);
+  });
+
+  test('are said where none has, contents and folding working on the PDFs', async ({ page }) => {
+    await openDeck(page, address(['Offshore-Sailings-5-Wide.pdf', 'untitled-deck.pdf']));
+    await expect(page.getByTestId('toc-toggle')).not.toHaveAttribute('data-missing');
+    await page.getByTestId('info-toggle').click();
+    await expect(page.getByTestId('info-no-sections')).toContainText('A sections file that names them adds them.');
+  });
+});
+
+test.describe('selection, marks and presenting in a lecture', () => {
+  test.beforeEach(async ({ page }) => {
+    await open(page, ['Networks', 'Storage']);
+  });
+
+  test('a range of slides reaches across two PDFs', async ({ page }) => {
+    const selected = await page.evaluate(() => {
+      const viewer = document.querySelector('sectile-viewer')!;
+      viewer.selection = '1/15-2/2';
+      return viewer.selection;
+    });
+    expect(selected).toBe('1/15-2/2');
+    await expect(page.locator('.tile.selected')).toHaveCount(4);
+  });
+
+  test('a mark lies on the slide its name says, of that PDF alone', async ({ page }) => {
+    await installMarks(page);
+    await page.evaluate(() => {
+      (document.querySelector('sectile-viewer') as unknown as { marks: unknown }).marks = [{ id: 1, label: '2/7', kind: 'open' }];
+    });
+    await page.evaluate(() => document.querySelector('sectile-viewer')!.goTo('2/7'));
+    await expect(page.locator('.tile[data-marks]')).toHaveCount(1);
+    await expect(page.locator('.tile[data-marks]')).toHaveAttribute('data-frame', '22');
+  });
+
+  test('the presentation goes on into the next PDF', async ({ page }) => {
+    await page.evaluate(() => document.querySelector('sectile-viewer')!.open('1/16'));
+    await page.getByTestId('lightbox-present').click();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('sectile-lightbox .slide > canvas[data-sharp="true"]')).toBeVisible();
+    await page.getByTestId('present-leave').click();
+    await expect(lightboxLabel(page)).toHaveText('1');
+    await expect(page.getByTestId('lightbox-path')).toContainText('Storage');
+  });
 });

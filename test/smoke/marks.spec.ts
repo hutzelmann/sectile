@@ -90,6 +90,7 @@ test.describe('marks of the host page', () => {
   test('without marks, nothing changes, pixel for pixel, and nothing is requested', async ({ page }) => {
     await openDeck(page);
     await expect(page.getByTestId('search-status')).toHaveText('');
+    await expect(page.locator('canvas.preview:not([data-ready])')).toHaveCount(0);
     const viewer = page.locator('sectile-viewer');
     const before = await viewer.screenshot({ animations: 'disabled' });
     await expect(page.getByTestId('marks')).toHaveCount(0);

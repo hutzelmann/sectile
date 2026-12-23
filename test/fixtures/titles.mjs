@@ -52,6 +52,14 @@ export function headedDeckSecond() {
   return { size: SIZE, pages, labels: false, title: 'Generated Headed Deck' };
 }
 
+/** The same slides of another course: its header is another one. */
+export function headedDeckOther() {
+  const pages = headedPages().map((page) => (page.lines
+    ? { lines: page.lines.map((l) => (l === header ? { ...l, text: 'Networks for Beginners' } : l)) }
+    : page));
+  return { size: SIZE, pages, labels: false, title: 'Another Headed Deck' };
+}
+
 export const titlebarTitles = ['Stevedoring', 'Signals', 'Pipes', 'Locks', 'Queues', 'Timers'];
 
 /** A deck with a small title bar: each heading hardly larger than the text below it. */

@@ -6,8 +6,8 @@ import { $, byTest } from './dom.js';
 import './drop.js';
 import { drawRefused } from './list.js';
 import { copyPrompt } from './sections.js';
-import { canOpen, entryById, state } from './state.js';
-import { openEntry, showList, toList } from './views.js';
+import { canOpen, entryById, lectureByKey, state } from './state.js';
+import { openEntry, openLecture, showList, toList } from './views.js';
 import { allButton, deckAdd, select } from './viewer.js';
 
 const picker = byTest('picker');
@@ -18,7 +18,9 @@ const picker = byTest('picker');
 history.replaceState(null, '');
 window.addEventListener('popstate', (event) => {
   const id = event.state?.deck;
-  if (canOpen(entryById(id))) openEntry(id, false);
+  const lecture = event.state?.lecture;
+  if (lecture !== undefined && lectureByKey(lecture)) openLecture(lecture, false);
+  else if (canOpen(entryById(id))) openEntry(id, false);
   else if (state.entries.length > 0) showList(state.open);
 });
 $('#shelves').addEventListener('click', (event) => {
@@ -36,7 +38,8 @@ byTest('refused-dismiss').addEventListener('click', () => {
 });
 allButton.addEventListener('click', toList);
 deckAdd.addEventListener('click', () => picker.click());
-select.addEventListener('change', () => openEntry(Number(select.value), false));
+select.addEventListener('change', () => (select.value.startsWith('lecture:')
+  ? openLecture(select.value.slice('lecture:'.length), false) : openEntry(Number(select.value), false)));
 
 byTest('choose').addEventListener('click', () => picker.click());
 byTest('add').addEventListener('click', () => picker.click());

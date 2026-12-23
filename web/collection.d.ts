@@ -8,7 +8,8 @@ export function looksLikePdf(head: Uint8Array): boolean;
 export function looksLikeSections(head: Uint8Array): boolean;
 export function stemOf(name: string): string;
 export type KeptSections = ReadonlyMap<string, SectionsBlock>;
-export function keepSections(kept: KeptSections, text: string): { kept: KeptSections; named: string[]; problem: string | null };
+export function keepSections(kept: KeptSections, text: string):
+  { kept: KeptSections; named: string[]; problem: string | null; lecture?: SectionsFile | null };
 export function sectionsFor(kept: KeptSections, pdf: { name: string; pages: number; alone: boolean }):
   { items: RawOutlineItem[] } | { why: string } | null;
 export function uniqueName(name: string, taken: Iterable<string>): string;

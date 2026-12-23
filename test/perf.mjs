@@ -1,9 +1,14 @@
 // Measures loading and scrolling of one deck in a real browser.
 // Usage: node test/perf.mjs <url> [screenshot.png]
 // Start the server first, e.g.: node test/serve.mjs 4173 <folder with PDFs>
+// `node test/perf.mjs lecture` opens the four chapter PDFs of the fixtures as one overview.
 import { chromium } from '@playwright/test';
 
-const [url, shot] = process.argv.slice(2);
+const [given, shot] = process.argv.slice(2);
+const CHAPTERS = ['Networks', 'Storage', 'Passages', 'Backups'];
+const url = given === 'lecture'
+  ? `http://localhost:4173/lecture.html?${CHAPTERS.map((name, i) => `pdf=Offshore-Sailings-${i + 1}-${name}.pdf`).join('&')}`
+  : given;
 if (!url) {
   console.error('usage: node test/perf.mjs <url> [screenshot.png]');
   process.exit(2);

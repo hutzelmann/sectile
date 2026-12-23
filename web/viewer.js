@@ -1,7 +1,7 @@
 // The page's controls in the viewer's toolbar, and taking the viewer away.
 import { choiceTexts } from './collection.js';
 import { $, element } from './dom.js';
-import { canOpen, entryById, shelves, state } from './state.js';
+import { blocks, canOpen, entryById, state } from './state.js';
 
 const ALL_PDFS = '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>';
 const PLUS = '<path d="M12 5v14M5 12h14"/>';
@@ -20,18 +20,26 @@ export const deckAdd = toolButton('deck-add', 'Add PDFs', PLUS);
 
 const viewerElement = () => $('main sectile-viewer');
 
-/** The readable PDFs by shelf, each called by what tells it apart, the open one chosen. */
+/** Where the reader was in each lecture, by its key. */
+export const places = new Map();
+
+/** The readable PDFs by shelf or lecture, each called by what tells it apart, the open one chosen. */
 export function fillSelect() {
-  const groups = shelves().map((shelf) => ({ name: shelf.name, entries: shelf.entries.filter(({ entry }) => canOpen(entry)) }))
+  const groups = blocks().map((block) => ({ ...block, entries: block.entries.filter(({ entry }) => canOpen(entry)) }))
     .filter((group) => group.entries.length > 0);
   const texts = choiceTexts(groups.flatMap((group) =>
     group.entries.map(({ entry, label }) => ({ name: entry.name, label, shelf: group.name }))));
   let next = 0;
-  select.replaceChildren(...groups.map((group) => element('optgroup', { label: group.name },
-    ...group.entries.map(({ entry }) => element('option', { value: String(entry.id), 'data-name': entry.name }, texts[next++])))));
+  const optionsOf = (group) => [
+    // The lecture itself stands before its PDFs.
+    ...(group.kind === 'lecture' && group.combined
+      ? [element('option', { value: `lecture:${group.key}` }, `${group.name}: all ${group.entries.length} PDFs`)] : []),
+    ...group.entries.map(({ entry }) => element('option', { value: String(entry.id), 'data-name': entry.name }, texts[next++])),
+  ];
+  select.replaceChildren(...groups.map((group) => element('optgroup', { label: group.name }, ...optionsOf(group))));
   select.value = String(state.open);
   // The whole name, for a pointer that rests on it.
-  select.title = entryById(state.open)?.name ?? '';
+  select.title = entryById(state.open)?.name ?? select.selectedOptions[0]?.textContent ?? '';
   select.hidden = state.entries.length < 2;
 }
 
@@ -41,6 +49,7 @@ export function closeViewer() {
   if (!viewer) return;
   const entry = entryById(Number(viewer.dataset.entry));
   if (entry) entry.place = viewer.place ?? entry.place;
+  else if (viewer.dataset.lecture) places.set(viewer.dataset.lecture, viewer.place ?? places.get(viewer.dataset.lecture));
   // Removed, not hidden: its document, previews and worker task are freed.
   viewer.remove();
 }

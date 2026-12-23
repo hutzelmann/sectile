@@ -24,10 +24,11 @@ test.describe('the list', () => {
 
   test('puts the files of one course on a shelf (scenario: Files of one course)', async ({ page }) => {
     await pick(page, ...TALK);
-    await expect(page.getByTestId('shelf')).toHaveCount(2);
-    const talk = page.getByTestId('shelf').first();
-    await expect(talk.getByRole('heading', { level: 2 })).toHaveText('talk');
-    await expect(talk.locator('.label')).toHaveText(['Part1', 'Part2']);
+    // Two PDFs that differ in a running number are proposed as one lecture, in its place.
+    const talk = page.getByTestId('lecture');
+    await expect(talk.getByRole('heading', { level: 2 })).toHaveText('talk part');
+    await expect(talk.locator('.label')).toHaveText(['1', '2']);
+    await expect(page.getByTestId('shelf')).toHaveCount(1);
     const other = page.getByTestId('shelf').last();
     await expect(other.getByRole('heading', { level: 2 })).toHaveText('Other PDFs');
     await expect(other.locator('.label')).toHaveText(['plain.pdf']);
@@ -35,6 +36,8 @@ test.describe('the list', () => {
 
   test('adds more with "Add PDFs" (scenario: Adding in the list with the picker)', async ({ page }) => {
     await pick(page, 'talk_part1.pdf', 'talk_part2.pdf');
+    // Just one lecture: it opens at once.
+    await page.getByTestId('all-pdfs').click();
     await expect(cards(page)).toHaveCount(2);
     await chooseAfter(page, () => page.getByTestId('add').click(), fixture('plain.pdf'));
     await expect(cards(page)).toHaveCount(3);

@@ -52,10 +52,11 @@ test.describe('one PDF in the viewer', () => {
 
   test('tells two files of one title apart by name (scenario: The same title in two files)', async ({ page }) => {
     await pick(page, 'talk_part1.pdf', 'talk_part2.pdf');
+    await page.getByTestId('all-pdfs').click();
     await card(page, 'talk_part2.pdf').click();
     await shown(page, 'talk_part2.pdf');
-    await expect(deckSelect(page).locator('option')).toHaveText(['Part1', 'Part2']);
-    await expect(deckSelect(page).locator('optgroup')).toHaveAttribute('label', 'talk');
+    await expect(deckSelect(page).locator('option')).toHaveText(['talk part: all 2 PDFs', '1', '2']);
+    await expect(deckSelect(page).locator('optgroup')).toHaveAttribute('label', 'talk part');
   });
 
   test('shows bookmarks of two levels as headings (scenario: More bookmarks than pages, in two levels)', async ({ page }) => {
@@ -73,7 +74,7 @@ test.describe('one PDF in the viewer', () => {
     await choose(page, 'talk_part2.pdf');
     await shown(page, 'talk_part2.pdf');
     await expect.poll(() => slides(page)).toEqual(numbers(9));
-    await expect(deckSelect(page).locator('option:checked')).toHaveText('Part2');
+    await expect(deckSelect(page).locator('option:checked')).toHaveText('2');
   });
 
   test('returns to a PDF at the slide where it was left (scenario: Back to a PDF)', async ({ page }) => {

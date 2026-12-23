@@ -11,6 +11,9 @@ import { deckPages } from './pages.js';
 import type { ViewerParts } from './parts.js';
 import { titleOf, titlesBySource } from './util.js';
 
+/** Slides whose text is read at the same time. More reads sooner and takes more from the previews being made. */
+const AT_ONCE = 8;
+
 export class SlideText {
   readonly #parts: ViewerParts;
   /** Text of each frame of the PDF shown, as far as it is read. */
@@ -100,28 +103,20 @@ export class SlideText {
     }
     this.#facts = facts;
     const heads: PageLines[] = [];
-    for (const frame of model.frames) {
+    // Several slides are asked for at a time: one by one, each waits for its turn in the worker
+    // and on the page, which for a few hundred slides is most of the time.
+    for (let first = 0; first < model.frames.length; first += AT_ONCE) {
       if (stale()) return;
-      // Reading gives way to previews; what is kept is taken at once.
-      const steps = deckPages(model, frame);
-      if (!facts.knows(steps)) await this.#parts.previews.source?.whenIdle();
-      let text = '';
-      try {
-        text = await facts.frameText(pages.docs, steps);
-      } catch {
-        // A page without readable text stays searchable by its title.
-      }
+      const batch = model.frames.slice(first, first + AT_ONCE);
+      const texts = await Promise.all(batch.map((frame) => this.#readFrame(heads, facts, pages, model, frame, linkCache)));
       const index = this.#parts.search.index;
       if (stale() || !index) return;
-      index.setFrameText(frame.index, text);
-      this.#texts[frame.index] = text;
-      await this.#collectHead(heads, facts, pages, model, frame);
-      if (stale()) return;
-      // The same pass collects the links between slides.
-      await this.#readLinks(facts, pages, model, frame, linkCache);
-      if (stale()) return;
+      batch.forEach((frame, i) => {
+        index.setFrameText(frame.index, texts[i]);
+        this.#texts[frame.index] = texts[i];
+      });
       const now = performance.now();
-      const done = frame.index === model.frames.length - 1;
+      const done = first + AT_ONCE >= model.frames.length;
       if (done || now - this.#lastUpdate > 400) {
         this.#lastUpdate = now;
         this.#tell(index);
@@ -138,6 +133,22 @@ export class SlideText {
     setTimeout(() => {
       if (!stale()) this.#parts.document.dropSpare();
     }, 0);
+  }
+
+  /** The text of a slide; its heading lines and its links are taken along. */
+  async #readFrame(
+    heads: PageLines[], facts: DeckFacts, pages: Pages, model: DocumentModel, frame: Frame, cache: Map<string, number | null>,
+  ): Promise<string> {
+    let text = '';
+    try {
+      text = await facts.frameText(pages.docs, deckPages(model, frame));
+    } catch {
+      // A page without readable text stays searchable by its title.
+    }
+    await this.#collectHead(heads, facts, pages, model, frame);
+    // The same pass collects the links between slides.
+    await this.#readLinks(facts, pages, model, frame, cache);
+    return text;
   }
 
   /** The lines of a slide that can hold its title, unless no titles are wanted. */

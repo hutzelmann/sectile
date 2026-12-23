@@ -2,7 +2,7 @@
 // and what is said about it. No DOM.
 
 import {
-  blockFor, lectureOfSections, outlineOf, parseSections, proposeLectures, shelfLecture, shelve, versionProblem,
+  LECTURE_KINDS, blockFor, lectureOfSections, outlineOf, parseSections, proposeLectures, shelfLecture, shelve, versionProblem,
 } from './sectile.js';
 
 /** Files up to this size are hashed, to recognise the same file; larger ones never are "the same". */
@@ -187,13 +187,13 @@ function shelfBlocks(shelf, byName, joined) {
 }
 
 /**
- * The blocks of the list, in order: lectures and shelves. A lecture stands where the shelf of
- * its PDFs would. `apart` holds the keys of lectures the visitor separated, `joined` the keys
+ * The blocks of the list, in order: lectures, separated or not, above the other shelves; among
+ * themselves each stands where the shelf of its PDFs would. `apart` holds the keys of lectures the visitor separated, `joined` the keys
  * of shelves they combined.
  */
 export function lecturesOf(entries, { apart = new Set(), joined = new Set(), sections = null } = {}) {
   const byName = new Map(entries.map((entry) => [entry.name, entry]));
-  const shelved = (list) => shelve(list.map(({ name }) => ({ name })));
+  const shelved = (list) => shelve(list.map(({ name }) => ({ name })), LECTURE_KINDS);
   const place = new Map(shelved(entries).flatMap((shelf, at) => shelf.entries.map(({ name }) => [name, at])));
   const lectures = lecturesAmong(entries, sections);
   const taken = new Set(lectures.flatMap((lecture) => lecture.sources.map((source) => source.name)));
@@ -202,7 +202,8 @@ export function lecturesOf(entries, { apart = new Set(), joined = new Set(), sec
     ...shelved(entries.filter((entry) => !taken.has(entry.name))).flatMap((shelf) => shelfBlocks(shelf, byName, joined)),
   ];
   const at = (block) => Math.min(...block.entries.map(({ entry }) => place.get(entry.name)));
-  return blocks.sort((a, b) => at(a) - at(b));
+  const rank = (block) => (block.kind === 'lecture' ? 0 : 1);
+  return blocks.sort((a, b) => rank(a) - rank(b) || at(a) - at(b));
 }
 
 /** What stands under a lecture's title, or under its place in the list once separated. */
@@ -228,7 +229,8 @@ export function keepSections(kept, text) {
   if (problem) return { kept, named: [], problem };
   const next = new Map(kept);
   for (const block of file.files) next.set(block.file === null ? '' : stem(block.file), block);
-  return { kept: next, named: file.files.flatMap((block) => block.file ?? []), problem: null };
+  // With entries for two PDFs or more, the file says which are a lecture, and in which order.
+  return { kept: next, named: file.files.flatMap((block) => block.file ?? []), problem: null, lecture: file.files.length > 1 ? file : null };
 }
 
 /**

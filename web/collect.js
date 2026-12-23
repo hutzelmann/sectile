@@ -2,17 +2,23 @@
 import { HASH_LIMIT, intake, intakeNote, looksLikePdf, looksLikeSections } from './collection.js';
 import { probeNext } from './covers.js';
 import { byTest } from './dom.js';
-import { drawRefused, updateCard } from './list.js';
+import { drawRefused, drawShelves, updateCard } from './list.js';
 import { takeSections } from './sections.js';
-import { canOpen, shelves, state } from './state.js';
+import { blocks, canOpen, state } from './state.js';
 import { say } from './status.js';
-import { openEntry, render, showList } from './views.js';
+import { openEntry, openLecture, render, showList } from './views.js';
 import { fillSelect } from './viewer.js';
 
 /** A first page was read: the card or the choice it belongs to is drawn anew. */
 function probed(entry) {
-  if (state.view === 'deck') fillSelect();
-  else updateCard(entry);
+  if (state.view === 'deck') return fillSelect();
+  updateCard(entry);
+  // With the last first page known, lectures can be told: the list is drawn anew, the focus kept.
+  if (state.view !== 'list' || state.entries.some((other) => !other.probed)) return;
+  if (!blocks().some((block) => block.kind === 'lecture' || block.canCombine)) return;
+  const focused = document.activeElement?.closest('#shelves li')?.dataset.id;
+  drawShelves();
+  if (focused) document.querySelector(`#shelves li[data-id="${focused}"] button`)?.focus();
 }
 
 /** SHA-256 of the file's bytes, to recognise the same file; null when it is not told. */
@@ -68,8 +74,24 @@ export function add(given) {
     say([intakeNote(entries.length, refused, ignored), about].filter(Boolean).join(' '));
     void probeNext(probed);
     await show(entries);
+    if (sections.length > 0) showSections();
   }).catch((error) => console.error(error));
   return adding;
+}
+
+/** Sections came: they may make or fill a lecture, in the list or in the one shown. */
+function showSections() {
+  if (state.view === 'list') drawShelves();
+  else if (state.view === 'deck' && String(state.open).startsWith('lecture:')) openLecture(state.open.slice('lecture:'.length), false);
+}
+
+/** Files that are one lecture and nothing else open as it, as one PDF opens at once. */
+async function openWhole(added) {
+  if (added.length < 2) return;
+  await Promise.all(added.map((entry) => entry.done));
+  const [block, ...others] = blocks();
+  if (state.view !== 'list' || others.length > 0 || block?.kind !== 'lecture') return;
+  if (block.combined && block.entries.length === state.entries.length) openLecture(block.key, true);
 }
 
 /** Where the page goes after files were added. */
@@ -86,6 +108,7 @@ async function show(added) {
       if (canOpen(added[0])) return openEntry(added[0].id, true);
     }
     showList(added[0].id);
+    await openWhole(added);
   } else if (state.view === 'list') {
     showList(added[0].id);
   } else {
@@ -105,15 +128,15 @@ function dropRemoved() {
 export function removeEntries(ids) {
   dropRemoved();
   // The card after the first one removed, as the list shows them.
-  const shown = shelves().flatMap((shelf) => shelf.entries).map(({ entry }) => entry.id);
+  const shown = blocks().flatMap((block) => block.entries).map(({ entry }) => entry.id);
   const next = shown.slice(shown.findIndex((id) => ids.includes(id))).find((id) => !ids.includes(id));
   const removed = state.entries.map((entry, index) => ({ entry, index })).filter(({ entry }) => ids.includes(entry.id));
   if (removed.length === 0) return;
   state.entries = state.entries.filter((entry) => !ids.includes(entry.id));
   state.removed = removed;
   // With the last PDF the sections go too; taking that back brings them back.
-  state.removedSections = state.entries.length === 0 ? state.sections : null;
-  if (state.removedSections) state.sections = new Map();
+  state.removedSections = state.entries.length === 0 ? { sections: state.sections, lectureFile: state.lectureFile } : null;
+  if (state.removedSections) Object.assign(state, { sections: new Map(), lectureFile: null });
   say(removed.length === 1 ? `Removed ${removed[0].entry.name}.` : `Removed ${removed.length} PDFs.`, undoRemove);
   if (state.entries.length === 0) {
     state.view = 'empty';
@@ -129,7 +152,7 @@ function undoRemove() {
   const removed = state.removed;
   if (!removed) return;
   state.removed = null;
-  if (state.removedSections) state.sections = state.removedSections;
+  if (state.removedSections) Object.assign(state, state.removedSections);
   for (const { entry, index } of removed) state.entries.splice(index, 0, entry);
   say('');
   showList(removed[0].entry.id);

@@ -15,17 +15,17 @@ const lectureIn = (blocks: (LectureBlock | ShelfBlock)[]) => blocks.find((block)
 describe('the blocks of the web page\'s list', () => {
   it('shows the chapters as one lecture and the exams as a shelf', () => {
     const blocks = lecturesOf(files);
-    expect(outline(blocks)).toEqual([['shelf', 2], ['lecture', 4]]);
+    expect(outline(blocks)).toEqual([['lecture', 4], ['shelf', 2]]);
     const lecture = lectureIn(blocks);
     expect(lecture).toMatchObject({ combined: true, shelf: null });
     expect(lecture.entries.map((item) => item.label)).toEqual(['1 Networks', '2 Storage', '3 Passages', '4 Backups']);
     expect(lectureNote(lecture)).toBe('One lecture · 4 PDFs · 50 pages');
   });
 
-  it('keeps a separated lecture at its place, to be combined again', () => {
+  it('keeps a separated lecture above the other shelves, to be combined again', () => {
     const { key } = lectureIn(lecturesOf(files)).lecture;
     const blocks = lecturesOf(files, { apart: new Set([key]) });
-    expect(outline(blocks)).toEqual([['shelf', 2], ['lecture', 4]]);
+    expect(outline(blocks)).toEqual([['lecture', 4], ['shelf', 2]]);
     expect(lectureIn(blocks).combined).toBe(false);
     expect(lectureNote(lectureIn(blocks))).toBe('4 separate PDFs');
   });
