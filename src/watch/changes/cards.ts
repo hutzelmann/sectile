@@ -1,5 +1,5 @@
 /* What the comparison draws on a card and on the map: a word, a strip and a colour per change. */
-import type { Decoration, Target } from '../../ui/extension.js';
+import type { Decoration, Target } from '../../viewer/extension.js';
 import type { ChangeStatus } from '../logic/diff.js';
 import type { ChangesState } from './state.js';
 

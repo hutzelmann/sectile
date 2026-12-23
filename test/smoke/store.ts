@@ -19,3 +19,17 @@ export const keptFacts = (page: Page, key: string) => page.evaluate((key) => new
   };
   request.onerror = () => resolve({ texts: -1, pictures: -1 });
 }), key);
+
+/** Pages whose lines are kept under a key. */
+export const keptHeads = (page: Page, key: string) => page.evaluate((key) => new Promise<number>((resolve) => {
+  const request = indexedDB.open('sectile-kept');
+  request.onsuccess = () => {
+    const db = request.result;
+    const get = db.transaction('facts').objectStore('facts').get(key);
+    get.onsuccess = () => {
+      db.close();
+      resolve((get.result as { heads?: unknown[] } | undefined)?.heads?.filter(Boolean).length ?? 0);
+    };
+  };
+  request.onerror = () => resolve(-1);
+}), key);

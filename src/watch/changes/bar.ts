@@ -4,7 +4,7 @@
  */
 import { html, nothing, render, type TemplateResult } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
-import type { BarSection, ViewerContext } from '../../ui/extension.js';
+import type { BarSection, ViewerContext } from '../../viewer/extension.js';
 import type { ChangeStatus, DeckDiff } from '../logic/diff.js';
 import { WORDS } from './cards.js';
 import type { ChangesState } from './state.js';

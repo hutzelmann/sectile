@@ -1,14 +1,36 @@
+import type { Lecture } from '../src/core/lectures.js';
+import type { SectionsFile } from '../src/core/sections.js';
+import type { Shelf } from '../src/core/shelves.js';
+
 export const HASH_LIMIT: number;
 export function looksLikePdf(head: Uint8Array): boolean;
+export function looksLikeSections(head: Uint8Array): boolean;
 export function uniqueName(name: string, taken: Iterable<string>): string;
-export interface Candidate { name: string; size: number; key: string | null; pdf: boolean; fromFolder: boolean }
+export interface Candidate { name: string; size: number; key: string | null; pdf: boolean; fromFolder: boolean; sections?: boolean }
 export interface Known { name: string; key: string | null }
 export type Refusal = { name: string; reason: 'not-pdf' | 'duplicate' };
 export function intake(known: readonly Known[], candidates: readonly Candidate[]):
-  { accepted: { index: number; name: string }[]; refused: Refusal[]; ignored: number };
+  { accepted: { index: number; name: string }[]; refused: Refusal[]; ignored: number; sections: Candidate[] };
 export type Problem = 'password' | 'damaged' | 'unreadable';
 export function problemText(problem: Problem): string;
 export function intakeNote(added: number, refused: readonly Refusal[], ignored: number): string;
+export function sectionsNote(named: readonly string[], present: readonly string[]): string;
 export function cardName(label: string, pages: number | null, size: string): string;
 export interface Choice { name: string; label: string; shelf: string }
 export function choiceTexts(choices: readonly Choice[]): string[];
+
+export interface Listed { name: string; pages: number | null; cover: { width: number; height: number } | null; problem: Problem | null }
+export interface Item<E extends Listed = Listed> { entry: E; label: string }
+export interface LectureBlock<E extends Listed = Listed> {
+  kind: 'lecture';
+  lecture: Lecture & { missing?: number };
+  /** False once separated: shown as a shelf that offers to combine. */
+  combined: boolean;
+  /** The shelf it was combined from by hand, or null when proposed. */
+  shelf: { key: string | null; name: string } | null;
+  entries: Item<E>[];
+}
+export type ShelfBlock<E extends Listed = Listed> = Omit<Shelf, 'entries'> & { kind: 'shelf'; entries: Item<E>[]; canCombine: boolean };
+export interface Choices { apart?: ReadonlySet<string>; joined?: ReadonlySet<string | null>; sections?: SectionsFile | null }
+export function lecturesOf<E extends Listed>(entries: readonly E[], choices?: Choices): (LectureBlock<E> | ShelfBlock<E>)[];
+export function lectureNote(block: LectureBlock): string;

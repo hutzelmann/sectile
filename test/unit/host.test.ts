@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Deck, Extension, Target, ViewerContext } from '../../src/ui/extension.js';
-import { ExtensionHost } from '../../src/ui/host.js';
+import type { Deck, Extension, Target, ViewerContext } from '../../src/viewer/extension.js';
+import { ExtensionHost } from '../../src/viewer/host.js';
 
 const target = {} as Target;
 const host = () => new ExtensionHost((_, kept) => ({ kept }) as ViewerContext);

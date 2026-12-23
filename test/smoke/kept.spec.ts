@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { keptFacts } from './store.js';
+import { keptFacts, keptHeads } from './store.js';
 
 interface Counts { held: number; rendered: number; kept: number; frames: number }
 
@@ -80,6 +80,39 @@ test.describe('kept renderings', () => {
     await page.getByTestId('search').fill('"tickets expire"');
     await expect(page.getByTestId('search-status')).toHaveText('1 of 54');
     await expect(page.locator('sectile-viewer .tile[data-label="2:03"]')).toBeVisible();
+  });
+
+  test('completes a record that has text and no lines, and keeps the rest', async ({ page }) => {
+    await openAll(page, './kept.html?file=deck.pdf&key=A');
+    await searchReady(page);
+    await expect.poll(async () => (await keptFacts(page, 'A')).texts, { timeout: 10000 }).toBe(90);
+    await expect.poll(() => keptHeads(page, 'A'), { timeout: 10000 }).toBe(90);
+    // As a record of an earlier version: without lines.
+    await page.evaluate(() => new Promise<void>((resolve) => {
+      const request = indexedDB.open('sectile-kept');
+      request.onsuccess = () => {
+        const db = request.result;
+        const transaction = db.transaction('facts', 'readwrite');
+        const store = transaction.objectStore('facts');
+        const get = store.get('A');
+        get.onsuccess = () => {
+          const { heads: _heads, ...record } = get.result as Record<string, unknown>;
+          store.put(record);
+        };
+        transaction.oncomplete = () => { db.close(); resolve(); };
+      };
+    }));
+    expect(await keptHeads(page, 'A')).toBe(0);
+
+    await openAll(page, './kept.html?file=deck.pdf&key=A');
+    await searchReady(page);
+    expect((await readings(page)).read).toBe(90);
+    await expect.poll(() => keptHeads(page, 'A'), { timeout: 10000 }).toBe(90);
+    expect((await keptFacts(page, 'A')).texts).toBe(90);
+
+    await openAll(page, './kept.html?file=deck.pdf&key=A');
+    await searchReady(page);
+    expect(await readings(page)).toMatchObject({ read: 0, kept: 90 });
   });
 
   test('compares at once with what is kept of both versions', async ({ page }) => {

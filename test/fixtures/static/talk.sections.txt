@@ -1,0 +1,35 @@
+sectile: 1
+title: A generated harbour course
+
+file: talk_part1.pdf
+pages: 12
+title: Organization and principles
+1 How the course runs
+  1 Harbour Timetables
+  2 Slide number 2
+  3 Tide Exam Grading
+  4 Slide number 4
+5 Thinking about seamanship
+  5 Definition of Soundings
+  6 Slide number 6
+  7 Seafaring Principles
+  8 Slide number 8
+  9 Dock Floor Diagrams
+  10 Slide number 10
+  11 SWELL Overview
+  12 Slide number 12
+
+file: talk_part2.pdf
+pages: 9
+title: Models and cartography
+1 Trawl models
+  1 Fair-tide Defaults
+  2 Slide number 2
+  3 Anchor Trees
+  4 Slide number 4
+  5 Tidal Boundaries
+6 Cartography
+  6 Slide number 6
+  7 Haul Functions
+  8 Slide number 8
+  9 Keel Exchange

@@ -4,7 +4,7 @@
  */
 import { html, nothing, render, type TemplateResult } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
-import type { BarSection } from '../ui/extension.js';
+import type { BarSection } from '../viewer/extension.js';
 import { stepOf, type Mark, type PlacedMarks, type ResolvedKind } from './logic.js';
 import type { MarkState } from './state.js';
 

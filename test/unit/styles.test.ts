@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { lightboxStyles } from '../../src/ui/lightbox.styles.js';
-import { viewerStyles } from '../../src/ui/viewer.styles.js';
+import { lightboxStyles } from '../../src/viewer/lightbox.styles.js';
+import { viewerStyles } from '../../src/viewer/viewer.styles.js';
 
 // The order of the rules is the cascade. Moving rules between files must not change the text;
 // update the snapshot with `npx vitest run -u styles` where a change of styles is meant.

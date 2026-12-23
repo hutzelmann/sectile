@@ -43,7 +43,7 @@ describe('PDFs that are not lecture decks', () => {
   });
 
   it('names one source, and every slide belongs to it', () => {
-    expect(models.article.sources).toEqual([{ key: '', title: 'Fixture Article', numPages: 14 }]);
+    expect(models.article.sources).toEqual([{ key: '', title: 'Fixture Article', numPages: 14, firstPage: 0 }]);
     expect(new Set(models.article.frames.map((frame) => frame.source))).toEqual(new Set([0]));
   });
 

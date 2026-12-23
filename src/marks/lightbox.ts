@@ -1,6 +1,6 @@
 /* The marks in the header of the lightbox: tags, and a pip per step of the slide. */
 import { html, nothing, render } from 'lit';
-import type { LightboxPart, Position } from '../ui/extension.js';
+import type { LightboxPart, Position } from '../viewer/extension.js';
 import { stepOf, type MarkTone } from './logic.js';
 import { kindOf, markLine } from './phrases.js';
 import type { MarkState } from './state.js';

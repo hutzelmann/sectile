@@ -98,6 +98,8 @@ export interface Source {
   key: string;
   title: string | null;
   numPages: number;
+  /** Deck page of this PDF's first page: the pages of all sources before it. */
+  firstPage: number;
 }
 
 export interface DocumentModel {
@@ -116,7 +118,7 @@ export interface DocumentModel {
   flow: FlowItem[];
   /** The mode that was applied; `auto` is resolved to one of the two. */
   leafBookmarks: 'title' | 'heading' | 'part';
-  /** Frame index for each page. */
+  /** Frame index for each deck page: the pages counted through all sources. */
   frameOfPage: number[];
   /** The tags the deck's frames carry, in the order of the tag record; empty without one. */
   tags: Tag[];
@@ -125,38 +127,153 @@ export interface DocumentModel {
 /** Joins the parts of a page into its title. */
 export const PART_SEPARATOR = ' · ';
 
+/** One PDF of a deck, as given to {@link buildDeckModel}. */
+export interface SourceRaw {
+  raw: RawDocument;
+  settings?: ModelSettings;
+  /** Tells the PDFs apart. */
+  key: string;
+  /** Words of the PDF's heading. Default: the PDF's title, then its key. */
+  title?: string | null;
+}
+
 export function buildModel(raw: RawDocument, settings: ModelSettings = {}): DocumentModel {
-  const chosen = settings.structure ?? 'auto';
-  // `auto`, and a name from an attribute that no reader has, mean `labels`.
-  const reader = typeof chosen === 'function' ? chosen : STRUCTURE_READERS[chosen === 'pages' ? 'pages' : 'labels'];
-  return assemble([{ raw, structure: reader(raw, settings) }]);
+  return buildDeckModel([{ raw, settings, key: '' }]);
+}
+
+/**
+ * The model of a deck of one or several PDFs. With several, every PDF is a chapter: it has one
+ * heading of rank 1, and its own headings stand one level deeper.
+ */
+export function buildDeckModel(sources: readonly SourceRaw[], options: { title?: string | null } = {}): DocumentModel {
+  if (sources.length === 0) throw new Error('a model is made of at least one PDF');
+  const parts = sources.map((source): Part => {
+    const chosen = source.settings?.structure ?? 'auto';
+    // `auto`, and a name from an attribute that no reader has, mean `labels`.
+    const reader = typeof chosen === 'function' ? chosen : STRUCTURE_READERS[chosen === 'pages' ? 'pages' : 'labels'];
+    return { raw: source.raw, structure: reader(source.raw, source.settings ?? {}), key: source.key, title: source.title ?? null };
+  });
+  return assemble(parts, options.title ?? null);
 }
 
 /** A PDF and what its structure reader made of it. */
-interface Part { raw: RawDocument; structure: Structure }
+interface Part { raw: RawDocument; structure: Structure; key: string; title: string | null }
 
-/** Makes one model of the PDFs of a deck; for now of exactly one. */
-function assemble(parts: readonly Part[]): DocumentModel {
-  if (parts.length !== 1) throw new Error('a model is made of exactly one PDF');
-  const [{ raw, structure }] = parts;
-  const { frames, frameOfPage } = makeFrames(structure);
-  const { headings, roots, events } = readOutline(structure, raw.numPages, frames, frameOfPage);
-  rankHeadings(headings, structure);
+/** What one PDF gives the deck, counted from its own first slide. */
+interface Outlined {
+  frames: Frame[];
+  frameOfPage: number[];
+  headings: Heading[];
+  roots: Heading[];
+  events: OwnerEvent[];
+}
+
+function outlined({ raw, structure }: Part, source: number): Outlined {
+  const { frames, frameOfPage } = makeFrames(structure, source);
+  return { frames, frameOfPage, ...readOutline(structure, raw.numPages, frames, frameOfPage) };
+}
+
+/** The one heading of the top level that all slides but leading ones are below, or null. */
+function loneTop({ roots, events }: Outlined): Heading | null {
+  if (roots.length !== 1) return null;
+  const [top] = roots;
+  return events.slice(events.findIndex((event) => event.owner === top)).every((event) => event.owner) ? top : null;
+}
+
+/** Whether two titles say the same: without case, numbers and punctuation. */
+function saysTheSame(title: string, other: string): boolean {
+  const words = (text: string) => text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}]+/gu, ' ').trim();
+  // Titles without a word are the same only as written.
+  return title === other || (words(title) !== '' && words(title) === words(other));
+}
+
+/**
+ * Puts all of a PDF under one heading of the first level, and its own headings below it. A
+ * lone top heading that says the same as the PDF's is that heading, so that it is not doubled.
+ */
+function underOneHeading(own: Outlined, words: string): void {
+  let top = loneTop(own);
+  if (top && saysTheSame(top.title, words)) {
+    top.title = words;
+    top.frameIndex = 0;
+  } else {
+    top = { id: 0, level: 1, rank: 1, title: words, parent: null, children: own.roots, frameIndex: 0, frames: [] };
+    for (const heading of own.headings) heading.level++;
+    for (const heading of own.roots) heading.parent = top;
+    own.headings.unshift(top);
+    own.roots = [top];
+  }
+  // Slides before the first heading stand directly under the PDF's.
+  own.events = [{ frameIndex: 0, owner: top }, ...own.events.map(({ frameIndex, owner }) => ({ frameIndex, owner: owner ?? top }))];
+}
+
+/** Makes one model of the PDFs of a deck. */
+function assemble(parts: readonly Part[], title: string | null): DocumentModel {
+  const several = parts.length > 1;
+  const model: Outlined = { frames: [], frameOfPage: [], headings: [], roots: [], events: [] };
+  const sources: Source[] = [];
+  const tags: Tag[] = [];
+  let firstPage = 0;
+  const keys = new Set<string>();
+  parts.forEach((part, source) => {
+    const own = outlined(part, source);
+    const words = several ? part.title ?? (loneTop(own)?.title || part.raw.title?.trim() || part.key) : part.title ?? part.raw.title;
+    if (several) underOneHeading(own, words ?? '');
+    // Two PDFs given one key are told apart as two slides of one label are.
+    let key = part.key;
+    while (keys.has(key)) key = `${key} (p. ${firstPage + 1})`;
+    keys.add(key);
+    if (several) for (const frame of own.frames) frame.name = `${key}/${frame.name}`;
+    sources.push({ key, title: words, numPages: part.raw.numPages, firstPage });
+    addTags(tags, part.raw, own.frames);
+    append(model, own, firstPage);
+    firstPage += part.raw.numPages;
+  });
+  const { frames, frameOfPage, headings, roots, events } = model;
+  // In a deck of several PDFs no heading is a part: the rank is the level.
+  if (!several) rankHeadings(headings, parts[0].structure);
+  else for (const heading of headings) heading.rank = heading.level;
   const chapters = headings.filter((heading) => heading.rank === 1);
   const hasParts = headings.some((heading) => heading.rank === 0);
   const flow = makeFlow(frames, headings, events);
-  const tags = applyTags(raw, frames);
+  const leaves = parts[0].structure.leaves;
   return {
-    title: raw.title, sources: [{ key: '', title: raw.title, numPages: raw.numPages }], numPages: raw.numPages, frames, headings, roots, chapters, parts: hasParts, flow,
-    leafBookmarks: structure.leaves, frameOfPage, tags,
+    title: title ?? (several ? null : parts[0].raw.title), sources, numPages: firstPage, frames, headings, roots, chapters, parts: hasParts, flow,
+    leafBookmarks: parts.every((part) => part.structure.leaves === leaves) ? leaves : 'title', frameOfPage, tags,
   };
 }
 
-function makeFrames(structure: Structure): { frames: Frame[]; frameOfPage: number[] } {
+/** Tags the slides of a PDF and adds its tags to the deck's: one tag per key, in order of first use. */
+function addTags(tags: Tag[], raw: RawDocument, frames: Frame[]): void {
+  for (const tag of applyTags(raw, frames)) if (!tags.some((known) => known.key === tag.key)) tags.push(tag);
+  // A slide's keys stand in the order of the deck's tags.
+  for (const frame of frames) frame.tags = tags.map((tag) => tag.key).filter((key) => frame.tags.includes(key));
+}
+
+/** Adds a PDF behind those already in the deck, counting its slides, pages and headings on. */
+function append(deck: Outlined, own: Outlined, firstPage: number): void {
+  const offset = deck.frames.length;
+  for (const frame of own.frames) {
+    frame.index += offset;
+    deck.frames.push(frame);
+  }
+  own.frameOfPage.forEach((frame, page) => {
+    deck.frameOfPage[firstPage + page] = frame + offset;
+  });
+  for (const heading of own.headings) {
+    heading.id = deck.headings.length;
+    heading.frameIndex += offset;
+    deck.headings.push(heading);
+  }
+  deck.roots.push(...own.roots);
+  deck.events.push(...own.events.map(({ frameIndex, owner }) => ({ frameIndex: frameIndex + offset, owner })));
+}
+
+function makeFrames(structure: Structure, source: number): { frames: Frame[]; frameOfPage: number[] } {
   const frameOfPage: number[] = [];
   const frames = structure.slides.map(({ label, name, pages }, index): Frame => {
     for (const page of pages) frameOfPage[page] = index;
-    return { index, label, name, source: 0, pages: [...pages], title: null, parts: [], heading: null, tags: [] };
+    return { index, label, name, source, pages: [...pages], title: null, parts: [], heading: null, tags: [] };
   });
   return { frames, frameOfPage };
 }
@@ -173,7 +290,8 @@ function readOutline(structure: Structure, numPages: number, frames: Frame[], fr
 
   const nameFrame = (title: string) => {
     const frame = frames[position];
-    if (!frame) return;
+    // A bookmark without a title only says where its slide belongs.
+    if (!frame || title.trim() === '') return;
     frame.parts.push(title);
     if (structure.leaves === 'part') frame.title = frame.parts.join(PART_SEPARATOR);
     else if (frame.title === null) frame.title = title;
@@ -187,11 +305,17 @@ function readOutline(structure: Structure, numPages: number, frames: Frame[], fr
         position = Math.max(position, frameOfPage[item.page!]);
       }
       const isLeaf = item.children.length === 0 && item.branch !== true;
-      if (isLeaf && structure.leaves !== 'heading') {
+      if (isLeaf && (structure.leaves !== 'heading' || item.title.trim() === '')) {
         // A bookmark that points nowhere (a web link, a broken target) names no slide.
         if (!resolved) continue;
         nameFrame(item.title);
         events.push({ frameIndex: position, owner: parent });
+        continue;
+      }
+      // A heading needs a title: what lies below a blank bookmark moves up a level.
+      if (item.title.trim() === '') {
+        events.push({ frameIndex: position, owner: parent });
+        walk(item.children, parent, level);
         continue;
       }
       const heading: Heading = {
@@ -300,6 +424,24 @@ export function headingPath(heading: Heading | null): Heading[] {
   const path: Heading[] = [];
   for (let h = heading; h; h = h.parent) path.unshift(h);
   return path;
+}
+
+/** The deck page of a step of a slide: `Frame.pages` are pages within the slide's own PDF. */
+export function pageAt(model: DocumentModel, frame: Frame, step: number): number {
+  return model.sources[frame.source].firstPage + frame.pages[step];
+}
+
+/** The PDF of a deck page and the page within it. */
+export function sourcePage(model: DocumentModel, page: number): { source: number; page: number } {
+  let source = model.sources.length - 1;
+  while (source > 0 && model.sources[source].firstPage > page) source--;
+  return { source, page: page - model.sources[source].firstPage };
+}
+
+/** The first slide of this label in the PDF of this key, for data that is kept per PDF. */
+export function frameIn(model: DocumentModel, sourceKey: string, label: string): Frame | null {
+  const source = model.sources.findIndex((each) => each.key === sourceKey);
+  return model.frames.find((frame) => frame.source === source && frame.label === label) ?? null;
 }
 
 /** The frame of this name, or null. */

@@ -1,6 +1,6 @@
 /* What the marks extension holds: the host's marks, placed on the slides shown. */
 import { findFrame, type DocumentModel } from '../core/model.js';
-import type { ViewerContext } from '../ui/extension.js';
+import type { ViewerContext } from '../viewer/extension.js';
 import {
   marksInRange, marksOnStep, placeMarks, resolveKinds, shownMarks, stepOf, type Mark, type MarkKind, type MarkTone, type PlacedMarks,
 } from './logic.js';

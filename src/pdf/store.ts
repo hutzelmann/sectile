@@ -1,15 +1,17 @@
 import { DEFAULT_KEPT_BYTES, keysToDrop, type KeptKey } from '../core/keep.js';
+import type { PageLines } from '../core/titles.js';
 
 /**
  * What the viewer keeps of a PDF in the browser, under a key that names the PDF's content:
- * pictures (previews, first pages) and facts (per page the text, the links and a picture
- * signature). Only a host page that gives a key gets anything kept. Every method swallows
+ * pictures (previews, first pages) and facts (per page the text, the lines its title is read
+ * from, the links and a picture signature). Only a host page that gives a key gets anything kept. Every method swallows
  * errors: a store that fails is a store that holds nothing.
  */
 
-/** Per page, as far as known: text, links (target pages, 0-based) and picture signature. */
+/** Per page, as far as known: text, lines, links (target pages, 0-based) and picture signature. */
 export interface KeptFacts {
   texts: (string | null)[];
+  heads: (PageLines | null)[];
   links: (number[] | null)[];
   pictures: (Uint8Array | null)[];
 }
@@ -130,7 +132,8 @@ export class RenderStore {
   async facts(key: string): Promise<KeptFacts | null> {
     try {
       const record = await done(this.#db.transaction(FACTS).objectStore(FACTS).get(key) as IDBRequest<FactsRecord | undefined>);
-      return record ? { texts: record.texts, links: record.links, pictures: record.pictures } : null;
+      // A record written before lines were kept has none.
+      return record ? { texts: record.texts, heads: record.heads ?? [], links: record.links, pictures: record.pictures } : null;
     } catch {
       return null;
     }
@@ -142,7 +145,8 @@ export class RenderStore {
       const transaction = this.#db.transaction([FACTS, KEYS], 'readwrite');
       const store = transaction.objectStore(FACTS);
       const old = await done(store.get(key) as IDBRequest<FactsRecord | undefined>);
-      store.put({ key, size, texts: facts.texts, links: facts.links, pictures: facts.pictures } satisfies FactsRecord);
+      const { texts, heads, links, pictures } = facts;
+      store.put({ key, size, texts, heads, links, pictures } satisfies FactsRecord);
       await this.#count(transaction, key, size - (old?.size ?? 0));
       await finished(transaction);
       this.#scheduleTrim();
@@ -215,6 +219,7 @@ const pictureId = (key: string, kind: string, page: number, width: number, varia
 function factsSize(facts: KeptFacts): number {
   let size = 0;
   for (const text of facts.texts) size += text ? text.length * 2 : 0;
+  for (const head of facts.heads) for (const line of head?.lines ?? []) size += line.text.length * 2 + 24;
   for (const links of facts.links) size += links ? links.length * 8 + 8 : 0;
   for (const picture of facts.pictures) size += picture ? picture.length + 8 : 0;
   return size;

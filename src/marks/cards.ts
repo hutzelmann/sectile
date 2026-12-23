@@ -1,6 +1,6 @@
 /* What marks draw: on a card the strip, the stripes of a hatched kind and the tag; on a folded
  * part the strip and the number. */
-import type { Decoration, Piece, Target } from '../ui/extension.js';
+import type { Decoration, Piece, Target } from '../viewer/extension.js';
 import { countByKind, describeCounts, kindsAmong, type Mark, type PlacedMarks, type ResolvedKind } from './logic.js';
 import { toggleList } from './list.js';
 import { markLine, marksPhrase } from './phrases.js';

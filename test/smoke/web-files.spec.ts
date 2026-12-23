@@ -1,0 +1,270 @@
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, type Page } from '@playwright/test';
+import { chooseAfter } from './chooser.js';
+import { fixture, asFile, TALK, card, cards, status, open, pick, covered, test, viewer, deckSelect, shown } from './web-helpers.js';
+
+test.describe('the list', () => {
+  test.beforeEach(({ page }) => open(page));
+
+  test('shows a card with first page, pages and size for each PDF (scenario: Several PDFs)', async ({ page }) => {
+    await pick(page, ...TALK);
+    await covered(page, 3);
+    await expect(cards(page)).toHaveCount(3);
+    await expect(card(page, 'talk_part1.pdf')).toContainText(/12 pages · \d+\skB/);
+    await expect(card(page, 'talk_part2.pdf')).toContainText(/9 pages · /);
+    await expect(card(page, 'plain.pdf')).toContainText(/5 pages · /);
+    await expect(status(page)).toHaveText('3 PDFs added.');
+    // A portrait first page (plain.pdf) stays in the box that a slide fills.
+    const heights = await page.locator('.cover').evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().height)));
+    expect(new Set(heights).size).toBe(1);
+    // The picture reaches the card's edges: the style of other buttons does not pad the card.
+    expect(await cards(page).first().evaluate((one) => getComputedStyle(one).paddingLeft)).toBe('0px');
+  });
+
+  test('puts the files of one course on a shelf (scenario: Files of one course)', async ({ page }) => {
+    await pick(page, ...TALK);
+    await expect(page.getByTestId('shelf')).toHaveCount(2);
+    const talk = page.getByTestId('shelf').first();
+    await expect(talk.getByRole('heading', { level: 2 })).toHaveText('talk');
+    await expect(talk.locator('.label')).toHaveText(['Part1', 'Part2']);
+    const other = page.getByTestId('shelf').last();
+    await expect(other.getByRole('heading', { level: 2 })).toHaveText('Other PDFs');
+    await expect(other.locator('.label')).toHaveText(['plain.pdf']);
+  });
+
+  test('adds more with "Add PDFs" (scenario: Adding in the list with the picker)', async ({ page }) => {
+    await pick(page, 'talk_part1.pdf', 'talk_part2.pdf');
+    await expect(cards(page)).toHaveCount(2);
+    await chooseAfter(page, () => page.getByTestId('add').click(), fixture('plain.pdf'));
+    await expect(cards(page)).toHaveCount(3);
+    await expect(card(page, 'plain.pdf')).toBeFocused();
+  });
+});
+
+test.describe('files that are not added', () => {
+  test.beforeEach(({ page }) => open(page));
+
+  test('names a text file and adds the PDF given with it (scenarios: A text file, Announcement)', async ({ page }) => {
+    await page.getByTestId('picker').setInputFiles([
+      asFile('a.pdf', readFileSync(fixture('talk_part1.pdf'))),
+      asFile('b.pdf', readFileSync(fixture('talk_part2.pdf'))),
+      asFile('notes.txt', 'hello', 'text/plain'),
+    ]);
+    await expect(status(page)).toHaveText('2 PDFs added. Not added: notes.txt (not a PDF).');
+    await expect(status(page)).toHaveRole('status');
+    await expect(cards(page)).toHaveCount(2);
+    const refused = page.getByRole('region', { name: 'Files not added' });
+    await expect(refused.getByRole('listitem')).toHaveText(['notes.txt (not a PDF)']);
+    await page.getByTestId('refused-dismiss').click();
+    await expect(page.getByTestId('refused')).toBeHidden();
+  });
+
+  test('judges a file by its content, not its name (scenario: A text file named .pdf)', async ({ page }) => {
+    await page.getByTestId('picker').setInputFiles(asFile('fake.pdf', 'hello'));
+    await expect(status(page)).toHaveText('No PDF added. Not added: fake.pdf (not a PDF).');
+    await expect(cards(page)).toHaveCount(0);
+    await expect(page.getByTestId('choose')).toBeVisible();
+  });
+
+  test('shows the note for a while, longer while the pointer is on it', async ({ page }) => {
+    await page.clock.install();
+    await page.getByTestId('picker').setInputFiles(asFile('fake.pdf', 'hello'));
+    await expect(status(page)).not.toBeEmpty();
+    await status(page).hover();
+    await page.clock.fastForward(10000);
+    await expect(status(page)).not.toBeEmpty();
+    await page.mouse.move(0, 0);
+    await page.clock.fastForward(10000);
+    await expect(status(page)).toBeEmpty();
+  });
+});
+
+test.describe('PDFs that cannot be read', () => {
+  test.beforeEach(({ page }) => open(page));
+  const problem = (page: Page) => page.getByTestId('card-problem');
+
+  test('says that a PDF needs a password, and has no way to open it (scenario: A protected PDF)', async ({ page }) => {
+    await pick(page, 'locked.pdf', 'talk_part1.pdf');
+    await expect(problem(page)).toContainText('locked.pdf needs a password. sectile cannot open protected PDFs.');
+    await expect(problem(page).getByRole('button')).toHaveCount(0);
+    await expect(card(page, 'locked.pdf')).toHaveCount(0);
+    await expect(card(page, 'talk_part1.pdf')).toBeVisible();
+    await card(page, 'talk_part1.pdf').click();
+    await expect(deckSelect(page).locator('option')).toHaveText(['Part1']);
+  });
+
+  test('says that a PDF is damaged (scenario: A damaged PDF)', async ({ page }) => {
+    await page.getByTestId('picker').setInputFiles(asFile('cut.pdf', readFileSync(fixture('small.pdf')).subarray(0, 1500)));
+    await expect(problem(page)).toContainText('cut.pdf is damaged or incomplete.');
+  });
+
+  test('shows the list, not an empty viewer, for the only file (scenario: Only one file, and it is unreadable)', async ({ page }) => {
+    await pick(page, 'locked.pdf');
+    await expect(problem(page)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your PDFs' })).toBeVisible();
+    await expect(viewer(page)).toHaveCount(0);
+  });
+});
+
+test.describe('same name, same file', () => {
+  test.beforeEach(({ page }) => open(page));
+
+  test('keeps two versions with one name and tells them apart (scenario: Two versions with one name)', async ({ page }) => {
+    const version = (name: string) => asFile('small.pdf', readFileSync(fixture(name)));
+    await page.getByTestId('picker').setInputFiles(version('small.pdf'));
+    await shown(page, 'small.pdf');
+    await page.getByTestId('all-pdfs').click();
+    await expect(card(page, 'small.pdf')).not.toContainText(/\d{4}/);
+    await page.getByTestId('picker').setInputFiles(version('plain.pdf'));
+    await expect(cards(page)).toHaveCount(2);
+    for (const name of ['small.pdf', 'small (2).pdf']) {
+      await expect(card(page, name).locator('.meta')).toContainText(String(new Date().getFullYear()));
+    }
+  });
+
+  test('takes the same file once (scenario: The same file twice)', async ({ page }) => {
+    await pick(page, 'talk_part1.pdf', 'plain.pdf');
+    await expect(cards(page)).toHaveCount(2);
+    await pick(page, 'talk_part1.pdf');
+    await expect(status(page)).toHaveText('No PDF added. Not added: talk_part1.pdf (already open).');
+    await expect(cards(page)).toHaveCount(2);
+    await expect(page.getByTestId('refused')).toContainText('talk_part1.pdf (already open)');
+  });
+});
+
+test.describe('removing', () => {
+  test.beforeEach(async ({ page }) => {
+    await open(page);
+    await pick(page, ...TALK);
+    await covered(page, 3);
+  });
+  const names = (page: Page) => cards(page).evaluateAll((all) => all.map((one) => (one as HTMLElement).dataset.name));
+  const remove = (page: Page, name: string) => page.getByRole('button', { name: `Remove ${name}`, exact: true });
+
+  test('removes one and offers to undo it (scenarios: Remove one, Undo)', async ({ page }) => {
+    await remove(page, 'talk_part1.pdf').click();
+    await expect(cards(page)).toHaveCount(2);
+    await expect(status(page)).toContainText('Removed talk_part1.pdf.');
+    await expect(card(page, 'talk_part2.pdf')).toBeFocused();
+    await page.getByTestId('undo').click();
+    expect(await names(page)).toEqual(TALK);
+    await expect(card(page, 'talk_part1.pdf')).toBeFocused();
+    await covered(page, 3);
+    await card(page, 'talk_part1.pdf').click();
+    await shown(page, 'talk_part1.pdf');
+  });
+
+  test('offers the undo until the collection changes', async ({ page }) => {
+    await page.clock.install();
+    await remove(page, 'plain.pdf').click();
+    await expect(page.getByTestId('add')).toBeFocused();
+    await page.clock.fastForward(20000);
+    await card(page, 'talk_part1.pdf').click();
+    await expect(page.getByTestId('undo')).toBeHidden();
+    await page.getByTestId('all-pdfs').click();
+    await expect(page.getByTestId('undo')).toBeVisible();
+    await pick(page, 'talk_notes.pdf');
+    await expect(cards(page)).toHaveCount(3);
+    await expect(page.getByTestId('undo')).toHaveCount(0);
+  });
+
+  test('takes all away and can bring them back (scenario: Remove all)', async ({ page }) => {
+    await page.getByTestId('remove-all').click();
+    await expect(page.getByRole('heading', { name: 'Large PDFs at a glance' })).toBeVisible();
+    await expect(page.getByTestId('choose')).toBeFocused();
+    await expect(status(page)).toContainText('Removed 3 PDFs.');
+    await page.getByTestId('undo').click();
+    expect(await names(page)).toEqual(TALK);
+  });
+});
+
+/**
+ * Drags files over an element of the page, as a browser does: a scratch input makes the `File`s,
+ * which go into a `DataTransfer`.
+ */
+async function drag(page: Page, types: string[], names: string[], target = 'body'): Promise<boolean[]> {
+  await page.evaluate(() => {
+    const input = Object.assign(document.createElement('input'), { type: 'file', multiple: true, id: 'scratch' });
+    document.body.append(input);
+  });
+  await page.locator('#scratch').setInputFiles(names.map(fixture));
+  return page.locator(target).first().evaluate((element, types) => {
+    const input = document.querySelector<HTMLInputElement>('#scratch')!;
+    const data = new DataTransfer();
+    for (const file of input.files!) data.items.add(file);
+    input.remove();
+    // True where the page took the event.
+    return types.map((type) => !element.dispatchEvent(
+      new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true, composed: true })));
+  }, types);
+}
+
+const DROP = ['dragenter', 'dragover', 'drop'];
+
+test.describe('dropping files', () => {
+  test.beforeEach(({ page }) => open(page));
+
+  test('takes PDFs dropped on the empty page (scenario: Drop on the empty page)', async ({ page }) => {
+    expect(await drag(page, DROP, ['talk_part1.pdf', 'talk_part2.pdf'])).toEqual([true, true, true]);
+    await expect(cards(page)).toHaveCount(2);
+    await expect(page.getByTestId('veil')).toBeHidden();
+  });
+
+  test('shows that a drop adds them, until the drag leaves (scenario: Feedback while dragging)', async ({ page }) => {
+    await drag(page, ['dragenter'], ['plain.pdf']);
+    await expect(page.getByTestId('veil')).toBeVisible();
+    await expect(page.getByTestId('veil')).toHaveText('Drop to add PDFs');
+    await drag(page, ['dragleave'], ['plain.pdf']);
+    await expect(page.getByTestId('veil')).toBeHidden();
+  });
+
+  test('takes a drop onto the slides (scenario: Drop over the open viewer)', async ({ page }) => {
+    await pick(page, 'talk_part1.pdf');
+    await shown(page, 'talk_part1.pdf');
+    const address = page.url();
+    expect(await drag(page, DROP, ['plain.pdf'], 'sectile-viewer canvas.preview')).toEqual([true, true, true]);
+    await expect(deckSelect(page).locator('option')).toHaveText(['Part1', 'plain.pdf']);
+    await shown(page, 'talk_part1.pdf');
+    expect(page.url()).toBe(address);
+  });
+
+  test('shows nothing for dragged text (scenario: Dragging text)', async ({ page }) => {
+    const taken = await page.evaluate(() => ['dragenter', 'dragover'].map((type) => {
+      const data = new DataTransfer();
+      data.setData('text/plain', 'words');
+      return !document.body.dispatchEvent(new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true }));
+    }));
+    expect(taken).toEqual([false, false]);
+    await expect(page.getByTestId('veil')).toBeHidden();
+  });
+
+  test('takes pasted files', async ({ page }) => {
+    await page.evaluate(() => {
+      const data = new DataTransfer();
+      data.items.add(new File(['hello'], 'clip.txt', { type: 'text/plain' }));
+      // Firefox drops the files from a `ClipboardEvent` made by a script: a plain event carries them.
+      const event = new Event('paste', { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'clipboardData', { value: data });
+      document.body.dispatchEvent(event);
+    });
+    await expect(status(page)).toHaveText('No PDF added. Not added: clip.txt (not a PDF).');
+  });
+
+  test('searches a dropped folder to any depth (a real drag, through the browser\'s protocol)', async ({ page, browserName }, info) => {
+    test.skip(browserName !== 'chromium', 'only Chromium can be given a folder to drop');
+    const folder = info.outputPath('course');
+    mkdirSync(join(folder, 'week1', 'deeper'), { recursive: true });
+    copyFileSync(fixture('talk_part1.pdf'), join(folder, 'week1', 'talk_part1.pdf'));
+    copyFileSync(fixture('talk_part2.pdf'), join(folder, 'week1', 'deeper', 'talk_part2.pdf'));
+    writeFileSync(join(folder, 'week1', 'notes.txt'), 'hello');
+    const session = await page.context().newCDPSession(page);
+    const data = { items: [], files: [folder, fixture('plain.pdf')], dragOperationsMask: 1 };
+    for (const type of ['dragEnter', 'dragOver', 'drop'] as const) {
+      await session.send('Input.dispatchDragEvent', { type, x: 400, y: 300, data });
+    }
+    await expect(status(page)).toHaveText('3 PDFs added. 1 other file in the folder was ignored.');
+    await expect(cards(page)).toHaveCount(3);
+    await expect(page.getByTestId('veil')).toBeHidden();
+  });
+});

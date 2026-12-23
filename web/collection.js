@@ -1,6 +1,8 @@
 // What the web page decides about its collection of PDFs: what a file is, what it is called
 // and what is said about it. No DOM.
 
+import { lectureOfSections, proposeLectures, shelfLecture, shelve } from './sectile.js';
+
 /** Files up to this size are hashed, to recognise the same file; larger ones never are "the same". */
 export const HASH_LIMIT = 256 * 1024 * 1024;
 
@@ -16,6 +18,16 @@ export function looksLikePdf(head) {
     if (i === HEADER.length) return true;
   }
   return false;
+}
+
+/** A sections file is smaller than this. */
+const SECTIONS_SIZE = 1024 * 1024;
+/** The version line of a sections file stands within this many bytes. */
+const SECTIONS_HEAD = 2048;
+
+/** Whether a file that begins like this is a sections file: it says which version of one it is. */
+export function looksLikeSections(head) {
+  return /(^|[\r\n])sectile[ \t]*:[ \t]*\d+[ \t]*([\r\n]|$)/i.test(new TextDecoder().decode(head.subarray(0, SECTIONS_HEAD)));
 }
 
 /** The name, or with " (2)", " (3)" … before the extension when it is taken, without case. */
@@ -37,10 +49,13 @@ export function intake(known, candidates) {
   const names = known.map((entry) => entry.name);
   const accepted = [];
   const refused = [];
+  const sections = [];
   let ignored = 0;
   candidates.forEach((candidate, index) => {
     const { key, pdf, fromFolder } = candidate;
-    if (!pdf) {
+    if (!pdf && candidate.sections && candidate.size < SECTIONS_SIZE) {
+      sections.push(candidate);
+    } else if (!pdf) {
       if (fromFolder) ignored++;
       else refused.push({ name: candidate.name, reason: 'not-pdf' });
     } else if (key !== null && keys.has(key)) {
@@ -52,7 +67,7 @@ export function intake(known, candidates) {
       accepted.push({ index, name });
     }
   });
-  return { accepted, refused, ignored };
+  return { accepted, refused, ignored, sections };
 }
 
 const PROBLEMS = {
@@ -77,6 +92,24 @@ export function intakeNote(added, refused, ignored) {
   }
   if (ignored > 0) {
     sentences.push(ignored === 1 ? '1 other file in the folder was ignored.' : `${ignored} other files in the folder were ignored.`);
+  }
+  return sentences.join(' ');
+}
+
+const listed = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+
+const stem = (name) => name.replace(/\.pdf$/i, '').toLowerCase();
+
+/** The sentences about sections just given: `named` are the PDFs they name, `present` the PDFs here. */
+export function sectionsNote(named, present) {
+  const here = new Set(present.map(stem));
+  const missing = named.filter((name) => !here.has(stem(name)));
+  const found = named.length - missing.length;
+  const sentences = [];
+  if (found > 0) sentences.push(`Sections for ${found} ${found === 1 ? 'PDF' : 'PDFs'} added.`);
+  if (missing.length > 0) {
+    const they = missing.length === 1 ? 'that PDF is' : 'those PDFs are';
+    sentences.push(`Sections for ${listed(missing)} added; ${they} not here yet.`);
   }
   return sentences.join(' ');
 }
@@ -114,4 +147,68 @@ export function choiceTexts(choices) {
   });
   const shelved = short.map((text, i) => (repeats(short, i) ? `${text} · ${choices[i].shelf}` : text));
   return shelved.map((text, i) => (repeats(shelved, i) ? choices[i].name : text));
+}
+
+const landscape = (entry) => entry.problem === null && entry.cover !== null && entry.cover.width > entry.cover.height;
+
+/** The lectures a collection holds: that of a sections file first, then those the names propose. */
+function lecturesAmong(entries, sections) {
+  const readable = entries.filter((entry) => entry.problem === null);
+  const said = sections ? lectureOfSections(sections, readable.map((entry) => entry.name)) : null;
+  const taken = new Set(said?.sources.map((source) => source.name));
+  // No proposal from half of the collection: the first pages are read one after the other.
+  if (readable.some((entry) => entry.cover === null)) return said ? [said] : [];
+  const files = readable.filter((entry) => !taken.has(entry.name))
+    .map(({ name, pages, cover }) => ({ name, pages: pages ?? 0, width: cover.width, height: cover.height }));
+  return [...(said ? [said] : []), ...proposeLectures(files).lectures];
+}
+
+function lectureBlock(lecture, combined, byName, shelf) {
+  const entries = lecture.sources.map(({ name, key, title }) => ({ entry: byName.get(name), label: [key, title].filter(Boolean).join(' ') }));
+  return { kind: 'lecture', lecture, combined, shelf, entries };
+}
+
+/** The blocks of one shelf of PDFs that are in no lecture: a shelf, or a combined one and what stays. */
+function shelfBlocks(shelf, byName, joined) {
+  const entries = shelf.entries.map(({ name, label }) => ({ entry: byName.get(name), label }));
+  const slides = entries.filter(({ entry }) => landscape(entry));
+  const canCombine = slides.length >= 2;
+  if (!canCombine || !joined.has(shelf.key)) return [{ kind: 'shelf', ...shelf, entries, canCombine }];
+  const lecture = shelfLecture(slides.map(({ entry }) => entry.name));
+  const others = entries.filter(({ entry }) => !landscape(entry));
+  return [
+    lectureBlock(lecture, true, byName, { key: shelf.key, name: shelf.name }),
+    ...(others.length > 0 ? [{ kind: 'shelf', ...shelf, entries: others, canCombine: false }] : []),
+  ];
+}
+
+/**
+ * The blocks of the list, in order: lectures and shelves. A lecture stands where the shelf of
+ * its PDFs would. `apart` holds the keys of lectures the visitor separated, `joined` the keys
+ * of shelves they combined.
+ */
+export function lecturesOf(entries, { apart = new Set(), joined = new Set(), sections = null } = {}) {
+  const byName = new Map(entries.map((entry) => [entry.name, entry]));
+  const shelved = (list) => shelve(list.map(({ name }) => ({ name })));
+  const place = new Map(shelved(entries).flatMap((shelf, at) => shelf.entries.map(({ name }) => [name, at])));
+  const lectures = lecturesAmong(entries, sections);
+  const taken = new Set(lectures.flatMap((lecture) => lecture.sources.map((source) => source.name)));
+  const blocks = [
+    ...lectures.map((lecture) => lectureBlock(lecture, !apart.has(lecture.key), byName, null)),
+    ...shelved(entries.filter((entry) => !taken.has(entry.name))).flatMap((shelf) => shelfBlocks(shelf, byName, joined)),
+  ];
+  const at = (block) => Math.min(...block.entries.map(({ entry }) => place.get(entry.name)));
+  return blocks.sort((a, b) => at(a) - at(b));
+}
+
+/** What stands under a lecture's title, or under its place in the list once separated. */
+export function lectureNote({ lecture, combined, entries }) {
+  const count = entries.length;
+  if (!combined) return `${count} separate PDFs`;
+  // Pages, not slides: overlay steps are not known before a PDF is opened.
+  const pages = entries.reduce((sum, { entry }) => sum + (entry.pages ?? 0), 0);
+  const parts = ['One lecture', `${count} PDFs`, ...(pages > 0 ? [`${pages} pages`] : [])];
+  const missing = lecture.missing ?? 0;
+  if (missing > 0) parts.push(missing === 1 ? '1 PDF of this lecture is not here' : `${missing} PDFs of this lecture are not here`);
+  return parts.join(' · ');
 }

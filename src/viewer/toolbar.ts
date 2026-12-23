@@ -1,0 +1,188 @@
+/*
+ * The toolbar with the search box, and the bar below it with what extensions put there.
+ */
+import { html, nothing, type TemplateResult } from 'lit';
+import type { DocumentModel } from '../core/model.js';
+import { formatSize } from '../core/statistics.js';
+import type { BarToggleDetail } from './details.js';
+import { icons } from './icons.js';
+import { drawn, type ViewerParts } from './parts.js';
+import { barName, renderBarButton } from './surfaces.js';
+import { readStoredFlag, storeFlag } from './util.js';
+
+const STORAGE_KEY = 'sectile.changes';
+
+export class Toolbar {
+  readonly #parts: ViewerParts;
+  /** `changes`: the bar below the toolbar is open; its button hides it. */
+  readonly state: { changes: boolean };
+
+  constructor(parts: ViewerParts) {
+    this.#parts = parts;
+    this.state = drawn(parts, { changes: readStoredFlag(STORAGE_KEY) ?? true });
+  }
+
+  /** Opens or closes the bar, without keeping that as the reader's choice. */
+  setOpen(open: boolean): void {
+    if (open === this.state.changes) return;
+    // The bar takes height from the grid: keep what is in view where it is.
+    if (this.#parts.document.model) this.#parts.scroll.holdTop();
+    this.state.changes = open;
+    if (!open) this.#parts.surfaces.closeBarPanel();
+  }
+
+  /** The toolbar above the grid. */
+  render(): TemplateResult {
+    const { model } = this.#parts.document;
+    const { layout } = this.#parts.view;
+    const hasOverlays = model?.frames.some((frame) => frame.pages.length > 1) ?? false;
+    const hasHeadings = (model?.headings.length ?? 0) > 0;
+    const tagged = (model?.tags.length ?? 0) > 0;
+    return html`
+        <div class="bar" role="group" aria-label="Viewer controls">
+          <slot name="toolbar-start"></slot>
+          ${hasHeadings ? this.#contentsButton() : nothing}
+          ${this.#crumbs(model)}
+          ${this.#searchBox(model, tagged)}
+          ${tagged ? this.#parts.tags.button(model!) : nothing}
+          ${this.#parts.zoom.control(!!layout)}
+          <span class="divider" aria-hidden="true"></span>
+          ${hasHeadings ? this.#foldButton() : nothing}
+          ${this.#parts.selection.button()}
+          ${this.#barButton()}
+          ${this.#parts.map.button(!!layout)}
+          ${hasOverlays ? this.#overlaysButton() : nothing}
+          <button class="tool" data-testid="info-toggle" aria-expanded=${this.#parts.panels.state.info ? 'true' : 'false'}
+            aria-label="About this PDF" title="About this PDF" ?disabled=${!layout || !model}
+            @click=${() => this.#parts.panels.toggleInfo()}>${icons.info}</button>
+          ${this.#download()}
+        </div>`;
+  }
+
+  #contentsButton(): TemplateResult {
+    return html`
+            <button class="tool" aria-label="Table of contents" title="Table of contents"
+              aria-expanded=${this.#parts.panels.state.contents ? 'true' : 'false'} data-testid="toc-toggle"
+              @click=${() => this.#parts.panels.toggleContents()}>
+              ${icons.toc}
+            </button>`;
+  }
+
+  #crumbs(model: DocumentModel | null): TemplateResult {
+    const crumbs = this.#parts.view.crumbs();
+    const { structure } = this.#parts.document;
+    return html`
+          <nav class="crumbs" data-testid="crumbs" aria-label="Current section">
+            ${crumbs.length === 0
+              ? html`<span class="doc-title">${model?.title ?? ''}</span>`
+              : crumbs.map((heading, i) => html`
+                  ${i > 0 ? html`<span class="sep" aria-hidden="true">›</span>` : nothing}
+                  <button class="crumb" @click=${() => this.#parts.navigate.scrollToHeading(heading)}>${heading.title}</button>`)}
+            ${model && structure < 1 ? html`
+              <span class="pending" data-testid="structure-pending">reading sections
+                ${Math.round(structure * 100)}\u00a0%</span>` : nothing}
+          </nav>`;
+  }
+
+  #searchBox(model: DocumentModel | null, tagged: boolean): TemplateResult {
+    return html`
+          <div class="search ${this.#parts.search.status() === '' ? '' : 'has-status'} ${this.#parts.search.query === '' ? '' : 'filled'}">
+            <span class="search-icon" aria-hidden="true">${icons.search}</span>
+            <input type="search" placeholder="Search slides" aria-label="Search slides" data-testid="search"
+              .value=${this.#parts.search.query} @input=${this.#parts.search.onInput} ?disabled=${!model}
+              role=${tagged ? 'combobox' : nothing} aria-autocomplete=${tagged ? 'list' : nothing}
+              aria-expanded=${tagged ? (this.#parts.tags.state.list ? 'true' : 'false') : nothing}
+              aria-controls=${tagged ? 'tag-list' : nothing}
+              aria-activedescendant=${this.#parts.tags.state.list ? `tag-option-${this.#parts.tags.state.list.highlight}` : nothing}
+              @keydown=${tagged ? this.#parts.tags.onListKey : nothing}
+              @keyup=${tagged ? this.#parts.tags.onCaret : nothing} @click=${tagged ? this.#parts.tags.onCaret : nothing}
+              @blur=${() => { if (this.#parts.tags.state.list) this.#parts.tags.state.list = null; }} />
+            ${this.#parts.tags.state.list && model ? this.#parts.tags.list(model, this.#parts.tags.state.list) : nothing}
+            <span class="search-status" data-testid="search-status">${this.#parts.search.status()}</span>
+            ${this.#searchButtons()}
+          </div>`;
+  }
+
+  /** The buttons at the end of the search box. */
+  #searchButtons(): TemplateResult {
+    return html`
+            ${this.#parts.search.query === '' ? nothing : html`
+              <button class="search-clear" data-testid="search-clear" aria-label="Clear the search"
+                title="Clear the search and type a new one" @click=${() => this.#parts.search.clear()}>${icons.close}</button>`}
+            <button class="search-options" data-testid="search-options" aria-label="Search options and syntax"
+              title="Search options and syntax" aria-expanded=${this.#parts.panels.state.options ? 'true' : 'false'}
+              @click=${() => { this.#parts.panels.state.options = !this.#parts.panels.state.options; }}>${icons.options}</button>`;
+  }
+
+  #foldButton(): TemplateResult {
+    const foldStep = this.#parts.folds.step;
+    const foldName = foldStep === 'open' ? 'Expand all sections' : foldStep === 'piles' ? 'Fold slides into piles' : 'Collapse all sections';
+    return html`
+            <button class="tool" data-testid="collapse-all" data-step=${foldStep} aria-label=${foldName} title=${foldName}
+              @click=${() => this.#parts.folds.fold(foldStep)}>
+              ${foldStep === 'open' ? icons.expand : foldStep === 'piles' ? icons.foldGroups : icons.collapse}
+            </button>`;
+  }
+
+  #overlaysButton(): TemplateResult {
+    return html`
+            <button class="tool" data-testid="overlays-toggle" aria-pressed=${this.#parts.host.overlays === 'expand' ? 'true' : 'false'}
+              aria-label="Show every overlay step" title="Show every overlay step"
+              @click=${() => { this.#parts.scroll.keepPlace(); this.#parts.host.overlays = this.#parts.host.overlays === 'expand' ? 'collapse' : 'expand'; }}>
+              ${icons.layers}
+            </button>`;
+  }
+
+  #download(): TemplateResult | typeof nothing {
+    const { host: { src, noDownload }, document: { bytes } } = this.#parts;
+    if (!src || noDownload) return nothing;
+    const downloadName = bytes === null ? 'Download PDF' : `Download PDF (${formatSize(bytes)})`;
+    return html`
+            <a class="tool" href=${this.#parts.host.src} download=${this.#parts.host.fileName ?? ''} aria-label=${downloadName} title=${downloadName}
+              data-testid="download">${icons.download}</a>`;
+  }
+
+  #toggle(): void {
+    // The bar takes height from the grid: keep what is in view where it is.
+    this.#parts.scroll.keepPlace();
+    this.state.changes = !this.state.changes;
+    if (!this.state.changes) this.#parts.surfaces.closeBarPanel();
+    storeFlag(STORAGE_KEY, this.state.changes);
+    this.#parts.host.dispatchEvent(new CustomEvent<BarToggleDetail>('bartoggle', {
+      detail: { open: this.state.changes }, bubbles: true, composed: true,
+    }));
+  }
+
+  /** The button of the bar, with a share for what the element itself puts into it and each extension's. */
+  #barButton(): TemplateResult | typeof nothing {
+    const entries = this.#parts.surfaces.entries();
+    return entries.length === 0 ? nothing : renderBarButton(entries, this.state.changes, () => this.#toggle());
+  }
+
+  /**
+   * The bar below the toolbar: the sections of extensions, and what the host page put at its
+   * end. It shows when there is either.
+   */
+  changesBar(): TemplateResult {
+    const entries = this.#parts.surfaces.entries();
+    return html`
+      <div class="changes" data-testid="changes" role="group" aria-label=${barName(entries)}
+        ?hidden=${!this.state.changes || entries.length === 0}>
+      ${this.#parts.surfaces.renderSections()}
+        <span class="grow"></span>
+      ${this.#parts.surfaces.renderActions()}
+      </div>`;
+  }
+
+  /**
+   * Whether a group in the bar starts a line of its own; the line between it and the one
+   * before is then dropped. Set by hand: the template never binds this attribute.
+   */
+  checkWrap(): void {
+    const groups = [...this.#parts.host.renderRoot.querySelectorAll<HTMLElement>('.changes > .bar-group')];
+    for (const [i, group] of groups.entries()) {
+      if (i > 0) group.toggleAttribute('data-wrapped', group.offsetTop > groups[i - 1].offsetTop + 2);
+      else group.removeAttribute('data-wrapped');
+    }
+  }
+}

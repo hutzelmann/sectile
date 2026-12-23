@@ -1,6 +1,7 @@
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import { samePixels } from '../core/pixels.js';
 import { enhance, enhanceStrength } from './enhance.js';
+import { joinPages, type Pages } from './joined.js';
 import { decodePicture, encodePicture, type RenderStore } from './store.js';
 
 /**
@@ -56,8 +57,45 @@ export interface PdfThumbnailOptions {
    * `false` shows them as rendered, true to the colours of the PDF.
    */
   enhance?: boolean;
-  /** A store to take previews from and to keep them in, under a key that names the PDF's content. */
-  kept?: { store: RenderStore; key: string };
+  /**
+   * A store to take previews from and to keep them in, under a key that names the PDF's
+   * content. For joined pages the key is a function: the key of a deck page's PDF and the
+   * page within it, or null when nothing of that PDF is kept.
+   */
+  kept?: { store: RenderStore; key: string | ((page: number) => KeptPage | null) };
+}
+
+export interface KeptPage { key: string; page: number }
+
+/** The store as the source uses it: each key taken into use when first asked for. */
+class Kept {
+  readonly store: RenderStore;
+  readonly variant: string;
+  #at: (page: number) => KeptPage | null;
+  #releases = new Map<string, () => void>();
+
+  constructor({ store, key }: NonNullable<PdfThumbnailOptions['kept']>, variant: string) {
+    this.store = store;
+    this.variant = variant;
+    this.#at = typeof key === 'function' ? key : (page) => ({ key, page });
+    // The only key is in use from the start, before anything is asked for.
+    if (typeof key === 'string') this.#use(key);
+  }
+
+  at(page: number): KeptPage | null {
+    const at = this.#at(page);
+    if (at) this.#use(at.key);
+    return at;
+  }
+
+  release(): void {
+    for (const release of this.#releases.values()) release();
+    this.#releases.clear();
+  }
+
+  #use(key: string): void {
+    if (!this.#releases.has(key)) this.#releases.set(key, this.store.use(key));
+  }
 }
 
 /** Renders previews with PDF.js, on demand, and keeps a bounded cache of them. */
@@ -65,7 +103,7 @@ export class PdfThumbnailSource implements ThumbnailSource {
   onReady: ((page: number) => void) | null = null;
   readonly aspect: number;
 
-  #doc: PDFDocumentProxy;
+  #pages: Pages;
   #cache = new Map<number, Thumbnail>();
   #pixels = 0;
   #maxPixels: number;
@@ -79,7 +117,7 @@ export class PdfThumbnailSource implements ThumbnailSource {
   #destroyed = false;
   #idleWaiters: (() => void)[] = [];
   #large = new Set<RenderTask>();
-  #kept: { store: RenderStore; key: string; variant: string; release: () => void } | null = null;
+  #kept: Kept | null = null;
   /** Previews rendered with PDF.js, and previews taken from the store. */
   renderedCount = 0;
   keptCount = 0;
@@ -93,23 +131,23 @@ export class PdfThumbnailSource implements ThumbnailSource {
   confirmedCount = 0;
   replacedCount = 0;
 
-  constructor(doc: PDFDocumentProxy, aspect: number, options: PdfThumbnailOptions = {}) {
-    this.#doc = doc;
+  constructor(doc: PDFDocumentProxy | Pages, aspect: number, options: PdfThumbnailOptions = {}) {
+    this.#pages = 'where' in doc ? doc : joinPages([doc]);
     this.aspect = aspect;
     this.#maxPixels = options.maxPixels ?? defaultMaxPixels();
     this.#ahead = options.ahead ?? !smallDevice();
     this.#enhance = options.enhance ?? true;
-    if (options.kept) {
-      const { store, key } = options.kept;
-      this.#kept = { store, key, variant: `v${PREVIEW_VERSION}${this.#enhance ? 'e' : 'p'}`, release: store.use(key) };
-    }
+    if (options.kept) this.#kept = new Kept(options.kept, `v${PREVIEW_VERSION}${this.#enhance ? 'e' : 'p'}`);
   }
 
-  /** Reads the aspect ratio of the first page and creates the source. */
-  static async create(doc: PDFDocumentProxy, options?: PdfThumbnailOptions): Promise<PdfThumbnailSource> {
+  /**
+   * Creates the source with the aspect ratio of the first page; of joined pages, of the first
+   * page of the PDF with the most pages.
+   */
+  static async create(doc: PDFDocumentProxy | Pages, options?: PdfThumbnailOptions): Promise<PdfThumbnailSource> {
     let aspect = 9 / 16;
     try {
-      const page = await doc.getPage(1);
+      const page = await ('where' in doc ? doc.getPage(firstOfLargest(doc)) : doc.getPage(1));
       const viewport = page.getViewport({ scale: 1 });
       if (viewport.width > 0 && viewport.height > 0) aspect = viewport.height / viewport.width;
     } catch {
@@ -223,7 +261,7 @@ export class PdfThumbnailSource implements ThumbnailSource {
 
   async pageSize(page: number): Promise<{ width: number; height: number } | null> {
     try {
-      const viewport = (await this.#doc.getPage(page + 1)).getViewport({ scale: 1 });
+      const viewport = (await this.#pages.getPage(page)).getViewport({ scale: 1 });
       return viewport.width > 0 ? { width: viewport.width, height: viewport.height } : null;
     } catch {
       return null;
@@ -234,10 +272,10 @@ export class PdfThumbnailSource implements ThumbnailSource {
     let task: RenderTask | null = null;
     let cancelled = false;
     const done = (async () => {
-      let proxy: Awaited<ReturnType<PDFDocumentProxy['getPage']>> | null = null;
+      let proxy: Awaited<ReturnType<Pages['getPage']>> | null = null;
       let canvas: HTMLCanvasElement | null = null;
       try {
-        proxy = await this.#doc.getPage(page + 1);
+        proxy = await this.#pages.getPage(page);
         if (cancelled || this.#destroyed) return false;
         const base = proxy.getViewport({ scale: 1 });
         const viewport = proxy.getViewport({ scale: width / base.width });
@@ -331,21 +369,23 @@ export class PdfThumbnailSource implements ThumbnailSource {
     for (const resolve of waiters) resolve();
   }
 
+  /** The preview kept for the same content, page and width: taken as it is, nothing rendered. */
+  async #take(kept: Kept, at: KeptPage, page: number, width: number): Promise<boolean> {
+    const blob = await kept.store.picture(at.key, 'preview', at.page, width, kept.variant);
+    const image = blob ? await decodePicture(blob) : null;
+    if (this.#destroyed) return true;
+    if (!image || image.width !== width) return false;
+    this.keptCount++;
+    this.#put(page, { image, width });
+    return true;
+  }
+
   async #render(page: number, width: number): Promise<boolean> {
     const kept = this.#kept;
-    if (kept) {
-      // Kept for the same content, page and width: taken as it is, nothing rendered.
-      const blob = await kept.store.picture(kept.key, 'preview', page, width, kept.variant);
-      const image = blob ? await decodePicture(blob) : null;
-      if (this.#destroyed) return true;
-      if (image && image.width === width) {
-        this.keptCount++;
-        this.#put(page, { image, width });
-        return true;
-      }
-    }
+    const at = kept?.at(page) ?? null;
+    if (kept && at && await this.#take(kept, at, page, width)) return true;
     try {
-      const proxy = await this.#doc.getPage(page + 1);
+      const proxy = await this.#pages.getPage(page);
       const base = proxy.getViewport({ scale: 1 });
       const height = Math.max(1, Math.round((width * base.height) / base.width));
       // Small previews are rendered larger and scaled down. Drawn directly at a few pixels
@@ -382,8 +422,8 @@ export class PdfThumbnailSource implements ThumbnailSource {
       this.renderedCount++;
       // Encoded from the canvas as it is: a preview that leaves the cache meanwhile is cleared
       // only once it is encoded.
-      const encoded = kept
-        ? encodePicture(image).then((blob) => blob && kept.store.putPicture(kept.key, 'preview', page, image.width, kept.variant, blob))
+      const encoded = kept && at
+        ? encodePicture(image).then((blob) => blob && kept.store.putPicture(at.key, 'preview', at.page, image.width, kept.variant, blob))
         : Promise.resolve();
       if (!this.#put(page, { image, width: image.width }, false)) {
         void encoded.finally(() => {
@@ -458,6 +498,17 @@ export class PdfThumbnailSource implements ThumbnailSource {
  * small previews, where it matters; not at all for large ones, where letters have enough
  * pixels and the cost would be high.
  */
+/** The first deck page of the PDF with the most pages. */
+function firstOfLargest(pages: Pages): number {
+  const counts: number[] = [];
+  for (let page = 0; page < pages.numPages; page++) {
+    const { source } = pages.where(page);
+    counts[source] = (counts[source] ?? 0) + 1;
+  }
+  const largest = counts.indexOf(Math.max(...counts.filter(Boolean)));
+  return counts.slice(0, largest).reduce((sum, count) => sum + (count ?? 0), 0);
+}
+
 function oversampling(width: number): number {
   return width < 700 ? 2 : width < 1100 ? 1.5 : 1;
 }

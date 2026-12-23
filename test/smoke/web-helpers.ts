@@ -1,0 +1,75 @@
+/* Shared by the web tests. */
+import { fileURLToPath } from 'node:url';
+import { expect, test as base, type Page } from '@playwright/test';
+
+export const fixture = (name: string) => fileURLToPath(new URL(`../fixtures/${name === 'locked.pdf' ? 'static' : 'out'}/${name}`, import.meta.url));
+
+/** A file as the picker gives it, under any name. */
+export const asFile = (name: string, content: string | Buffer, mimeType = 'application/pdf') =>
+  ({ name, mimeType, buffer: Buffer.from(content) });
+
+/** The three PDFs of the normal case: two parts of a talk with one bookmark per page, and one with nothing. */
+export const TALK = ['talk_part1.pdf', 'talk_part2.pdf', 'plain.pdf'];
+
+export const card = (page: Page, name: string) => page.locator(`[data-testid="card"][data-name="${name}"]`);
+
+export const cards = (page: Page) => page.getByTestId('card');
+
+export const status = (page: Page) => page.getByTestId('status');
+
+export async function open(page: Page): Promise<void> {
+  await page.goto('./sectile/');
+}
+
+/** Gives files to the page through its picker. */
+export async function pick(page: Page, ...names: string[]): Promise<void> {
+  await page.getByTestId('picker').setInputFiles(names.map(fixture));
+}
+
+/** Waits until every card has its first page. */
+export async function covered(page: Page, count: number): Promise<void> {
+  await expect(page.locator('[data-testid="card"] canvas')).toHaveCount(count, { timeout: 20000 });
+}
+
+/**
+ * Every test of the web page: no console error, and nothing that trips its policy. A test that
+ * trips it on purpose empties both lists.
+ */
+export const test = base.extend<{ errors: string[]; violations: string[] }>({
+  errors: [async ({ page }, use) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+    await use(errors);
+    expect(errors).toEqual([]);
+  }, { auto: true }],
+  violations: [async ({ page }, use) => {
+    const violations: string[] = [];
+    await page.exposeFunction('__violation', (what: string) => violations.push(what));
+    await page.addInitScript(() => {
+      document.addEventListener('securitypolicyviolation', (event) => {
+        (window as unknown as { __violation(what: string): void }).__violation(`${event.violatedDirective} ${event.blockedURI}`);
+      });
+    });
+    await use(violations);
+    expect(violations).toEqual([]);
+  }, { auto: true }],
+});
+
+export const viewer = (page: Page) => page.locator('sectile-viewer');
+
+const previews = (page: Page) => page.locator('sectile-viewer canvas.preview[data-ready]');
+
+export const deckSelect = (page: Page) => page.getByTestId('deck-select');
+
+/** Chooses a PDF in the toolbar's list by its file name. */
+export async function choose(page: Page, name: string): Promise<void> {
+  const value = await deckSelect(page).locator(`option[data-name="${name}"]`).getAttribute('value');
+  await deckSelect(page).selectOption(value!);
+}
+
+export async function shown(page: Page, name: string): Promise<void> {
+  await expect(page.locator('#deck-title')).toHaveText(name);
+  await expect(previews(page).first()).toBeVisible();
+  await expect(viewer(page)).toHaveCount(1);
+}

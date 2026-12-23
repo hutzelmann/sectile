@@ -12,19 +12,19 @@ const PDFJS = /^pdfjs-dist($|\/)/;
 const LIT = /^lit($|\/)/;
 const MARKS = /^src\/marks\//;
 const WATCH = /^src\/watch\//;
-const CONTRACT = /^src\/ui\/extension\.js$/;
+const CONTRACT = /^src\/viewer\/extension\.js$/;
 
 const RULES: readonly Rule[] = [
   // Pure logic: no user interface, no PDF library.
   { files: CORE, allow: [CORE, /^minisearch$/] },
   { files: PDF, allow: [CORE, PDF, PDFJS] },
   // The contract: what an extension sees of the viewer.
-  { files: /^src\/ui\/extension\.ts$/, allow: [], typeOnly: [/^src\/core\/model\.js$/] },
+  { files: /^src\/viewer\/extension\.ts$/, allow: [], typeOnly: [/^src\/core\/model\.js$/] },
   // An extension: the pure logic, itself, and only the types of what it plugs into.
   { files: MARKS, allow: [CORE, MARKS, LIT], typeOnly: [CONTRACT] },
   // The watch part: as an extension.
   { files: WATCH, allow: [CORE, WATCH, LIT], typeOnly: [CONTRACT] },
-  { files: /^src\/ui\//, allow: [CORE, PDF, /^src\/ui\//, LIT, PDFJS] },
+  { files: /^src\/viewer\//, allow: [CORE, PDF, /^src\/viewer\//, LIT, PDFJS] },
   // The entries of the package.
   { files: /^src\/[^/]+$/, allow: [/^src\//] },
 ];
@@ -57,7 +57,7 @@ describe('import boundaries', () => {
   });
 
   it('reads every form of import', () => {
-    const source = "import 'lit';\nimport {\n  a,\n} from '../ui/a.js';\nexport * from '../pdf/b.js';\nconst c = await import('pdfjs-dist');\n";
+    const source = "import 'lit';\nimport {\n  a,\n} from '../viewer/a.js';\nexport * from '../pdf/b.js';\nconst c = await import('pdfjs-dist');\n";
     expect(forbidden('src/core/x.ts', source)).toHaveLength(4);
   });
 });

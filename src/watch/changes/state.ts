@@ -6,7 +6,7 @@ import type { SpotlightProvider } from '../logic/spotlight.js';
 import {
   carryOver, diffSlides, picturesDiffer, slideSignatures, summarizeChanges, withVisualChanges, type ChangesSummary, type DeckDiff,
 } from '../logic/diff.js';
-import type { Deck, OpenedDeck, ViewerContext } from '../../ui/extension.js';
+import type { Deck, OpenedDeck, ViewerContext } from '../../viewer/extension.js';
 
 /** Above this share of changed slides, the flags say nothing and are only shown on request. */
 const MOSTLY_CHANGED = 1 / 3;

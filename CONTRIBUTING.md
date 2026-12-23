@@ -1,0 +1,40 @@
+# Contributing to sectile
+
+The rules for the code are in [AGENTS.md](AGENTS.md): layout, size limits, what may import
+what, commits, and what must not go into this repository. They hold for people and coding
+agents alike.
+
+## Setup
+
+Node 22.13 or newer.
+
+```sh
+npm ci
+npx playwright install chromium firefox   # once, for the smoke tests
+```
+
+## The four commands
+
+`npm run check`, `npm test`, `npm run build` and `npm run test:ui`. All four pass before a
+change is done; [AGENTS.md](AGENTS.md#commands) says what each covers.
+
+## How a change goes through OpenSpec
+
+What sectile does is written down in `openspec/specs/`, one folder per capability. A change of
+that behaviour is planned before it is built, in `openspec/changes/<name>/`:
+
+- `proposal.md`: why, and what changes, with what is out of scope
+- `design.md`: how, where that needs saying
+- `specs/`: the requirements and scenarios that are added, changed or removed
+- `tasks.md`: the steps, each ending with all four commands passing
+
+When a change is built, its requirements move into `openspec/specs/` and its folder into
+`openspec/changes/archive/`. The [OpenSpec](https://github.com/Fission-AI/OpenSpec) command line
+tool helps with these steps; the files can also be written by hand. A fix that only brings the
+code back to what a spec already says needs a test, not a change.
+
+## Tests
+
+Tests use PDFs that `test/fixtures/` generates. Never add a PDF, slide text or a title from real
+teaching material, also not in a bug report turned into a test: build a fixture that shows the
+same thing.

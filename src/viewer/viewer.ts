@@ -1,0 +1,551 @@
+import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { guard } from 'lit/directives/guard.js';
+import {
+  findFrame,
+  type DocumentModel, type LeafBookmarks, type ModelSettings,
+} from '../core/model.js';
+import { type LinkFragment } from '../core/fileparam.js';
+import { theme } from './theme.js';
+import { viewerStyles } from './viewer.styles.js';
+import './lightbox.js';
+import type { Place } from './details.js';
+import { Panels } from './panels.js';
+import { iconMarkup } from './pieces.js';
+import { createContext, type ContextSource } from './context.js';
+import type { Extension } from './extension.js';
+import { ExtensionHost, adoptSheets } from './host.js';
+import { Surfaces } from './surfaces.js';
+import { Address } from './address.js';
+import { Tags } from './tags.js';
+import { Zoom } from './zoom.js';
+import { Previews } from './previews.js';
+import { Folds } from './folds.js';
+import { GridView } from './view.js';
+import { Scrolling } from './scroll.js';
+import { DeckMap } from './map.js';
+import { Navigate } from './navigate.js';
+import { Search } from './search.js';
+import { SlideText } from './textindex.js';
+import { Reload } from './reload.js';
+import { PdfDocument } from './document.js';
+import { Grid } from './grid.js';
+import { Trays } from './trays.js';
+import { Toolbar } from './toolbar.js';
+import { SlideSelection } from './selection.js';
+import { Opening } from './opening.js';
+import type { ViewerParts } from './parts.js';
+
+
+
+/**
+ * `<sectile-viewer src="deck.pdf">` shows a PDF as a zoomable grid of slide previews with
+ * the PDF's sections as headings.
+ *
+ * @fires loaded - The slides are known and shown; headings may still follow. Detail: {@link ReadyDetail}.
+ * @fires ready - The whole structure of the PDF is available. Detail: {@link ReadyDetail}.
+ * @fires select - A slide was opened (double click, Enter); cancel it to keep the lightbox closed.
+ *   Detail: {@link SelectDetail}.
+ * @fires selectionchange - The set of selected slides changed. Detail: {@link SelectionDetail}.
+ * @fires filter - The search result changed. Detail: {@link FilterDetail}.
+ * @fires bartoggle - The reader opened or closed the bar under the toolbar with its button.
+ *   Detail: {@link BarToggleDetail}.
+ *
+ * @slot toolbar-start - Controls of the host page at the start of the toolbar, such as a link
+ *   back to a list; links and buttons there look like the toolbar's own tools.
+ */
+export class SectileViewer extends LitElement {
+  static properties = {
+    src: { type: String },
+    leafBookmarks: { type: String, attribute: 'leaf-bookmarks' },
+    structure: { type: String },
+    overlays: { type: String },
+    zoom: { type: Number },
+    deepLinks: { type: Boolean, attribute: 'deep-links' },
+    linkFragment: { type: String, attribute: 'link-fragment' },
+    cacheKey: { attribute: 'cache-key' },
+    fileName: { attribute: 'file-name' },
+    workerSrc: { type: String, attribute: 'worker-src' },
+    noDownload: { type: Boolean, attribute: 'no-download' },
+    emptySections: { type: String, attribute: 'empty-sections' },
+    tocNumbers: { type: String, attribute: 'toc-numbers' },
+    plainPreviews: { type: Boolean, attribute: 'plain-previews' },
+    relatedOnly: { type: Boolean, attribute: 'related-only' },
+    minimap: { type: String },
+    _extRevision: { state: true },
+  };
+
+  /** URL of the PDF. */
+  declare src: string | null;
+  /** How bookmarks without children are shown: `auto`, `title` or `heading`. */
+  declare leafBookmarks: LeafBookmarks;
+  /** How pages and bookmarks are read: `auto`, `labels`, `pages`, or a reader of the host's. */
+  declare structure: NonNullable<ModelSettings['structure']>;
+  /** `collapse` shows one tile per frame, `expand` one tile per page. */
+  declare overlays: 'collapse' | 'expand';
+  /** Tile width in CSS pixels. Without it, the last zoom level of this browser is used. */
+  declare zoom: number | null;
+  /** Read the slide to show from the page address (`#p=<label>`) and offer to copy links. */
+  declare deepLinks: boolean;
+  /**
+   * Whose the fragment of the address is, with deep links on. `own` (default): the viewer's,
+   * `#p=…&sel=…`. `query`: a host page keeps its own place in the fragment and the viewer
+   * reads and writes its part after a question mark, `#deck/handout.pdf?p=…&sel=…`.
+   */
+  declare linkFragment: LinkFragment;
+  /**
+   * Names the content of the PDF shown, such as a hash of its bytes. With a key, previews,
+   * texts and links are kept in the browser and taken from there on a later visit with the
+   * same key. Without one, nothing is kept beyond the page.
+   */
+  declare cacheKey: string | null;
+  /**
+   * The PDF's file name, for an address that has none, such as a `blob:` address. Names a PDF
+   * without a title, and a download is saved under it. Without it the address is used.
+   */
+  declare fileName: string | null;
+  /** URL of the PDF.js worker script. Defaults to `pdf.worker.js` beside the script. */
+  declare workerSrc: string | null;
+  /** Hide the download button. */
+  declare noDownload: boolean;
+  /**
+   * What a search does with sections that hold no match: `hide` (default) removes them,
+   * `keep` leaves their headings and puts a placeholder where their slides were.
+   */
+  declare emptySections: 'hide' | 'keep';
+  /**
+   * What the contents show beside a heading: `slides` (default), the number of its slides, for
+   * work on a deck; `pages`, the label of the page it starts on, as PDF readers do, for readers.
+   */
+  declare tocNumbers: 'slides' | 'pages';
+  /**
+   * Show small previews as rendered, true to the colours of the PDF. By default they are
+   * sharpened and darkened a little so that their text is easier to read.
+   */
+  declare plainPreviews: boolean;
+  /**
+   * While slides are selected, show only them and the slides related to them by links
+   * (those they link to and those that link to them); everything else is hidden.
+   */
+  declare relatedOnly: boolean;
+  /** `on` or `off` shows or hides the map at the right edge. Default: as last time, else on. */
+  declare minimap: 'on' | 'off' | null;
+
+  /** Counts up when what the extensions contribute changed. */
+  declare _extRevision: number;
+
+  readonly #source: ContextSource = {
+    element: this,
+    deck: () => this.#document.deck,
+    shown: () => this.#search.order(),
+    selection: () => this.#selection.state.selected,
+    top: () => this.#scrolling.topFrame(),
+    select: (frames) => this.#selection.set(frames, null),
+    reveal: (frame, options) => this.#navigate.reveal(frame, options),
+    open: (frame, step) => { this.#opening.open(frame, step); },
+    lightbox: () => this.#opening.state.position,
+    refresh: (keepPlace, show) => this.#refresh(keepPlace, show),
+    icon: iconMarkup,
+    say: (note) => this.#panels.say(note),
+    panel: (extension, name) => this.#surfaces.panel(extension, name),
+    openPanel: (extension) => this.#surfaces.openPanel(extension),
+    openDeck: (url, cacheKey) => this.#document.openDeck(url, cacheKey),
+  };
+  readonly #extensions = new ExtensionHost((extension, kept) => createContext(this.#source, extension, kept));
+  readonly #surfaces = new Surfaces(this, this.#extensions);
+  /** What the controllers see of the element and of each other. */
+  readonly #parts = ((element: SectileViewer): ViewerParts => ({
+    host: element,
+    get address() { return element.#address; },
+    get tags() { return element.#tags; },
+    get panels() { return element.#panels; },
+    get zoom() { return element.#zoom; },
+    get previews() { return element.#previews; },
+    get selection() { return element.#selection; },
+    get opening() { return element.#opening; },
+    extensions: {
+      closePanel: (focus) => element.#surfaces.closePanel(focus),
+      key: (event, where) => element.#extensions.key(event, where),
+      lift: (frame) => element.#extensions.lift(frame),
+      filters: () => element.#extensions.filters(),
+      document: (deck, was) => element.#extensions.document(deck, was),
+      mapColouring: (model) => element.#extensions.mapColouring(model),
+      moved: (by) => element.#extensions.moved(by),
+      decorate: (target) => element.#extensions.decorate(target),
+    },
+    get document() { return element.#document; },
+    get text() { return element.#text; },
+    get reload() { return element.#reload; },
+    get view() { return element.#view; },
+    get scroll() { return element.#scrolling; },
+    get map() { return element.#map; },
+    get surfaces() { return element.#surfaces; },
+    get trays() { return element.#trays; },
+    get toolbar() { return element.#toolbar; },
+    get folds() { return element.#folds; },
+    get navigate() { return element.#navigate; },
+    touch: (key, was) => {
+      if (!element.#dirty.has(key)) element.#dirty.set(key, was);
+      element.requestUpdate();
+    },
+    get search() { return element.#search; },
+  }))(this);
+  readonly #address = new Address(this.#parts);
+  readonly #tags = new Tags(this.#parts);
+  readonly #panels = new Panels(this.#parts);
+  readonly #zoom = new Zoom(this.#parts);
+  readonly #selection = new SlideSelection(this.#parts);
+  readonly #opening = new Opening(this.#parts);
+  readonly #previews = new Previews(this.#parts);
+  readonly #folds = new Folds(this.#parts);
+  readonly #search = new Search(this.#parts);
+  readonly #view = new GridView(this.#parts);
+  readonly #scrolling = new Scrolling(this.#parts);
+  readonly #map = new DeckMap(this.#parts);
+  readonly #navigate = new Navigate(this.#parts);
+  readonly #trays = new Trays(this.#parts);
+  readonly #grid = new Grid(this.#parts);
+  readonly #toolbar = new Toolbar(this.#parts);
+  readonly #text = new SlideText(this.#parts);
+  readonly #reload = new Reload(this.#parts);
+  // Last: what it clears on disconnecting is the others'.
+  readonly #document = new PdfDocument(this.#parts);
+  /** Values of controllers that changed since the last update, each with what it was before. */
+  readonly #dirty = new Map<string, unknown>();
+
+  constructor() {
+    super();
+    this.src = null;
+    this.leafBookmarks = 'auto';
+    this.structure = 'auto';
+    this.overlays = 'collapse';
+    this.zoom = null;
+    this.deepLinks = false;
+    this.linkFragment = 'own';
+    this.cacheKey = null;
+    this.workerSrc = null;
+    this.fileName = null;
+    this.noDownload = false;
+    this.emptySections = 'hide';
+    this.tocNumbers = 'slides';
+    this.plainPreviews = false;
+    this.relatedOnly = false;
+    this.minimap = null;
+    this._extRevision = 0;
+  }
+
+  // ---------------------------------------------------------------- public API
+  /** The document model, once `ready` has fired. */
+  get model(): DocumentModel | null {
+    return this.#document.model;
+  }
+
+  /** Share of the outline that is read. Tests set it to see what a slow line leaves. */
+  set _structure(share: number) {
+    this.#document.state.structure = share;
+  }
+
+  /**
+   * The place in the grid: the slide at the top (by page label), how far it is scrolled past
+   * (`fraction` of its row) and how far below the top its row begins otherwise (`offset`, in
+   * pixels). Null before the grid is laid out. Setting it scrolls there; before the PDF is
+   * read, as soon as its slides are known.
+   */
+  get place(): Place | null {
+    return this.#scrolling.place;
+  }
+
+  set place(value: Place | null) {
+    this.#scrolling.place = value;
+  }
+
+  /** Scrolls to the slide with this page label and marks it. Returns false when there is none. */
+  goTo(pageLabel: string): boolean {
+    const frame = this.#document.model ? findFrame(this.#document.model, pageLabel) : null;
+    if (!frame) return false;
+    this.#navigate.reveal(frame.index, { mark: true });
+    return true;
+  }
+
+  /**
+   * How many pages had their text read from the PDF and how many took it from the store, and
+   * how many small pictures for the comparison were rendered and taken from the store; the
+   * PDF shown and the one compared with together. For diagnostics and tests.
+   */
+  get readings(): { read: number; kept: number; pictures: number; keptPictures: number } {
+    return this.#document.readings;
+  }
+
+  /**
+   * How many previews are held ready and how many pixels they take, how many were rendered
+   * and how many taken from the store; for diagnostics and tests.
+   */
+  get previews(): {
+    held: number; pixels: number; rendered: number; kept: number;
+    carried: number; confirmed: number; replaced: number; waiting: number;
+  } {
+    return this.#previews.counts;
+  }
+
+  /** Sets the zoom: a tile width in CSS pixels, or a number of columns that fill the row. */
+  setZoom(zoom: number | { columns: number }): void {
+    this.#zoom.set(zoom);
+  }
+
+  /** Moves keyboard focus into the grid, so that the zoom and search keys work. */
+  focus(options?: FocusOptions): void {
+    const scroller = this.#view.scroller;
+    if (scroller) scroller.focus(options);
+    else super.focus(options);
+  }
+
+  /** The selected slides as text with ranges of page labels, e.g. `0:02-0:05, 1:03`. */
+  get selection(): string {
+    return this.#selection.text;
+  }
+
+  /** Selects the slides named by a range text; an empty text clears the selection. */
+  set selection(text: string) {
+    this.#selection.select(text);
+  }
+
+  /**
+   * The slides a slide links to and the slides that link to it, as page labels. Complete
+   * once the PDF has been read through (when the search stops showing "reading").
+   */
+  linksOf(pageLabel: string): { to: string[]; from: string[] } {
+    return this.#selection.linksOf(pageLabel);
+  }
+
+  /** Opens the lightbox on a slide, without firing `select`. */
+  open(pageLabel: string, step?: number): boolean {
+    const frame = this.#document.model ? findFrame(this.#document.model, pageLabel) : null;
+    return frame ? this.#opening.open(frame.index, step) : false;
+  }
+
+  /** Closes the lightbox. */
+  close(): void {
+    this.#opening.close();
+  }
+
+  /** Sets the search query, as if typed into the search box. */
+  search(query: string): void {
+    this.#search.query = query;
+    this.#search.run();
+  }
+
+  /**
+   * Loads the PDF again and swaps the new version in, keeping zoom, place, selection,
+   * search and folded sections. The grid stays as it is until the new version is ready.
+   * `url` names where to load from, for a host whose server would answer the same address
+   * from a cache; `src` stays what it is. Resolves to false when the new version could not
+   * be read; the old one then stays.
+   */
+  reload(url?: string): Promise<boolean> {
+    return this.#document.reload(url);
+  }
+
+
+  /**
+   * Whether the bar under the toolbar (changes, and the sections of extensions) is open. It is drawn when it is open
+   * and has something to hold. Writing it opens or closes the bar as its toolbar button does,
+   * but is not kept as the reader's choice; it can be written before the PDF is read.
+   */
+  get barOpen(): boolean {
+    return this.#toolbar.state.changes;
+  }
+
+  set barOpen(open: boolean) {
+    this.#toolbar.setOpen(Boolean(open));
+  }
+
+  /** Shows a short note at the bottom of the viewer for a few seconds. */
+  notify(note: string): void {
+    this.#panels.say(note);
+  }
+
+  // ---------------------------------------------------------------- lifecycle
+
+  /** Installs an extension (see `Extension`), before or after the PDF is read; returns it. */
+  use<E extends Extension>(extension: E): E {
+    this.#extensions.use(extension);
+    this._extRevision++;
+    return extension;
+  }
+
+  /** Takes an extension off again; what its `setup` returned is called. */
+  unuse(extension: Extension): void {
+    this.#surfaces.forget(extension);
+    this.#extensions.remove(extension);
+    this._extRevision++;
+  }
+
+  protected firstUpdated(): void {
+    this.#view.observe();
+    this.#zoom.listen(this.#view.scroller!);
+    this.#view.measure();
+  }
+
+  protected willUpdate(changed: PropertyValues): void {
+    // What changed since the last update: the element's properties and the values of its controllers.
+    const has = (key: string): boolean => changed.has(key) || this.#dirty.has(key);
+    this.#document.update(changed);
+    this.#scrolling.catchUp();
+
+    this.#map.fromHost(changed);
+    this.#zoom.update(changed, this.#dirty);
+
+    // Re-rendering rows can move the focused control in the DOM, which makes it lose focus.
+    const active = (this.renderRoot as ShadowRoot).activeElement;
+    this.#focusKey = active?.getAttribute('data-fk') ?? null;
+
+    const layoutKeys = [
+      'model', 'tileWidth', 'rowWidth', 'collapsed', 'piled', 'unfolded', 'matches', 'overlays', 'emptySections',
+    ];
+    // Relations first: with "related only" they decide which slides the layout holds.
+    let refiltered = false;
+    if (has('selected') || has('links') || has('model') || has('relatedOnly')) {
+      this.#selection.relate();
+      refiltered = this.#search.filter();
+    }
+    if (['_extRevision', 'model'].some(has)) refiltered = this.#search.filter() || refiltered;
+    const relaid = !this.#view.layout || refiltered || layoutKeys.some(has);
+    if (relaid) this.#view.relayout();
+    this.#map.update(has, relaid);
+    this.#scrolling.apply();
+    this.#dirty.clear();
+  }
+
+  protected updated(): void {
+    adoptSheets(this.renderRoot as ShadowRoot, this.#extensions.styleSheets());
+    this.#surfaces.draw();
+    this.#toolbar.checkWrap();
+    this.#scrolling.write(this.#view.scroller);
+    this.#previews.request();
+    this.#previews.wantCovers();
+    this.#previews.paint();
+    if (this.#focusKey !== null && !(this.renderRoot as ShadowRoot).activeElement) {
+      this.renderRoot.querySelector<HTMLElement>(`[data-fk="${this.#focusKey}"]`)?.focus({ preventScroll: true });
+    }
+    const frame = this.#scrolling.takeFocus();
+    if (frame !== null) {
+      // Closing the dialog restores focus to where it was before; move it afterwards.
+      const lightbox = this.renderRoot.querySelector('sectile-lightbox');
+      void (lightbox?.updateComplete ?? Promise.resolve()).then(() => {
+        this.renderRoot.querySelector<HTMLElement>(`.tile[data-frame="${frame}"] .thumb`)?.focus({ preventScroll: true });
+      });
+    }
+  }
+
+  #focusKey: string | null = null;
+
+  /** An extension's data changed. */
+  #refresh(keepPlace: boolean, show: number | undefined): void {
+    if (show !== undefined) {
+      this.#scrolling.toTop();
+      this.#scrolling.show({ kind: 'frame', id: show, align: 'reveal' });
+    } else if (keepPlace) {
+      this.#scrolling.holdTop();
+    }
+    this._extRevision++;
+  }
+
+  #onKeyDown(event: KeyboardEvent): void {
+    // The reader moves on: a place that was set holds no longer.
+    this.#scrolling.readerMoved();
+    const target = event.composedPath()[0];
+    const typing = target instanceof HTMLInputElement && target.type !== 'range';
+    if (event.key === 'Escape' && this.#panels.close()) {
+      event.preventDefault();
+      return;
+    }
+    if (typing) {
+      this.#search.typed(event);
+      return;
+    }
+    if (this.#opening.state.position) return;
+    if (this.#extensions.key(event, 'grid')) {
+      event.preventDefault();
+      return;
+    }
+    if (this.#selection.key(event)) {
+      event.preventDefault();
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!this.#search.key(event) && !this.#panels.key(event) && !this.#selection.escape(event) && !this.#zoom.key(event)) return;
+    event.preventDefault();
+  }
+
+  protected render() {
+    const model = this.#document.model;
+    const crumbs = this.#view.crumbs();
+    const current = crumbs[crumbs.length - 1] ?? null;
+
+    return html`
+      <div class="root ${this.#view.state.narrow ? 'narrow' : ''}" @keydown=${this.#onKeyDown}>
+        ${this.#toolbar.render()}
+
+        ${this.#toolbar.changesBar()}
+
+        <div class="body">
+          ${this.#panels.state.contents && model
+            ? guard([model, current, this.#view.shown, this.tocNumbers], () => this.#panels.contents(model, current))
+            : nothing}
+          ${this.#grid.render()}
+          ${this.#map.render()}
+          ${this.#popovers(model)}
+        </div>
+
+        <div class="note" role="status" data-testid="note" ?hidden=${this.#panels.state.note === ''}>${this.#panels.state.note}</div>
+
+        ${this.#lightbox(model)}
+      </div>
+    `;
+  }
+
+  /** The panels at the top right of the grid. */
+  #popovers(model: DocumentModel | null): TemplateResult {
+    const tagged = (model?.tags.length ?? 0) > 0;
+    return html`
+          <!-- Panels that pop out of the toolbar share one row at the top right of the grid:
+               same distance from the toolbar, same gap, never on top of each other. -->
+          <div class="popovers ${this.#map.state.map ? 'beside-map' : ''}">
+          ${this.#selection.state.selected.size > 0 && model && this.#selection.state.panelOpen ? this.#selection.panel() : nothing}
+        ${this.#surfaces.renderPanel()}
+          ${this.#panels.state.options ? this.#panels.options() : nothing}
+          ${this.#tags.state.open && tagged ? this.#tags.panel(model!) : nothing}
+          ${this.#panels.state.info && model
+            ? guard([model, this.#document.state.bytes, this.#document.state.structure, this.src], () => this.#panels.info(model))
+            : nothing}
+          </div>
+`;
+  }
+
+  #lightbox(model: DocumentModel | null): TemplateResult {
+    return html`
+        <sectile-lightbox
+          .model=${model}
+          .doc=${this.#document.doc}
+          .thumbs=${this.#previews.source}
+          .order=${this.#opening.state.position ? this.#search.order() : []}
+          .position=${this.#opening.state.position}
+          .copyLinks=${this.deepLinks}
+          .note=${this.#panels.state.note}
+          .pictureOf=${this.#document.pictureOf}
+          .revision=${this._extRevision} .parts=${this.#extensions.lightboxParts()} .extensionStyles=${this.#extensions.styleSheets()} @ext-key=${this.#opening.onExtensionKey}
+          @navigate=${this.#opening.onNavigate}
+          @close=${this.#opening.close}
+          @copy-link=${(event: CustomEvent<number>) => this.#address.copyLink(event.detail)}
+        ></sectile-lightbox>`;
+  }
+
+  static styles = [theme, ...viewerStyles];
+}
+
+customElements.define('sectile-viewer', SectileViewer);
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'sectile-viewer': SectileViewer;
+  }
+}

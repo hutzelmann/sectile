@@ -3,7 +3,7 @@
  * it fires on the element `changes` (`ChangesDetail`) when the comparison has a result.
  */
 import type { SpotlightProvider } from '../logic/spotlight.js';
-import type { Extension } from '../../ui/extension.js';
+import type { Extension } from '../../viewer/extension.js';
 import { changesBar, removedPanel } from './bar.js';
 import { decorate, mapColour } from './cards.js';
 import { lightboxPart, Versions } from './lightbox.js';

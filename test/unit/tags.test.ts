@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { oklchToHex, parseTagRecord, TAG_DARK, TAG_LIGHT, tagColor } from '../../src/core/tags.js';
-import { tagPropertyName, tagStyle } from '../../src/ui/tagstyle.js';
+import { tagPropertyName, tagStyle } from '../../src/viewer/tagstyle.js';
 import { buildModel, findFrameByLabel, type DocumentModel } from '../../src/core/model.js';
 import { rawFixture } from './helpers.js';
 

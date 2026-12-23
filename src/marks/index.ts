@@ -6,7 +6,7 @@
  * may cancel to keep the viewer where it is, and `markkinds` (`MarkKindsDetail`) when the kinds
  * switched off changed. In the bar it has the slots `marks-start` and `marks-actions`.
  */
-import type { Extension, Target, ViewerContext } from '../ui/extension.js';
+import type { Extension, Target, ViewerContext } from '../viewer/extension.js';
 import { marksBar } from './bar.js';
 import { lightboxPart } from './lightbox.js';
 import { listPanel } from './list.js';

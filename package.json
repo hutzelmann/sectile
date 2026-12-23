@@ -4,6 +4,26 @@
   "description": "Shows a large PDF as a zoomable grid of previews with its sections as headings",
   "license": "MIT",
   "author": "Thomas Hutzelmann",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hutzelmann/sectile.git"
+  },
+  "homepage": "https://hutzelmann.github.io/sectile/",
+  "bugs": {
+    "url": "https://github.com/hutzelmann/sectile/issues"
+  },
+  "keywords": [
+    "pdf",
+    "pdf-viewer",
+    "pdfjs",
+    "slides",
+    "lecture-slides",
+    "thumbnails",
+    "outline",
+    "bookmarks",
+    "web-component",
+    "moodle"
+  ],
   "type": "module",
   "bin": {
     "sectile": "bin/sectile.mjs"

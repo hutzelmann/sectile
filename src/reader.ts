@@ -7,5 +7,5 @@ export {
   readRawDocument, readSkeleton, resolveDestination, resolveOutline,
   type OutlineSkeleton, type PdfDocumentLike, type PdfOutlineNode,
 } from './pdf/load.js';
-export { extractFrameText, extractPageText, type PdfTextSource } from './pdf/text.js';
+export { extractFrameText, extractPage, extractPageText, type PdfTextSource } from './pdf/text.js';
 export { extractPageLinks, type PdfLinkSource } from './pdf/links.js';

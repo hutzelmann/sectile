@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  HASH_LIMIT, cardName, intake, intakeNote, looksLikePdf, problemText, uniqueName, choiceTexts, type Candidate } from '../../web/collection.js';
+  HASH_LIMIT, cardName, intake, intakeNote, looksLikePdf, looksLikeSections, problemText, sectionsNote, uniqueName, choiceTexts, type Candidate } from '../../web/collection.js';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 const at = (offset: number) => bytes(`${' '.repeat(offset)}%PDF-1.7`);
@@ -38,7 +38,7 @@ describe('intake', () => {
 
   it('takes the same file once', () => {
     expect(intake([], [file('a.pdf', '1'), file('b.pdf', '1')])).toEqual({
-      accepted: [{ index: 0, name: 'a.pdf' }], refused: [{ name: 'b.pdf', reason: 'duplicate' }], ignored: 0,
+      accepted: [{ index: 0, name: 'a.pdf' }], refused: [{ name: 'b.pdf', reason: 'duplicate' }], ignored: 0, sections: [],
     });
     expect(intake([{ name: 'a.pdf', key: '1' }], [file('a.pdf', '1')]).accepted).toEqual([]);
   });
@@ -51,7 +51,35 @@ describe('intake', () => {
     expect(intake([], [file('notes.txt', null, { pdf: false })]).refused)
       .toEqual([{ name: 'notes.txt', reason: 'not-pdf' }]);
     expect(intake([], [file('notes.txt', null, { pdf: false, fromFolder: true })]))
-      .toEqual({ accepted: [], refused: [], ignored: 1 });
+      .toEqual({ accepted: [], refused: [], ignored: 1, sections: [] });
+  });
+});
+
+describe('sections files', () => {
+  it('are known by their version line', () => {
+    expect(looksLikeSections(bytes('sectile: 1\nfile: a.pdf\n'))).toBe(true);
+    expect(looksLikeSections(bytes('\uFEFFsectile: 1\r\n'))).toBe(true);
+    expect(looksLikeSections(bytes('Here:\n```\nsectile: 2\n```\n'))).toBe(true);
+    expect(looksLikeSections(bytes('about sectile: 1\n'))).toBe(false);
+    expect(looksLikeSections(bytes('sectile: one\n'))).toBe(false);
+    expect(looksLikeSections(bytes(`${'x\n'.repeat(1100)}sectile: 1\n`))).toBe(false);
+  });
+
+  it('are taken as a kind of their own, also from a folder', () => {
+    const sections = file('sections.txt', null, { pdf: false, sections: true, fromFolder: true });
+    expect(intake([], [file('a.pdf', '1'), sections]))
+      .toEqual({ accepted: [{ index: 0, name: 'a.pdf' }], refused: [], ignored: 0, sections: [sections] });
+    expect(intake([], [file('big.txt', null, { pdf: false, sections: true, size: 1024 * 1024 })]).refused)
+      .toEqual([{ name: 'big.txt', reason: 'not-pdf' }]);
+  });
+
+  it('are said to be for the PDFs here, and for those that are not', () => {
+    expect(sectionsNote(['a.pdf', 'b.pdf'], ['a.pdf', 'B.PDF', 'c.pdf'])).toBe('Sections for 2 PDFs added.');
+    expect(sectionsNote(['a.pdf'], ['a.pdf'])).toBe('Sections for 1 PDF added.');
+    expect(sectionsNote(['os-4-backups.pdf'], [])).toBe('Sections for os-4-backups.pdf added; that PDF is not here yet.');
+    expect(sectionsNote(['a.pdf', 'b.pdf', 'c.pdf'], ['a.pdf']))
+      .toBe('Sections for 1 PDF added. Sections for b.pdf and c.pdf added; those PDFs are not here yet.');
+    expect(sectionsNote([], ['a.pdf'])).toBe('');
   });
 });
 

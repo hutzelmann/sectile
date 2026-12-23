@@ -223,3 +223,25 @@ describe('a talk with one bookmark per page and no page labels', () => {
     expect(model.headings).toEqual([]);
   });
 });
+
+describe('blank bookmarks', () => {
+  const item = (title: string, page: number, children: RawOutlineItem[] = []): RawOutlineItem => ({ title, page, children });
+  const built = (outline: RawOutlineItem[], leafBookmarks: 'title' | 'heading') =>
+    buildModel({ numPages: 6, labels: null, title: null, outline }, { leafBookmarks });
+
+  it('keeps what lies below one, a level up', () => {
+    const outline = [item('One', 0, [item(' ', 1, [item('Two', 2, [item('A', 2)]), item('B', 3)])]), item('', 4, [item('Three', 4, [item('C', 5)])])];
+    const model = built(outline, 'title');
+    expect(model.headings.map((heading) => [heading.title, heading.level, heading.parent?.title ?? null]))
+      .toEqual([['One', 1, null], ['Two', 2, 'One'], ['Three', 1, null]]);
+    expect(model.frames.map((frame) => frame.title)).toEqual([null, null, 'A', 'B', null, 'C']);
+    // The blank bookmark's own slide lies where the bookmark stood.
+    expect(model.frames.map((frame) => frame.heading?.title ?? null)).toEqual(['One', 'One', 'Two', 'One', 'Three', 'Three']);
+  });
+
+  it('makes no heading of a blank one, also where leaves are headings', () => {
+    const model = built([item('', 0, [item('One', 0), item('Two', 3)])], 'heading');
+    expect(model.headings.map((heading) => [heading.title, heading.level])).toEqual([['One', 1], ['Two', 1]]);
+    expect(model.roots).toHaveLength(2);
+  });
+});

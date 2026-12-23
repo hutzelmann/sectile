@@ -7,7 +7,7 @@ This file is for people and coding agents alike.
 
 - `src/core/`: pure logic, no user interface and no PDF library
 - `src/pdf/`: reading and rendering with PDF.js
-- `src/ui/`: the elements (Lit)
+- `src/viewer/`: the elements (Lit): `viewer.ts` and its controllers
 - `standalone/`, `web/`: the static pages; `bin/`: the command line; `scripts/`: checks
 - `test/unit/` (Vitest), `test/smoke/` (Playwright), `test/fixtures/` (generated PDFs)
 - `openspec/`: what the software does (`specs/`) and planned changes (`changes/`)

@@ -1,0 +1,184 @@
+import { expect, type Locator, type Page } from '@playwright/test';
+import { chooseAfter } from './chooser.js';
+import { fixture, TALK, card, cards, open, pick, covered, test, viewer, deckSelect, choose, shown } from './web-helpers.js';
+
+test.describe('the page under /sectile/', () => {
+  test('says what it does, and asks for nothing outside its folder (scenario: First visit)', async ({ page }) => {
+    const paths: string[] = [];
+    page.on('request', (request) => paths.push(new URL(request.url()).pathname));
+    await page.goto('./sectile/');
+    await expect(page.getByRole('heading', { level: 1, name: 'Large PDFs at a glance' })).toBeVisible();
+    await expect(page.getByTestId('choose')).toHaveText('Choose PDFs');
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('choose')).toBeFocused();
+    await expect(page.getByText('Nothing is uploaded.')).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    expect(paths.filter((path) => !path.startsWith('/sectile/'))).toEqual([]);
+    expect(paths).toContain('/sectile/sectile.js');
+  });
+});
+
+test.describe('keyboard, names and focus', () => {
+  test.beforeEach(({ page }) => open(page));
+
+  /** Presses Tab until the element has the focus. */
+  async function tabTo(page: Page, target: Locator, key = 'Tab'): Promise<void> {
+    for (let i = 0; i < 60; i++) {
+      if (await target.evaluate((element) => element === document.activeElement)) return;
+      await page.keyboard.press(key);
+    }
+    await expect(target).toBeFocused();
+  }
+
+  test('does everything with the keyboard alone (scenario: Keyboard only)', async ({ page }) => {
+    await tabTo(page, page.getByTestId('choose'));
+    await chooseAfter(page, () => page.keyboard.press('Enter'), TALK.map(fixture));
+    await covered(page, 3);
+    await tabTo(page, card(page, 'talk_part2.pdf'));
+    await page.keyboard.press('Space');
+    await shown(page, 'talk_part2.pdf');
+    await tabTo(page, deckSelect(page), 'Shift+Tab');
+    await page.keyboard.press('ArrowDown');
+    await shown(page, 'plain.pdf');
+    await tabTo(page, page.getByTestId('all-pdfs'), 'Shift+Tab');
+    await page.keyboard.press('Enter');
+    await expect(card(page, 'plain.pdf')).toBeFocused();
+    await tabTo(page, page.getByRole('button', { name: 'Remove plain.pdf' }));
+    await page.keyboard.press('Enter');
+    await expect(cards(page)).toHaveCount(2);
+    await tabTo(page, page.getByTestId('undo'));
+    await page.keyboard.press('Enter');
+    await expect(cards(page)).toHaveCount(3);
+    await expect(card(page, 'plain.pdf')).toBeFocused();
+  });
+
+  test('names cards and buttons by what they act on (scenario: Names)', async ({ page }) => {
+    await pick(page, 'talk_part1.pdf', 'talk_part2.pdf');
+    await covered(page, 2);
+    await expect(page.getByRole('button', { name: /^Part1, 12 pages, \d+\skB$/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Remove talk_part1.pdf' })).toBeVisible();
+    const box = (await page.getByTestId('remove').first().boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your PDFs');
+  });
+
+  test('puts the focus into the viewer, so its keys work (scenario: Focus after opening)', async ({ page }) => {
+    await pick(page, ...TALK);
+    await card(page, 'talk_part1.pdf').click();
+    await shown(page, 'talk_part1.pdf');
+    await expect(viewer(page)).toBeFocused();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('talk_part1.pdf');
+    await page.keyboard.press('/');
+    await expect(page.getByTestId('search')).toBeFocused();
+  });
+});
+
+test.describe('phone', () => {
+  test('has no hint to drag, opens with the picker and lays the cards in one column (scenario: Phone)', async ({ browser, browserName, baseURL }) => {
+    test.skip(browserName !== 'chromium', 'Firefox has no mobile emulation');
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, baseURL });
+    const page = await context.newPage();
+    await open(page);
+    await expect(page.getByTestId('choose')).toBeVisible();
+    await expect(page.getByTestId('drag-hint')).toBeHidden();
+    await pick(page, 'talk_part1.pdf');
+    await shown(page, 'talk_part1.pdf');
+    // The back gesture of a phone: the list, and nothing is lost.
+    await page.goBack();
+    await expect(card(page, 'talk_part1.pdf')).toBeVisible();
+    await card(page, 'talk_part1.pdf').tap();
+    await shown(page, 'talk_part1.pdf');
+    await page.getByTestId('all-pdfs').tap();
+    await pick(page, 'talk_part2.pdf', 'plain.pdf');
+    await expect(cards(page)).toHaveCount(3);
+    const boxes = await cards(page).evaluateAll((all) => all.map((one) => one.getBoundingClientRect().toJSON() as DOMRect));
+    expect(new Set(boxes.map((box) => Math.round(box.x))).size).toBe(1);
+    expect(boxes[0].width).toBeGreaterThan(300);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await context.close();
+  });
+});
+
+test.describe('nothing leaves the browser', () => {
+  test('asks only its own folder, and sends nothing (scenario: Requests while using the page)', async ({ page, context, baseURL }) => {
+    const requests: { url: string; body: string | null }[] = [];
+    context.on('request', (request) => requests.push({ url: request.url(), body: request.postData() }));
+    await open(page);
+    await pick(page, ...TALK);
+    await covered(page, 3);
+    await card(page, 'talk_part1.pdf').click();
+    await shown(page, 'talk_part1.pdf');
+    await viewer(page).evaluate((element) => (element as unknown as { search(query: string): void }).search('page'));
+    await expect(page.getByTestId('search-status')).toContainText('of 12');
+    await choose(page, 'plain.pdf');
+    await shown(page, 'plain.pdf');
+    await page.getByTestId('all-pdfs').click();
+    await page.getByRole('button', { name: 'Remove plain.pdf' }).click();
+    await page.getByTestId('undo').click();
+    await expect(cards(page)).toHaveCount(3);
+    await page.waitForLoadState('networkidle');
+
+    const own = `${baseURL}sectile/`;
+    expect(requests.map(({ url }) => url).filter((url) => !/^(blob|data):/.test(url) && !url.startsWith(own))).toEqual([]);
+    expect(requests.filter(({ body }) => body !== null)).toEqual([]);
+    expect(requests.map(({ url }) => url)).toContain(`${own}pdf.worker.js`);
+  });
+
+  test('has the browser refuse a request to another host (scenario: Policy)', async ({ page, context, errors, violations }) => {
+    const outside: string[] = [];
+    context.on('request', (request) => { if (request.url().includes('example.org')) outside.push(request.url()); });
+    // Should the policy fail, the request still does not leave the machine.
+    await context.route('https://example.org/**', (route) => route.abort());
+    await open(page);
+    expect(await page.evaluate(() => fetch('https://example.org/').then(() => 'sent', () => 'refused'))).toBe('refused');
+    await expect.poll(() => violations).toEqual([expect.stringMatching(/^connect-src https:\/\/example\.org/)]);
+    expect(outside).toEqual([]);
+    violations.length = 0;
+    errors.length = 0;
+  });
+});
+
+test.describe('nothing is kept', () => {
+  /** The reader's settings the viewer keeps: numbers and switches that name no PDF. */
+  const SETTINGS = ['sectile.zoom', 'sectile.zoom-fills', 'sectile.minimap', 'sectile.selection', 'sectile.changes'];
+
+  test('starts empty after a reload and has stored nothing of the PDFs (scenarios: Reload, Storage)', async ({ page }) => {
+    await open(page);
+    await pick(page, ...TALK);
+    await covered(page, 3);
+    await card(page, 'talk_part1.pdf').click();
+    await shown(page, 'talk_part1.pdf');
+    // Everything that makes the viewer remember something: search, zoom, the map, a selection.
+    await expect(page.getByTestId('search-status')).toHaveText('');
+    await page.getByTestId('search').fill('talk');
+    await expect(page.getByTestId('search-status')).toContainText('of 12');
+    await page.getByTestId('search').fill('');
+    await page.getByTestId('zoom-in').click();
+    await page.getByTestId('minimap-toggle').click();
+    await page.locator('sectile-viewer .tile[data-label="2"]').click();
+    await page.getByTestId('selection-toggle').click();
+    // Writes to a store would be behind the previews.
+    await page.waitForTimeout(1000);
+    await page.reload();
+
+    await expect(page.getByTestId('choose')).toBeVisible();
+    await expect(cards(page)).toHaveCount(0);
+    await expect(viewer(page)).toHaveCount(0);
+    await expect(page).toHaveTitle('sectile');
+    await expect(page.locator('body')).not.toContainText(/talk_part|plain\.pdf/);
+    const kept = await page.evaluate(async () => ({
+      local: Object.entries(window.localStorage),
+      session: Object.entries(window.sessionStorage),
+      databases: (await indexedDB.databases()).map((database) => database.name),
+      caches: await caches.keys(),
+      cookies: document.cookie,
+      state: history.state as unknown,
+    }));
+    expect(kept.local.length).toBeGreaterThan(0);
+    for (const [name, value] of kept.local) {
+      expect(SETTINGS).toContain(name);
+      expect(value).toMatch(/^\d+(\.\d+)?$/);
+    }
+    expect(kept).toMatchObject({ session: [], databases: [], caches: [], cookies: '', state: null });
+  });
+});

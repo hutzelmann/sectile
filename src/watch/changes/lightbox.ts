@@ -3,7 +3,7 @@
  * its place, and the spotlight that dims what did not change.
  */
 import { html, nothing, render } from 'lit';
-import type { LightboxPart, Position, ViewerContext } from '../../ui/extension.js';
+import type { LightboxPart, Position, ViewerContext } from '../../viewer/extension.js';
 import type { Frame } from '../../core/model.js';
 import type { SpotlightProvider, SpotlightRegions } from '../logic/spotlight.js';
 import { drawSpot, type SpotSide } from './spot.js';

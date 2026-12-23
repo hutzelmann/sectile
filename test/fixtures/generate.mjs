@@ -5,6 +5,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { article, marp, marpFlat, pptx } from './anypdf.mjs';
 import { writePdf } from './pdfwriter.mjs';
+import { bareDeck, flatDeck, untitledDeck } from './sections.mjs';
+import { headedDeck, titlebarDeck } from './titles.mjs';
+import { lectureFiles } from './lecture.mjs';
 
 const out = join(dirname(fileURLToPath(import.meta.url)), 'out');
 mkdirSync(out, { recursive: true });
@@ -520,6 +523,12 @@ write('marp.pdf', marp());
 write('marp-flat.pdf', marpFlat());
 write('article.pdf', article());
 write('article-v2.pdf', article({ revised: true }));
+write('flat-deck.pdf', flatDeck());
+write('bare-deck.pdf', bareDeck());
+write('untitled-deck.pdf', untitledDeck());
+write('headed-deck.pdf', headedDeck());
+write('titlebar-deck.pdf', titlebarDeck());
+for (const { name, doc } of lectureFiles) write(name, doc);
 
 // Frame tags: the record /SectileTags in the Info dictionary, as a build writes it (ASCII JSON,
 // every other character as \uXXXX). Frames of the fixture deck: c:01 is a chapter's title,

@@ -1,0 +1,44 @@
+sectile: 1
+
+file: untitled-deck.pdf
+pages: 36
+1 Offshore Sailings in Practice
+2 Agenda
+3 Networks
+  4 Layers
+    4 The layer model
+    5
+    6 Addresses
+  7 Rigging
+    7 Static routes
+    8 Distance vectors
+    9 Link states
+    10 Link states
+  11 Exercise: Networks
+  12 Summary of Networks
+13 Storage
+  14 Disks
+    14 Blocks and sectors
+    15 Wear and failure
+  16 File systems
+    16 Inodes
+    17
+    18 Snapshots
+    19 A recovery example
+  20 Exercise: Storage
+  21 Summary of Storage
+22 Passages
+  23 Stevedoring
+  24 Signals
+  25 Pipes
+  26 Exercise: Passages
+  27 Summary of Passages
+28 Backups
+  29 Full and incremental
+  30
+  31 Restore drills
+  32 Offsite copies
+  33 Exercise: Backups
+  34 Summary of Backups
+  35 Questions
+  36 Sources
