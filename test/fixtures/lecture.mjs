@@ -70,3 +70,18 @@ export const lectureFiles = [
   other('Exam-2025-Winter.pdf', A4, 6, 'A winter exam'),
   other('Exam-2026-Summer.pdf', A4, 6, 'A summer exam'),
 ];
+
+/** Chapters that all carry the title their program gave them; the last pair has its own first pages. */
+export const sameTitleFiles = [
+  // The first pages are alike; a later one differs, or the two would be one and the same file.
+  ...[1, 2].map((n) => {
+    const file = other(`Course_Chapter${n}.pdf`, SLIDE, 3, 'PowerPoint Presentation');
+    file.doc.pages[1] = { lines: [{ text: `Agenda of part ${n}`, size: 20 }] };
+    return file;
+  }),
+  ...['Slipways', 'Volumes'].map((first, i) => {
+    const file = other(`Module_${i + 1}.pdf`, SLIDE, 3, 'PowerPoint Presentation');
+    file.doc.pages[0] = { lines: [{ text: first, size: 28 }] };
+    return file;
+  }),
+];

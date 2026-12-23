@@ -99,8 +99,13 @@ test.describe('titles read from the slides', () => {
     await open(page, './?file=pptx.pdf');
     await expect(page.getByTestId('search-status')).toHaveText('');
     const titles = await viewerDo(page, (viewer) => viewer.model!.frames.map((frame) => frame.title ?? ''));
-    expect(titles.some(Boolean)).toBe(true);
-    await expect(page.locator('.tile .title')).toHaveText(titles);
+    // Every second bookmark is a placeholder, "Slide number 2": the heading read stands there.
+    const own = titles.filter((title) => !title.startsWith('Slide number'));
+    expect(own.length).toBeGreaterThan(1);
+    const shown = page.locator('.tile .title');
+    await expect(shown).toHaveCount(titles.length);
+    await expect(shown.filter({ hasText: /^Slide number/ })).toHaveCount(0);
+    for (const [i, title] of titles.entries()) await expect(shown.nth(i)).toHaveText(title.startsWith('Slide number') ? /\p{L}{3}/u : title);
   });
 
   test('stand under the headings of a sections list (scenario: A sections list with headings only)', async ({ page }) => {

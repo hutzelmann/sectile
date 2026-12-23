@@ -56,7 +56,7 @@ test.describe('keyboard, names and focus', () => {
     await pick(page, 'talk_part1.pdf', 'talk_part2.pdf');
     await page.getByTestId('all-pdfs').click();
     await covered(page, 2);
-    await expect(page.getByRole('button', { name: /^1, 12 pages, \d+\skB$/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Harbour Timetables, 12 pages, \d+\skB$/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Remove talk_part1.pdf' })).toBeVisible();
     const box = (await page.getByTestId('remove').first().boundingBox())!;
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);

@@ -55,7 +55,7 @@ test.describe('one PDF in the viewer', () => {
     await page.getByTestId('all-pdfs').click();
     await card(page, 'talk_part2.pdf').click();
     await shown(page, 'talk_part2.pdf');
-    await expect(deckSelect(page).locator('option')).toHaveText(['talk part: all 2 PDFs', '1', '2']);
+    await expect(deckSelect(page).locator('option')).toHaveText(['talk part: all 2 PDFs', 'Harbour Timetables', 'Fair-tide Defaults']);
     await expect(deckSelect(page).locator('optgroup')).toHaveAttribute('label', 'talk part');
   });
 
@@ -74,7 +74,7 @@ test.describe('one PDF in the viewer', () => {
     await choose(page, 'talk_part2.pdf');
     await shown(page, 'talk_part2.pdf');
     await expect.poll(() => slides(page)).toEqual(numbers(9));
-    await expect(deckSelect(page).locator('option:checked')).toHaveText('2');
+    await expect(deckSelect(page).locator('option:checked')).toHaveText('Fair-tide Defaults');
   });
 
   test('returns to a PDF at the slide where it was left (scenario: Back to a PDF)', async ({ page }) => {
@@ -209,7 +209,7 @@ test.describe('adding while a PDF is open', () => {
     }
     await chooseAfter(page, () => page.getByTestId('deck-add').click(), fixture('plain.pdf'));
     await expect(status(page)).toHaveText('1 PDF added.');
-    await expect(deckSelect(page).locator('option')).toHaveText(['Part1', 'plain.pdf']);
+    await expect(deckSelect(page).locator('option')).toHaveText(['plain.pdf', 'talk_part1.pdf']);
     await expect(deckSelect(page)).toBeVisible();
     await shown(page, 'talk_part1.pdf');
   });

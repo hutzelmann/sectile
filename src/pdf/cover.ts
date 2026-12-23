@@ -1,4 +1,8 @@
 import { GlobalWorkerOptions, getDocument } from 'pdfjs-dist';
+import type { RawDocument } from '../core/model.js';
+import { readTitles } from '../core/titles.js';
+import { readRawDocument, type PdfDocumentLike } from './load.js';
+import { extractPage, type PdfTextSource } from './text.js';
 import { RenderStore, decodePicture, encodePicture } from './store.js';
 
 export interface Cover {
@@ -8,7 +12,12 @@ export interface Cover {
   pages: number;
   /** True when the picture was taken from the store and not rendered. */
   kept: boolean;
+  /** What a heading of the PDF is made of, where it was asked for and could be read. */
+  heading?: CoverHeading;
 }
+
+/** The PDF's structure and the title read from its first page. */
+export interface CoverHeading { raw: RawDocument; firstTitle: string | null }
 
 /** Why a PDF has no cover: it needs a password, it is damaged, or it cannot be read otherwise. */
 export type CoverProblem = 'password' | 'damaged' | 'unreadable';
@@ -33,7 +42,7 @@ export async function renderCover(url: string, width: number, key?: string | nul
 }
 
 /** As {@link renderCover}, and with the reason when there is no cover. */
-export async function probeCover(url: string, width: number, key?: string | null): Promise<Probe> {
+export async function probeCover(url: string, width: number, key?: string | null, { heading = false } = {}): Promise<Probe> {
   const store = key ? await RenderStore.open() : null;
   const variant = `c${COVER_VERSION}`;
   if (store && key) {
@@ -43,7 +52,7 @@ export async function probeCover(url: string, width: number, key?: string | null
     const canvas = blob ? await decodePicture(blob) : null;
     if (canvas) return { cover: { canvas, pages: 0, kept: true }, problem: null };
   }
-  const probe = await render(url, width);
+  const probe = await render(url, width, heading);
   const { cover } = probe;
   if (cover && store && key) {
     void encodePicture(cover.canvas).then((blob) => blob && store.putPicture(key, 'cover', 0, width, variant, blob));
@@ -51,7 +60,7 @@ export async function probeCover(url: string, width: number, key?: string | null
   return probe;
 }
 
-async function render(url: string, width: number): Promise<Probe> {
+async function render(url: string, width: number, heading: boolean): Promise<Probe> {
   const base = import.meta.url;
   if (!GlobalWorkerOptions.workerSrc) GlobalWorkerOptions.workerSrc = new URL('pdf.worker.js', base).href;
   const task = getDocument({
@@ -75,11 +84,23 @@ async function render(url: string, width: number): Promise<Probe> {
     canvas.width = Math.max(1, Math.round(viewport.width));
     canvas.height = Math.max(1, Math.round(viewport.height));
     await page.render({ canvas, viewport, background: '#fff' }).promise;
-    return { cover: { canvas, pages: doc.numPages, kept: false }, problem: null };
+    const read = heading ? await headingOf(doc as unknown as PdfDocumentLike & PdfTextSource) : undefined;
+    return { cover: { canvas, pages: doc.numPages, kept: false, ...(read ? { heading: read } : {}) }, problem: null };
   } catch (error) {
     return { cover: null, problem: problemOf(error) };
   } finally {
     await task.destroy().catch(() => {});
+  }
+}
+
+/** A PDF whose structure cannot be read still has its cover. */
+async function headingOf(doc: PdfDocumentLike & PdfTextSource): Promise<CoverHeading | undefined> {
+  try {
+    const raw = await readRawDocument(doc);
+    const { head } = await extractPage(doc, 0);
+    return { raw, firstTitle: readTitles([head])[0].title };
+  } catch {
+    return undefined;
   }
 }
 

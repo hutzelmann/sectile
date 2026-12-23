@@ -2,7 +2,9 @@
  * The PDFs the element is given: what `src` or `sources` name, and how several of them are read
  * into one model.
  */
-import { buildDeckModel, buildModel, resolveLeafMode, type DocumentModel, type LeafBookmarks, type ModelSettings, type RawDocument, type SourceRaw } from '../core/model.js';
+import { buildDeckModel, buildModel, resolveLeafMode, unclearSources, type DocumentModel, type LeafBookmarks, type ModelSettings, type RawDocument, type SourceRaw } from '../core/model.js';
+import { readTitles } from '../core/titles.js';
+import { extractPage, type PdfTextSource } from '../pdf/text.js';
 import { readSkeleton, resolveOutline, type PdfDocumentLike } from '../pdf/load.js';
 import type { Pages } from '../pdf/joined.js';
 import { RenderStore } from '../pdf/store.js';
@@ -40,7 +42,18 @@ export async function readSource(
   if (!input.outline) await resolveOutline(doc, read.skeleton, () => {}, stale);
   const raw = input.outline ? { ...read.raw, outline: input.outline } : read.raw;
   const frames = buildModel({ ...raw, outline: [] }, { structure }).frames.length;
-  return { raw, settings: { structure, leafBookmarks: resolveLeafMode(raw, frames, leafBookmarks) }, key: input.key, title: input.title };
+  return { raw, settings: { structure, leafBookmarks: resolveLeafMode(raw, frames, leafBookmarks) }, key: input.key, title: input.title, name: input.name };
+}
+
+/** Reads the first page's title of the PDFs whose headings do not tell them apart. */
+export async function withFirstTitles(sources: SourceRaw[], docs: readonly PdfTextSource[]): Promise<SourceRaw[]> {
+  const unclear = unclearSources(sources);
+  return Promise.all(sources.map(async (source, i) => {
+    if (!unclear[i]) return source;
+    // A first page that cannot be read leaves the file name to tell.
+    const read = await extractPage(docs[i], 0).then(({ head }) => readTitles([head])[0].title, () => null);
+    return { ...source, firstTitle: read };
+  }));
 }
 
 /** Where previews are kept: each PDF under its own key, by the pages within it. */

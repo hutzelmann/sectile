@@ -43,12 +43,60 @@ function focusCard(id) {
   $(`#shelves [data-block="${at}"] [data-testid="lecture-open"]`)?.focus();
 }
 
+/**
+ * A lecture is named after its files, so the history gets a number for it: no file name is in
+ * the history.
+ */
+const lectureKeys = [];
+function lectureNumber(key) {
+  const at = lectureKeys.indexOf(key);
+  return at >= 0 ? at : lectureKeys.push(key) - 1;
+}
+
+/** The step of the history that the view shown now is. */
+const shownStep = () => (typeof state.open === 'number'
+  ? { deck: state.open } : { lecture: lectureNumber(state.open.slice('lecture:'.length)) });
+
+/**
+ * The large view is a step in the history of this page, so that Back closes it and leaves the
+ * reader where they were. The viewer itself never touches the history.
+ */
+function largeView(open) {
+  if (open) history.pushState({ ...shownStep(), large: true }, '');
+  // Closed by its button or a key: the step goes.
+  else if (history.state?.large) history.back();
+}
+
+window.addEventListener('popstate', (event) => {
+  const step = event.state;
+  // Forward to a large view that is closed: there is nothing to show again.
+  if (step?.large) {
+    if (!viewerShown()?.dataset.large) history.back();
+    return;
+  }
+  const same = step && viewerShown() && state.view === 'deck' && JSON.stringify(step) === JSON.stringify(shownStep());
+  if (same) {
+    viewerShown().close();
+    return;
+  }
+  const lecture = lectureKeys[step?.lecture];
+  if (lecture !== undefined && lectureByKey(lecture)) openLecture(lecture, false);
+  else if (canOpen(entryById(step?.deck))) openEntry(step.deck, false);
+  else if (state.entries.length > 0) showList(state.open);
+});
+
+const viewerShown = () => $('main sectile-viewer');
+
 /** A viewer of the page: nothing of its PDFs is kept in the browser, and the visitor has the files. */
 function newViewer(place) {
   const viewer = document.createElement('sectile-viewer');
   viewer.workerSrc = workerSrc;
   viewer.noDownload = true;
   if (place) viewer.place = place;
+  viewer.addEventListener('largeview', (event) => {
+    viewer.dataset.large = event.detail.open ? 'open' : '';
+    largeView(event.detail.open);
+  });
   viewer.append(allButton, select, deckAdd);
   return viewer;
 }
@@ -82,7 +130,7 @@ export function openLecture(key, push) {
     if (why.length > 0) viewer.notify(why.join(' '));
   });
   state.open = `lecture:${key}`;
-  showViewer(viewer, push, { lecture: key });
+  showViewer(viewer, push, { lecture: lectureNumber(key) });
 }
 
 export function openEntry(id, push) {

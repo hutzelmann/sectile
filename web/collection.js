@@ -2,7 +2,7 @@
 // and what is said about it. No DOM.
 
 import {
-  LECTURE_KINDS, blockFor, lectureOfSections, outlineOf, parseSections, proposeLectures, shelfLecture, shelve, versionProblem,
+  LECTURE_KINDS, OTHER_SHELF, blockFor, lectureOfSections, outlineOf, parseSections, proposeLectures, shelfLecture, shelve, versionProblem,
 } from './sectile.js';
 
 /** Files up to this size are hashed, to recognise the same file; larger ones never are "the same". */
@@ -47,7 +47,7 @@ export function uniqueName(name, taken) {
 
 /** Which of the files given are taken into the collection, and under which names. */
 export function intake(known, candidates) {
-  const keys = new Set(known.map((entry) => entry.key).filter((key) => key !== null));
+  const keys = new Map(known.filter((entry) => entry.key !== null).map((entry) => [entry.key, entry.name]));
   const names = known.map((entry) => entry.name);
   const accepted = [];
   const refused = [];
@@ -61,11 +61,11 @@ export function intake(known, candidates) {
       if (fromFolder) ignored++;
       else refused.push({ name: candidate.name, reason: 'not-pdf' });
     } else if (key !== null && keys.has(key)) {
-      refused.push({ name: candidate.name, reason: 'duplicate' });
+      refused.push({ name: candidate.name, reason: 'duplicate', of: keys.get(key) });
     } else {
       const name = uniqueName(candidate.name, names);
       names.push(name);
-      if (key !== null) keys.add(key);
+      if (key !== null) keys.set(key, name);
       accepted.push({ index, name });
     }
   });
@@ -84,13 +84,17 @@ export function problemText(problem) {
 
 const REASONS = { 'not-pdf': 'not a PDF', duplicate: 'already open' };
 
+/** Why a file was not added; a duplicate under another name is named by the one it repeats. */
+const reasonOf = ({ name, reason, of }) => (of && of !== name ? `${REASONS[reason]} as ${of}` : REASONS[reason]);
+
 /** The sentence about the files just given. */
-export function intakeNote(added, refused, ignored) {
+export function intakeNote(added, refused, ignored, unopened = 0) {
   const sentences = [];
   if (added > 0) sentences.push(`${added} ${added === 1 ? 'PDF' : 'PDFs'} added.`);
-  else if (refused.length > 0 || ignored > 0) sentences.push('No PDF added.');
+  else if (refused.length > 0 || ignored > 0 || unopened > 0) sentences.push('No PDF added.');
+  if (unopened > 0) sentences.push(unopened === 1 ? '1 file cannot be opened: see its card.' : `${unopened} files cannot be opened: see their cards.`);
   if (refused.length > 0) {
-    sentences.push(`Not added: ${refused.map(({ name, reason }) => `${name} (${REASONS[reason]})`).join(', ')}.`);
+    sentences.push(`Not added: ${refused.map((one) => `${one.name} (${reasonOf(one)})`).join(', ')}.`);
   }
   if (ignored > 0) {
     sentences.push(ignored === 1 ? '1 other file in the folder was ignored.' : `${ignored} other files in the folder were ignored.`);
@@ -138,7 +142,7 @@ const repeats = (list, i) => list.indexOf(list[i]) !== list.lastIndexOf(list[i])
 /**
  * What the toolbar's list calls each PDF, under its shelf's heading; the closed list shows this
  * alone. The label of its card, without a long beginning it has in common with others; with the
- * shelf behind it where two would read the same, and failing that the file name.
+ * shelf behind it where it is the rest of a name (`tail`) or two would read the same, and failing that the file name.
  */
 export function choiceTexts(choices) {
   const short = choices.map(({ label }) => {
@@ -149,7 +153,8 @@ export function choiceTexts(choices) {
     const cut = label.slice(0, Math.min(...shared)).search(/[^ _.-]*$/);
     return cut > 0 ? `…${label.slice(cut)}` : label;
   });
-  const shelved = short.map((text, i) => (repeats(short, i) ? `${text} · ${choices[i].shelf}` : text));
+  // A tail of a name says too little alone, or the opposite: it goes with what it belongs to.
+  const shelved = short.map((text, i) => (choices[i].tail || repeats(short, i) ? `${text} · ${choices[i].shelf}` : text));
   return shelved.map((text, i) => (repeats(shelved, i) ? choices[i].name : text));
 }
 
@@ -170,6 +175,20 @@ function lecturesAmong(entries, sections) {
 function lectureBlock(lecture, combined, byName, shelf) {
   const entries = lecture.sources.map(({ name, key, title }) => ({ entry: byName.get(name), label: [key, title].filter(Boolean).join(' ') }));
   return { kind: 'lecture', lecture, combined, shelf, entries };
+}
+
+/**
+ * A shelf of one PDF would split its name into a heading and a rest that may say the opposite
+ * ("without" above, "solution" below): such a file stands with the others, under its whole name.
+ */
+function wholeAlone(shelves) {
+  const alone = (shelf) => shelf.key !== null && shelf.entries.length === 1 && shelf.entries[0].kind !== '';
+  const lone = shelves.filter(alone).flatMap((shelf) => shelf.entries).map(({ name }) => ({ name, kind: '', label: name }));
+  if (lone.length === 0) return shelves;
+  const rest = shelves.find((shelf) => shelf.key === null);
+  const entries = [...(rest?.entries ?? []), ...lone].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base', numeric: true }));
+  return [...shelves.filter((shelf) => shelf.key !== null && !alone(shelf)),
+    { ...(rest ?? { key: null, name: OTHER_SHELF, title: null, subject: null }), entries }];
 }
 
 /** The blocks of one shelf of PDFs that are in no lecture: a shelf, or a combined one and what stays. */
@@ -193,7 +212,7 @@ function shelfBlocks(shelf, byName, joined) {
  */
 export function lecturesOf(entries, { apart = new Set(), joined = new Set(), sections = null } = {}) {
   const byName = new Map(entries.map((entry) => [entry.name, entry]));
-  const shelved = (list) => shelve(list.map(({ name }) => ({ name })), LECTURE_KINDS);
+  const shelved = (list) => wholeAlone(shelve(list.map(({ name }) => ({ name })), LECTURE_KINDS));
   const place = new Map(shelved(entries).flatMap((shelf, at) => shelf.entries.map(({ name }) => [name, at])));
   const lectures = lecturesAmong(entries, sections);
   const taken = new Set(lectures.flatMap((lecture) => lecture.sources.map((source) => source.name)));

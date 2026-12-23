@@ -58,6 +58,8 @@ and pages, its PDFs in order, and a control that opens it as one overview. A PDF
 block SHALL open that PDF alone. PDFs that belong to no lecture SHALL stay in their shelves.
 Lectures, separated or not, SHALL stand above the other shelves; lectures among themselves and
 shelves among themselves SHALL keep the order of the list.
+A card of a lecture SHALL say its number and title, or, where the viewer heads the PDF with other
+words, those words: never a number alone.
 
 #### Scenario: Chapters and exams added
 - **WHEN** the four chapter PDFs and the two exams are added
@@ -100,6 +102,15 @@ headings SHALL stand one level deeper than when it is shown alone. A PDF whose o
 top heading over its slides that says the same as the PDF's title, without case, numbers and
 punctuation, SHALL not get a second heading above it.
 
+Where headings so made would not tell the PDFs apart (the same words, or a program's default
+title), the titles read from their first pages SHALL head them if those differ, else what their
+file names have of their own, with its word ("Chapter 1").
+
+#### Scenario: One title for all
+- **WHEN** `Course_Chapter1.pdf` and `Course_Chapter2.pdf` both carry the PDF title "PowerPoint
+  Presentation" and the same first page
+- **THEN** their headings read "Chapter 1" and "Chapter 2"
+
 #### Scenario: Chapters
 - **WHEN** a PDF titled "Storage" with the sections "Disks" and "File systems" is the second
   of a lecture
@@ -125,7 +136,9 @@ punctuation, SHALL not get a second heading above it.
 
 ### Requirement: Slide names in a deck of several PDFs
 In a deck of several PDFs the name of a slide SHALL be the key of its PDF, a slash, and the
-slide's name within that PDF. The card SHALL show the slide's label as the PDF prints it.
+slide's name within that PDF. The card SHALL show the slide's label as the PDF prints it. A label
+typed in the large view or the presentation SHALL mean the slide with that label in the PDF
+looked at.
 
 #### Scenario: Address
 - **WHEN** the lecture is open and the address ends in `#p=2/7`

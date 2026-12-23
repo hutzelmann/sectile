@@ -8,7 +8,7 @@ import type { Tag } from '../core/tags.js';
 import { countName, deckStatistics, formatSize, outsideName, type StatisticsCounts } from '../core/statistics.js';
 import { lectureHint } from './lecturehint.js';
 import { drawn, type ViewerParts } from './parts.js';
-import { chapterStrong } from './util.js';
+import { chapterStrong, titleOf } from './util.js';
 
 interface InfoPanel {
   model: DocumentModel;
@@ -29,7 +29,7 @@ interface InfoPanel {
 }
 
 function renderInfo({ model, name, bytes, structure, read, go, line, open, hint }: InfoPanel): TemplateResult {
-  const named = model.frames.filter((frame) => frame.title === null && read[frame.index]).length;
+  const named = model.frames.filter((frame) => titleOf(frame, read) !== frame.title).length;
   const stats = deckStatistics(model);
   const size = bytes === null ? '' : formatSize(bytes);
   const reading = structure < 1 ? `reading sections ${Math.round(structure * 100)}\u00a0%` : '';

@@ -3,6 +3,7 @@
  * file. The reader carries it there; sectile contacts no service. One function per block of
  * the prompt.
  */
+import { calledBy } from './titles.js';
 import type { PdfFacts } from './features.js';
 import type { DocumentModel } from './model.js';
 
@@ -237,7 +238,7 @@ export function carryLines(
 ): string[] {
   return model.frames.map((frame) => {
     // A slide without a title of its own is named by the one read from it.
-    const words = kind === 'text' ? firstWords(texts[frame.index] ?? '') : (frame.title ?? read[frame.index] ?? '').replace(/\s+/g, ' ').trim();
+    const words = kind === 'text' ? firstWords(texts[frame.index] ?? '') : (calledBy(frame.title, read[frame.index]) ?? '').replace(/\s+/g, ' ').trim();
     return `${frame.pages[0] + 1}${words ? ` ${words}` : ''}`;
   });
 }

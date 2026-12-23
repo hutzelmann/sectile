@@ -49,6 +49,7 @@ import { isTextField } from './util.js';
  * @fires ready - The whole structure of the PDF is available. Detail: {@link ReadyDetail}.
  * @fires outlinechange - The headings come from another outline. Detail: {@link OutlineDetail}.
  * @fires outlinecheck - The titles of a given outline were looked for on their pages. Detail: {@link OutlineCheckDetail}.
+ * @fires largeview - The large view of a slide opened or closed. Detail: {@link LargeViewDetail}.
  * @fires select - A slide was opened (double click, Enter); cancel it to keep the lightbox closed.
  *   Detail: {@link SelectDetail}.
  * @fires selectionchange - The set of selected slides changed. Detail: {@link SelectionDetail}.
@@ -469,6 +470,7 @@ export class SectileViewer extends LitElement {
     this.#previews.request();
     this.#previews.wantCovers();
     this.#previews.paint();
+    this.#opening.announce();
     if (this.#focusKey !== null && !(this.renderRoot as ShadowRoot).activeElement) {
       this.renderRoot.querySelector<HTMLElement>(`[data-fk="${this.#focusKey}"]`)?.focus({ preventScroll: true });
     }

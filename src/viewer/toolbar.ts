@@ -166,10 +166,25 @@ export class Toolbar {
   }
 
   /**
+   * Gives the toolbar a second row where its controls do not fit on one: what fits depends on
+   * the host's own controls and the reader's text size, not on the width alone. Set by hand.
+   */
+  #fit(): void {
+    const bar = this.#parts.host.renderRoot.querySelector<HTMLElement>('.bar');
+    const zoom = bar?.querySelector<HTMLElement>('.zoom');
+    if (!bar) return;
+    // Measured as one row: the zoom control gives way first, and shows that room is short.
+    bar.removeAttribute('data-tight');
+    const short = bar.scrollWidth > bar.clientWidth + 1 || (zoom ? zoom.scrollWidth > zoom.clientWidth + 1 : false);
+    bar.toggleAttribute('data-tight', short);
+  }
+
+  /**
    * Whether a group in the bar starts a line of its own; the line between it and the one
    * before is then dropped. Set by hand: the template never binds this attribute.
    */
   checkWrap(): void {
+    this.#fit();
     const groups = [...this.#parts.host.renderRoot.querySelectorAll<HTMLElement>('.changes > .bar-group')];
     for (const [i, group] of groups.entries()) {
       if (i > 0) group.toggleAttribute('data-wrapped', group.offsetTop > groups[i - 1].offsetTop + 2);

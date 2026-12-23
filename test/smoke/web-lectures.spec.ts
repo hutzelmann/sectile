@@ -122,3 +122,41 @@ test('a sections file makes the lecture, with its order, its titles and its sect
   await expect(page.locator('sectile-viewer .row.heading.rank-1').first()).toHaveText('Keeping data');
   await expect(page.locator('sectile-viewer .row.heading.rank-2').first()).toHaveText('Disks and more');
 });
+
+test.describe('Back and the large view', () => {
+  const stepOf = (page: Page) => page.evaluate(() => JSON.stringify(history.state));
+  const enlarged = (page: Page) => page.locator('sectile-lightbox dialog[open]');
+  const enlarge = (page: Page) => page.locator('.tile[data-frame="22"]').dblclick();
+
+  test('closes the large view and keeps the place, then leads to the list', async ({ page }) => {
+    await open(page);
+    await pick(page, ...CHAPTERS);
+    await expect.poll(() => slides(page)).toBe(50);
+    const own = await stepOf(page);
+    expect(own).not.toMatch(/[A-Za-z]{2,}-|Offshore|names/);
+    // A slide of the second PDF, far below the start.
+    await page.evaluate(() => document.querySelector('sectile-viewer')!.goTo('2/7'));
+    await expect(page.locator('.tile[data-frame="22"]')).toBeInViewport();
+    await enlarge(page);
+    await expect(enlarged(page)).toBeVisible();
+    await page.goBack();
+    await expect(enlarged(page)).toHaveCount(0);
+    await expect(page.locator('.tile[data-frame="22"]')).toBeInViewport();
+    expect(await stepOf(page)).toBe(own);
+    await page.goBack();
+    await expect(lecture(page)).toBeVisible();
+  });
+
+  test('leaves no step behind when the large view is closed by a key', async ({ page }) => {
+    await open(page);
+    await pick(page, 'talk_part1.pdf');
+    await expect.poll(() => slides(page)).toBeGreaterThan(0);
+    await page.locator('.tile[data-frame="0"]').dblclick();
+    await expect(enlarged(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(enlarged(page)).toHaveCount(0);
+    await expect.poll(() => stepOf(page)).toMatch(/^\{"deck":\d+\}$/);
+    await page.goBack();
+    await expect(card(page, 'talk_part1.pdf')).toBeVisible();
+  });
+});

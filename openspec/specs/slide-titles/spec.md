@@ -105,7 +105,8 @@ opened again has its read titles without reading a page.
 Where a slide has no title from a bookmark or a sections list, its card SHALL show the read
 title in the caption and in the card's accessible name, and the large view and the selection
 SHALL name the slide by it. A title from a bookmark or a sections list SHALL always be shown
-in place of a read title. "About this PDF" SHALL say how many slides have a read title.
+in place of a read title, unless it is a placeholder ("Slide 7", "Folie 7", "Title goes here") and
+the slide has a read title. "About this PDF" SHALL say how many slides have a read title.
 
 #### Scenario: A deck without bookmarks
 - **WHEN** a deck without bookmarks is shown and its text is read
@@ -113,8 +114,12 @@ in place of a read title. "About this PDF" SHALL say how many slides have a read
   the heading
 
 #### Scenario: A bookmark wins
+- **WHEN** a slide has the bookmark "Rigging tables" and the heading "Rigging" on the page
+- **THEN** its card shows "Rigging tables"
+
+#### Scenario: A placeholder bookmark
 - **WHEN** a slide has the bookmark "Slide 7" and the heading "Rigging" on the page
-- **THEN** its card shows "Slide 7"
+- **THEN** its card shows "Rigging", and "Slide 7" where the slide has no read title
 
 #### Scenario: A sections list with headings only
 - **WHEN** a sections list gives chapters and no titles of slides

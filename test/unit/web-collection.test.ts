@@ -38,7 +38,7 @@ describe('intake', () => {
 
   it('takes the same file once', () => {
     expect(intake([], [file('a.pdf', '1'), file('b.pdf', '1')])).toEqual({
-      accepted: [{ index: 0, name: 'a.pdf' }], refused: [{ name: 'b.pdf', reason: 'duplicate' }], ignored: 0, sections: [],
+      accepted: [{ index: 0, name: 'a.pdf' }], refused: [{ name: 'b.pdf', reason: 'duplicate', of: 'a.pdf' }], ignored: 0, sections: [],
     });
     expect(intake([{ name: 'a.pdf', key: '1' }], [file('a.pdf', '1')]).accepted).toEqual([]);
   });
@@ -98,6 +98,7 @@ describe('wording', () => {
     expect(intakeNote(0, refused.slice(0, 1), 0)).toBe('No PDF added. Not added: notes.txt (not a PDF).');
     expect(intakeNote(1, [], 12)).toBe('1 PDF added. 12 other files in the folder were ignored.');
     expect(intakeNote(1, [], 1)).toBe('1 PDF added. 1 other file in the folder was ignored.');
+    expect(intakeNote(0, [], 0, 2)).toBe('No PDF added. 2 files cannot be opened: see their cards.');
     expect(intakeNote(0, [], 0)).toBe('');
   });
 

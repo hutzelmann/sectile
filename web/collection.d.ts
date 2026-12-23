@@ -15,15 +15,15 @@ export function sectionsFor(kept: KeptSections, pdf: { name: string; pages: numb
 export function uniqueName(name: string, taken: Iterable<string>): string;
 export interface Candidate { name: string; size: number; key: string | null; pdf: boolean; fromFolder: boolean; sections?: boolean }
 export interface Known { name: string; key: string | null }
-export type Refusal = { name: string; reason: 'not-pdf' | 'duplicate' };
+export type Refusal = { name: string; reason: 'not-pdf' | 'duplicate'; of?: string };
 export function intake(known: readonly Known[], candidates: readonly Candidate[]):
   { accepted: { index: number; name: string }[]; refused: Refusal[]; ignored: number; sections: Candidate[] };
 export type Problem = 'password' | 'damaged' | 'unreadable';
 export function problemText(problem: Problem): string;
-export function intakeNote(added: number, refused: readonly Refusal[], ignored: number): string;
+export function intakeNote(added: number, refused: readonly Refusal[], ignored: number, unopened?: number): string;
 export function sectionsNote(named: readonly string[], present: readonly string[]): string;
 export function cardName(label: string, pages: number | null, size: string): string;
-export interface Choice { name: string; label: string; shelf: string }
+export interface Choice { name: string; label: string; shelf: string; tail?: boolean }
 export function choiceTexts(choices: readonly Choice[]): string[];
 
 export interface Listed { name: string; pages: number | null; cover: { width: number; height: number } | null; problem: Problem | null }

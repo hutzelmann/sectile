@@ -6,8 +6,8 @@ import { $, byTest } from './dom.js';
 import './drop.js';
 import { drawRefused } from './list.js';
 import { copyPrompt } from './sections.js';
-import { canOpen, entryById, lectureByKey, state } from './state.js';
-import { openEntry, openLecture, showList, toList } from './views.js';
+import { state } from './state.js';
+import { openEntry, openLecture, toList } from './views.js';
 import { allButton, deckAdd, select } from './viewer.js';
 
 const picker = byTest('picker');
@@ -16,13 +16,6 @@ const picker = byTest('picker');
 
 // A state left by the page before a reload names nothing that is still there.
 history.replaceState(null, '');
-window.addEventListener('popstate', (event) => {
-  const id = event.state?.deck;
-  const lecture = event.state?.lecture;
-  if (lecture !== undefined && lectureByKey(lecture)) openLecture(lecture, false);
-  else if (canOpen(entryById(id))) openEntry(id, false);
-  else if (state.entries.length > 0) showList(state.open);
-});
 $('#shelves').addEventListener('click', (event) => {
   const button = event.target.closest('button');
   const id = Number(button?.closest('li')?.dataset.id);

@@ -24,7 +24,8 @@
   shows how many are selected; it opens a panel with the selection as a page range such as
   `0:02-0:05, 1:03` and a copy button, ready to paste into another program. The panel stays
   closed until you open it, and open until you hide it. The range is in the address too.
-- Table of contents, collapsible sections, links to single slides (`#p=2:14`). The contents
+- Table of contents, collapsible sections, links to single slides (`#p=2:14`; in packed and
+  embedded decks: the web page addresses nothing on purpose, as the files are only there). The contents
   indent by what a heading is, so all chapters align, in a part or not; a part is a label
   above its chapters, and the bar at the top names it before the chapter. Each entry of the
   contents ends with the number of slides below its heading, the same number as beside the

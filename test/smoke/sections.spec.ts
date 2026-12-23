@@ -382,6 +382,11 @@ test.describe('sections that no longer fit', () => {
     await expect(page.getByTestId('sections-shift')).toHaveCount(0);
   });
 
+  test('speaks of one title in the singular', async ({ page }) => {
+    await paste(page, 'flat-deck.pdf', 'sectile: 1\nfile: flat-deck.pdf\n2 A heading that stands nowhere\n');
+    await expect(page.getByTestId('sections-misfit')).toContainText('1 slide title is not on its page (first: page 2)');
+  });
+
   test('says nothing of sections that fit (scenario: Fitting sections)', async ({ page }) => {
     await paste(page, 'flat-deck.pdf', sectionsText('flat-deck'));
     await expect(page.getByTestId('sections-result')).toBeVisible();

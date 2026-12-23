@@ -67,6 +67,11 @@ describe('judging an outline', () => {
       .toEqual(['12 slides are missing from the list.']);
   });
 
+  it('says how many pages are not listed where the answer breaks off', () => {
+    const cut = [entry('Start', 0, Array.from({ length: 12 }, (_, page) => entry(`Slide ${page}`, page)))];
+    expect(judge(cut).warnings).toContain('24 pages after page 12 are not listed. The answer looks cut off.');
+  });
+
   it('takes a list of headings only, at any depth, without a word', () => {
     const report = [entry('One', 0, [entry('One a', 2)]), entry('Two', 18, [entry('Two a', 20)])];
     expect(judge(report)).toEqual({ summary: '2 chapters, 2 sections, 0 of 36 slides with a title.', warnings: [] });

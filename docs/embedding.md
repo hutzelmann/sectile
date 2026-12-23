@@ -58,6 +58,7 @@ the element and uses your copies of `lit`, `pdfjs-dist` and `minisearch`. Name t
 | `select` | `{ frameIndex, step, pageIndex, pageLabel, title, readTitle }` | A slide was opened (double click, Enter, tap). Cancel it (`preventDefault()`) to keep the lightbox closed and do something else. |
 | `filter` | `{ query, count, total }` | The search result changed. |
 | `selectionchange` | `{ labels, text, frames }` | The set of selected slides changed. `text` is the range text. |
+| `largeview` | `{ open }` | The large view opened or closed. The viewer never touches the history of your page; to have Back close the large view, push a step when it opens and call `close()` on `popstate`. |
 | `bartoggle` | `{ open }` | The reader opened or closed the bar under the toolbar with its button. Not fired when the host writes `barOpen`. |
 
 Methods: `use(extension)` and `unuse(extension)` (see [extensions](extensions.md)), `goTo(pageLabel)`, `setZoom(width | { columns })`, `open(pageLabel, step?)`, `close()`,

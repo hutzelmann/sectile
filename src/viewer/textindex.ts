@@ -186,9 +186,7 @@ export class SlideText {
   /** Takes these titles read from the slides, for what is drawn and for the search. */
   #name(read: readonly (string | null)[], index: SearchIndex): void {
     this.#titles = read;
-    for (const frame of index.model.frames) {
-      if (frame.title === null) index.setFrameTitle(frame.index, read[frame.index] ?? null);
-    }
+    for (const frame of index.model.frames) index.setFrameTitle(frame.index, titleOf(frame, read));
     this.#parts.host.requestUpdate();
   }
 

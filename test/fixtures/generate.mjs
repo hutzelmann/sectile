@@ -8,7 +8,7 @@ import { cjk } from './cjk.mjs';
 import { writePdf } from './pdfwriter.mjs';
 import { bareDeck, flatDeck, movedDeck, untitledDeck, wrappedDeck } from './sections.mjs';
 import { headedDeck, headedDeckOther, headedDeckSecond, titlebarDeck } from './titles.mjs';
-import { lectureFiles } from './lecture.mjs';
+import { lectureFiles, sameTitleFiles } from './lecture.mjs';
 
 const out = join(dirname(fileURLToPath(import.meta.url)), 'out');
 mkdirSync(out, { recursive: true });
@@ -534,7 +534,7 @@ write('headed-deck.pdf', headedDeck());
 write('headed-deck-v2.pdf', headedDeckSecond());
 write('headed-deck-other.pdf', headedDeckOther());
 write('titlebar-deck.pdf', titlebarDeck());
-for (const { name, doc } of lectureFiles) write(name, doc);
+for (const { name, doc } of [...lectureFiles, ...sameTitleFiles]) write(name, doc);
 
 // Frame tags: the record /SectileTags in the Info dictionary, as a build writes it (ASCII JSON,
 // every other character as \uXXXX). Frames of the fixture deck: c:01 is a chapter's title,

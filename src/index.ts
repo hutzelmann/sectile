@@ -2,13 +2,13 @@ export * from './core/index.js';
 export { readRawDocument, readSkeleton, resolveDestination, resolveOutline } from './pdf/load.js';
 export { extractFrameText, extractPage, extractPageText } from './pdf/text.js';
 export { darken, enhance, enhanceStrength, sharpen } from './pdf/enhance.js';
-export { probeCover, renderCover, type Cover, type CoverProblem } from './pdf/cover.js';
+export { probeCover, renderCover, type Cover, type CoverHeading, type CoverProblem } from './pdf/cover.js';
 export { PICTURE_WIDTH, renderPictureSignature } from './pdf/picture.js';
 export { PdfThumbnailSource, type Thumbnail, type ThumbnailSource } from './pdf/thumbs.js';
 export { SectileViewer } from './viewer/viewer.js';
 export {
   type BarToggleDetail, type FilterDetail, type Place,
-  type OutlineCheckDetail, type OutlineDetail, type ReadyDetail, type SelectDetail, type SelectionDetail,
+  type OutlineCheckDetail, type OutlineDetail, type ReadyDetail, type LargeViewDetail, type SelectDetail, type SelectionDetail,
   type SourceInput,
 } from './viewer/details.js';
 export { SectileLightbox, type LightboxPosition } from './viewer/lightbox/lightbox.js';

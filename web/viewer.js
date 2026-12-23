@@ -28,7 +28,10 @@ export function fillSelect() {
   const groups = blocks().map((block) => ({ ...block, entries: block.entries.filter(({ entry }) => canOpen(entry)) }))
     .filter((group) => group.entries.length > 0);
   const texts = choiceTexts(groups.flatMap((group) =>
-    group.entries.map(({ entry, label }) => ({ name: entry.name, label, shelf: group.name }))));
+    // A lecture's PDFs are numbered; on a shelf a label that is not the name is the rest of it.
+    group.entries.map(({ entry, label }) => ({
+      name: entry.name, label, shelf: group.name, tail: group.kind === 'shelf' && group.key !== null && label !== entry.name,
+    }))));
   let next = 0;
   const optionsOf = (group) => [
     // The lecture itself stands before its PDFs.

@@ -3,6 +3,7 @@
  * Pure data in, pure data out. Nothing here touches the DOM or PDF.js.
  */
 
+import { headingWords, unclearHeadings } from './headings.js';
 import { STRUCTURE_READERS, isPartTitle, type Structure, type StructureReader } from './structure.js';
 import { parseTagRecord, type Tag } from './tags.js';
 
@@ -135,6 +136,9 @@ export interface SourceRaw {
   key: string;
   /** Words of the PDF's heading. Default: the PDF's title, then its key. */
   title?: string | null;
+  /** The file name and the title read from the first page: they tell apart headings that do not. */
+  name?: string;
+  firstTitle?: string | null;
 }
 
 export function buildModel(raw: RawDocument, settings: ModelSettings = {}): DocumentModel {
@@ -147,17 +151,29 @@ export function buildModel(raw: RawDocument, settings: ModelSettings = {}): Docu
  */
 export function buildDeckModel(sources: readonly SourceRaw[], options: { title?: string | null } = {}): DocumentModel {
   if (sources.length === 0) throw new Error('a model is made of at least one PDF');
-  const parts = sources.map((source): Part => {
-    const chosen = source.settings?.structure ?? 'auto';
-    // `auto`, and a name from an attribute that no reader has, mean `labels`.
-    const reader = typeof chosen === 'function' ? chosen : STRUCTURE_READERS[chosen === 'pages' ? 'pages' : 'labels'];
-    return { raw: source.raw, structure: reader(source.raw, source.settings ?? {}), key: source.key, title: source.title ?? null };
-  });
-  return assemble(parts, options.title ?? null);
+  return assemble(sources.map(partOf), options.title ?? null);
+}
+
+/** Which of these PDFs would not be told apart by their headings: their first pages are wanted. */
+export function unclearSources(sources: readonly SourceRaw[]): boolean[] {
+  return sources.length < 2 ? sources.map(() => false) : unclearHeadings(sources.map(partOf).map((part, i) => ownWords(part, outlined(part, i))));
+}
+
+function partOf({ raw, settings, key, title, name, firstTitle }: SourceRaw): Part {
+  const chosen = settings?.structure ?? 'auto';
+  // `auto`, and a name from an attribute that no reader has, mean `labels`.
+  const reader = typeof chosen === 'function' ? chosen : STRUCTURE_READERS[chosen === 'pages' ? 'pages' : 'labels'];
+  return { raw, structure: reader(raw, settings ?? {}), key, title: title ?? null, name: name ?? key, first: firstTitle ?? null };
+}
+
+/** The words a PDF of several brings for its heading. */
+function ownWords(part: Part, own: Outlined): string {
+  // A key that is only a number says nothing as a heading.
+  return part.title ?? (loneTop(own)?.title || part.raw.title?.trim() || part.key.replace(/^\d+$/, ''));
 }
 
 /** A PDF and what its structure reader made of it. */
-interface Part { raw: RawDocument; structure: Structure; key: string; title: string | null }
+interface Part { raw: RawDocument; structure: Structure; key: string; title: string | null; name: string; first: string | null }
 
 /** What one PDF gives the deck, counted from its own first slide. */
 interface Outlined {
@@ -215,9 +231,11 @@ function assemble(parts: readonly Part[], title: string | null): DocumentModel {
   const tags: Tag[] = [];
   let firstPage = 0;
   const keys = new Set<string>();
+  const owns = parts.map(outlined);
+  const headed = several ? headingWords(parts.map((part, i) => ({ words: ownWords(part, owns[i]), name: part.name, first: part.first }))) : [];
   parts.forEach((part, source) => {
-    const own = outlined(part, source);
-    const words = several ? part.title ?? (loneTop(own)?.title || part.raw.title?.trim() || part.key) : part.title ?? part.raw.title;
+    const own = owns[source];
+    const words = several ? headed[source] : part.title ?? part.raw.title;
     if (several) underOneHeading(own, words ?? '');
     // Two PDFs given one key are told apart as two slides of one label are.
     let key = part.key;
@@ -447,6 +465,15 @@ export function frameIn(model: DocumentModel, sourceKey: string, label: string):
 /** The frame of this name, or null. */
 export function findFrame(model: DocumentModel, name: string): Frame | null {
   return model.frames.find((frame) => frame.name === name) ?? null;
+}
+
+/**
+ * The slide a reader means by what they typed while looking at `from`: in a deck of several
+ * PDFs a label is one of the PDF looked at; else it is a name, such as "2/3".
+ */
+export function findTyped(model: DocumentModel, typed: string, from: Frame | null): Frame | null {
+  const here = model.sources.length > 1 && from ? findFrame(model, `${model.sources[from.source].key}/${typed}`) : null;
+  return here ?? findFrame(model, typed);
 }
 
 /** The same as {@link findFrame}: a label that no earlier slide has is that slide's name. */

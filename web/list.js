@@ -128,5 +128,6 @@ export function drawRefused() {
   const section = $('#refused');
   section.hidden = state.refused.length === 0;
   section.querySelector('ul').replaceChildren(
-    ...state.refused.map(({ name, reason }) => element('li', {}, `${name} (${REFUSALS[reason]})`)));
+    ...state.refused.map(({ name, reason, of }) =>
+      element('li', {}, `${name} (${REFUSALS[reason]}${of && of !== name ? ` as ${of}` : ''})`)));
 }

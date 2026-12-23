@@ -46,7 +46,7 @@ function misfitOf({ asked, off, better }: TitleFit): Misfit | null {
   const by = Math.abs(better?.shift ?? 0);
   const sentence = better
     ? `The page numbers look like the numbers printed on the slides: the titles stand ${by} ${by === 1 ? 'page' : 'pages'} ${better.shift > 0 ? 'further on' : 'earlier'}.`
-    : `${off.length} slide titles are not on their pages (first: page ${off[0]}). The PDF may have changed since these sections were made.`;
+    : `${off.length === 1 ? '1 slide title is not on its page' : `${off.length} slide titles are not on their pages`} (first: page ${off[0]}). The PDF may have changed since these sections were made.`;
   return { sentence, pages: off.slice(0, PAGES_NAMED), shift: better?.shift ?? null };
 }
 

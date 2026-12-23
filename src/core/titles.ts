@@ -181,3 +181,14 @@ export function readTitles(pages: readonly PageLines[]): ReadTitle[] {
   const usual = usualSize(picks);
   return candidates.map((lines, i) => readOne(lines, picks[i], slot, usual));
 }
+
+/** A bookmark a program wrote because it had no title. */
+const PLACEHOLDER = /^((slide|folie|diapositive|diapositiva)( (number|nr\.?|no\.?))?( ?\d+)?|title goes here|no slide title|click to add title|powerpoint[- ](presentation|präsentation))$/i;
+
+/**
+ * What a slide is called: its own title, from a bookmark or a sections list, else the one read
+ * from it. An own title that is only a placeholder gives way to a read one.
+ */
+export function calledBy(own: string | null, read: string | null | undefined): string | null {
+  return read && (own === null || PLACEHOLDER.test(own.trim())) ? read : own;
+}

@@ -23,6 +23,9 @@ export interface Place {
   offset?: number;
 }
 
+/** Detail of the `largeview` event: the large view of a slide opened or closed. */
+export interface LargeViewDetail { open: boolean }
+
 /** Detail of the `select` event: the slide the reader activated. */
 export interface SelectDetail {
   /** Index of the frame in the document model. */

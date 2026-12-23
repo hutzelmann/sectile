@@ -18,7 +18,8 @@ function probed(entry) {
   if (!blocks().some((block) => block.kind === 'lecture' || block.canCombine)) return;
   const focused = document.activeElement?.closest('#shelves li')?.dataset.id;
   drawShelves();
-  if (focused) document.querySelector(`#shelves li[data-id="${focused}"] button`)?.focus();
+  // Where the reader is scrolled to stays: this only gives the focus back.
+  if (focused) document.querySelector(`#shelves li[data-id="${focused}"] button`)?.focus({ preventScroll: true });
 }
 
 /** SHA-256 of the file's bytes, to recognise the same file; null when it is not told. */
@@ -49,7 +50,7 @@ function entryOf(file, name, key) {
   const done = new Promise((resolve) => { settle = resolve; });
   return {
     id: ++lastId, file, name, key, size: file.size, modified: file.lastModified,
-    url: null, pages: null, cover: null, probed: false, done, settle, problem: null, place: null,
+    url: null, pages: null, cover: null, heading: null, probed: false, done, settle, problem: null, place: null,
   };
 }
 
@@ -71,12 +72,26 @@ export function add(given) {
     state.entries.push(...entries);
     state.refused.push(...refused);
     const about = await takeSections(sections.map((candidate) => given[candidates.indexOf(candidate)].file));
-    say([intakeNote(entries.length, refused, ignored), about].filter(Boolean).join(' '));
+    const note = [intakeNote(entries.length, refused, ignored), about].filter(Boolean).join(' ');
+    say(note);
+    void recount(entries, { refused, ignored, about, note });
     void probeNext(probed);
-    await show(entries);
-    if (sections.length > 0) showSections();
+    // Not waited for: the files added next must not hang on a first page that is being read.
+    void show(entries).then(() => { if (sections.length > 0) showSections(); }).catch((error) => console.error(error));
   }).catch((error) => console.error(error));
   return adding;
+}
+
+/**
+ * A protected or damaged file is only known as such once its first page is read: then it is no
+ * longer counted as added, unless something else has been said since.
+ */
+async function recount(entries, { refused, ignored, about, note }) {
+  await Promise.all(entries.map((entry) => entry.done));
+  const unopened = entries.filter((entry) => entry.problem !== null).length;
+  const said = byTest('status').textContent;
+  if (unopened === 0 || (said !== '' && said !== note)) return;
+  say([intakeNote(entries.length - unopened, refused, ignored, unopened), about].filter(Boolean).join(' '));
 }
 
 /** Sections came: they may make or fill a lecture, in the list or in the one shown. */
@@ -94,6 +109,12 @@ async function openWhole(added) {
   if (block.combined && block.entries.length === state.entries.length) openLecture(block.key, true);
 }
 
+/** The list after adding: the focus on the first file added, the page at its top. */
+function listFromTop(id) {
+  showList(id);
+  window.scrollTo(0, 0);
+}
+
 /** Where the page goes after files were added. */
 async function show(added) {
   if (added.length === 0) {
@@ -104,13 +125,15 @@ async function show(added) {
   if (state.view === 'empty') {
     if (state.entries.length === 1) {
       await added[0].done;
+      // Meanwhile it may have been removed, or more may have come.
+      if (state.view !== 'empty' || !state.entries.includes(added[0])) return;
       // A step in the history here too: Back leads to the list, not away from the page.
       if (canOpen(added[0])) return openEntry(added[0].id, true);
     }
-    showList(added[0].id);
+    listFromTop(added[0].id);
     await openWhole(added);
   } else if (state.view === 'list') {
-    showList(added[0].id);
+    listFromTop(added[0].id);
   } else {
     fillSelect();
   }
@@ -132,6 +155,8 @@ export function removeEntries(ids) {
   const next = shown.slice(shown.findIndex((id) => ids.includes(id))).find((id) => !ids.includes(id));
   const removed = state.entries.map((entry, index) => ({ entry, index })).filter(({ entry }) => ids.includes(entry.id));
   if (removed.length === 0) return;
+  // Nobody reads the first page of what is gone: whoever waits for it goes on.
+  for (const { entry } of removed) entry.settle();
   state.entries = state.entries.filter((entry) => !ids.includes(entry.id));
   state.removed = removed;
   // With the last PDF the sections go too; taking that back brings them back.

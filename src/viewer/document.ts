@@ -13,12 +13,13 @@ import { joinPages, type Pages } from '../pdf/joined.js';
 import { openSources, type OpeningSources } from '../pdf/open.js';
 import { renderPictureSignature } from '../pdf/picture.js';
 import { readSkeleton, resolveOutline, type PdfDocumentLike } from '../pdf/load.js';
+import type { PdfTextSource } from '../pdf/text.js';
 import { PdfThumbnailSource, type ThumbnailSource } from '../pdf/thumbs.js';
 import { OtherDecks, Reading, deckOf, keptUnder, type OtherDeck } from './deck.js';
 import type { OutlineDetail, ReadyDetail, SourceInput } from './details.js';
 import type { Deck, OpenedDeck } from './extension.js';
 import { drawn, type ViewerParts } from './parts.js';
-import { inputOf, keptFor, listed, modelOfOne, readSource, type Input } from './sources.js';
+import { inputOf, keptFor, listed, modelOfOne, readSource, withFirstTitles, type Input } from './sources.js';
 import { fileNameOf, resolveAsset } from './util.js';
 
 type Skeleton = Awaited<ReturnType<typeof readSkeleton>>;
@@ -442,7 +443,8 @@ export class PdfDocument implements ReactiveController {
     if (stale()) return;
     const opened = inputs.flatMap((input, i) => (docs[i] ? [{ input, doc: docs[i] }] : []));
     if (opened.length === 0) throw failed[0].error;
-    const sources = await Promise.all(opened.map(({ input, doc }) => readSource(input, doc as unknown as PdfDocumentLike, host, stale)));
+    let sources = await Promise.all(opened.map(({ input, doc }) => readSource(input, doc as unknown as PdfDocumentLike, host, stale)));
+    if (!host.noReadTitles) sources = await withFirstTitles(sources, opened.map(({ doc }) => doc as unknown as PdfTextSource));
     const pages = joinPages(opened.map(({ doc }) => doc));
     const keys = opened.map(({ input }) => input.cacheKey);
     const thumbs = await PdfThumbnailSource.create(pages, { enhance: !host.plainPreviews, kept: await keptFor(keys, pages) });

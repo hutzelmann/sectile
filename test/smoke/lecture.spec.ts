@@ -2,6 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { installChanges, installMarks } from './extensions.js';
 import { dialog, heading, lightboxLabel, openDeck, textRead } from './viewer-helpers.js';
+import { open as openPage, pick } from './web-helpers.js';
 
 const CHAPTERS = ['Networks', 'Storage', 'Passages', 'Backups'];
 const chapter = (name: string): string => `Offshore-Sailings-${CHAPTERS.indexOf(name) + 1}-${name}.pdf`;
@@ -228,4 +229,55 @@ test.describe('selection, marks and presenting in a lecture', () => {
     await expect(lightboxLabel(page)).toHaveText('1');
     await expect(page.getByTestId('lightbox-path')).toContainText('Storage');
   });
+});
+
+test.describe('PDFs of a lecture with one title between them', () => {
+  for (const [names, expected] of [
+    [['Course_Chapter1.pdf', 'Course_Chapter2.pdf'], ['Chapter 1', 'Chapter 2']],
+    [['Module_1.pdf', 'Module_2.pdf'], ['Slipways', 'Volumes']],
+  ]) {
+    test(`are called on their cards in the list as they are headed: ${expected.join(', ')}`, async ({ page }) => {
+      await openPage(page);
+      await pick(page, ...names);
+      // A lecture alone opens at once.
+      await expect.poll(() => headings(page).catch(() => [])).toEqual(expected);
+      await page.getByTestId('all-pdfs').click();
+      await expect(page.getByTestId('lecture').locator('.label')).toHaveText(expected);
+    });
+  }
+
+  const headings = (page: Page) => page.evaluate(() => document.querySelector('sectile-viewer')!.model!.chapters.map((chapter) => chapter.title));
+
+  test('are headed by their file names', async ({ page }) => {
+    await openDeck(page, address(['Course_Chapter1.pdf', 'Course_Chapter2.pdf']));
+    expect(await headings(page)).toEqual(['Chapter 1', 'Chapter 2']);
+    await expect(heading(page, 'Chapter 2')).toBeAttached();
+  });
+
+  test('are headed by the titles of their first pages where those differ', async ({ page }) => {
+    await openDeck(page, address(['Module_1.pdf', 'Module_2.pdf']));
+    expect(await headings(page)).toEqual(['Slipways', 'Volumes']);
+  });
+});
+
+test('a typed number is a slide of the PDF looked at, and a full name one of any', async ({ page }) => {
+  await open(page, ['Networks', 'Storage']);
+  await page.evaluate(() => document.querySelector('sectile-viewer')!.open('2/1'));
+  await page.keyboard.type('3');
+  await page.keyboard.press('Enter');
+  await expect(lightboxLabel(page)).toHaveText('3');
+  await expect(page.getByTestId('lightbox-path')).toContainText('Storage');
+  await page.keyboard.type('1/5');
+  await page.keyboard.press('Enter');
+  await expect(lightboxLabel(page)).toHaveText('5');
+  await expect(page.getByTestId('lightbox-path')).toContainText('Networks');
+});
+
+test('a viewer in a page of its own leaves the history of that page alone', async ({ page }) => {
+  await open(page, ['Networks']);
+  const length = await page.evaluate(() => history.length);
+  await page.evaluate(() => document.querySelector('sectile-viewer')!.open('1'));
+  await expect(page.locator('sectile-lightbox dialog[open]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  expect(await page.evaluate(() => [history.length, history.state])).toEqual([length, null]);
 });

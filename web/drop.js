@@ -1,5 +1,6 @@
 // Files dropped onto the page or pasted into it.
 import { add, addFiles } from './collect.js';
+import { looksLikeSections } from './collection.js';
 import { byTest } from './dom.js';
 
 const veil = byTest('veil');
@@ -72,9 +73,19 @@ window.addEventListener('drop', (event) => {
   event.preventDefault();
   void drop(event.dataTransfer);
 });
+/** An assistant's answer pasted onto the page, outside a text box, is a sections file. */
+function pasteText(event, text) {
+  const target = event.composedPath()[0];
+  if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
+  if (!looksLikeSections(new TextEncoder().encode(text))) return;
+  event.preventDefault();
+  void addFiles([new File([text], 'pasted.sections.txt', { type: 'text/plain' })], false);
+}
+
 window.addEventListener('paste', (event) => {
   const data = event.clipboardData;
-  if (!data || data.files.length === 0) return;
+  if (!data) return;
+  if (data.files.length === 0) return pasteText(event, data.getData('text/plain'));
   // Text copied with a picture of it, pasted into a text box, is meant as text.
   const target = event.composedPath()[0];
   if (target instanceof HTMLInputElement && data.types.includes('text/plain')) return;

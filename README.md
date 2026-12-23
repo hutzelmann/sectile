@@ -25,7 +25,8 @@ device: a reload forgets them, so you add them again.
 - **Enlarge and present.** Double-click a slide; `F` presents it on the full screen with the
   keys you know from PowerPoint.
 - **Select slides** as you select files, and copy them as a page range such as `0:02-0:05`.
-- **Links** to single slides, and the links between slides made visible.
+- **Links** to single slides in packed and embedded decks (the web page addresses nothing on
+  purpose: your files are only in your browser), and the links between slides made visible.
 - **For Moodle:** pack a deck into a zip that students open in the course.
 - **While you write:** `sectile watch` follows your builds and flags the slides a build changed.
 - **For your own pages:** an element `<sectile-viewer>` with [marks](docs/marks.md) and

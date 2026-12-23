@@ -21,6 +21,25 @@ export const toolbar = css`
     padding: 6px 8px;
     row-gap: 2px;
   }
+  .bar[data-tight] {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .bar[data-tight] .crumbs {
+    order: 10;
+    flex-basis: 100%;
+    min-height: 26px;
+  }
+  .bar[data-tight] .search {
+    flex: 1 1 150px;
+    min-width: 150px;
+  }
+  .bar[data-tight] .zoom {
+    flex: none;
+  }
+  .bar[data-tight] .zoom input, .bar[data-tight] .divider {
+    display: none;
+  }
   .tool {
     display: inline-flex;
     align-items: center;

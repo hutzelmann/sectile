@@ -3,6 +3,7 @@
  * can do about it. The viewer draws it among its popovers; it says with events what the reader
  * asked for.
  */
+import { titleOf } from './util.js';
 import { LitElement, html, nothing, type TemplateResult } from 'lit';
 import { NEEDS, missingNeeds, type PdfFacts } from '../core/features.js';
 import type { DocumentModel, RawOutlineItem } from '../core/model.js';
@@ -136,7 +137,7 @@ export class SectileStructure extends LitElement {
 
   /** Slides with a title of their own or one read from them. */
   get #titled(): number {
-    return this.model?.frames.filter((frame) => frame.title ?? this.titles[frame.index]).length ?? 0;
+    return this.model?.frames.filter((frame) => titleOf(frame, this.titles)).length ?? 0;
   }
 
   /**
@@ -158,7 +159,7 @@ export class SectileStructure extends LitElement {
     const pdf = { name: this.name, facts };
     if (choice === 'none') return { prompt: sectionsPrompt([pdf]), holds: carried(choice) };
     const lines = carryLines(choice, this.model!, this.texts ?? [], this.titles);
-    const fromSlides = this.model!.frames.some((frame) => frame.title === null && this.titles[frame.index]);
+    const fromSlides = this.model!.frames.some((frame) => titleOf(frame, this.titles) !== frame.title);
     return { prompt: sectionsPrompt([{ ...pdf, lines }], { has: 'text', carried: choice }), holds: carried(choice, lines, fromSlides) };
   }
 

@@ -40,9 +40,14 @@ export async function probeNext(probed) {
   for (;;) {
     const entry = blocks().flatMap((block) => block.entries).find((item) => !item.entry.probed)?.entry;
     if (!entry) break;
-    const { cover, problem } = await probeCover(urlOf(entry), COVER_WIDTH);
+    // A read that throws must not leave this and every later card waiting.
+    const { cover, problem } = await probeCover(urlOf(entry), COVER_WIDTH, null, { heading: true }).catch((error) => {
+      console.error(error);
+      return { cover: null, problem: 'damaged' };
+    });
     entry.cover = cover?.canvas ?? null;
     entry.pages = cover?.pages ?? null;
+    entry.heading = cover?.heading ?? null;
     entry.problem = problem;
     entry.probed = true;
     entry.settle();

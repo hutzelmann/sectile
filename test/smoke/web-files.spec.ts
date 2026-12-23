@@ -27,7 +27,8 @@ test.describe('the list', () => {
     // Two PDFs that differ in a running number are proposed as one lecture, in its place.
     const talk = page.getByTestId('lecture');
     await expect(talk.getByRole('heading', { level: 2 })).toHaveText('talk part');
-    await expect(talk.locator('.label')).toHaveText(['1', '2']);
+    // Both talks are titled "Presentation": their cards say what heads them, their first titles.
+    await expect(talk.locator('.label')).toHaveText(['Harbour Timetables', 'Fair-tide Defaults']);
     await expect(page.getByTestId('shelf')).toHaveCount(1);
     const other = page.getByTestId('shelf').last();
     await expect(other.getByRole('heading', { level: 2 })).toHaveText('Other PDFs');
@@ -90,11 +91,12 @@ test.describe('PDFs that cannot be read', () => {
   test('says that a PDF needs a password, and has no way to open it (scenario: A protected PDF)', async ({ page }) => {
     await pick(page, 'locked.pdf', 'talk_part1.pdf');
     await expect(problem(page)).toContainText('locked.pdf needs a password. sectile cannot open protected PDFs.');
+    await expect(status(page)).toHaveText('1 PDF added. 1 file cannot be opened: see its card.');
     await expect(problem(page).getByRole('button')).toHaveCount(0);
     await expect(card(page, 'locked.pdf')).toHaveCount(0);
     await expect(card(page, 'talk_part1.pdf')).toBeVisible();
     await card(page, 'talk_part1.pdf').click();
-    await expect(deckSelect(page).locator('option')).toHaveText(['Part1']);
+    await expect(deckSelect(page).locator('option')).toHaveText(['talk_part1.pdf']);
   });
 
   test('says that a PDF is damaged (scenario: A damaged PDF)', async ({ page }) => {
@@ -227,7 +229,7 @@ test.describe('dropping files', () => {
     await shown(page, 'talk_part1.pdf');
     const address = page.url();
     expect(await drag(page, DROP, ['plain.pdf'], 'sectile-viewer canvas.preview')).toEqual([true, true, true]);
-    await expect(deckSelect(page).locator('option')).toHaveText(['Part1', 'plain.pdf']);
+    await expect(deckSelect(page).locator('option')).toHaveText(['plain.pdf', 'talk_part1.pdf']);
     await shown(page, 'talk_part1.pdf');
     expect(page.url()).toBe(address);
   });

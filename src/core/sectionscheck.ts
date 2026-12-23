@@ -10,6 +10,8 @@ const NEARLY_ALL = 0.8;
 const TOO_MANY_CHAPTERS = 1 / 3;
 /** A greater share of slides that are not on the list is said. */
 const MISSING = 1 / 5;
+/** Listed this densely up to a slide, a list that stops there was cut off. */
+const DENSE = 0.8;
 /** Headings without slides that are named; the rest are counted. */
 const NAMED_EMPTY = 3;
 
@@ -53,10 +55,24 @@ const hasBare = (items: readonly RawOutlineItem[]): boolean =>
   items.some((item) => (item.children.length === 0 ? item.title.trim() === '' : hasBare(item.children)));
 
 /**
+ * A list that names nearly every slide up to one and nothing after it was cut off on the way:
+ * a list of headings has gaps, and one that leaves slides out leaves them out throughout.
+ */
+function cutOff(slides: number, frameOfPage: readonly number[], on: ReadonlySet<number>): string | null {
+  const last = Math.max(-1, ...on);
+  const rest = slides - 1 - last;
+  if (rest <= slides * MISSING || rest < 2 || on.size < (last + 1) * DENSE) return null;
+  const page = frameOfPage.lastIndexOf(last) + 1;
+  return `${many(frameOfPage.length - page, 'page')} after page ${page} are not listed. The answer looks cut off.`;
+}
+
+/**
  * Slides left out of a list of the slides. Where the lines with nothing below them are
  * headings, the list holds headings only, which is fine unless it also has bare numbers.
  */
 function listWarnings({ frames, frameOfPage, headings, leafBookmarks }: DocumentModel, outline: readonly RawOutlineItem[]): string[] {
+  const cut = cutOff(frames.length, frameOfPage, listed(outline, frameOfPage));
+  if (cut) return [cut];
   if (leafBookmarks === 'heading') {
     if (!hasBare(outline) || !headings.some((heading) => heading.children.length > 0)) return [];
     return ['Too few slides are on the list, so every line with a title became a heading. Ask for a line for every slide, or for headings only.'];

@@ -74,7 +74,8 @@ test('copies one prompt for all PDFs of the list (scenario: Three PDFs)', async 
   await page.getByTestId('picker').setInputFiles([pdf('talk_part1.pdf'), pdf('talk_part2.pdf'), pdf('plain.pdf')]);
   await covered(page, 3);
   await page.getByTestId('sections-prompt').click();
-  await expect(status(page)).toHaveText('Prompt for 3 PDFs copied. It holds their file names and no text of the slides.');
+  await expect(status(page)).toHaveText('Prompt for 3 PDFs copied. It holds their file names and no text of the slides. ' +
+    'Give it to your assistant, then paste its answer here, or save it as a text file and add that.');
   if (browserName === 'chromium') {
     const text = await page.evaluate(() => navigator.clipboard.readText());
     for (const lines of ['file: talk_part1.pdf\npages: 12', 'file: talk_part2.pdf\npages: 9', 'file: plain.pdf\npages: 5']) expect(text).toContain(lines);

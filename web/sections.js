@@ -59,5 +59,6 @@ export async function copyPrompt() {
     return say('The browser did not allow the prompt to be copied.');
   }
   const what = pdfs.length === 1 ? '1 PDF copied. It holds its file name' : `${pdfs.length} PDFs copied. It holds their file names`;
-  say(`Prompt for ${what} and no text of the slides.`);
+  say(`Prompt for ${what} and no text of the slides. Give it to your assistant, then paste its answer here, ` +
+    'or save it as a text file and add that.');
 }

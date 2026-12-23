@@ -3,7 +3,7 @@
  */
 import type { TileSpec } from '../core/layout.js';
 import { pageAt, type DocumentModel } from '../core/model.js';
-import type { SelectDetail } from './details.js';
+import type { LargeViewDetail, SelectDetail } from './details.js';
 import type { LightboxPosition } from './lightbox/lightbox.js';
 import { drawn, type ViewerParts } from './parts.js';
 
@@ -17,6 +17,16 @@ export class Opening {
   constructor(parts: ViewerParts) {
     this.#parts = parts;
     this.state = drawn(parts, { position: null as LightboxPosition | null });
+  }
+
+  #large = false;
+
+  /** Tells the host that the large view opened or closed, however it did. */
+  announce(): void {
+    const open = this.state.position !== null;
+    if (open === this.#large) return;
+    this.#large = open;
+    this.#parts.host.dispatchEvent(new CustomEvent<LargeViewDetail>('largeview', { detail: { open }, bubbles: true, composed: true }));
   }
 
   /**

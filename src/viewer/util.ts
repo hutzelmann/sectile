@@ -7,7 +7,7 @@ import { chapterOf, type DocumentModel, type Heading } from '../core/model.js';
 import type { Cell, Row, TileSpec } from '../core/layout.js';
 import { coverStart } from '../core/cover.js';
 import type { SelectionMove } from '../core/selection.js';
-import { readTitles, type PageLines } from '../core/titles.js';
+import { calledBy, readTitles, type PageLines } from '../core/titles.js';
 
 /** Number of chapter background colours; chapters take them in turn. */
 export const CHAPTER_COLOURS = 6;
@@ -190,9 +190,9 @@ export function elementLevel(model: DocumentModel | null, heading: Heading): num
   return Math.min(6, Math.max(1, heading.rank + (model?.parts ? 1 : 0)));
 }
 
-/** What a slide is called: the title from a bookmark or a sections list, else the one read from it. */
+/** What a slide is called, see `calledBy`. */
 export function titleOf(frame: { index: number; title: string | null }, read: readonly (string | null)[]): string | null {
-  return frame.title ?? read[frame.index] ?? null;
+  return calledBy(frame.title, read[frame.index]);
 }
 
 /** The titles read from the slides, by their index. Headers, footers and the place of headings

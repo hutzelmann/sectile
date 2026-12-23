@@ -1,9 +1,10 @@
 // What the page knows of the PDFs it was given: in memory only, gone with the page.
 import { lecturesOf } from './collection.js';
+import { headed } from './headings.js';
 
 /** @typedef {{ id: number, file: File, name: string, size: number, modified: number,
  *   key: string | null, url: string | null, pages: number | null,
- *   cover: HTMLCanvasElement | null, probed: boolean, done: Promise<void>, settle: () => void,
+ *   cover: HTMLCanvasElement | null, heading: object | null, probed: boolean, done: Promise<void>, settle: () => void,
  *   problem: null | 'password' | 'damaged' | 'unreadable', place: object | null }} Entry */
 export const state = {
   entries: [], open: null, view: 'empty', refused: [], removed: null, sections: new Map(),
@@ -21,7 +22,7 @@ export const canOpen = (entry) => entry !== undefined && entry.problem === null;
 /** The blocks of the list in order, lectures and shelves, each with its name and its entries. */
 export function blocks() {
   return lecturesOf(state.entries, { apart: state.apart, joined: state.joined, sections: state.lectureFile }).map((block) => (block.kind === 'lecture'
-    ? { ...block, key: block.lecture.key, name: block.lecture.title ?? block.shelf?.name ?? 'Lecture' }
+    ? { ...headed(block, state.sections), key: block.lecture.key, name: block.lecture.title ?? block.shelf?.name ?? 'Lecture' }
     : block));
 }
 

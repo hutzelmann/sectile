@@ -1,11 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- Chinese, Japanese and Korean text in fonts that are not embedded is shown and found: PDF.js's
-  character maps are shipped, in the folder `cmaps` beside `sectile.js`, and read only for a PDF
-  that needs them. **Copy that folder too** where you copied the others.
-
 ## 0.2.0
 
 The first public version.
@@ -24,6 +18,9 @@ The first public version.
 - A PDF without sections can get them: a prompt for an AI assistant, and a sections file that
   takes its answer. sectile contacts no service itself. Slides without bookmarks are named by the
   title read from the page.
+- Chinese, Japanese and Korean text in fonts that are not embedded is shown and found: PDF.js's
+  character maps are shipped, in the folder `cmaps` beside `sectile.js`, and read only for a PDF
+  that needs them. **Copy that folder too** where you copy the others.
 
 **Ways to use it**
 
