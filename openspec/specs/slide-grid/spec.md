@@ -105,8 +105,9 @@ dark variant and SHALL be adjustable by the host page.
 
 ### Requirement: Tile content
 A tile SHALL be a card: the rendered page with a caption below it on one surface, set off from the
-background. The caption SHALL be one row with the page label and, when leaf bookmarks are titles,
-the title of the frame on one line, cut off with an ellipsis when it is too long; the full title
+background. The caption SHALL be one row with the page label and, when the slide has a title (from a leaf
+bookmark, a sections list or else read from the slide, see capability slide-titles), that title on
+one line, cut off with an ellipsis when it is too long; the full title
 SHALL be available as a tooltip. A small card SHALL keep its title too, in smaller type and cut
 shorter: a few letters tell more than none.
 

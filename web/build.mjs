@@ -16,7 +16,7 @@ if (!existsSync(join(standalone, 'sectile.js'))) {
 }
 rmSync(site, { recursive: true, force: true });
 mkdirSync(site, { recursive: true });
-for (const name of ['sectile.js', 'pdf.worker.js', 'wasm', 'standard_fonts', 'iccs', 'LICENSE-pdfjs.txt', 'LICENSE-sectile.txt']) {
+for (const name of ['sectile.js', 'pdf.worker.js', 'wasm', 'standard_fonts', 'iccs', 'cmaps', 'LICENSE-pdfjs.txt', 'LICENSE-sectile.txt']) {
   cpSync(join(standalone, name), join(site, name), { recursive: true });
 }
 for (const name of readdirSync(web)) {

@@ -10,7 +10,7 @@ import { viewerStyles } from './viewer.styles.js';
 import './lightbox/lightbox.js';
 import type { Place, SourceInput } from './details.js';
 import { Panels } from './panels.js';
-import { downloadList } from './download.js';
+import { renderPopovers } from './popovers.js';
 import { iconMarkup } from './pieces.js';
 import { createContext, type ContextSource } from './context.js';
 import type { Extension } from './extension.js';
@@ -538,7 +538,7 @@ export class SectileViewer extends LitElement {
             : nothing}
           ${this.#grid.render()}
           ${this.#map.render()}
-          ${this.#popovers(model)}
+          ${renderPopovers(this.#parts, model)}
         </div>
 
         <div class="note" role="status" data-testid="note" ?hidden=${this.#panels.state.note === ''}>${this.#panels.state.note}</div>
@@ -546,26 +546,6 @@ export class SectileViewer extends LitElement {
         ${this.#lightbox(model)}
       </div>
     `;
-  }
-
-  /** The panels at the top right of the grid. */
-  #popovers(model: DocumentModel | null): TemplateResult {
-    const tagged = (model?.tags.length ?? 0) > 0;
-    return html`
-          <!-- Panels that pop out of the toolbar share one row at the top right of the grid:
-               same distance from the toolbar, same gap, never on top of each other. -->
-          <div class="popovers ${this.#map.state.map ? 'beside-map' : ''}">
-          ${this.#selection.state.selected.size > 0 && model && this.#selection.state.panelOpen ? this.#selection.panel() : nothing}
-        ${this.#surfaces.renderPanel()}
-          ${this.#missing.panel()}
-          ${this.#panels.state.options ? this.#panels.options() : nothing}
-          ${downloadList(this.#parts)}
-          ${this.#tags.state.open && tagged ? this.#tags.panel(model!) : nothing}
-          ${this.#panels.state.info && model
-            ? guard([model, this.#document.state.bytes, this.#document.state.structure, this.src, this.#missing.line, this.#text.titles], () => this.#panels.info(model))
-            : nothing}
-          </div>
-`;
   }
 
   #lightbox(model: DocumentModel | null): TemplateResult {

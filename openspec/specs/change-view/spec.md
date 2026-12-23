@@ -174,3 +174,28 @@ host's writes. A page that never writes it SHALL see the bar as before.
 #### Scenario: Never written
 - **WHEN** a page never writes `barOpen` and the reader has not chosen
 - **THEN** `barOpen` reads true and the bar shows as soon as it has something to hold
+
+### Requirement: The comparison is an extension of the watch part
+The comparison with an earlier version SHALL be the optional extension `changes`, delivered with
+the watch part and usable without the watch server. The object that `use(changes())` returns
+SHALL carry `base`, `baseCacheKey`, `only` (was `changesOnly`), `spotlight` and `result` (was
+`changes`). The event `changes` SHALL fire on the viewer element as before. Every other
+requirement of this capability SHALL hold for a viewer on which the extension is installed.
+
+#### Scenario: Installed by any page
+- **WHEN** a page that is not served by `sectile watch` installs the extension and sets `base`
+  to the address of another PDF
+- **THEN** the changed slides are flagged and the bar shows the counts
+
+#### Scenario: Not installed
+- **WHEN** no page installs it
+- **THEN** the viewer never loads a second PDF and the element has no `base` member
+
+### Requirement: What counts as the same text can be replaced
+The extension SHALL take a function that normalises the text of a slide before texts are
+compared. Without one it SHALL mask citation numbers and drop page labels as before.
+
+#### Scenario: Citations kept
+- **WHEN** the extension is made with a function that returns the text unchanged, and a slide
+  differs from its earlier version only in `[3]` against `[4]`
+- **THEN** the slide is flagged as changed

@@ -93,8 +93,9 @@ What else to read: [keys and search](keys.md), [any PDF](any-pdf.md), [frame tag
 - Safari and real phones. The smoke tests run in Chromium and Firefox, including a phone-sized
   viewport with touch. Pinch zoom is written for touch events and Safari's gesture events but
   was not tried on a device.
-- PDFs that need the JPEG 2000 or JBIG2 decoders, and PDFs with CJK fonts that are not embedded
-  (the CMaps are not shipped).
+- PDFs that need the JPEG 2000 or JBIG2 decoders, and real PDFs with Chinese, Japanese or Korean
+  fonts that are not embedded: the character maps for them are shipped and tried with one
+  generated page, and how such text looks depends on the fonts of the reader's system.
 - Moodle versions other than 5.0, and a Moodle behind a proxy that strips range requests. The
   viewer then still works but waits for the whole PDF.
 - The web page on real phones and tablets, and dragging into it from a real file manager.

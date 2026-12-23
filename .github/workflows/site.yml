@@ -4,11 +4,12 @@ on:
   pull_request:
   workflow_dispatch:
 permissions: { contents: read }
-concurrency: { group: "site-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # A later push makes this run's tests pointless; a deployment is left to finish.
+    concurrency: { group: "test-${{ github.ref }}", cancel-in-progress: true }
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -17,7 +18,8 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npx playwright install --with-deps chromium firefox
-      - run: npm run test:ui            # builds dist/, dist/site included
+      # Builds dist/, dist/site included. A public runner has 4 cores; each browser needs some two.
+      - run: npm run test:ui -- --workers=2
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with: { path: dist/site }
@@ -25,6 +27,7 @@ jobs:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    concurrency: { group: pages, cancel-in-progress: false }
     permissions: { pages: write, id-token: write }
     environment: { name: github-pages, url: "${{ steps.deployment.outputs.page_url }}" }
     steps:

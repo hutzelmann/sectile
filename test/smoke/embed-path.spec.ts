@@ -17,6 +17,8 @@ test.describe('element under a sub-path of another site', () => {
     await expect(page.getByRole('heading', { name: '0. Organization', exact: true })).toBeVisible();
     expect(requests).toContain('/sub/deck/pdf.worker.js');
     expect(requests).toContain('/sub/deck/deck.pdf');
+    // Character maps are fetched only for a PDF that names one.
+    expect(requests.filter((path) => path.includes('/cmaps/'))).toEqual([]);
     expect(requests.filter((path) => /(index\.html|page\.js|watch\.js)$/.test(path) || path === '/sub/deck/')).toEqual([]);
     const address = page.url();
     await page.locator('.tile[data-label="0:03"] .thumb').click();

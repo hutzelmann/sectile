@@ -175,12 +175,13 @@ made.
 
 ### Requirement: Missing sections in a lecture
 In a deck of several PDFs the viewer SHALL mention missing sections only when no PDF has
-headings of its own, and SHALL keep contents and folding usable, on the PDFs.
+headings of its own, SHALL keep contents and folding usable, on the PDFs, and SHALL offer to
+copy the prompt that asks for a sections file for all of them.
 
 #### Scenario: No PDF has sections
 - **WHEN** a lecture of two PDFs without outline is open
-- **THEN** "About this PDF" says that a sections file adds sections, and the contents button
-  is not dimmed
+- **THEN** "About this PDF" says how sections are added and offers the prompt with both file
+  names, and the contents button is not dimmed
 
 ### Requirement: No comparison of a lecture
 The comparison with an earlier version SHALL offer nothing in a deck of several PDFs.

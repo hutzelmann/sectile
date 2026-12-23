@@ -25,6 +25,8 @@ function copyStandaloneFiles(): Plugin {
       }
       cpSync(resolve(pdfjs, 'standard_fonts'), resolve(out, 'standard_fonts'), { recursive: true });
       cpSync(resolve(pdfjs, 'iccs'), resolve(out, 'iccs'), { recursive: true });
+      // For CJK text in fonts that are not embedded; fetched only when a PDF names such a map.
+      cpSync(resolve(pdfjs, 'cmaps'), resolve(out, 'cmaps'), { recursive: true });
       cpSync(resolve(pdfjs, 'LICENSE'), resolve(out, 'LICENSE-pdfjs.txt'));
       cpSync(resolve(root, 'LICENSE'), resolve(out, 'LICENSE-sectile.txt'));
     },

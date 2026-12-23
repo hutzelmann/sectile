@@ -36,6 +36,54 @@ test.describe('an outline given by the host', () => {
     await expect.poll(() => page.evaluate(() => (window as unknown as { given: boolean[] }).given)).toEqual([true, false]);
   });
 
+  /**
+   * The page with the PDF held back, so that the outline is changed before anything of it is
+   * there; `release` lets it through. `said` is what `outlinechange` told so far.
+   */
+  async function held(page: Page): Promise<{ release: () => void; said: () => Promise<boolean[]> }> {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    // The page would give the sections file beside the PDF as an outline of its own.
+    await page.route(/sections\.txt$/, (route) => route.fulfill({ status: 404 }));
+    await page.route('**/flat-deck.pdf', async (route) => {
+      await gate;
+      await route.continue();
+    });
+    await page.addInitScript(() => {
+      const seen = window as unknown as { given: boolean[]; ready: number };
+      seen.given = [];
+      seen.ready = 0;
+      document.addEventListener('outlinechange', (event) => seen.given.push((event as CustomEvent<{ given: boolean }>).detail.given));
+      document.addEventListener('ready', () => { seen.ready++; });
+    });
+    await page.goto('./?file=flat-deck.pdf');
+    await page.waitForFunction(() => !!document.querySelector<Viewer>('sectile-viewer')?.shadowRoot);
+    return { release, said: () => page.evaluate(() => (window as unknown as { given: boolean[] }).given) };
+  }
+
+  const ready = (page: Page) => expect.poll(() => page.evaluate(() => (window as unknown as { ready: number }).ready)).toBeGreaterThan(0);
+
+  test('says once that it was taken away while the PDF was still loading', async ({ page }) => {
+    const { release, said } = await held(page);
+    await give(page, outlineFrom('flat-deck', 'flat-deck.pdf', 36));
+    await give(page, null);
+    release();
+    await ready(page);
+    await expect.poll(said).toEqual([false]);
+    expect(await headings(page)).toBe(0);
+  });
+
+  test('says that it was taken away also where the PDF was loaded with it', async ({ page }) => {
+    const { release, said } = await held(page);
+    await give(page, outlineFrom('flat-deck', 'flat-deck.pdf', 36));
+    release();
+    await ready(page);
+    await expect.poll(said).toEqual([true]);
+    await give(page, null);
+    await expect.poll(said).toEqual([true, false]);
+    await expect.poll(() => headings(page)).toBe(0);
+  });
+
   test('counts the facts of the PDF shown', async ({ page }) => {
     await open(page, 'flat-deck.pdf');
     await expect.poll(() => page.evaluate(() => document.querySelector<Viewer>('sectile-viewer')!.structureFacts))

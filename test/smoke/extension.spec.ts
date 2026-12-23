@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 // An extension written in plain script in extension.html, checked against the scenarios of
-// openspec/changes/extension-boundary/specs/extension-contract. Slides with an odd index in
+// openspec/specs/extension-contract. Slides with an odd index in
 // the deck carry its pieces; the first slide is its red box on the map.
 
 type Demo = { change(word: string): void; refresh(): void };

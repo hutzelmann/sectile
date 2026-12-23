@@ -224,17 +224,20 @@ are and name their labels in a tooltip.
 - **THEN** `unplacedMarks` holds the two marks on `9:99` and the bar says "2 not in this PDF"
 
 ### Requirement: Marks of the selection
-The viewer SHALL return the marks on the slides of a range text, all kinds included, in document
-order (`marksIn`), and the `selectionchange` event SHALL carry the marks on the selected slides.
+The marks extension SHALL return the marks on the slides of a range text, all kinds included, in
+document order (`in(range)`). The detail of `selectionchange` SHALL carry the range as text and
+SHALL NOT carry marks.
 
 #### Scenario: Range
-- **WHEN** `1:03` carries one mark and `2:06` two, and the host calls `marksIn('1:01-2:06')`
+- **WHEN** `1:03` carries one mark and `2:06` two, and the host calls `in('1:01-2:06')` on the
+  marks extension
 - **THEN** it returns the three marks, that of `1:03` first
 
 #### Scenario: Selection event
-- **WHEN** the reader selects `2:06`
-- **THEN** the `selectionchange` detail lists the two marks of `2:06`, also when their kind is
-  hidden
+- **WHEN** the reader selects `2:06` and the host calls `in(detail.text)` in its
+  `selectionchange` listener
+- **THEN** it gets the two marks of `2:06`, also when their kind is hidden, and the detail
+  itself has no `marks`
 
 ### Requirement: Replacing marks keeps the view
 Setting marks, the legend or the hidden kinds again SHALL replace what is shown without
@@ -307,3 +310,20 @@ Strip and tag SHALL stay as they are, and the stripes SHALL NOT take clicks mean
 #### Scenario: Step
 - **WHEN** a `work` mark is on step 2 of `1:03` and the steps are shown
 - **THEN** only the card of step 2 is hatched
+
+### Requirement: Marks are an extension
+Marks SHALL be an optional extension, installed with `use(marks())`. The object that `use`
+returns SHALL carry what the element carried: `marks`, `kinds` (was `markKinds`), `only` (was
+`marksOnly`), `hidden` (was `hiddenMarkKinds`), `unplaced` (was `unplacedMarks`) and `in(range)`
+(was `marksIn`). The events `mark` and `markkinds` SHALL fire on the viewer element as before.
+Every other requirement of this capability SHALL hold for a viewer on which the extension is
+installed.
+
+#### Scenario: Installed
+- **WHEN** a page installs the extension and sets `marks` and `kinds` on the returned object
+- **THEN** cards, piles, folded headings, the map, the bar and the lightbox show the marks as
+  before
+
+#### Scenario: Not installed
+- **WHEN** no page installs it
+- **THEN** the viewer's script holds no code for marks and the element has no `marks` member

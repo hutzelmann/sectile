@@ -4,7 +4,7 @@ import { card, open as openWeb, pick } from './web-helpers.js';
 
 // Titles read from the slides, on headed-deck.pdf: a deck without bookmarks whose pages 1 to 10
 // and 14 carry a heading line, pages 11 and 12 none that is certain, and page 13 no text.
-// (openspec/changes/slide-titles/specs/slide-titles)
+// (openspec/specs/slide-titles)
 
 type Viewer = HTMLElement & {
   model: { frames: { title: string | null }[] } | null;

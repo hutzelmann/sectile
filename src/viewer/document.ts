@@ -183,6 +183,15 @@ export class PdfDocument implements ReactiveController {
     return { read: sum((f) => f.read), kept: sum((f) => f.kept), pictures: sum((f) => f.rendered), keptPictures: sum((f) => f.keptPictures) };
   }
 
+  /** True while a change of the given outline has not been announced. */
+  #untold = false;
+
+  /** An outline set or taken away is told once, also where that needs a load or waits for one. */
+  #noteOutline(changed: PropertyValues): void {
+    const real = changed.has('outline') && !!(changed.get('outline') || this.#parts.host.outline);
+    if (real && !this.#several) this.#untold = true;
+  }
+
   /** Takes over `src`, `sources` and what else changes how the PDFs are read. */
   update(changed: PropertyValues): void {
     const { src, sources } = this.#parts.host;
@@ -191,8 +200,10 @@ export class PdfDocument implements ReactiveController {
     if (another) {
       this.#listed = list;
       this.#parts.missing.drop();
+      this.#untold = false;
       this.#url = list ? (sources!.length === 1 ? sources![0].url : null) : src;
     }
+    this.#noteOutline(changed);
     const anew = this.#pages !== null && (['plainPreviews', 'noReadTitles', 'deckTitle'] as const).some((name) => changed.has(name));
     if (another || anew || changed.has('workerSrc')) void this.load();
     if (!this.#pages || another) return;
@@ -235,6 +246,7 @@ export class PdfDocument implements ReactiveController {
   }
 
   #sayOutline(): void {
+    this.#untold = false;
     this.#parts.host.dispatchEvent(new CustomEvent<OutlineDetail>('outlinechange', {
       detail: { given: this.#parts.host.outline !== null }, bubbles: true, composed: true,
     }));
@@ -390,7 +402,7 @@ export class PdfDocument implements ReactiveController {
     scroll.endHold();
     const model = this.state.model!;
     this.#announce('ready', { title: model.title, frames: model.frames.length, pages: model.numPages, model });
-    if (host.outline) this.#sayOutline();
+    if (host.outline || this.#untold) this.#sayOutline();
     void text.read(id, this.#pages!, model);
   }
 
@@ -520,6 +532,8 @@ export class PdfDocument implements ReactiveController {
       wasmUrl: resolveAsset(base, 'wasm/'),
       standardFontDataUrl: resolveAsset(base, 'standard_fonts/'),
       iccUrl: resolveAsset(base, 'iccs/'),
+      cMapUrl: resolveAsset(base, 'cmaps/'),
+      cMapPacked: true,
       // 64 KiB ranges. Measured through Moodle on a slow line: larger ranges fetch much that
       // the running download delivers anyway and delay the headings.
       rangeChunkSize: 65536,

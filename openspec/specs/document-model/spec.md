@@ -21,8 +21,9 @@ the page number.
 - **THEN** the model holds five frames with one step each, labelled `1` to `5`
 
 ### Requirement: Page label identifies a slide
-Every place that names a slide SHALL use its PDF page label. The model SHALL NOT expose a running
-frame number as the name of a slide.
+Every place that names a slide SHALL use its PDF page label, made unique where labels repeat and
+preceded by the PDF's key in a deck of several PDFs (see capability lecture-overview). The model
+SHALL NOT expose a running frame number as the name of a slide.
 
 #### Scenario: Labelled deck
 - **WHEN** the fifth page of a PDF has the label `0:01`
@@ -212,3 +213,63 @@ The tags of the model SHALL be available without a DOM, from the same headless c
 - **WHEN** the core is loaded in a test runner without a browser DOM and given the tagged fixture
   deck
 - **THEN** it returns the deck's tags and the tags of each frame
+
+### Requirement: One place decides the structure
+What the pages and bookmarks of a PDF mean SHALL be decided by one replaceable reader: which
+pages form a slide, what a slide is called, what a bookmark without children is, and which
+heading wraps chapters. The model SHALL be assembled from the reader's answer alone.
+
+#### Scenario: The default
+- **WHEN** no reader is chosen
+- **THEN** the model is the one this capability describes for page labels and the outline
+
+### Requirement: The host chooses the reader
+The host SHALL be able to choose a reader by name (`structure`: `auto`, `labels`, `pages`) or to
+give one of its own. `auto` SHALL be `labels`. `pages` SHALL make every page a slide.
+
+#### Scenario: Pages
+- **WHEN** a PDF has pages labelled `1`, `2`, `2`, `2`, `3` and `structure` is `pages`
+- **THEN** the model holds five slides with one step each
+
+#### Scenario: A reader of the host
+- **WHEN** the host gives a reader that puts every two pages into one slide
+- **THEN** the grid shows half as many cards, each with two steps
+
+### Requirement: Names of slides are unique
+Every slide SHALL have a name that no other slide of the document has. Within one PDF it SHALL be
+the page label where no earlier slide has that label; otherwise the label with the number of the slide's
+first page added. Going to a slide, links, selections and marks SHALL address slides by that
+name.
+
+#### Scenario: Numbering that starts again
+- **WHEN** a PDF of 14 pages has the labels i, ii, iii, 1 to 10, and 1
+- **THEN** the last slide is named `1 (p. 14)`, and going to `1` shows the fourth page
+
+#### Scenario: Unique labels
+- **WHEN** no label repeats except on consecutive pages
+- **THEN** every slide is named by its label, as before
+
+### Requirement: The model names its sources
+The model SHALL list the PDFs it is made of, and every slide SHALL say which of them holds its
+pages. A model of one PDF SHALL list one.
+
+#### Scenario: One PDF
+- **WHEN** a PDF is read
+- **THEN** the model lists one source and every slide belongs to it
+
+### Requirement: PDFs that are not lecture decks
+The model SHALL give a usable structure for a PDF without page labels and with one bookmark per
+page on one level, for one without page labels and with bookmarks on two levels, and for a text
+document with few bookmarks and labels that restart.
+
+#### Scenario: One bookmark per page
+- **WHEN** a PDF of 12 pages has no page labels and 12 bookmarks on one level
+- **THEN** the model holds 12 slides named `1` to `12`, each titled by its bookmark, and no heading
+
+#### Scenario: Bookmarks on two levels
+- **WHEN** a PDF of 12 pages has no page labels and 3 bookmarks with 10 children between them
+- **THEN** the model holds 3 headings of rank 1 and 12 slides
+
+#### Scenario: A text document
+- **WHEN** a PDF of 14 pages has 5 bookmarks on 3 levels
+- **THEN** all 5 are headings and every page is a slide

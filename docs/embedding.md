@@ -5,8 +5,10 @@
 <sectile-viewer src="deck.pdf" deep-links style="height: 80vh"></sectile-viewer>
 ```
 
-Copy `sectile.js`, `pdf.worker.js` and the folders `wasm`, `standard_fonts` and `iccs` from
-`dist/standalone/` beside your page. The element needs a height.
+Copy `sectile.js`, `pdf.worker.js` and the folders `wasm`, `standard_fonts`, `iccs` and `cmaps`
+from `dist/standalone/` beside your page. The element needs a height. `cmaps` (169 files,
+1.2 MB) is read only for a PDF with Chinese, Japanese or Korean text in a font that names one of
+these character maps and does not bring its own; without such PDFs you may leave it out.
 
 They need not lie beside the page: the element finds the worker and the folders beside
 `sectile.js`, wherever that lies on the site, and reads `src` relative to the page. A page at
@@ -21,7 +23,7 @@ after a rebuild the browser may keep the old PDF. Call `reload()` with an addres
 build, such as `reload('slides.pdf?v=<hash>')`, and set `cache-key` to the same hash.
 
 In a project with a bundler, build sectile, run `npm pack` in it, add the file that writes to
-your project (`npm install ../sectile/sectile-0.1.0.tgz`) and `import 'sectile'`: it registers
+your project (`npm install ../sectile/sectile-0.2.0.tgz`) and `import 'sectile'`: it registers
 the element and uses your copies of `lit`, `pdfjs-dist` and `minisearch`. Name the PDF.js worker script in `worker-src`
 (`pdfjs-dist/build/pdf.worker.min.mjs`), or put a copy named `pdf.worker.js` beside the script.
 

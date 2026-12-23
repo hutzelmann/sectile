@@ -81,19 +81,23 @@ the heading SHALL be the prefix. The fields SHALL be known without opening the P
 - **THEN** the heading reads the prefix
 
 ### Requirement: Kinds in a fixed order
-Within a shelf, a PDF without a kind SHALL come first, then the kinds in the order presentation,
-handout, slides, notes, sheets, exercises, solutions, then the other kinds alphabetically.
-`sectile watch --kinds <list>` SHALL replace that order with a comma-separated list. A card SHALL
-be captioned with its kind, with spaces for separators and a capital first letter, and with the
-file name where it has no kind. The file name SHALL show on hover.
+Within a shelf, a PDF without a kind SHALL come first, then the other kinds alphabetically.
+`sectile watch --kinds <list>` SHALL put the kinds of a comma-separated list first, in its order;
+`--kinds lecture` SHALL stand for presentation, handout, slides, notes, sheets, exercises,
+solutions. A card SHALL be captioned with its kind, with spaces for separators and a capital
+first letter, and with the file name where it has no kind. The file name SHALL show on hover.
 
 #### Scenario: Default order
-- **WHEN** the shelf "crs" is shown
-- **THEN** its cards read "Presentation", "Handout", "Sheets", "Glossary terms"
+- **WHEN** the shelf "crs" is shown and no `--kinds` was given
+- **THEN** its cards read "Glossary terms", "Handout", "Presentation", "Sheets"
 
 #### Scenario: Own order
 - **WHEN** the server was started with `--kinds sheets,handout`
 - **THEN** the shelf "crs" reads "Sheets", "Handout", "Glossary terms", "Presentation"
+
+#### Scenario: The lecture order
+- **WHEN** the server was started with `--kinds lecture`
+- **THEN** the shelf "crs" reads "Presentation", "Handout", "Sheets", "Glossary terms"
 
 ### Requirement: The list's name
 The list SHALL be named after the git repository that holds the watched folder, or else after

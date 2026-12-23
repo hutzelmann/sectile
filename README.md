@@ -60,7 +60,7 @@ node bin/sectile.mjs pack path/to/slides.pdf
 ```
 
 **Put the viewer on a web page.** Copy `sectile.js`, `pdf.worker.js` and the folders `wasm`,
-`standard_fonts` and `iccs` from `dist/standalone/` beside your page, and serve them over HTTP
+`standard_fonts`, `iccs` and `cmaps` from `dist/standalone/` beside your page, and serve them over HTTP
 ([details](docs/embedding.md)):
 
 ```html

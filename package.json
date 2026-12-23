@@ -1,6 +1,6 @@
 {
   "name": "sectile",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Shows a large PDF as a zoomable grid of previews with its sections as headings",
   "license": "MIT",
   "author": "Thomas Hutzelmann",
@@ -59,6 +59,7 @@
     "bin",
     "docs",
     "LICENSE",
+    "CHANGELOG.md",
     "README.md"
   ],
   "scripts": {

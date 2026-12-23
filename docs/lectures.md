@@ -50,7 +50,8 @@ title: Dough
 ```
 
 Add it with the PDFs or afterwards. **Prompt for sections** in the list asks an assistant for
-such a file for all PDFs at once.
+such a file for all PDFs at once; where no PDF of an open lecture has sections, "About this
+PDF" offers the same.
 
 ## In your own page
 

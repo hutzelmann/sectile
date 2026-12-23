@@ -74,19 +74,22 @@ nothing SHALL count as changed. Other pages that show the same PDF SHALL learn o
 
 ### Requirement: A pass is not a build
 The server SHALL accept the name of a file that the build writes last (`--done`, with `{name}`
-for the PDF's name without `.pdf`; by default `<name>.fdb_latexmk` beside the PDF). While a PDF
-is newer than that file, the server SHALL NOT take it up as a build, however whole it is. Where
-there is no such file, and for what lies in the folder when the server starts, this SHALL NOT
-apply.
+for the PDF's name without `.pdf`). While a PDF is newer than that file, the server SHALL NOT
+take it up as a build, however whole it is. Without `--done` the server SHALL NOT look for any
+file of a build tool. For what lies in the folder when the server starts, this SHALL NOT apply.
 
 #### Scenario: latexmk with two passes
-- **WHEN** latexmk writes the PDF after its first pass, runs a second pass and then writes its
-  `.fdb_latexmk`
+- **WHEN** the server runs with `--done '{name}.fdb_latexmk'`, latexmk writes the PDF after its
+  first pass, runs a second pass and then writes its `.fdb_latexmk`
 - **THEN** one build is announced, with the PDF of the second pass
 
 #### Scenario: No such file
 - **WHEN** a PDF is rewritten for which no such file exists
 - **THEN** it is taken up once it is whole, as without the option
+
+#### Scenario: No fallback
+- **WHEN** a file `deck.fdb_latexmk` older than `deck.pdf` lies beside it and `--done` is not given
+- **THEN** `deck.pdf` is taken up after the quiet time
 
 ### Requirement: Bounded set of earlier states
 For each PDF the server SHALL keep the state at its start, the last builds (8 unless set with
@@ -241,3 +244,28 @@ SHALL change after the presentation has ended.
 #### Scenario: Another PDF built during a talk
 - **WHEN** "Follow builds" is on, `small.pdf` is presented and `deck.pdf` is built
 - **THEN** the presentation goes on, and after leaving it the page changes to `deck.pdf`
+
+### Requirement: The server knows PDFs, no authoring tool
+A PDF SHALL be taken up when it is whole and has not changed for a quiet time (`--quiet <ms>`,
+default 500). The server SHALL accept the name of a file that exists while a build runs
+(`--busy`, with `{name}`); while it exists no PDF SHALL be taken up. For what lies in the folder when
+the server starts, this SHALL NOT apply.
+
+#### Scenario: A busy file
+- **WHEN** the server runs with `--busy .building`, that file exists and a PDF changes
+- **THEN** the PDF is taken up only after the file is gone
+
+### Requirement: States close together are one build
+A state that arrives within a merge time after the state before it was taken up
+(`--merge <seconds>`, default 3) SHALL take the place of that state. It SHALL NOT count as a
+further build, and the state it replaced SHALL NOT be offered to compare with.
+
+#### Scenario: A PDF rewritten by a second tool
+- **WHEN** a build writes a whole PDF and another program rewrites it one second later, with no
+  option given
+- **THEN** the page ends on the second file, one build is counted, and "the last build" compares
+  the second file with the state before the build
+
+#### Scenario: Builds far apart
+- **WHEN** two states of a PDF arrive ten seconds apart
+- **THEN** two builds are counted

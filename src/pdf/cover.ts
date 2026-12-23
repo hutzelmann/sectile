@@ -59,6 +59,8 @@ async function render(url: string, width: number): Promise<Probe> {
     wasmUrl: new URL('wasm/', base).href,
     standardFontDataUrl: new URL('standard_fonts/', base).href,
     iccUrl: new URL('iccs/', base).href,
+    cMapUrl: new URL('cmaps/', base).href,
+    cMapPacked: true,
     rangeChunkSize: 65536,
     // Only what the first page needs; the rest of a large file stays on the server.
     disableAutoFetch: true,

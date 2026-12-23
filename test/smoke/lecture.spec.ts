@@ -182,7 +182,15 @@ test.describe('a lecture and missing sections', () => {
     await openDeck(page, address(['Offshore-Sailings-5-Wide.pdf', 'untitled-deck.pdf']));
     await expect(page.getByTestId('toc-toggle')).not.toHaveAttribute('data-missing');
     await page.getByTestId('info-toggle').click();
-    await expect(page.getByTestId('info-no-sections')).toContainText('A sections file that names them adds them.');
+    await expect(page.getByTestId('info-no-sections')).toContainText('add its answer as a text file beside them');
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = async (text) => { (window as unknown as { __copied: string }).__copied = text; };
+    });
+    await page.getByTestId('info-prompt').click();
+    await expect(page.getByTestId('note')).toHaveText('Prompt for 2 PDFs copied. It holds their file names and no text of the slides.');
+    const copied = await page.evaluate(() => (window as unknown as { __copied: string }).__copied);
+    expect(copied).toContain('Offshore-Sailings-5-Wide.pdf');
+    expect(copied).toContain('untitled-deck.pdf');
   });
 });
 
