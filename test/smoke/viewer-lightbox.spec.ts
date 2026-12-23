@@ -163,6 +163,8 @@ test.describe('lightbox', () => {
 
   test('lets the host cancel the selection', async ({ page }) => {
     await openDeck(page);
+    // The title read from the slide is there once the text is read.
+    await expect(page.getByTestId('search-status')).toHaveText('');
     await page.evaluate(() => {
       document.querySelector('sectile-viewer')!.addEventListener('select', (event) => {
         event.preventDefault();
@@ -171,7 +173,7 @@ test.describe('lightbox', () => {
     });
     await tile(page, '0:03').locator('.thumb').dblclick();
     await expect.poll(() => page.evaluate(() => (window as unknown as { __selected?: unknown }).__selected))
-      .toEqual({ frameIndex: 4, step: 2, pageIndex: 6, pageLabel: '0:03', title: 'Anchorage Models 0.1.2' });
+      .toEqual({ frameIndex: 4, step: 2, pageIndex: 6, pageLabel: '0:03', title: 'Anchorage Models 0.1.2', readTitle: 'Anchorage Models 0.1.2' });
     await expect(dialog(page)).not.toHaveAttribute('open', '');
   });
 });

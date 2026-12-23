@@ -29,6 +29,17 @@ where the automatic choice (by how many there are per slide) is wrong.
 
 Where a PDF gives no headings, they can be [added from a text beside it](sections.md).
 
+## Titles read from the slides
+
+A slide without a title from a bookmark or a sections list is named by the heading line on it:
+in the card's caption and name, in the enlarged slide, in the search, in the prompt for sections, and for extensions.
+"About this PDF" says how many titles were read. They appear together once the text of all
+slides is read, without a card moving. Nothing leaves your device for this.
+
+A bookmark or a sections list always wins. Where the heading is in doubt, on a slide without
+text and in a text document (mostly portrait pages, or much text per page) there is none. The
+attribute `no-read-titles` switches them off.
+
 ## Choosing how pages are read
 
 `structure="pages"` makes every page a slide of its own, also where neighbours share a label.

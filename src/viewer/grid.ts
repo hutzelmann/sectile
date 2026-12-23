@@ -156,7 +156,8 @@ export class Grid {
     const page = pageAt(this.#parts.document.model!, frame, step);
     const width = this.#parts.zoom.width;
     const imageHeight = this.#parts.view.imageHeight;
-    const name = `${this.#slideWords(frame)}${frame.title ? `: ${frame.title}` : ''}${whole ? '' : `, step ${step + 1} of ${steps}`}`;
+    const title = this.#parts.text.titleOf(frame);
+    const name = `${this.#slideWords(frame)}${title ? `: ${title}` : ''}${whole ? '' : `, step ${step + 1} of ${steps}`}`;
     const key = `${frame.index}-${step}`;
     const caption = this.#parts.view.captionHeight;
     const selected = this.#parts.selection.state.selected.has(frame.index);
@@ -170,7 +171,7 @@ export class Grid {
       <div class="tile ${size} ${this.#parts.navigate.state.marked === frame.index ? 'marked' : ''} ${selected ? 'selected' : ''} ${linkTo ? 'link-to' : ''} ${linkFrom ? 'link-from' : ''} ${deco.class}" style="width:${width}px;--_image-height:${imageHeight}px" ${dataAttributes(deco.data)}
         data-frame=${frame.index} data-label=${frame.label} data-step=${step}>
         ${deco.at('strip')}${deco.at('picture')}
-        <button class="thumb" data-fk="t${key}" style="height:${imageHeight}px" aria-label=${name + deco.label} title=${frame.title ?? frame.label}
+        <button class="thumb" data-fk="t${key}" style="height:${imageHeight}px" aria-label=${name + deco.label} title=${title ?? frame.label}
           aria-pressed=${selected ? 'true' : 'false'}
           @click=${(event: MouseEvent) => this.#parts.selection.click(event, tile)}
           @dblclick=${() => this.#parts.selection.doubleClick(tile)}
@@ -193,10 +194,11 @@ export class Grid {
     const key = `${frame.index}-${step}`;
     const linkTo = this.#parts.selection.relations.to.has(frame.index);
     const linkFrom = this.#parts.selection.relations.from.has(frame.index);
+    const title = this.#parts.text.titleOf(frame) ?? '';
     return html`
         <div class="caption" style="height:${height}px">
           <span class="label">${frame.label}</span>
-          <span class="title" title=${frame.parts.length > 1 ? frame.parts.join('\n') : frame.title ?? ''}>${frame.title ?? ''}</span>
+          <span class="title" title=${frame.parts.length > 1 ? frame.parts.join('\n') : title}>${title}</span>
           ${deco.at('caption')}
           ${linkTo ? html`<span class="tag to" data-testid="tag-to" title="The selection links to this slide">${icons.arrowOut}</span>` : nothing}
           ${linkFrom ? html`<span class="tag from" data-testid="tag-from" title="This slide links to the selection">${icons.arrowIn}</span>` : nothing}

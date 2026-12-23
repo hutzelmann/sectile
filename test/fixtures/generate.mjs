@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { article, marp, marpFlat, pptx } from './anypdf.mjs';
 import { writePdf } from './pdfwriter.mjs';
 import { bareDeck, flatDeck, movedDeck, untitledDeck, wrappedDeck } from './sections.mjs';
-import { headedDeck, titlebarDeck } from './titles.mjs';
+import { headedDeck, headedDeckSecond, titlebarDeck } from './titles.mjs';
 import { lectureFiles } from './lecture.mjs';
 
 const out = join(dirname(fileURLToPath(import.meta.url)), 'out');
@@ -529,6 +529,7 @@ write('flat-deck-moved.pdf', movedDeck());
 write('wrapped-deck.pdf', wrappedDeck());
 write('untitled-deck.pdf', untitledDeck());
 write('headed-deck.pdf', headedDeck());
+write('headed-deck-v2.pdf', headedDeckSecond());
 write('titlebar-deck.pdf', titlebarDeck());
 for (const { name, doc } of lectureFiles) write(name, doc);
 

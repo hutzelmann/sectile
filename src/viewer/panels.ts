@@ -16,6 +16,8 @@ interface InfoPanel {
   bytes: number | null;
   /** Share of the headings that are known. */
   structure: number;
+  /** Titles read from the slides, by their index. */
+  read: readonly (string | null)[];
   /** Scrolls to a heading named in the table. */
   go(heading: Heading): void;
   /** The line about what the PDF lacks, and what it opens; null without one. */
@@ -23,7 +25,8 @@ interface InfoPanel {
   open(): void;
 }
 
-function renderInfo({ model, name, bytes, structure, go, line, open }: InfoPanel): TemplateResult {
+function renderInfo({ model, name, bytes, structure, read, go, line, open }: InfoPanel): TemplateResult {
+  const named = model.frames.filter((frame) => frame.title === null && read[frame.index]).length;
   const stats = deckStatistics(model);
   const size = bytes === null ? '' : formatSize(bytes);
   const reading = structure < 1 ? `reading sections ${Math.round(structure * 100)}\u00a0%` : '';
@@ -69,6 +72,8 @@ function renderInfo({ model, name, bytes, structure, go, line, open }: InfoPanel
             <tr><th scope="row">${countName(stats.total.headings, stats.kind)}</th>${cells(stats.total)}</tr>
           </tfoot>
         </table>`}
+      ${named === 0 ? nothing : html`
+        <p class="info-line" data-testid="info-read-titles">Titles read from the slides: ${named} of ${model.frames.length}</p>`}
       ${line === null ? nothing : html`<button class="info-line-more" data-testid="structure-line" @click=${open}>${line}</button>`}
     </div>`;
 }
@@ -274,6 +279,7 @@ export class Panels implements ReactiveController {
   info(model: DocumentModel): TemplateResult {
     return renderInfo({
       model, name: model.title ?? this.#parts.document.name, bytes: this.#parts.document.bytes, structure: this.#parts.document.structure,
+      read: this.#parts.text.titles,
       line: this.#parts.missing.line, open: () => this.#parts.missing.toggle('info'),
       go: (heading) => {
         if (this.#parts.view.state.narrow) this.state.info = false;

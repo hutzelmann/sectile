@@ -193,7 +193,7 @@ export class PdfDocument implements ReactiveController {
       this.#parts.missing.drop();
       this.#url = list ? (sources!.length === 1 ? sources![0].url : null) : src;
     }
-    const anew = this.#pages !== null && (['plainPreviews', 'deckTitle'] as const).some((name) => changed.has(name));
+    const anew = this.#pages !== null && (['plainPreviews', 'noReadTitles', 'deckTitle'] as const).some((name) => changed.has(name));
     if (another || anew || changed.has('workerSrc')) void this.load();
     if (!this.#pages || another) return;
     if ((['leafBookmarks', 'structure'] as const).some((name) => changed.has(name))) void this.load();
@@ -537,6 +537,7 @@ export class PdfDocument implements ReactiveController {
       cacheKey,
       params: this.params(address),
       settings: { leafBookmarks: this.state.model?.leafBookmarks, structure: this.#parts.host.structure },
+      readTitles: !this.#parts.host.noReadTitles,
       idle: () => this.#parts.previews.source?.whenIdle() ?? Promise.resolve(),
     });
   }

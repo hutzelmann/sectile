@@ -70,8 +70,8 @@ called on every update while the place is shown, so it must be cheap when nothin
 | `key(event, where)` | A key was pressed in the grid or the enlarged slide; `true` when handled. Asked before the viewer's own keys. |
 | `missing(deck)` | What of its features this PDF cannot give: `{ name, why, prompt? }`, listed under the extension's id in the panel that says what is missing; `prompt()` is offered to copy. |
 
-What `setup` receives: the element; `deck` (the model, the texts, a small picture of a slide
-and its size in points); `shown`, `selection` and `top`; `select`, `reveal`, `open`,
+What `setup` receives: the element; `deck` (the model, the texts, the titles read from the
+slides with `readTitles()`, a small picture of a slide and its size in points); `shown`, `selection` and `top`; `select`, `reveal`, `open`,
 `lightbox`; `refresh` after the extension's data changed; `icon`, `panel`, `openPanel`, `say`,
 `emit` for events on the element; `openDeck` for another PDF beside this one; and `kept`, small
 values kept in the browser.

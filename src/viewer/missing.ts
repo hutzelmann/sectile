@@ -211,9 +211,14 @@ export class Missing implements ReactiveController {
     return html`<sectile-structure class="popover structure-panel" data-testid="structure" role="group"
       aria-label="Sections for this PDF" tabindex="-1" ?hidden=${this.state.open === null} .facts=${facts}
       .name=${this.#name} .model=${this.#parts.document.model} .texts=${this.#parts.search.progress === 1 ? this.#parts.text.texts : null}
-      .given=${this.given} .outline=${this.#parts.host.outline} .judged=${this.judged} .note=${this.given === 'pasted' ? this.#pasted!.note : null} .misfit=${this.misfit} .rows=${this.rows} @shift=${this.#shift}
+      .titles=${this.#parts.text.titles} .coming=${this.#titlesMayCome} .given=${this.given} .outline=${this.#parts.host.outline} .judged=${this.judged} .note=${this.given === 'pasted' ? this.#pasted!.note : null} .misfit=${this.misfit} .rows=${this.rows} @shift=${this.#shift}
       @say=${(event: CustomEvent<string>) => this.#parts.panels.say(event.detail)}
       @outline=${this.#onOutline} @remove=${this.#remove}></sectile-structure>`;
+  }
+
+  /** Whether titles read from the slides are to be expected: of a deck in landscape, unless switched off. */
+  get #titlesMayCome(): boolean {
+    return !this.#parts.host.noReadTitles && (this.#parts.previews.source?.aspect ?? 1) < 1;
   }
 
   #onOutline = (event: CustomEvent<PastedOutline>): void => {

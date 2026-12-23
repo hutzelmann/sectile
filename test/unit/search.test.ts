@@ -97,6 +97,18 @@ describe('search', async () => {
     expect(labels(model, index.query('2032'))).toEqual([]);
   });
 
+  it('finds a frame by a title set later, and only while it has it', () => {
+    const index = new SearchIndex(model);
+    const count = () => index.query('2')?.size;
+    const before = count();
+    index.setFrameTitle(10, 'Quokka husbandry');
+    expect(labels(model, index.query('"quokka husbandry"'))).toEqual([model.frames[10].label]);
+    index.setFrameTitle(10, null);
+    expect(index.query('quokka')!.size).toBe(0);
+    expect(count()).toBe(before);
+    expect(index.progress).toBe(0);
+  });
+
   it('hides headings without a matching frame (scenario: Filtering)', () => {
     const index = new SearchIndex(model);
     const hits = index.query('index of chapters')!;

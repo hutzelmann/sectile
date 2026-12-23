@@ -56,7 +56,7 @@ export class Opening {
     const { frame, step } = tile;
     const model = this.#parts.document.model!;
     const event = new CustomEvent<SelectDetail>('select', {
-      detail: { frameIndex: frame.index, step, pageIndex: pageAt(model, frame, step), pageLabel: frame.label, title: frame.title },
+      detail: { frameIndex: frame.index, step, pageIndex: pageAt(model, frame, step), pageLabel: frame.label, title: frame.title, readTitle: this.#parts.text.titles[frame.index] ?? null },
       bubbles: true, composed: true, cancelable: true,
     });
     if (!this.#parts.host.dispatchEvent(event)) return;

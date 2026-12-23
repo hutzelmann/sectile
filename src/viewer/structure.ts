@@ -58,6 +58,8 @@ export class SectileStructure extends LitElement {
     name: { attribute: false },
     model: { attribute: false },
     texts: { attribute: false },
+    titles: { attribute: false },
+    coming: { attribute: false },
     carry: { state: true },
     given: { attribute: false },
     judged: { attribute: false },
@@ -74,6 +76,10 @@ export class SectileStructure extends LitElement {
   declare model: DocumentModel | null;
   /** The text of each slide; null until all is read. */
   declare texts: readonly string[] | null;
+  /** Titles read from the slides, by their index; empty until all text is read. */
+  declare titles: readonly (string | null)[];
+  /** True when titles read from the slides are to be expected once the text is read. */
+  declare coming: boolean;
   /** What of the slides the reader chose to put into the prompt. */
   declare carry: Choice;
   /** The headings shown come from a given outline; `pasted` when this panel gave it. */
@@ -99,6 +105,8 @@ export class SectileStructure extends LitElement {
     this.name = '';
     this.model = null;
     this.texts = null;
+    this.titles = [];
+    this.coming = false;
     this.carry = 'none';
     this.given = null;
     this.judged = null;
@@ -126,38 +134,46 @@ export class SectileStructure extends LitElement {
       ${this.#others(facts, !remedy)}`;
   }
 
-  /**
-   * The choices offered, by what the PDF holds. The first words are there from the start, so
-   * that nothing moves under the pointer when the text is read; until then they cannot be chosen.
-   */
-  #choices({ leaves, slides }: PdfFacts): Choice[] {
-    return ['none', ...(leaves * 2 >= slides ? ['titles' as const] : []), 'text'];
+  /** Slides with a title of their own or one read from them. */
+  get #titled(): number {
+    return this.model?.frames.filter((frame) => frame.title ?? this.titles[frame.index]).length ?? 0;
   }
 
-  get #titled(): number {
-    return this.model?.frames.filter((frame) => frame.title !== null).length ?? 0;
+  /**
+   * The choices offered, by what the PDF holds and what is read of it. What can only be chosen
+   * once the text is read is there from the start, so that nothing moves under the pointer.
+   */
+  #choices({ leaves, slides }: PdfFacts): { value: Choice; ready: boolean }[] {
+    const own = leaves * 2 >= slides;
+    const titles = own || (this.texts ? this.#titled * 2 >= slides : this.coming);
+    return [
+      { value: 'none', ready: true },
+      ...(titles ? [{ value: 'titles' as const, ready: own || !!this.texts }] : []),
+      { value: 'text', ready: !!this.texts },
+    ];
   }
 
   /** The prompt for the choice made, and the sentence about what of the PDF it holds. */
   #asked(facts: PdfFacts, choice: Choice): { prompt: string; holds: string } {
     const pdf = { name: this.name, facts };
     if (choice === 'none') return { prompt: sectionsPrompt([pdf]), holds: carried(choice) };
-    const lines = carryLines(choice, this.model!, this.texts ?? []);
-    return { prompt: sectionsPrompt([{ ...pdf, lines }], { has: 'text', carried: choice }), holds: carried(choice, lines) };
+    const lines = carryLines(choice, this.model!, this.texts ?? [], this.titles);
+    const fromSlides = this.model!.frames.some((frame) => frame.title === null && this.titles[frame.index]);
+    return { prompt: sectionsPrompt([{ ...pdf, lines }], { has: 'text', carried: choice }), holds: carried(choice, lines, fromSlides) };
   }
 
   #prompt(facts: PdfFacts): TemplateResult {
     const choices = this.#choices(facts);
-    const choice = choices.includes(this.carry) && (this.carry !== 'text' || this.texts) ? this.carry : 'none';
+    const choice = choices.some(({ value, ready }) => ready && value === this.carry) ? this.carry : 'none';
     const { prompt, holds } = this.#asked(facts, choice);
     return html`
       <p>An AI assistant can work ${missingNeeds(facts).includes('sections') ? 'them' : 'sections'} out. sectile does not contact one: copy the prompt, give it to an assistant, and paste its
         answer below. The PDF is not changed.</p>
       <fieldset>
         <legend>What the assistant gets</legend>
-        ${choices.map((value) => html`
-          <label><input type="radio" name="carry" data-testid="carry-${value}" .checked=${value === choice} ?disabled=${value === 'text' && !this.texts}
-            @change=${() => { this.carry = value; }} /> ${CHOICES[value]}${value === 'titles' ? ` (${this.#titled} titles)` : ''}</label>`)}
+        ${choices.map(({ value, ready }) => html`
+          <label><input type="radio" name="carry" data-testid="carry-${value}" .checked=${value === choice} ?disabled=${!ready}
+            @change=${() => { this.carry = value; }} /> ${CHOICES[value]}${value === 'titles' && ready ? ` (${this.#titled} titles)` : ''}</label>`)}
       </fieldset>
       <p class="quiet" data-testid="prompt-carries">${holds}</p>
       <textarea class="prompt" data-testid="prompt" aria-label="The prompt" readonly rows="7" .value=${prompt}></textarea>

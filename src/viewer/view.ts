@@ -21,7 +21,7 @@ export class GridView implements ReactiveController {
   };
   #layout: Layout | null = null;
   #shown: Set<number> | null = null;
-  /** True when slides have titles; cards then get room for them. */
+  /** True when slides have titles or may get some read from them; cards then get room for them. */
   #titled = false;
   #resize: ResizeObserver | null = null;
   /** Distance of the grid from the top of the element, as last measured. */
@@ -70,7 +70,9 @@ export class GridView implements ReactiveController {
 
   /** Takes what the cards need to know of a new reading of the PDF. */
   adopt(model: DocumentModel): void {
-    this.#titled = model.frames.some((frame) => frame.title !== null);
+    // Decided now and not again when titles are read from the slides: the grid must not move.
+    this.#titled = model.frames.some((frame) => frame.title !== null)
+      || (!this.#parts.host.noReadTitles && (this.#parts.previews.source?.aspect ?? 1) < 1);
   }
 
   /** Forgets the layout: it is for another PDF. */

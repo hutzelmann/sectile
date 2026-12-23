@@ -10,12 +10,29 @@ export function partElements(parts: readonly LightboxPart[], place: Place): unkn
   return repeat(parts.filter((part) => part[place]), (part) => part, () => html`<div class="ext-${place}" data-ext-part></div>`);
 }
 
+/** The elements the parts of a lightbox have drawn into. */
+const drawn = new WeakMap<ParentNode, Set<HTMLElement>>();
+
 /** Lets each part draw into its elements, for the slide shown and its size on the screen. */
 export function fillParts(root: ParentNode, parts: readonly LightboxPart[], at: Position | null, size: { width: number; height: number }): void {
+  const held = drawn.get(root) ?? new Set<HTMLElement>();
+  drawn.set(root, held);
+  // A place that went (the steps of a slide of one step, the layer while presenting) is emptied.
+  for (const element of held) {
+    if (element.isConnected) continue;
+    element.replaceChildren();
+    held.delete(element);
+  }
   if (!at) return;
   const fill = (place: Place, draw: (part: LightboxPart, host: HTMLElement) => void) => {
     const elements = root.querySelectorAll<HTMLElement>(`.ext-${place}`);
-    parts.filter((part) => part[place]).forEach((part, i) => draw(part, elements[i]));
+    // Without its element a part is not called.
+    parts.filter((part) => part[place]).forEach((part, i) => {
+      const element = elements[i];
+      if (!element) return;
+      held.add(element);
+      draw(part, element);
+    });
   };
   fill('steps', (part, host) => part.steps!(host, at));
   fill('header', (part, host) => part.header!(host, at));

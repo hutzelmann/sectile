@@ -84,6 +84,17 @@ export class SearchIndex {
     }
   }
 
+  /** Sets the title of a frame that has none of its own, such as one read from the slide. */
+  setFrameTitle(frameIndex: number, title: string | null): void {
+    const doc = this.#docs[frameIndex];
+    if (!doc) return;
+    const next = { ...doc, title: `${title ?? ''} ${this.model.frames[frameIndex].label}` };
+    if (next.title === doc.title) return;
+    this.#index.remove(doc);
+    this.#index.add(next);
+    this.#docs[frameIndex] = next;
+  }
+
   hasText(frameIndex: number): boolean {
     return this.#hasText[frameIndex] === true;
   }

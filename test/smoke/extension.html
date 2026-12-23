@@ -21,7 +21,10 @@
           viewer_ = viewer;
           return () => { window.__disposed = true; };
         },
-        document(deck) { window.__slides = deck ? deck.model.frames.length : null; },
+        document(deck) {
+          window.__slides = deck ? deck.model.frames.length : null;
+          deck?.readTitles().then((titles) => { window.__titles = titles; });
+        },
         decorate(target) {
           if (target.kind === 'group') {
             return target.as === 'pile' ? { pieces: [{ at: 'caption', class: 'demo-pile', text: `${target.frames.length} demo` }] } : null;

@@ -33,7 +33,10 @@ export interface SelectDetail {
   pageIndex: number;
   /** PDF page label of the slide. */
   pageLabel: string;
+  /** From a bookmark or a sections list. */
   title: string | null;
+  /** Read from the slide itself; null where none was, or not yet. */
+  readTitle: string | null;
 }
 
 /** Detail of the `loaded` and `ready` events. */

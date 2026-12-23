@@ -4,15 +4,16 @@
  */
 import { getDocument, type PDFDocumentLoadingTask, type PDFDocumentProxy } from 'pdfjs-dist';
 import { buildModel, type DocumentModel, type ModelSettings } from '../core/model.js';
+import { readTitles, type PageLines } from '../core/titles.js';
 import { PageFacts, type DeckFacts } from '../pdf/facts.js';
 import type { Pages } from '../pdf/joined.js';
 import { readRawDocument, type PdfDocumentLike } from '../pdf/load.js';
 import { renderPictureSignature } from '../pdf/picture.js';
-import { extractFrameText } from '../pdf/text.js';
+import { extractFrameText, extractPage } from '../pdf/text.js';
 import { RenderStore } from '../pdf/store.js';
 import { PdfThumbnailSource, type ThumbnailSource } from '../pdf/thumbs.js';
 import type { Deck, OpenedDeck } from './extension.js';
-import { pageIfAny } from './pages.js';
+import { lastPage, pageIfAny } from './pages.js';
 
 /** A PDF beside the one shown: its document, slides and their text. */
 export interface OtherDeck {
@@ -64,6 +65,8 @@ export class Reading {
   #done!: (texts: readonly string[]) => void;
   readonly #texts = new Promise<readonly string[]>((resolve) => { this.#done = resolve; });
   readonly #listeners = new Set<(share: number) => void>();
+  #named!: (titles: readonly (string | null)[]) => void;
+  readonly #titles = new Promise<readonly (string | null)[]>((resolve) => { this.#named = resolve; });
 
   #tell(listener: (share: number) => void): void {
     try {
@@ -80,10 +83,16 @@ export class Reading {
     for (const listener of this.#listeners) this.#tell(listener);
   }
 
-  done(texts: readonly string[]): void {
+  done(texts: readonly string[], titles: readonly (string | null)[] = []): void {
     this.advance(1);
     this.#listeners.clear();
     this.#done(texts);
+    this.#named(titles);
+  }
+
+  /** The titles read from the slides, once all text is read. */
+  titles(): Promise<readonly (string | null)[]> {
+    return this.#titles;
   }
 
   texts(progress?: (share: number) => void): Promise<readonly string[]> {
@@ -123,6 +132,7 @@ export function deckOf({ urls, model, pages, thumbs, facts, reading }: Shown): D
     sources: model.sources.map((source, i) => ({ key: source.key, url: urls[i], title: model.sources.length > 1 ? source.title : model.title })),
     model,
     texts: (progress) => reading.texts(progress),
+    readTitles: () => reading.titles(),
     async signature(frame, step) {
       const page = pageIfAny(model, frame, step);
       if (page === undefined) return null;
@@ -148,6 +158,8 @@ export interface Opening {
   settings: ModelSettings;
   /** Resolves when the previews of the grid are made: they come first. */
   idle(): Promise<void>;
+  /** Whether titles are read from its slides. */
+  readTitles: boolean;
 }
 
 async function load({ url, cacheKey, params, settings }: Opening): Promise<OtherDeck> {
@@ -160,6 +172,22 @@ async function load({ url, cacheKey, params, settings }: Opening): Promise<Other
     void task.destroy().catch(() => {});
     throw error;
   }
+}
+
+/** The titles read from the slides of a PDF beside the one shown, whose text is read. */
+async function titlesOf(deck: OtherDeck, idle: () => Promise<void>): Promise<readonly (string | null)[]> {
+  const heads: PageLines[] = [];
+  for (const frame of deck.model.frames) {
+    if (!deck.facts?.knows(frame.pages)) await idle();
+    try {
+      heads.push(deck.facts
+        ? await deck.facts.frameHead(deck.doc, frame.pages)
+        : (await extractPage(deck.doc, lastPage(deck.model, frame))).head);
+    } catch {
+      heads.push({ portrait: false, lines: [] });
+    }
+  }
+  return readTitles(heads).map((read) => read.title);
 }
 
 /** Reads the text of the slides not read yet; false when it was told to stop. */
@@ -239,6 +267,7 @@ export class OtherDecks {
     const pictures = new Map<number, Uint8Array | null>();
     let closed = false;
     let started = false;
+    let titles: Promise<readonly (string | null)[]> | null = null;
     const read = async () => {
       if (!await readTexts(deck, reading, opening.idle, () => closed)) return;
       deck.read = true;
@@ -255,6 +284,9 @@ export class OtherDecks {
         }
         return reading.texts(progress);
       },
+      readTitles: () => titles ??= opened.texts().then(() => (opening.readTitles
+        ? this.#counted(() => titlesOf(deck, opening.idle))
+        : deck.model.frames.map(() => null))),
       signature: (frame, step) => this.#counted(async () => {
         const page = pageIfAny(deck.model, frame, step);
         if (page === undefined) return null;

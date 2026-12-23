@@ -2,6 +2,7 @@ import { LitElement, html, nothing, type PropertyValues, type TemplateResult } f
 import type { Pages } from '../../pdf/joined.js';
 import { pageIfAny } from '../pages.js';
 import { headingPath, type DocumentModel, type Frame } from '../../core/model.js';
+import { titleOf } from '../util.js';
 import { isField } from '../lightboxkeys.js';
 import type { ThumbnailSource } from '../../pdf/thumbs.js';
 import { icons } from '../icons.js';
@@ -64,6 +65,7 @@ function viewOf(element: SectileLightbox, inner: {
 export class SectileLightbox extends LitElement {
   static properties = {
     model: { attribute: false },
+    read: { attribute: false },
     doc: { attribute: false },
     thumbs: { attribute: false },
     order: { attribute: false },
@@ -80,6 +82,8 @@ export class SectileLightbox extends LitElement {
   };
 
   declare model: DocumentModel | null;
+  /** Titles read from the slides, by their index. */
+  declare read: readonly (string | null)[];
   declare doc: Pages | null;
   declare thumbs: ThumbnailSource | null;
   /** Frame indices that stepping moves through, in order (the frames shown in the grid). */
@@ -121,6 +125,7 @@ export class SectileLightbox extends LitElement {
   constructor() {
     super();
     this.model = null;
+    this.read = [];
     this.doc = null;
     this.thumbs = null;
     this.order = [];
@@ -390,7 +395,8 @@ export class SectileLightbox extends LitElement {
     const last = frame !== null && position !== null && position.step === steps - 1
       && this.#neighbour(frame.index, 1) === null;
     const { presenting, awake, blank, typed, message } = this.#presentation.state;
-    const name = frame ? `Slide ${frame.label}${frame.title ? `: ${frame.title}` : ''}` : 'Slide';
+    const title = frame ? titleOf(frame, this.read) : null;
+    const name = frame ? `Slide ${frame.label}${title ? `: ${title}` : ''}` : 'Slide';
     const note = typed !== '' ? `Go to slide ${typed}` : message || (presenting ? '' : this.note);
     return html`
       <dialog
@@ -406,7 +412,7 @@ export class SectileLightbox extends LitElement {
             ${steps > 1 && position ? html`<span class="steps">${position.step + 1} / ${steps}</span>` : nothing}
             ${steps > 1 && position ? partElements(this.parts, 'steps') : nothing}
             <span class="path" data-testid="lightbox-path">
-              ${[...path, ...(frame?.title ? [frame.title] : [])].join(' › ')}
+              ${[...path, ...(title ? [title] : [])].join(' › ')}
             </span>
           </div>
           ${partElements(this.parts, 'header')}

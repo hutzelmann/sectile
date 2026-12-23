@@ -1,19 +1,23 @@
 /*
  * The text of the slides and the links between them, read in the background once the slides are
- * shown, and what the pages of the PDF shown keep for that.
+ * shown, what the pages of the PDF shown keep for that, and the titles read from the slides.
  */
 import type { DocumentModel, Frame } from '../core/model.js';
 import type { SearchIndex } from '../core/search.js';
+import type { PageLines } from '../core/titles.js';
 import { PageFacts, type DeckFacts } from '../pdf/facts.js';
 import type { Pages } from '../pdf/joined.js';
 import { deckPages } from './pages.js';
 import type { ViewerParts } from './parts.js';
+import { titleOf, titlesBySource } from './util.js';
 
 export class SlideText {
   readonly #parts: ViewerParts;
   /** Text of each frame of the PDF shown, as far as it is read. */
   #texts: string[] = [];
   #done = false;
+  /** Title read from each slide, by its index; empty until the text of all slides is read. */
+  #titles: readonly (string | null)[] = [];
   /** Text, links and pictures of the pages of the PDF shown, kept under `cacheKey`. */
   #facts: DeckFacts | null = null;
   #lastUpdate = 0;
@@ -31,10 +35,20 @@ export class SlideText {
     return this.#facts;
   }
 
+  get titles(): readonly (string | null)[] {
+    return this.#titles;
+  }
+
+  /** What a slide is called, see `titleOf`. */
+  titleOf(frame: Frame): string | null {
+    return titleOf(frame, this.#titles);
+  }
+
   /** Forgets the texts, for another PDF. */
   reset(): void {
     this.#texts = [];
     this.#done = false;
+    this.#titles = [];
   }
 
   /** Lets go of what the pages keep, with the PDF they are of. */
@@ -59,6 +73,12 @@ export class SlideText {
       texts[frame(i)] = text;
       index.setFrameText(frame(i), text);
     });
+    // Their titles stay too until the new version is read through.
+    const read: (string | null)[] = [];
+    this.#titles.forEach((title, i) => {
+      if (frame(i) >= 0) read[frame(i)] = title;
+    });
+    this.#name(read, index);
     return texts;
   }
 
@@ -79,6 +99,7 @@ export class SlideText {
       return;
     }
     this.#facts = facts;
+    const heads: PageLines[] = [];
     for (const frame of model.frames) {
       if (stale()) return;
       // Reading gives way to previews; what is kept is taken at once.
@@ -94,6 +115,8 @@ export class SlideText {
       if (stale() || !index) return;
       index.setFrameText(frame.index, text);
       this.#texts[frame.index] = text;
+      await this.#collectHead(heads, facts, pages, model, frame);
+      if (stale()) return;
       // The same pass collects the links between slides.
       await this.#readLinks(facts, pages, model, frame, linkCache);
       if (stale()) return;
@@ -109,11 +132,22 @@ export class SlideText {
     if (stale()) return;
     facts.flush();
     this.#done = true;
-    this.#parts.document.reading.done(this.#texts);
+    this.#nameFrom(model, heads);
+    this.#parts.document.reading.done(this.#texts, model.frames.map((frame) => this.#titles[frame.index] ?? null));
     // Who wants the version shown before asks for it right away; else nobody will.
     setTimeout(() => {
       if (!stale()) this.#parts.document.dropSpare();
     }, 0);
+  }
+
+  /** The lines of a slide that can hold its title, unless no titles are wanted. */
+  async #collectHead(heads: PageLines[], facts: DeckFacts, pages: Pages, model: DocumentModel, frame: Frame): Promise<void> {
+    if (this.#parts.host.noReadTitles) return;
+    try {
+      heads[frame.index] = await facts.frameHead(pages.docs, deckPages(model, frame));
+    } catch {
+      heads[frame.index] = { portrait: false, lines: [] };
+    }
   }
 
   async #readLinks(
@@ -128,6 +162,23 @@ export class SlideText {
     } catch {
       // A page whose links cannot be read has none to show.
     }
+  }
+
+  /** Reads the titles from the lines of all slides; all at once, as the rule needs the whole deck. */
+  #nameFrom(model: DocumentModel, heads: PageLines[]): void {
+    const index = this.#parts.search.index;
+    if (!index) return;
+    this.#name(titlesBySource(model, heads), index);
+    if (this.#parts.search.query.trim() !== '') this.#parts.search.run();
+  }
+
+  /** Takes these titles read from the slides, for what is drawn and for the search. */
+  #name(read: readonly (string | null)[], index: SearchIndex): void {
+    this.#titles = read;
+    for (const frame of index.model.frames) {
+      if (frame.title === null) index.setFrameTitle(frame.index, read[frame.index] ?? null);
+    }
+    this.#parts.host.requestUpdate();
   }
 
   /** Says how far the reading is. */

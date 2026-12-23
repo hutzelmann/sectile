@@ -42,6 +42,14 @@ test.describe('an extension in plain script', () => {
     await expect.poll(() => flag<number>(page, '__slides')).toBeGreaterThan(10);
   });
 
+  test('gets the titles read from the slides of the deck (scenario: An extension)', async ({ page }) => {
+    await page.locator('sectile-viewer').evaluate((viewer) => viewer.setAttribute('src', 'headed-deck.pdf'));
+    const titles = () => flag<(string | null)[] | undefined>(page, '__titles' as keyof Flags);
+    await expect.poll(async () => (await titles())?.length).toBe(14);
+    expect((await titles())!.filter((title) => title === null)).toHaveLength(3);
+    expect((await titles())![3]).toBe('Addresses');
+  });
+
   test('puts its piece in the caption of the right cards (scenario: A piece in the caption)', async ({ page }) => {
     await expect(chips(page).first()).toHaveText('odd');
     await expect(chips(page).first()).toHaveCSS('color', 'rgb(255, 0, 0)');

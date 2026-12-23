@@ -232,9 +232,12 @@ function firstWords(text: string): string {
  * its first words. `texts` holds the text of each slide. With `titles` the line of a slide
  * without a title is its page number alone.
  */
-export function carryLines(kind: Carried, model: DocumentModel, texts: readonly string[] = []): string[] {
+export function carryLines(
+  kind: Carried, model: DocumentModel, texts: readonly string[] = [], read: readonly (string | null)[] = [],
+): string[] {
   return model.frames.map((frame) => {
-    const words = kind === 'text' ? firstWords(texts[frame.index] ?? '') : (frame.title ?? '').replace(/\s+/g, ' ').trim();
+    // A slide without a title of its own is named by the one read from it.
+    const words = kind === 'text' ? firstWords(texts[frame.index] ?? '') : (frame.title ?? read[frame.index] ?? '').replace(/\s+/g, ' ').trim();
     return `${frame.pages[0] + 1}${words ? ` ${words}` : ''}`;
   });
 }
@@ -243,10 +246,13 @@ export function carryLines(kind: Carried, model: DocumentModel, texts: readonly 
 const grouped = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, ' ');
 
 /** The sentence about what of the PDF the prompt contains, and how much. */
-export function carried(kind: 'none' | Carried, lines: readonly string[] = []): string {
+export function carried(kind: 'none' | Carried, lines: readonly string[] = [], fromSlides = false): string {
   if (kind === 'none') return 'The prompt contains the file name and no text of the slides.';
   // A line of a page number alone holds nothing of the slide.
   const held = lines.filter((line) => line.includes(' '));
+  if (kind === 'titles' && fromSlides) {
+    return `The prompt contains the titles of ${count(held.length, 'slide')}, read from the slides. Whoever gets the prompt gets that text.`;
+  }
   const characters = held.reduce((sum, line) => sum + line.length - line.indexOf(' ') - 1, 0);
   const what = kind === 'titles' ? 'titles' : 'first words';
   return `The prompt contains the ${what} of ${count(held.length, 'slide')} (${grouped(characters)} characters). Whoever gets the prompt gets that text.`;

@@ -79,6 +79,7 @@ export class SectileViewer extends LitElement {
     emptySections: { type: String, attribute: 'empty-sections' },
     tocNumbers: { type: String, attribute: 'toc-numbers' },
     plainPreviews: { type: Boolean, attribute: 'plain-previews' },
+    noReadTitles: { type: Boolean, attribute: 'no-read-titles' },
     relatedOnly: { type: Boolean, attribute: 'related-only' },
     minimap: { type: String },
     _extRevision: { state: true },
@@ -149,6 +150,11 @@ export class SectileViewer extends LitElement {
    * sharpened and darkened a little so that their text is easier to read.
    */
   declare plainPreviews: boolean;
+  /**
+   * Show no titles read from the slides. By default a slide without a title from a bookmark
+   * or a sections list is named by the heading line on it.
+   */
+  declare noReadTitles: boolean;
   /**
    * While slides are selected, show only them and the slides related to them by links
    * (those they link to and those that link to them); everything else is hidden.
@@ -262,6 +268,7 @@ export class SectileViewer extends LitElement {
     this.emptySections = 'hide';
     this.tocNumbers = 'slides';
     this.plainPreviews = false;
+    this.noReadTitles = false;
     this.relatedOnly = false;
     this.minimap = null;
     this._extRevision = 0;
@@ -555,7 +562,7 @@ export class SectileViewer extends LitElement {
           ${downloadList(this.#parts)}
           ${this.#tags.state.open && tagged ? this.#tags.panel(model!) : nothing}
           ${this.#panels.state.info && model
-            ? guard([model, this.#document.state.bytes, this.#document.state.structure, this.src, this.#missing.line], () => this.#panels.info(model))
+            ? guard([model, this.#document.state.bytes, this.#document.state.structure, this.src, this.#missing.line, this.#text.titles], () => this.#panels.info(model))
             : nothing}
           </div>
 `;
@@ -565,6 +572,7 @@ export class SectileViewer extends LitElement {
     return html`
         <sectile-lightbox
           .model=${model}
+          .read=${this.#text.titles}
           .doc=${this.#document.pages}
           .thumbs=${this.#previews.source}
           .order=${this.#opening.state.position ? this.#search.order() : []}

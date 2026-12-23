@@ -161,6 +161,9 @@ export interface Deck {
   readonly model: DocumentModel;
   /** The text of every slide; resolves when all of it is read. */
   texts(progress?: (share: number) => void): Promise<readonly string[]>;
+  /** The title read from each slide, for slides that get none from a bookmark or a sections
+   *  list; null where none is read. Resolves when the text is read. */
+  readTitles(): Promise<readonly (string | null)[]>;
   /** A small picture signature of a step of a slide, for telling two apart. */
   signature(frame: number, step: number): Promise<Uint8Array | null>;
   /** Width and height of a step of a slide in points. */

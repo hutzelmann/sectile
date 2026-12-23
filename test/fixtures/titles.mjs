@@ -35,10 +35,20 @@ export const headedTitles = [
   ...Array(5).fill('A rigging example'), 'Journals', null, null, null, 'Questions',
 ];
 
+const headedPages = () => HEADED.map((lines, i) => (lines
+  ? { lines: [header, footer(i + 1), ...lines] }
+  : { rects: [{ rect: [200, 100, 560, 340], color: [0.25, 0.4, 0.6] }] }));
+
 export function headedDeck() {
-  const pages = HEADED.map((lines, i) => (lines
-    ? { lines: [header, footer(i + 1), ...lines] }
-    : { rects: [{ rect: [200, 100, 560, 340], color: [0.25, 0.4, 0.6] }] }));
+  const pages = headedPages();
+  return { size: SIZE, pages, labels: false, title: 'Generated Headed Deck' };
+}
+
+/** A second version of it: page 6 is gone and a line of page 4 says something else. */
+export function headedDeckSecond() {
+  const pages = headedPages();
+  pages[3] = { lines: pages[3].lines.map((l) => (l.text === 'Point one about addresses' ? { ...l, text: 'Addresses are numbers, and names stand for them' } : l)) };
+  pages.splice(5, 1);
   return { size: SIZE, pages, labels: false, title: 'Generated Headed Deck' };
 }
 

@@ -202,7 +202,11 @@ test.describe('the prompt in the panel', () => {
   });
 
   test('offers no titles where the PDF has none (scenario: No titles to add)', async ({ page }) => {
-    await panelOf(page, 'bare-deck.pdf');
+    // Its slides have heading lines: without reading them the PDF names no slide.
+    await open(page, 'bare-deck.pdf');
+    await page.evaluate(() => { (document.querySelector('sectile-viewer') as Viewer & { noReadTitles: boolean }).noReadTitles = true; });
+    await expect(page.getByTestId('search-status')).toHaveText('');
+    await page.getByTestId('toc-toggle').click();
     await expect(page.getByTestId('carry-text')).toBeVisible();
     await expect(page.getByTestId('carry-titles')).toHaveCount(0);
   });

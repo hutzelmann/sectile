@@ -112,6 +112,16 @@ describe('the prompt that carries lines of the slides', () => {
     expect(carried('titles', lines)).toContain('the titles of 35 slides');
   });
 
+  it('takes a title read from the slide where a slide has none, and says so', async () => {
+    const { model } = await deck();
+    model.frames[4].title = null;
+    const read = model.frames.map(() => 'Read from the slide');
+    const lines = carryLines('titles', model, [], read);
+    expect(lines[4]).toBe('5 Read from the slide');
+    expect(lines[3]).toBe('4 The layer model');
+    expect(carried('titles', lines, true)).toBe('The prompt contains the titles of 36 slides, read from the slides. Whoever gets the prompt gets that text.');
+  });
+
   it('takes the first 160 characters, cut at a word', async () => {
     const { model, facts } = await deck();
     const long = `first\n  ${'word '.repeat(40)}`;
