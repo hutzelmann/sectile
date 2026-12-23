@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lightboxStyles } from '../../src/viewer/lightbox.styles.js';
+import { lightboxStyles } from '../../src/viewer/lightbox/lightbox.styles.js';
 import { viewerStyles } from '../../src/viewer/viewer.styles.js';
 
 // The order of the rules is the cascade. Moving rules between files must not change the text;

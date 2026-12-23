@@ -13,9 +13,7 @@
     "slack": 2
   },
   "caps": {
-    "files": {
-      "src/viewer/lightbox.ts": 1039
-    },
+    "files": {},
     "functionLines": {
       "bin/watch.mjs::(anonymous)": [
         106
@@ -33,9 +31,9 @@
       "src/core/layout.ts::computeLayout": 74,
       "src/core/present.ts::presentKey": 16,
       "src/core/tags.ts::parseTagRecord": 22,
-      "src/viewer/lightbox.ts::render": 39,
-      "src/viewer/lightbox.ts::show": 25,
-      "src/viewer/lightbox.ts::updated": 31,
+      "src/viewer/lightbox/lightbox.ts::render": 39,
+      "src/viewer/lightbox/lightbox.ts::updated": 31,
+      "src/viewer/lightbox/picture.ts::show": 25,
       "src/viewer/minimap.ts::describe": 17,
       "src/watch/logic/diff.ts::commonSubsequence": 17,
       "test/fixtures/generate.mjs::deck": 44,

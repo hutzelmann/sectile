@@ -57,6 +57,7 @@
     "dist",
     "!dist/site",
     "bin",
+    "docs",
     "LICENSE",
     "README.md"
   ],

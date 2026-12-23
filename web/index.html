@@ -18,6 +18,7 @@
       <span class="name"><img src="./icon.svg" alt="" width="20" height="20" draggable="false" /> sectile</span>
       <div class="actions" id="list-actions" hidden>
         <button type="button" class="primary" data-testid="add">Add PDFs</button>
+        <button type="button" data-testid="sections-prompt">Prompt for sections</button>
         <button type="button" data-testid="remove-all">Remove all</button>
       </div>
     </header>
@@ -64,7 +65,7 @@
     </footer>
 
     <input type="file" id="picker" class="unseen" data-testid="picker" multiple
-      accept="application/pdf,.pdf" tabindex="-1" aria-hidden="true" />
+      accept="application/pdf,.pdf,.txt,text/plain" tabindex="-1" aria-hidden="true" />
     <p id="status" class="note" role="status" data-testid="status"></p>
     <div id="veil" data-testid="veil" aria-hidden="true" hidden><p>Drop to add PDFs</p></div>
   </body>

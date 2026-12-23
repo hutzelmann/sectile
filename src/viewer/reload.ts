@@ -4,7 +4,7 @@
  */
 import { getDocument, type PDFDocumentLoadingTask, type PDFDocumentProxy } from 'pdfjs-dist';
 import { carryOver } from '../core/carry.js';
-import { buildModel, headingPath, resolveLeafMode, type DocumentModel, type Heading } from '../core/model.js';
+import { buildModel, headingPath, resolveLeafMode, type DocumentModel, type Heading, type RawDocument } from '../core/model.js';
 import { SearchIndex } from '../core/search.js';
 import { readRawDocument, type PdfDocumentLike } from '../pdf/load.js';
 import { PdfThumbnailSource } from '../pdf/thumbs.js';
@@ -59,6 +59,9 @@ export class Reload {
   /** Counts the reloads: only the latest one swaps in. */
   #id = 0;
 
+  /** The version being read, as it is with its own bookmarks. */
+  #own: RawDocument | null = null;
+
   constructor(parts: ViewerParts) {
     this.#parts = parts;
   }
@@ -111,7 +114,10 @@ export class Reload {
 
   async #modelOf(doc: PDFDocumentProxy): Promise<DocumentModel> {
     const { structure, leafBookmarks } = this.#parts.host;
-    const raw = await readRawDocument(doc as unknown as PdfDocumentLike);
+    const own = await readRawDocument(doc as unknown as PdfDocumentLike);
+    this.#own = own;
+    const outline = this.#parts.missing.outlineFor(own.numPages);
+    const raw = outline ? { ...own, outline } : own;
     if (raw.numPages === 0) throw new Error('The PDF has no pages.');
     // A file cut off while it was written may still open; its last page is then missing.
     await doc.getPage(raw.numPages);
@@ -133,6 +139,7 @@ export class Reload {
     // The previews of the slides found again stand in until checked.
     previews.carry(old, model, move.target, thumbs);
     const id = document.replace(task, doc, thumbs, url);
+    document.takeRaw(this.#own!);
     scroll.show(pending);
     scroll.unfollow();
     view.adopt(model);
@@ -142,6 +149,31 @@ export class Reload {
     text.adopt(texts);
     this.#carry(old, model, move, foldAgain);
     void text.read(id, doc, model);
+  }
+
+  /** The same pages under another outline: the model changes in place, the headings are new. */
+  remodel(model: DocumentModel): void {
+    const { document, scroll, folds, text, view, search, previews, navigate } = this.#parts;
+    const old = document.model!;
+    // The slides are the same ones; what stood at a heading stays at its first slide.
+    const anchor = scroll.anchorAt(0);
+    const pending: Pending | null = anchor && anchor.kind !== 'frame'
+      ? { kind: 'frame', id: old.headings[anchor.id].frameIndex, align: 'anchor', fraction: 0, offset: anchor.offset }
+      : anchor;
+    const index = new SearchIndex(model);
+    text.carried((frame) => frame, index);
+    scroll.show(pending);
+    scroll.unfollow();
+    navigate.unmark();
+    folds.reset();
+    view.adopt(model);
+    folds.adopt(model);
+    previews.forgetCovers();
+    search.use(index);
+    search.requery();
+    search.state.progress = index.progress;
+    view.drop();
+    document.setModel(model);
   }
 
   /** Carries over what the reader set up, shows the new version and says so. */

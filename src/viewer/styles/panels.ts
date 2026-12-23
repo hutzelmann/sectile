@@ -122,6 +122,19 @@ export const panels = css`
   .info-go:hover {
     color: var(--_accent);
   }
+  .info-line-more {
+    display: block;
+    width: 100%;
+    margin-top: 10px;
+    padding: 9px 0 0;
+    border: 0;
+    border-top: 1px solid var(--_border);
+    background: none;
+    color: var(--_accent);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
   code {
     font-family: var(--_mono);
     font-size: 11.5px;

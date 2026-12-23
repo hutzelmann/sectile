@@ -4,7 +4,7 @@
 import type { TileSpec } from '../core/layout.js';
 import type { DocumentModel } from '../core/model.js';
 import type { SelectDetail } from './details.js';
-import type { LightboxPosition } from './lightbox.js';
+import type { LightboxPosition } from './lightbox/lightbox.js';
 import { drawn, type ViewerParts } from './parts.js';
 
 export class Opening {

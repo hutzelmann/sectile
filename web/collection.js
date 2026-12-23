@@ -1,7 +1,9 @@
 // What the web page decides about its collection of PDFs: what a file is, what it is called
 // and what is said about it. No DOM.
 
-import { lectureOfSections, proposeLectures, shelfLecture, shelve } from './sectile.js';
+import {
+  blockFor, lectureOfSections, outlineOf, parseSections, proposeLectures, shelfLecture, shelve, versionProblem,
+} from './sectile.js';
 
 /** Files up to this size are hashed, to recognise the same file; larger ones never are "the same". */
 export const HASH_LIMIT = 256 * 1024 * 1024;
@@ -98,7 +100,9 @@ export function intakeNote(added, refused, ignored) {
 
 const listed = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
-const stem = (name) => name.replace(/\.pdf$/i, '').toLowerCase();
+/** The name a sections file and its PDF are matched by: without `.pdf` and case. */
+export const stemOf = (name) => name.replace(/\.pdf$/i, '').toLowerCase();
+const stem = stemOf;
 
 /** The sentences about sections just given: `named` are the PDFs they name, `present` the PDFs here. */
 export function sectionsNote(named, present) {
@@ -211,4 +215,31 @@ export function lectureNote({ lecture, combined, entries }) {
   const missing = lecture.missing ?? 0;
   if (missing > 0) parts.push(missing === 1 ? '1 PDF of this lecture is not here' : `${missing} PDFs of this lecture are not here`);
   return parts.join(' · ');
+}
+
+/**
+ * The blocks of a sections file added to those kept, by the name of their PDF; a newer one
+ * replaces one of the same name. `named` are the names it speaks of; a file that cannot be
+ * read gives `problem` alone.
+ */
+export function keepSections(kept, text) {
+  const file = parseSections(text);
+  const problem = versionProblem(file)?.message ?? (file.files.length === 0 ? 'A sections file holds no entry.' : null);
+  if (problem) return { kept, named: [], problem };
+  const next = new Map(kept);
+  for (const block of file.files) next.set(block.file === null ? '' : stem(block.file), block);
+  return { kept: next, named: file.files.flatMap((block) => block.file ?? []), problem: null };
+}
+
+/**
+ * The sections the kept blocks have for a PDF: `items`, or `why` they cannot be shown, or null
+ * where they say nothing of it. `alone`: it is the only PDF there is.
+ */
+export function sectionsFor(kept, pdf) {
+  if (kept.size === 0) return null;
+  const chosen = blockFor({ version: 1, title: null, files: [...kept.values()] }, pdf, true);
+  // Blocks that are all for other PDFs are nothing to say about this one.
+  if (!chosen.block) return kept.has(stem(pdf.name)) || (kept.size === 1 && pdf.alone) ? { why: chosen.why } : null;
+  const { items, problems } = outlineOf(chosen.block, { pages: pdf.pages, slides: pdf.pages });
+  return problems.length > 0 ? { why: problems[0].message } : { items };
 }

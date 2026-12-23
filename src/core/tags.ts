@@ -6,7 +6,7 @@
  *    "pages": {"7:23": ["task", "exam"]}}
  *
  * `tags` lists the deck's tags in order, `pages` the tags of each page label. The format is
- * described in full in the README ("Frame tags"); sectile only reads it. Fields this reader does
+ * described in full in docs/tags.md; sectile only reads it. Fields this reader does
  * not know (`badge`, `internal`, later ones) are ignored.
  */
 

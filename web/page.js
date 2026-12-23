@@ -1,14 +1,17 @@
 // The web page: shows the PDFs the visitor gives it, without sending them anywhere. It uses the
 // viewer through its public interface only, and keeps nothing: what it knows of the PDFs is in
 // memory and ends with the page.
-import { LECTURE_KINDS, formatSize, probeCover, shelve } from './sectile.js';
-import { HASH_LIMIT, cardName, choiceTexts, intake, intakeNote, looksLikePdf, problemText } from './collection.js';
+import { LECTURE_KINDS, formatSize, probeCover, sectionsPrompt, shelve } from './sectile.js';
+import {
+  HASH_LIMIT, cardName, choiceTexts, intake, intakeNote, keepSections, looksLikePdf, looksLikeSections, problemText, sectionsFor,
+  sectionsNote, stemOf,
+} from './collection.js';
 
 /** @typedef {{ id: number, file: File, name: string, size: number, modified: number,
  *   key: string | null, url: string | null, pages: number | null,
  *   cover: HTMLCanvasElement | null, probed: boolean, done: Promise<void>, settle: () => void,
  *   problem: null | 'password' | 'damaged' | 'unreadable', place: object | null }} Entry */
-const state = { entries: [], open: null, view: 'empty', refused: [], removed: null };
+const state = { entries: [], open: null, view: 'empty', refused: [], removed: null, sections: new Map() };
 
 const COVER_WIDTH = 200;
 const NOTE_MS = 8000;
@@ -40,13 +43,16 @@ async function hashOf(file) {
 async function examine(file, fromFolder) {
   let pdf = true;
   let key = null;
+  let sections = false;
   try {
-    pdf = looksLikePdf(new Uint8Array(await file.slice(0, 1024).arrayBuffer()));
+    const head = new Uint8Array(await file.slice(0, 2048).arrayBuffer());
+    pdf = looksLikePdf(head);
     if (pdf) key = await hashOf(file);
+    else sections = looksLikeSections(head);
   } catch {
     // A file that cannot be read gets its card, which says so.
   }
-  return { name: file.name, size: file.size, key, pdf, fromFolder };
+  return { name: file.name, size: file.size, key, pdf, fromFolder, sections };
 }
 
 let lastId = 0;
@@ -72,11 +78,12 @@ function add(given) {
     dropRemoved();
     const candidates = [];
     for (const { file, fromFolder } of given) candidates.push(await examine(file, fromFolder));
-    const { accepted, refused, ignored } = intake(state.entries, candidates);
+    const { accepted, refused, ignored, sections } = intake(state.entries, candidates);
     const entries = accepted.map(({ index, name }) => entryOf(given[index].file, name, candidates[index].key));
     state.entries.push(...entries);
     state.refused.push(...refused);
-    say(intakeNote(entries.length, refused, ignored));
+    const about = await takeSections(sections.map((candidate) => given[candidates.indexOf(candidate)].file));
+    say([intakeNote(entries.length, refused, ignored), about].filter(Boolean).join(' '));
     void probeNext();
     await show(entries);
   }).catch((error) => console.error(error));
@@ -102,6 +109,59 @@ async function show(added) {
   } else {
     fillSelect();
   }
+}
+
+// ---------------------------------------------------------------- sections files
+
+/** Keeps the blocks of the sections files given; returns what is said of them. */
+async function takeSections(files) {
+  const named = [];
+  const problems = [];
+  let added = false;
+  for (const file of files) {
+    const taken = keepSections(state.sections, await file.text().catch(() => ''));
+    state.sections = taken.kept;
+    named.push(...taken.named);
+    if (taken.problem) problems.push(taken.problem);
+    else added = true;
+  }
+  if (!added) return problems.join(' ');
+  applySections();
+  const present = state.entries.map((entry) => entry.name);
+  return [...problems, sectionsNote(named, present) || 'Sections added.'].join(' ');
+}
+
+/** Gives the viewer the sections kept for its PDF, once their page count is known. */
+function applySections(viewer = viewerElement()) {
+  const entry = viewer && entryById(Number(viewer.dataset.entry));
+  const pages = viewer?.model?.numPages ?? entry?.pages;
+  if (!entry || !pages) return;
+  const found = sectionsFor(state.sections, { name: entry.name, pages, alone: state.entries.length === 1 });
+  // The same sections are given once: what the reader removed stays removed.
+  const signature = JSON.stringify(found);
+  if (found === null || viewer.dataset.sections === signature) return;
+  viewer.dataset.sections = signature;
+  if (found.items) viewer.outline = found.items;
+  else viewer.notify(found.why);
+}
+
+/** The PDFs a prompt is asked for: those read so far that no sections file was added for. */
+function unsectioned() {
+  return shelves().flatMap((shelf) => shelf.entries).map(({ entry }) => entry)
+    .filter((entry) => entry.pages !== null && !state.sections.has(stemOf(entry.name)));
+}
+
+/** Copies one prompt for all of them: their names and page counts, and no text of them. */
+async function copyPrompt() {
+  const pdfs = unsectioned().map(({ name, pages }) => ({ name, facts: { pages } }));
+  if (pdfs.length === 0) return say('There is no PDF to ask sections for.');
+  try {
+    await navigator.clipboard.writeText(sectionsPrompt(pdfs));
+  } catch {
+    return say('The browser did not allow the prompt to be copied.');
+  }
+  const what = pdfs.length === 1 ? '1 PDF copied. It holds its file name' : `${pdfs.length} PDFs copied. It holds their file names`;
+  say(`Prompt for ${what} and no text of the slides.`);
 }
 
 // ---------------------------------------------------------------- the PDF.js worker
@@ -223,10 +283,15 @@ function openEntry(id, push) {
   // No cacheKey: nothing of the PDF is kept in the browser.
   if (entry.place) viewer.place = entry.place;
   viewer.append(allButton, select, deckAdd);
-  viewer.addEventListener('loaded', () => viewer.focus({ preventScroll: true }));
+  viewer.addEventListener('loaded', () => {
+    viewer.focus({ preventScroll: true });
+    applySections(viewer);
+  });
   state.open = id;
   state.view = 'deck';
   viewer.src = urlOf(entry);
+  // With the page count known, the sections are there from the first look.
+  applySections(viewer);
   render();
   main.append(viewer);
   // The state holds a number, never a name.
@@ -364,6 +429,9 @@ function removeEntries(ids) {
   if (removed.length === 0) return;
   state.entries = state.entries.filter((entry) => !ids.includes(entry.id));
   state.removed = removed;
+  // With the last PDF the sections go too; taking that back brings them back.
+  state.removedSections = state.entries.length === 0 ? state.sections : null;
+  if (state.removedSections) state.sections = new Map();
   say(removed.length === 1 ? `Removed ${removed[0].entry.name}.` : `Removed ${removed.length} PDFs.`, undoRemove);
   if (state.entries.length === 0) {
     state.view = 'empty';
@@ -379,6 +447,7 @@ function undoRemove() {
   const removed = state.removed;
   if (!removed) return;
   state.removed = null;
+  if (state.removedSections) state.sections = state.removedSections;
   for (const { entry, index } of removed) state.entries.splice(index, 0, entry);
   say('');
   showList(removed[0].entry.id);
@@ -508,6 +577,7 @@ $('#shelves').addEventListener('click', (event) => {
   if (button?.matches('.card')) openEntry(id, true);
   else if (button?.matches('.remove')) removeEntries([id]);
 });
+byTest('sections-prompt').addEventListener('click', () => void copyPrompt());
 byTest('remove-all').addEventListener('click', () => removeEntries(state.entries.map((entry) => entry.id)));
 byTest('refused-dismiss').addEventListener('click', () => {
   state.refused = [];

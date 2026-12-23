@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { article, marp, marpFlat, pptx } from './anypdf.mjs';
 import { writePdf } from './pdfwriter.mjs';
-import { bareDeck, flatDeck, untitledDeck } from './sections.mjs';
+import { bareDeck, flatDeck, movedDeck, untitledDeck, wrappedDeck } from './sections.mjs';
 import { headedDeck, titlebarDeck } from './titles.mjs';
 import { lectureFiles } from './lecture.mjs';
 
@@ -525,6 +525,8 @@ write('article.pdf', article());
 write('article-v2.pdf', article({ revised: true }));
 write('flat-deck.pdf', flatDeck());
 write('bare-deck.pdf', bareDeck());
+write('flat-deck-moved.pdf', movedDeck());
+write('wrapped-deck.pdf', wrappedDeck());
 write('untitled-deck.pdf', untitledDeck());
 write('headed-deck.pdf', headedDeck());
 write('titlebar-deck.pdf', titlebarDeck());

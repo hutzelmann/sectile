@@ -1,5 +1,8 @@
 // A generated course deck as a slide program exports it, for the tests of sections that come
 // from outside the PDF. All of its content is invented.
+import { readFileSync } from 'node:fs';
+
+const FITTING = new URL('./static/flat-deck.sections.txt', import.meta.url);
 
 const SLIDE = [453.543, 255.118];
 const BACKGROUND = [0.96, 0.97, 1];
@@ -80,4 +83,25 @@ export function untitledDeck() {
 /** The same pages without any bookmark. */
 export function bareDeck() {
   return document(null);
+}
+
+/** The flat deck after a change: page 10 has moved behind page 20. */
+export function movedDeck() {
+  const doc = flatDeck();
+  const [page] = doc.pages.splice(9, 1);
+  doc.pages.splice(19, 0, page);
+  return doc;
+}
+
+/** The fitting sections as bookmarks, all below one that names the course: a level too many. */
+export function wrappedDeck() {
+  const root = { title: 'Offshore Sailings in Practice', page: 0, children: [] };
+  const open = [{ indent: -1, item: root }];
+  for (const [, space, page, title] of readFileSync(FITTING, 'utf8').matchAll(/^([ ]*)(\d+) (.*)$/gm)) {
+    while (open.at(-1).indent >= space.length) open.pop();
+    const item = { title, page: Number(page) - 1, children: [] };
+    open.at(-1).item.children.push(item);
+    open.push({ indent: space.length, item });
+  }
+  return document([root]);
 }

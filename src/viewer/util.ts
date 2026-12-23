@@ -81,6 +81,11 @@ export function countFrames(model: DocumentModel): Map<number, number> {
 }
 
 /** The last part of an address, as the name of a PDF without a title. */
+/** Whether the keys pressed there are text, and none of the viewer's. */
+export function isTextField(target: EventTarget | undefined): boolean {
+  return target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && target.type !== 'range');
+}
+
 export function fileNameOf(src: string | null): string {
   if (!src) return '';
   const path = src.split(/[?#]/)[0];

@@ -1,5 +1,5 @@
 // The standalone page: shows deck.pdf from this folder, or the PDF named by ?file=.
-import { chooseFile, isPlainPdfName } from './sectile.js';
+import { blockFor, chooseFile, isPlainPdfName, outlineOf, parseSections, versionProblem } from './sectile.js';
 
 /**
  * What `sectile pack` wrote into index.html: the PDF shown by default, a cache key per PDF
@@ -53,6 +53,46 @@ function startLink(pack) {
   return link;
 }
 
+/** The text of a sections file beside the PDF; null without one, which is the normal case. */
+async function textOf(name) {
+  try {
+    const response = await fetch(encodeURIComponent(name));
+    return response.ok ? await response.text() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** `<name>.sections.txt`, else `sections.txt` of the folder: the first that is a sections file. */
+async function sectionsBeside(pdf) {
+  const own = `${pdf.replace(/\.pdf$/i, '')}.sections.txt`;
+  for (const name of [own, 'sections.txt']) {
+    const text = await textOf(name);
+    const file = text === null ? null : parseSections(text);
+    // A host may answer a missing file with a page of its own, which names no version.
+    if (file && file.version !== null) return { file, own: name === own };
+  }
+  return null;
+}
+
+/** Gives the viewer the sections for its PDF, or says why the file cannot be used. */
+function showSections(viewer, name, { file, own }) {
+  const version = versionProblem(file);
+  if (version) return viewer.notify(version.message);
+  const pages = viewer.model.numPages;
+  // A file named after the PDF with a single block is for it, whatever name the block has.
+  const chosen = blockFor(file, { name, pages, alone: own }, true);
+  if (!chosen.block) {
+    // A file of the folder that speaks of other PDFs only says nothing of this one.
+    const stem = (text) => text.replace(/\.pdf$/i, '').toLowerCase();
+    if (own || file.files.some((block) => block.file !== null && stem(block.file) === stem(name))) viewer.notify(chosen.why);
+    return;
+  }
+  const { items, problems } = outlineOf(chosen.block, { pages, slides: viewer.model.frames.length });
+  if (problems.length > 0) viewer.notify(problems[0].message);
+  else viewer.outline = items;
+}
+
 const pack = readPackConfig();
 const packed = document.getElementById('sectile-pack') !== null;
 const packedFile = typeof pack.file === 'string' && isPlainPdfName(pack.file) ? pack.file : 'deck.pdf';
@@ -103,6 +143,12 @@ if (watch && !param && !watch.file) {
       const { follow } = await import('./watch.js');
       await follow(viewer, choice.file, watch, following);
     } else {
+      // Asked for beside the PDF, and shown once its pages are known.
+      const sections = sectionsBeside(choice.file);
+      viewer.addEventListener('loaded', async () => {
+        const found = await sections;
+        if (found) showSections(viewer, choice.file, found);
+      }, { once: true });
       viewer.src = choice.file;
     }
     document.body.append(viewer);

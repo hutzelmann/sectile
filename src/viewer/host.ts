@@ -1,7 +1,7 @@
 import type { DocumentModel } from '../core/model.js';
 import type { MinimapGeometry } from './minimap.js';
 import type {
-  BarSection, Deck, Decoration, Extension, Filter, LightboxPart, Surface, Target, ViewerContext,
+  BarSection, Deck, Decoration, Extension, Filter, LightboxPart, MissingFeature, Surface, Target, ViewerContext,
 } from './extension.js';
 
 type Kept = ViewerContext['kept'];
@@ -154,6 +154,17 @@ export class ExtensionHost {
         return this.mapColours({ kind: 'group', heading, frames: heading.frames, folded: true, as: 'pile' });
       },
     };
+  }
+
+  /** What each extension cannot give for this PDF; its prompts are guarded too. */
+  missing(deck: Deck): { id: string; features: MissingFeature[] }[] {
+    return this.#collect((extension) => {
+      const features = [...extension.missing?.(deck) ?? []].map(({ name, why, prompt }) => ({
+        name, why,
+        ...(prompt ? { prompt: () => this.guard(extension, () => prompt.call(extension), '') } : {}),
+      }));
+      return features.length > 0 ? { id: extension.id, features } : null;
+    });
   }
 
   /** Switches off the filters that hide this slide. */

@@ -21,6 +21,11 @@ export class SlideText {
     this.#parts = parts;
   }
 
+  /** The text of each slide, as far as it is read. */
+  get texts(): readonly string[] {
+    return this.#texts;
+  }
+
   get facts(): PageFacts | null {
     return this.#facts;
   }

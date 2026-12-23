@@ -8,10 +8,10 @@ export { PdfThumbnailSource, type Thumbnail, type ThumbnailSource } from './pdf/
 export { SectileViewer } from './viewer/viewer.js';
 export {
   type BarToggleDetail, type FilterDetail, type Place,
-  type ReadyDetail, type SelectDetail, type SelectionDetail,
+  type OutlineCheckDetail, type OutlineDetail, type ReadyDetail, type SelectDetail, type SelectionDetail,
 } from './viewer/details.js';
-export { SectileLightbox, type LightboxPosition } from './viewer/lightbox.js';
+export { SectileLightbox, type LightboxPosition } from './viewer/lightbox/lightbox.js';
 export {
-  type BarSection, type Deck, type Decoration, type Extension, type Filter, type LightboxPart, type OpenedDeck, type Piece,
+  type BarSection, type Deck, type Decoration, type Extension, type Filter, type LightboxPart, type MissingFeature, type OpenedDeck, type Piece,
   type Position, type Surface, type Target, type ViewerContext,
 } from './viewer/extension.js';

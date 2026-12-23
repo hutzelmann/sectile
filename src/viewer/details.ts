@@ -45,6 +45,22 @@ export interface BarToggleDetail {
   open: boolean;
 }
 
+/** Detail of the `outlinechange` event. */
+export interface OutlineDetail {
+  /** True when the headings come from a given outline, not from the PDF's bookmarks. */
+  given: boolean;
+}
+
+/** Detail of the `outlinecheck` event: how well the titles of a given outline stand on their pages. */
+export interface OutlineCheckDetail {
+  /** Share of the titles found on their pages; null without any that could be looked for. */
+  share: number | null;
+  /** The pages, from 1, of the titles that are not on theirs. */
+  off: number[];
+  /** A shift of all page numbers that would fit clearly better. */
+  shift: number | null;
+}
+
 /** Detail of the `filter` event. */
 export interface FilterDetail {
   query: string;

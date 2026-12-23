@@ -65,6 +65,23 @@ test.describe('sectile pack', () => {
     if (work) rmSync(work, { recursive: true, force: true });
   });
 
+  test('takes the sections files along, under the names the PDFs get', async ({ page }) => {
+    const folder = join(work, 'sections');
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'lecture.pdf'), readFileSync(join(repo, 'test/fixtures/out/flat-deck.pdf')));
+    const text = readFileSync(join(repo, 'test/fixtures/static/flat-deck.sections.txt'), 'utf8').replace('flat-deck.pdf', 'lecture.pdf');
+    writeFileSync(join(folder, 'lecture.sections.txt'), text);
+    writeFileSync(join(folder, 'sections.txt'), text);
+    execFileSync('node', [join(repo, 'bin/sectile.mjs'), 'pack', join(folder, 'lecture.pdf'), '-o', join(folder, 'out.zip')]);
+    const names = unzip(readFileSync(join(folder, 'out.zip')), join(work, 'site/packed'));
+    expect(names).toEqual(expect.arrayContaining(['deck.pdf', 'deck.sections.txt', 'sections.txt']));
+    expect(readFileSync(join(work, 'site/packed/sections.txt'), 'utf8')).toContain('file: deck.pdf');
+    await page.goto(`http://127.0.0.1:${port}/packed/`);
+    await expect(page.getByTestId('toc-toggle')).not.toHaveAttribute('data-missing');
+    await page.getByTestId('toc-toggle').click();
+    await expect(page.getByTestId('toc').locator('.toc-entry.rank-1')).toHaveCount(4);
+  });
+
   test('the unpacked zip shows the deck', async ({ page }) => {
     await page.goto(`http://127.0.0.1:${port}/`);
     await expect(page).toHaveTitle('Small Deck');

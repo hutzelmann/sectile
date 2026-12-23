@@ -1,10 +1,16 @@
 import type { Lecture } from '../src/core/lectures.js';
-import type { SectionsFile } from '../src/core/sections.js';
+import type { RawOutlineItem } from '../src/core/model.js';
+import type { SectionsBlock, SectionsFile } from '../src/core/sections.js';
 import type { Shelf } from '../src/core/shelves.js';
 
 export const HASH_LIMIT: number;
 export function looksLikePdf(head: Uint8Array): boolean;
 export function looksLikeSections(head: Uint8Array): boolean;
+export function stemOf(name: string): string;
+export type KeptSections = ReadonlyMap<string, SectionsBlock>;
+export function keepSections(kept: KeptSections, text: string): { kept: KeptSections; named: string[]; problem: string | null };
+export function sectionsFor(kept: KeptSections, pdf: { name: string; pages: number; alone: boolean }):
+  { items: RawOutlineItem[] } | { why: string } | null;
 export function uniqueName(name: string, taken: Iterable<string>): string;
 export interface Candidate { name: string; size: number; key: string | null; pdf: boolean; fromFolder: boolean; sections?: boolean }
 export interface Known { name: string; key: string | null }

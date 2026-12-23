@@ -159,3 +159,38 @@ test.describe('an extension in plain script', () => {
       .some((sheet) => [...sheet.cssRules].some((rule) => rule.cssText.includes('demo-chip'))))).toBe(false);
   });
 });
+
+test.describe('what an extension says the PDF lacks', () => {
+  const lack = { name: 'filters by kind of slide', why: 'The PDF holds no record of kinds.', text: 'Say which slides are exercises.' };
+
+  async function panel(page: Page, lacks: unknown[]): Promise<void> {
+    await page.addInitScript((given) => { (window as unknown as { __lacks: unknown }).__lacks = given; }, lacks);
+    await open(page);
+    await page.getByTestId('info-toggle').click();
+    await page.getByTestId('structure-line').click();
+  }
+
+  test('is listed under its id in the panel (scenario: Listed)', async ({ page }) => {
+    await panel(page, [lack]);
+    const row = page.getByTestId('structure').locator('li[data-ext="demo"]');
+    await expect(row).toContainText('demo: filters by kind of slide. The PDF holds no record of kinds.');
+  });
+
+  test('copies the prompt it gives (scenario: With a prompt)', async ({ page, context, browserName }) => {
+    if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await panel(page, [lack]);
+    const details = page.getByTestId('structure-others');
+    if (await details.getAttribute('open') === null) await details.locator('summary').click();
+    await page.getByTestId('ext-prompt-copy').click();
+    await expect(page.getByTestId('note')).toHaveText('Copied');
+    if (browserName === 'chromium') expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(lack.text);
+  });
+
+  test('is nothing where it has nothing to say (scenario: Data from the host)', async ({ page }) => {
+    await open(page);
+    await page.getByTestId('info-toggle').click();
+    const line = page.getByTestId('structure-line');
+    if (await line.count() > 0) await line.click();
+    await expect(page.locator('li[data-ext]')).toHaveCount(0);
+  });
+});

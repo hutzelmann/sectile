@@ -128,6 +128,24 @@ export function configureIndex(html, config) {
     .replace(marker, `${packConfigScript(config)}\n    ${marker}`);
 }
 
+/**
+ * The sections files that go with the PDFs: `<name>.sections.txt` beside each, under the name
+ * it has in the zip, and the `sections.txt` of the first folder that has one. A block that
+ * names a PDF by another name than it gets is renamed with it.
+ */
+function sectionsEntries(pdfs, packed) {
+  const renamed = new Map(pdfs.map((path, i) => [basename(path).toLowerCase(), packed[i].name]));
+  const read = (path) => Buffer.from(readFileSync(path, 'utf8').replace(/^(file[ \t]*:[ \t]*)(.*?)[ \t]*$/gim,
+    (line, key, name) => `${key}${renamed.get(name.toLowerCase()) ?? name}`), 'utf8');
+  const stem = (name) => name.slice(0, -extname(name).length);
+  const entries = pdfs.flatMap((path, i) => {
+    const beside = join(dirname(path), `${stem(basename(path))}.sections.txt`);
+    return existsSync(beside) ? [{ name: `${stem(packed[i].name)}.sections.txt`, data: read(beside) }] : [];
+  });
+  const shared = pdfs.map((path) => join(dirname(path), 'sections.txt')).find((path) => existsSync(path));
+  return shared ? [...entries, { name: 'sections.txt', data: read(shared) }] : entries;
+}
+
 function pack(args) {
   const pdfs = [];
   let out = null;
@@ -183,6 +201,8 @@ function pack(args) {
     packed.push({ name, sha256: keys[name], bytes: data.length });
     entries.push({ name, data });
   });
+
+  entries.push(...sectionsEntries(pdfs, packed));
 
   const config = { file: packed[0].name, keys };
   if (back !== null) config.back = { href: back, label: backLabel.trim() };

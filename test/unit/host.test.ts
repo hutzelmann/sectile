@@ -32,6 +32,17 @@ describe('extension host', () => {
     expect(extensions.mapColours(target)).toEqual(['outer', 'inner']);
   });
 
+  it('collects what extensions cannot give, in order; a throwing one gives nothing', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const extensions = host();
+    const lacks = (id: string): Extension => ({ id, missing: () => [{ name: id, why: 'why' }] });
+    extensions.use(lacks('a'));
+    extensions.use({ id: 'broken', missing: () => { throw new Error('no'); } });
+    extensions.use({ id: 'silent', missing: () => [] });
+    extensions.use(lacks('b'));
+    expect(extensions.missing({} as Deck).map(({ id }) => id)).toEqual(['a', 'b']);
+  });
+
   it('calls what setup returned when an extension is removed', () => {
     const extensions = host();
     const dispose = vi.fn();

@@ -2,12 +2,12 @@ import { LitElement, html, nothing, type PropertyValues, type TemplateResult } f
 import { guard } from 'lit/directives/guard.js';
 import {
   findFrame,
-  type DocumentModel, type LeafBookmarks, type ModelSettings,
+  type DocumentModel, type LeafBookmarks, type ModelSettings, type RawOutlineItem,
 } from '../core/model.js';
 import { type LinkFragment } from '../core/fileparam.js';
 import { theme } from './theme.js';
 import { viewerStyles } from './viewer.styles.js';
-import './lightbox.js';
+import './lightbox/lightbox.js';
 import type { Place } from './details.js';
 import { Panels } from './panels.js';
 import { iconMarkup } from './pieces.js';
@@ -29,11 +29,14 @@ import { SlideText } from './textindex.js';
 import { Reload } from './reload.js';
 import { PdfDocument } from './document.js';
 import { Grid } from './grid.js';
+import { Missing } from './missing.js';
+import type { PdfFacts } from '../core/features.js';
 import { Trays } from './trays.js';
 import { Toolbar } from './toolbar.js';
 import { SlideSelection } from './selection.js';
 import { Opening } from './opening.js';
 import type { ViewerParts } from './parts.js';
+import { isTextField } from './util.js';
 
 
 
@@ -43,6 +46,8 @@ import type { ViewerParts } from './parts.js';
  *
  * @fires loaded - The slides are known and shown; headings may still follow. Detail: {@link ReadyDetail}.
  * @fires ready - The whole structure of the PDF is available. Detail: {@link ReadyDetail}.
+ * @fires outlinechange - The headings come from another outline. Detail: {@link OutlineDetail}.
+ * @fires outlinecheck - The titles of a given outline were looked for on their pages. Detail: {@link OutlineCheckDetail}.
  * @fires select - A slide was opened (double click, Enter); cancel it to keep the lightbox closed.
  *   Detail: {@link SelectDetail}.
  * @fires selectionchange - The set of selected slides changed. Detail: {@link SelectionDetail}.
@@ -58,6 +63,8 @@ export class SectileViewer extends LitElement {
     src: { type: String },
     leafBookmarks: { type: String, attribute: 'leaf-bookmarks' },
     structure: { type: String },
+    outline: { attribute: false },
+    missingFeatures: { type: String, attribute: 'missing-features' },
     overlays: { type: String },
     zoom: { type: Number },
     deepLinks: { type: Boolean, attribute: 'deep-links' },
@@ -80,6 +87,16 @@ export class SectileViewer extends LitElement {
   declare leafBookmarks: LeafBookmarks;
   /** How pages and bookmarks are read: `auto`, `labels`, `pages`, or a reader of the host's. */
   declare structure: NonNullable<ModelSettings['structure']>;
+  /**
+   * An outline that takes the place of the PDF's bookmarks (see `outlineOf`); null for the
+   * PDF's own.
+   */
+  declare outline: RawOutlineItem[] | null;
+  /**
+   * What the PDF cannot give is shown as not available (`show`, the default) with a way to
+   * supply it, or left out (`hide`).
+   */
+  declare missingFeatures: 'show' | 'hide';
   /** `collapse` shows one tile per frame, `expand` one tile per page. */
   declare overlays: 'collapse' | 'expand';
   /** Tile width in CSS pixels. Without it, the last zoom level of this browser is used. */
@@ -171,6 +188,7 @@ export class SectileViewer extends LitElement {
       mapColouring: (model) => element.#extensions.mapColouring(model),
       moved: (by) => element.#extensions.moved(by),
       decorate: (target) => element.#extensions.decorate(target),
+      missing: (deck) => element.#extensions.missing(deck),
     },
     get document() { return element.#document; },
     get text() { return element.#text; },
@@ -182,6 +200,7 @@ export class SectileViewer extends LitElement {
     get trays() { return element.#trays; },
     get toolbar() { return element.#toolbar; },
     get folds() { return element.#folds; },
+    get missing() { return element.#missing; },
     get navigate() { return element.#navigate; },
     touch: (key, was) => {
       if (!element.#dirty.has(key)) element.#dirty.set(key, was);
@@ -204,6 +223,7 @@ export class SectileViewer extends LitElement {
   readonly #navigate = new Navigate(this.#parts);
   readonly #trays = new Trays(this.#parts);
   readonly #grid = new Grid(this.#parts);
+  readonly #missing = new Missing(this.#parts);
   readonly #toolbar = new Toolbar(this.#parts);
   readonly #text = new SlideText(this.#parts);
   readonly #reload = new Reload(this.#parts);
@@ -217,6 +237,8 @@ export class SectileViewer extends LitElement {
     this.src = null;
     this.leafBookmarks = 'auto';
     this.structure = 'auto';
+    this.outline = null;
+    this.missingFeatures = 'show';
     this.overlays = 'collapse';
     this.zoom = null;
     this.deepLinks = false;
@@ -284,6 +306,11 @@ export class SectileViewer extends LitElement {
     carried: number; confirmed: number; replaced: number; waiting: number;
   } {
     return this.#previews.counts;
+  }
+
+  /** What is known of the PDF for what it can give; for tests. */
+  get structureFacts(): PdfFacts | null {
+    return this.#missing.facts;
   }
 
   /** Sets the zoom: a tile width in CSS pixels, or a number of columns that fill the row. */
@@ -452,8 +479,7 @@ export class SectileViewer extends LitElement {
   #onKeyDown(event: KeyboardEvent): void {
     // The reader moves on: a place that was set holds no longer.
     this.#scrolling.readerMoved();
-    const target = event.composedPath()[0];
-    const typing = target instanceof HTMLInputElement && target.type !== 'range';
+    const typing = isTextField(event.composedPath()[0]);
     if (event.key === 'Escape' && this.#panels.close()) {
       event.preventDefault();
       return;
@@ -512,10 +538,11 @@ export class SectileViewer extends LitElement {
           <div class="popovers ${this.#map.state.map ? 'beside-map' : ''}">
           ${this.#selection.state.selected.size > 0 && model && this.#selection.state.panelOpen ? this.#selection.panel() : nothing}
         ${this.#surfaces.renderPanel()}
+          ${this.#missing.panel()}
           ${this.#panels.state.options ? this.#panels.options() : nothing}
           ${this.#tags.state.open && tagged ? this.#tags.panel(model!) : nothing}
           ${this.#panels.state.info && model
-            ? guard([model, this.#document.state.bytes, this.#document.state.structure, this.src], () => this.#panels.info(model))
+            ? guard([model, this.#document.state.bytes, this.#document.state.structure, this.src, this.#missing.line], () => this.#panels.info(model))
             : nothing}
           </div>
 `;

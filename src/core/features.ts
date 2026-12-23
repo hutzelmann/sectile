@@ -83,6 +83,6 @@ export const NEEDS: Readonly<Record<Need, { name: string; gives: string; holds: 
   tags: {
     name: 'Tags',
     gives: 'filters by kind of slide, such as exercises',
-    holds: 'A tool writes them into the PDF as the record `SectileTags`; the README describes it.',
+    holds: 'A tool writes them into the PDF as the record `SectileTags`; sectile’s documentation describes it.',
   },
 };

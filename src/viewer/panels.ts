@@ -18,9 +18,12 @@ interface InfoPanel {
   structure: number;
   /** Scrolls to a heading named in the table. */
   go(heading: Heading): void;
+  /** The line about what the PDF lacks, and what it opens; null without one. */
+  line: string | null;
+  open(): void;
 }
 
-function renderInfo({ model, name, bytes, structure, go }: InfoPanel): TemplateResult {
+function renderInfo({ model, name, bytes, structure, go, line, open }: InfoPanel): TemplateResult {
   const stats = deckStatistics(model);
   const size = bytes === null ? '' : formatSize(bytes);
   const reading = structure < 1 ? `reading sections ${Math.round(structure * 100)}\u00a0%` : '';
@@ -66,17 +69,20 @@ function renderInfo({ model, name, bytes, structure, go }: InfoPanel): TemplateR
             <tr><th scope="row">${countName(stats.total.headings, stats.kind)}</th>${cells(stats.total)}</tr>
           </tfoot>
         </table>`}
+      ${line === null ? nothing : html`<button class="info-line-more" data-testid="structure-line" @click=${open}>${line}</button>`}
     </div>`;
 }
 
 /** The panel below the search box: what to do with empty sections, and the syntax. */
-function renderOptions(tag: Tag | null, keepEmpty: boolean, onKeepEmpty: (keep: boolean) => void): TemplateResult {
+function renderOptions(
+  tag: Tag | null, keepEmpty: boolean, onKeepEmpty: (keep: boolean) => void, lacking: boolean,
+): TemplateResult {
   return html`
     <div class="popover search-panel" data-testid="search-panel" role="group" aria-label="Search options">
       <label class="switch">
         <input type="checkbox" data-testid="keep-empty" .checked=${keepEmpty}
           @change=${(event: Event) => onKeepEmpty((event.target as HTMLInputElement).checked)} />
-        <span>Keep sections without a match, with a placeholder slide</span>
+        <span>Keep sections without a match, with a placeholder slide${lacking ? ' (this PDF has no sections)' : ''}</span>
       </label>
       <table class="syntax">
         <caption>How to search</caption>
@@ -181,6 +187,7 @@ export class Panels implements ReactiveController {
 
   /** The reader pressed into the grid: what lies over it goes, and the contents where they cover it. */
   dismiss(): void {
+    this.#parts.missing.close(false);
     if (this.#parts.view.state.narrow && this.state.contents) this.state.contents = false;
     this.state.options = false;
     this.#parts.tags.state.open = false;
@@ -189,7 +196,7 @@ export class Panels implements ReactiveController {
 
   /** Closes what is open beside the grid; false when nothing was. */
   close(): boolean {
-    if (this.#parts.extensions.closePanel(true)) return true;
+    if (this.#parts.extensions.closePanel(true) || this.#parts.missing.close()) return true;
     if (!(this.state.options || this.state.info || this.#parts.tags.state.open)) return false;
     this.state.options = false;
     this.#parts.tags.state.open = false;
@@ -205,6 +212,7 @@ export class Panels implements ReactiveController {
     const panel = this.#parts.host.renderRoot.querySelector('[data-testid="info"]');
     const inside = panel?.contains((this.#parts.host.renderRoot as ShadowRoot).activeElement) ?? false;
     this.state.info = open;
+    if (open) this.#parts.missing.close(false);
     void this.#parts.host.updateComplete.then(() => {
       if (open) this.#parts.host.renderRoot.querySelector<HTMLElement>('[data-testid="info"]')?.focus({ preventScroll: true });
       else if (inside) this.#parts.host.renderRoot.querySelector<HTMLElement>('[data-testid="info-toggle"]')?.focus({ preventScroll: true });
@@ -222,6 +230,8 @@ export class Panels implements ReactiveController {
     this.#parts.scroll.keepPlace();
     this.state.contents = !this.state.contents;
     const open = this.state.contents;
+    // In a narrow viewer the contents lie where the panel is.
+    if (open && this.#parts.view.state.narrow) this.#parts.missing.close(false);
     void this.#parts.host.updateComplete.then(() => {
       const target = open
         ? this.#parts.host.renderRoot.querySelector<HTMLElement>('.toc-entry[aria-current]')
@@ -240,6 +250,7 @@ export class Panels implements ReactiveController {
   info(model: DocumentModel): TemplateResult {
     return renderInfo({
       model, name: model.title ?? this.#parts.host.fileName ?? fileNameOf(this.#parts.host.src), bytes: this.#parts.document.bytes, structure: this.#parts.document.structure,
+      line: this.#parts.missing.line, open: () => this.#parts.missing.toggle('info'),
       go: (heading) => {
         if (this.#parts.view.state.narrow) this.state.info = false;
         this.#parts.navigate.scrollToHeading(heading);
@@ -262,6 +273,6 @@ export class Panels implements ReactiveController {
     return renderOptions(this.#parts.document.model?.tags[0] ?? null, this.#parts.host.emptySections === 'keep', (keep) => {
       this.#parts.scroll.keepPlace();
       this.#parts.host.emptySections = keep ? 'keep' : 'hide';
-    });
+    }, this.#parts.missing.dimmed);
   }
 }

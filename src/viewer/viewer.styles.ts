@@ -13,6 +13,7 @@ import { tones } from './styles/tones.js';
 import { barGroups } from './styles/bar-groups.js';
 import { note } from './styles/note.js';
 import { selection } from './styles/selection.js';
+import { missing } from './styles/missing.js';
 
 /*
  * Layout notes. Spacing follows steps of 4 px. Three text sizes carry the interface
@@ -37,4 +38,5 @@ export const viewerStyles = [
   barGroups,
   note,
   selection,
+  missing,
 ];

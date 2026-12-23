@@ -1,0 +1,139 @@
+import { css } from 'lit';
+
+/** What stands in the panel about what the PDF lacks; its surface is the popover's. */
+export const structureStyles = css`
+  :host {
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  :host([hidden]) {
+    display: none;
+  }
+  :host(:focus) {
+    outline: none;
+  }
+  h2 {
+    margin: 0 0 8px;
+    font-size: 14px;
+    font-weight: 650;
+  }
+  p {
+    margin: 0 0 8px;
+  }
+  fieldset {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 12px 0 8px;
+    padding: 0;
+    border: 0;
+  }
+  legend {
+    margin-bottom: 4px;
+    padding: 0;
+    color: var(--_muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .stacked {
+    display: block;
+    margin: 14px 0 6px;
+    padding-top: 12px;
+    border-top: 1px solid var(--_border);
+    color: var(--_muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .problems, .warnings {
+    margin: 10px 0;
+    padding: 8px 8px 8px 24px;
+    border-radius: var(--_radius-small);
+    color: var(--_fg);
+    background: color-mix(in srgb, var(--_tone-error) 14%, transparent);
+  }
+  .warnings {
+    background: color-mix(in srgb, var(--_tone-warning) 16%, transparent);
+  }
+  div.warnings {
+    padding-left: 10px;
+  }
+  div.warnings p:last-child {
+    margin: 0;
+  }
+  [role='status'] {
+    font-weight: 600;
+  }
+  label {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    cursor: pointer;
+  }
+  input {
+    margin: 0;
+    accent-color: var(--_accent);
+  }
+  .quiet {
+    color: var(--_muted);
+    font-size: 12px;
+  }
+  textarea {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0 0 8px;
+    padding: 8px;
+    border: 1px solid var(--_border);
+    border-radius: var(--_radius-small);
+    background: var(--_bg);
+    color: var(--_fg);
+    font: 12px/1.45 var(--_mono);
+    resize: vertical;
+  }
+  button {
+    padding: 6px 12px;
+    border: 1px solid var(--_border);
+    border-radius: var(--_radius-small);
+    background: var(--_hover);
+    color: var(--_fg);
+    font: inherit;
+    cursor: pointer;
+  }
+  button.primary {
+    border-color: transparent;
+    background: var(--_accent);
+    color: var(--_accent-fg);
+    font-weight: 600;
+  }
+  details {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--_border);
+  }
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+  ul {
+    margin: 8px 0 0;
+    padding-left: 18px;
+    color: var(--_muted);
+  }
+  li + li {
+    margin-top: 6px;
+  }
+  li strong {
+    color: var(--_fg);
+  }
+`;

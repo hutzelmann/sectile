@@ -5,6 +5,7 @@
 import type { DocumentModel } from '../core/model.js';
 import type { Address } from './address.js';
 import type { Folds } from './folds.js';
+import type { Missing } from './missing.js';
 import type { Opening } from './opening.js';
 import type { Panels } from './panels.js';
 import type { Previews } from './previews.js';
@@ -45,6 +46,8 @@ export interface ViewerParts {
     lift(frame: number): void;
     /** What they add to a slide or a group. */
     decorate(target: Target): ReturnType<ExtensionHost['decorate']>;
+    /** What they cannot give for this PDF. */
+    missing(deck: Deck): ReturnType<ExtensionHost['missing']>;
     /** Gives them the PDF shown now. */
     document(deck: Deck | null, was: Deck | null): void;
     mapColouring(model: DocumentModel): Partial<MinimapGeometry>;
@@ -64,6 +67,7 @@ export interface ViewerParts {
   readonly trays: Trays;
   readonly toolbar: Toolbar;
   readonly folds: Folds;
+  readonly missing: Missing;
   readonly navigate: Navigate;
   /** A drawn value of a controller changed; `was` is what it was. */
   touch(key: string, was: unknown): void;

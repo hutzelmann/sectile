@@ -147,6 +147,8 @@ button.card:hover { border-color: var(--accent); box-shadow: 0 2px 10px rgb(0 0 
    the slides for good, so it waits for the list. */
 body:has(.note button) footer { padding-bottom: 6rem; }
 body.deck .note:has(button) { display: none; }
+/* Above the place of the viewer's own note, which may speak of the same files. */
+body.deck .note { bottom: 6.5rem; }
 /* Empty, it stays in the page, so that what is written into it is announced. */
 .note:empty { opacity: 0; pointer-events: none; }
 

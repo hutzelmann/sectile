@@ -44,6 +44,19 @@ export interface Extension {
   /** A key was pressed and no text is being typed. True: it is handled. Asked before the
    *  viewer's own keys. */
   key?(event: KeyboardEvent, where: 'grid' | 'lightbox'): boolean;
+  /** What of its features the PDF shown cannot give, listed in the panel that says what is
+   *  missing. Asked when the document changes. */
+  missing?(deck: Deck): readonly MissingFeature[];
+}
+
+/** A feature an extension could give with another PDF. */
+export interface MissingFeature {
+  /** What the reader would get, as in "filters by kind of slide". */
+  name: string;
+  /** Why not, in plain words: what the PDF would have to hold. */
+  why: string;
+  /** A prompt for an assistant that can supply it, when there is one. */
+  prompt?(): string;
 }
 
 export type Target =

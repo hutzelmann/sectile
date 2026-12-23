@@ -57,6 +57,8 @@
           header: (host, at) => { host.textContent = `Demo: ${viewer_.deck.model.frames[at.frame].name}`; },
           overlay: (host, at, size) => { host.textContent = `${Math.round(size.width)}`; },
         },
+        // For the tests of what the PDF lacks: nothing unless a test says so.
+        missing: () => (window.__lacks ?? []).map((lack) => ({ ...lack, ...(lack.text ? { prompt: () => lack.text } : {}) })),
         key(event) {
           if (event.key !== 'x') return false;
           window.__keyed = (window.__keyed ?? 0) + 1;

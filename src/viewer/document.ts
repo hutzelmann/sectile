@@ -4,13 +4,15 @@
  */
 import type { PropertyValues, ReactiveController } from 'lit';
 import { GlobalWorkerOptions, getDocument, type PDFDocumentLoadingTask, type PDFDocumentProxy } from 'pdfjs-dist';
-import { buildModel, outlinePrefix, resolveLeafMode, type DocumentModel, type LeafBookmarks } from '../core/model.js';
+import {
+  buildModel, outlinePrefix, resolveLeafMode, type DocumentModel, type LeafBookmarks, type RawDocument,
+} from '../core/model.js';
 import { SearchIndex } from '../core/search.js';
 import type { PageFacts } from '../pdf/facts.js';
 import { readSkeleton, resolveOutline, type PdfDocumentLike } from '../pdf/load.js';
 import { PdfThumbnailSource, type ThumbnailSource } from '../pdf/thumbs.js';
 import { OtherDecks, Reading, deckOf, keptUnder, type OtherDeck } from './deck.js';
-import type { ReadyDetail } from './details.js';
+import type { OutlineDetail, ReadyDetail } from './details.js';
 import type { Deck, OpenedDeck } from './extension.js';
 import { drawn, type ViewerParts } from './parts.js';
 import { resolveAsset } from './util.js';
@@ -47,6 +49,8 @@ export class PdfDocument implements ReactiveController {
   #deckDoc: PDFDocumentProxy | null = null;
   #reading = new Reading();
   readonly #others = new OtherDecks();
+  /** The PDF shown as it was read, with its own bookmarks; `own` is false while they are not looked up. */
+  #raw: { raw: RawDocument; own: boolean } | null = null;
 
   constructor(parts: ViewerParts) {
     this.#parts = parts;
@@ -107,6 +111,16 @@ export class PdfDocument implements ReactiveController {
     return this.#url;
   }
 
+  /** The PDF shown as read, with its own bookmarks; null before. */
+  get raw(): RawDocument | null {
+    return this.#raw?.raw ?? null;
+  }
+
+  /** A new version of the PDF was read. */
+  takeRaw(raw: RawDocument): void {
+    this.#raw = { raw, own: true };
+  }
+
   get deck(): Deck | null {
     return this.#deck;
   }
@@ -125,9 +139,36 @@ export class PdfDocument implements ReactiveController {
 
   /** Takes over `src` and what else changes how the PDF is read. */
   update(changed: PropertyValues): void {
+    if (changed.has('src')) this.#parts.missing.drop();
     if (changed.has('src')) this.#url = this.#parts.host.src;
     if (changed.has('src') || changed.has('workerSrc') || (changed.has('plainPreviews') && this.#doc)) void this.load();
-    if ((['leafBookmarks', 'structure'] as const).some((name) => changed.has(name)) && this.#doc && !changed.has('src')) void this.load();
+    if (!this.#doc || changed.has('src')) return;
+    if ((['leafBookmarks', 'structure'] as const).some((name) => changed.has(name))) void this.load();
+    else if (changed.has('outline')) this.#outlineChanged();
+  }
+
+  /**
+   * Another outline for the PDF shown: the model is built anew in place, so that the reader
+   * keeps their place. Where the headings are still on their way, or the PDF's own were never
+   * looked up and are wanted now, it loads again.
+   */
+  #outlineChanged(): void {
+    const { outline, leafBookmarks, structure } = this.#parts.host;
+    if (this.state.status !== 'ready' || this.state.structure < 1 || !this.#raw || !(outline || this.#raw.own)) {
+      void this.load();
+      return;
+    }
+    const raw = { ...this.#raw.raw, outline: outline ?? this.#raw.raw.outline };
+    const mode = resolveLeafMode(raw, this.state.model!.frames.length, leafBookmarks);
+    this.#parts.reload.remodel(buildModel(raw, { leafBookmarks: mode, structure }));
+    // The new model reaches the element's properties with the next update.
+    queueMicrotask(() => this.#sayOutline());
+  }
+
+  #sayOutline(): void {
+    this.#parts.host.dispatchEvent(new CustomEvent<OutlineDetail>('outlinechange', {
+      detail: { given: this.#parts.host.outline !== null }, bubbles: true, composed: true,
+    }));
   }
 
   /** See the element's `reload`. */
@@ -167,6 +208,7 @@ export class PdfDocument implements ReactiveController {
     this.#parts.previews.drop();
     this.#parts.search.drop();
     this.#doc = null;
+    this.#raw = null;
     const task = this.#task;
     this.#task = null;
     if (task) void task.destroy().catch(() => {});
@@ -178,6 +220,7 @@ export class PdfDocument implements ReactiveController {
     const parts = this.#parts;
     this.state.model = null;
     parts.search.reset();
+    parts.missing.reset();
     parts.tags.reset();
     parts.opening.state.position = null;
     parts.navigate.unmark();
@@ -232,13 +275,16 @@ export class PdfDocument implements ReactiveController {
     const doc = await this.#download(id, url).promise;
     if (id !== this.#loadId) return;
     const pdf = doc as unknown as PdfDocumentLike;
-    const found = await readSkeleton(pdf);
+    const read = await readSkeleton(pdf);
     const thumbs = await PdfThumbnailSource.create(doc, { enhance: !host.plainPreviews, kept: await keptUnder(host.cacheKey) });
     if (id !== this.#loadId) {
       thumbs.destroy();
       return;
     }
     this.#take(doc, thumbs, url);
+    // A given outline takes the place of the bookmarks, whose targets are then not looked up.
+    const found = host.outline ? { raw: { ...read.raw, outline: host.outline }, skeleton: { items: [], flat: [] } } : read;
+    this.#raw = { raw: read.raw, own: !host.outline };
 
     // Slides first: frames need only the page labels. The headings follow as the targets
     // of the bookmarks become known, which in a large file takes most of the download.
@@ -261,6 +307,7 @@ export class PdfDocument implements ReactiveController {
     scroll.endHold();
     const model = this.state.model!;
     this.#announce('ready', { title: model.title, frames: model.frames.length, pages: model.numPages, model });
+    if (host.outline) this.#sayOutline();
     void text.read(id, doc, model);
   }
 

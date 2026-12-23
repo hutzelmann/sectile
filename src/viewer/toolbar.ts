@@ -41,13 +41,13 @@ export class Toolbar {
     return html`
         <div class="bar" role="group" aria-label="Viewer controls">
           <slot name="toolbar-start"></slot>
-          ${hasHeadings ? this.#contentsButton() : nothing}
+          ${hasHeadings ? this.#contentsButton() : this.#parts.missing.button('toc')}
           ${this.#crumbs(model)}
           ${this.#searchBox(model, tagged)}
           ${tagged ? this.#parts.tags.button(model!) : nothing}
           ${this.#parts.zoom.control(!!layout)}
           <span class="divider" aria-hidden="true"></span>
-          ${hasHeadings ? this.#foldButton() : nothing}
+          ${hasHeadings ? this.#foldButton() : this.#parts.missing.button('fold')}
           ${this.#parts.selection.button()}
           ${this.#barButton()}
           ${this.#parts.map.button(!!layout)}

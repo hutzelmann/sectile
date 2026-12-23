@@ -18,6 +18,22 @@ npx playwright install chromium firefox   # once, for the smoke tests
 `npm run check`, `npm test`, `npm run build` and `npm run test:ui`. All four pass before a
 change is done; [AGENTS.md](AGENTS.md#commands) says what each covers.
 
+## Looking at it
+
+```sh
+npm run serve       # http://127.0.0.1:4173/ with the fixture decks; ?file=sheet.pdf
+                    # http://127.0.0.1:4173/sectile/ is the web page (dist/site)
+node test/serve.mjs 4173 <folder>   # also serve the PDFs of a folder, read-only
+node test/decks.mjs <file.pdf> ...  # how sectile reads real PDFs
+node test/perf.mjs <url>            # loading and scrolling times
+node test/diff.mjs <old.pdf> <new.pdf> --list   # what sectile sees as changed between two PDFs
+node test/serve.mjs 4180 --only test/lab node_modules/pdfjs-dist/build <folder with PDFs>
+                                    # then /readability.html: ways of rendering previews, side by side
+```
+
+`test/moodle/` holds a local Moodle in podman and a script that checks the viewer inside it; see
+its README.
+
 ## How a change goes through OpenSpec
 
 What sectile does is written down in `openspec/specs/`, one folder per capability. A change of

@@ -20,7 +20,7 @@ async function open(page: Page, file: string, count: number): Promise<void> {
 test.describe('PDFs that are not lecture decks', () => {
   test('one bookmark per page: a flat grid without contents', async ({ page }) => {
     await open(page, 'pptx.pdf', 12);
-    await expect(page.getByTestId('toc-toggle')).toHaveCount(0);
+    await expect(page.getByTestId('toc-toggle')).toHaveAttribute('data-missing');
   });
 
   test('bookmarks on two levels: cards and contents', async ({ page }) => {

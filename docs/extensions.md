@@ -1,0 +1,85 @@
+# Write an extension
+
+An extension adds things to the viewer: words on cards, a colour on the map, a section of the
+bar, a layer over the enlarged slide. [Marks](marks.md) and the
+[comparison of versions](watch.md#compare-with-an-earlier-version) are extensions, and use
+nothing that yours cannot. It is a plain object, needs no UI library and no build step, and is
+installed with `use`:
+
+```js
+import './sectile.js';
+
+const odd = (frame) => frame.index % 2 === 1;
+let context;
+
+const demo = {
+  id: 'demo',
+  styles: '.demo-chip { color: var(--sectile-tone-error); }',
+  setup(viewer) { context = viewer; },
+  decorate(target) {
+    if (target.kind !== 'slide' || !odd(target.frame)) return null;
+    return { label: 'odd one', pieces: [{ at: 'caption', class: 'demo-chip', text: 'odd' }] };
+  },
+  mapColour: (target) => (target.kind === 'slide' && odd(target.frame) ? 'var(--sectile-tone-error)' : null),
+  bar: {
+    label: 'Demo',
+    icon: 'flag',
+    present: () => true,
+    count: () => context.deck?.model.frames.filter(odd).length ?? null,
+    render(host) {
+      if (host.firstChild) return;
+      const button = document.createElement('button');
+      button.textContent = 'About';
+      button.addEventListener('click', () => context.panel('about'));
+      host.append(button);
+    },
+  },
+  panels: { about: (host) => { host.textContent = 'Marks every second slide.'; } },
+  lightbox: {
+    header: (host, at) => { host.textContent = `Demo: ${context.deck.model.frames[at.frame].name}`; },
+  },
+};
+
+const viewer = document.querySelector('sectile-viewer');
+viewer.use(demo);   // returns the object; viewer.unuse(demo) takes it away
+```
+
+## The contract
+
+The types are exported by `sectile` (`Extension`, `ViewerContext` and the rest); they are in
+`src/viewer/extension.ts`. Everything but `id` is optional.
+
+What exists many times on screen (cards, piles, headings, boxes of the map) an extension
+describes as data, and the viewer draws it. For what exists once (its section of the bar, its
+panels, the parts of the enlarged slide) it gets an empty element and fills it. Such a function is
+called on every update while the place is shown, so it must be cheap when nothing changed.
+
+| Member | What it is for |
+|---|---|
+| `id` | Names the extension. Also names its slots in the bar (`<id>-start`, `<id>-actions`) and what it keeps in the browser. |
+| `styles` | CSS for everything it draws, in the viewer and the enlarged slide. |
+| `setup(viewer)` | Called once, with what it may ask of the viewer. May return what undoes it. |
+| `document(deck, was)` | The slides are known, the headings grew, the PDF was reloaded, or it went (`null`). |
+| `filter()` | The slides it lets through, or `null` for all. The grid shows what search and every extension let through. |
+| `decorate(target)` | What it draws on a card, or on a pile, folder, group name or heading row: class names, `data-*` attributes, words for the accessible name, and pieces. A piece is a strip, something over the picture, in the caption or along the bottom; with `press` it is a button. |
+| `mapColour(target)` | Its colour for a slide or pile on the map, or `null`. |
+| `bar` | Its section of the bar under the toolbar: a label and icon, whether it has something to show, a number and words for the bar's button, and `render`. |
+| `panels` | Panels by name, opened with `viewer.panel(name)`. |
+| `lightbox` | For the enlarged slide: beside the step count, in the header, a layer over the slide, another slide to show in its place, a class for the slide, and when it closed. |
+| `moved(by)` | The viewer went to a slide, or the reader turned the wheel or pointed into the map. |
+| `key(event, where)` | A key was pressed in the grid or the enlarged slide; `true` when handled. Asked before the viewer's own keys. |
+| `missing(deck)` | What of its features this PDF cannot give: `{ name, why, prompt? }`, listed under the extension's id in the panel that says what is missing; `prompt()` is offered to copy. |
+
+What `setup` receives: the element; `deck` (the model, the texts, a small picture of a slide
+and its size in points); `shown`, `selection` and `top`; `select`, `reveal`, `open`,
+`lightbox`; `refresh` after the extension's data changed; `icon`, `panel`, `openPanel`, `say`,
+`emit` for events on the element; `openDeck` for another PDF beside this one; and `kept`, small
+values kept in the browser.
+
+## Styling
+
+Pieces are drawn inside cards, so an extension's CSS meets the viewer's class names. These are
+stable: `.tile` (a card), `.stub`, `.small` and `.large` (by the room a card has), `.selected`,
+`.caption`, and the tones `.tone-neutral`, `.tone-info`, `.tone-success`, `.tone-warning`,
+`.tone-error`. In `styles` and `mapColour`, `var(--sectile-…)` of a colour is the colour in use:
+the page's, else the default. Each card has `--_image-height`, the height of its picture.

@@ -145,7 +145,7 @@ test.describe('standalone page', () => {
     await expect(page).toHaveTitle('plain.pdf');
     await expect(page.getByRole('heading')).toHaveCount(0);
     await expect(page.locator('.tile .label')).toHaveText(['1', '2', '3', '4', '5']);
-    await expect(page.getByTestId('toc-toggle')).toHaveCount(0);
+    await expect(page.getByTestId('toc-toggle')).toHaveAttribute('data-missing');
   });
 
   for (const bad of ['https://example.org/x.pdf', '../secret.pdf', '//example.org/x.pdf', 'notes.txt']) {
