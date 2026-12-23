@@ -2,7 +2,7 @@
  * Which slide the lightbox shows: opening it, stepping through it and closing it again.
  */
 import type { TileSpec } from '../core/layout.js';
-import type { DocumentModel } from '../core/model.js';
+import { pageAt, type DocumentModel } from '../core/model.js';
 import type { SelectDetail } from './details.js';
 import type { LightboxPosition } from './lightbox/lightbox.js';
 import { drawn, type ViewerParts } from './parts.js';
@@ -54,8 +54,9 @@ export class Opening {
   /** Opens a slide: fires `select` and, unless the host cancels it, shows the lightbox. */
   activate(tile: TileSpec): void {
     const { frame, step } = tile;
+    const model = this.#parts.document.model!;
     const event = new CustomEvent<SelectDetail>('select', {
-      detail: { frameIndex: frame.index, step, pageIndex: frame.pages[step], pageLabel: frame.label, title: frame.title },
+      detail: { frameIndex: frame.index, step, pageIndex: pageAt(model, frame, step), pageLabel: frame.label, title: frame.title },
       bubbles: true, composed: true, cancelable: true,
     });
     if (!this.#parts.host.dispatchEvent(event)) return;

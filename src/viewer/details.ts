@@ -1,5 +1,20 @@
 /* The details of the events of `<sectile-viewer>`, and the values of its properties that are objects. */
-import type { DocumentModel } from '../core/model.js';
+import type { DocumentModel, RawOutlineItem } from '../core/model.js';
+
+/** One PDF of several, see `SectileViewer.sources`. */
+export interface SourceInput {
+  url: string;
+  /** File name, for notes and the download list. Default: from the address. */
+  name?: string;
+  /** Tells the PDFs apart in slide names. Default: the name without `.pdf`. Made unique. */
+  key?: string;
+  /** Words of the PDF's heading. Default: those of its one top heading, then the PDF's title, then its key. */
+  title?: string | null;
+  /** As the element's `cacheKey`, for this PDF. */
+  cacheKey?: string | null;
+  /** As the element's `outline`, in pages of this PDF. */
+  outline?: RawOutlineItem[] | null;
+}
 
 /** A place in the grid, see `SectileViewer.place`. */
 export interface Place {

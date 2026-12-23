@@ -16,6 +16,8 @@ export interface Pile {
   heading: Heading;
   /** The slide on top. */
   cover: Frame;
+  /** The deck page that shows it. */
+  page: number;
   /** True once the cover will not change any more. */
   decided: boolean;
   /** Sheets drawn behind the slide. */
@@ -44,7 +46,7 @@ export function renderPile(pile: Pile): TemplateResult {
   const style = `width:${width}px;--_image-height:${pile.imageHeight}px${under ? `;--_pile:${under}` : ''}`;
   const picture = html`
     <div class="stub-picture" style="height:${pile.imageHeight}px">
-      <canvas class="preview" data-page=${cover.pages[cover.pages.length - 1]}></canvas>
+      <canvas class="preview" data-page=${pile.page}></canvas>
       ${deco.at('strip')}${deco.at('picture')}
     </div>`;
   const stack = html`<span class="stub-count">${icons.layers}${frames.length}</span>`;

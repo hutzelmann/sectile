@@ -3,6 +3,17 @@ import { css } from 'lit';
 /** The panel about the PDF. */
 export const panels = css`
   /* ---------------------------------------------------------------- about this PDF */
+  .downloads ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .downloads a {
+    display: block;
+    padding: 6px 4px;
+    color: inherit;
+    overflow-wrap: anywhere;
+  }
   .info-panel {
     width: min(500px, 100%);
   }

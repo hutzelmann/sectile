@@ -9,6 +9,7 @@ export { SectileViewer } from './viewer/viewer.js';
 export {
   type BarToggleDetail, type FilterDetail, type Place,
   type OutlineCheckDetail, type OutlineDetail, type ReadyDetail, type SelectDetail, type SelectionDetail,
+  type SourceInput,
 } from './viewer/details.js';
 export { SectileLightbox, type LightboxPosition } from './viewer/lightbox/lightbox.js';
 export {

@@ -2,7 +2,7 @@
 import type { DocumentModel, Frame } from '../../core/model.js';
 import type { ThumbnailSource } from '../../pdf/thumbs.js';
 import type { LightboxPosition, LinkBox } from '../lightbox.types.js';
-import type { PDFDocumentProxy } from 'pdfjs-dist';
+import type { Pages } from '../../pdf/joined.js';
 
 /** A slide an extension shows in place of this one, or holds ready. */
 export interface OtherSlide { thumbs: ThumbnailSource; page: number; name: string; held: boolean }
@@ -12,7 +12,7 @@ export interface LightboxView {
   readonly stage: HTMLElement | null;
   readonly dialog: HTMLDialogElement | null;
   readonly model: DocumentModel | null;
-  readonly doc: PDFDocumentProxy | null;
+  readonly doc: Pages | null;
   readonly thumbs: ThumbnailSource | null;
   readonly position: LightboxPosition | null;
   readonly order: readonly number[];

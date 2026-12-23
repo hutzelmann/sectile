@@ -5,17 +5,21 @@
 import type { PropertyValues, ReactiveController } from 'lit';
 import { GlobalWorkerOptions, getDocument, type PDFDocumentLoadingTask, type PDFDocumentProxy } from 'pdfjs-dist';
 import {
-  buildModel, outlinePrefix, resolveLeafMode, type DocumentModel, type LeafBookmarks, type RawDocument,
+  buildDeckModel, buildModel, outlinePrefix, resolveLeafMode, type DocumentModel, type LeafBookmarks, type ModelSettings, type RawDocument,
 } from '../core/model.js';
 import { SearchIndex } from '../core/search.js';
-import type { PageFacts } from '../pdf/facts.js';
+import type { DeckFacts, PageFacts } from '../pdf/facts.js';
+import { joinPages, type Pages } from '../pdf/joined.js';
+import { openSources, type OpeningSources } from '../pdf/open.js';
+import { renderPictureSignature } from '../pdf/picture.js';
 import { readSkeleton, resolveOutline, type PdfDocumentLike } from '../pdf/load.js';
 import { PdfThumbnailSource, type ThumbnailSource } from '../pdf/thumbs.js';
 import { OtherDecks, Reading, deckOf, keptUnder, type OtherDeck } from './deck.js';
-import type { OutlineDetail, ReadyDetail } from './details.js';
+import type { OutlineDetail, ReadyDetail, SourceInput } from './details.js';
 import type { Deck, OpenedDeck } from './extension.js';
 import { drawn, type ViewerParts } from './parts.js';
-import { resolveAsset } from './util.js';
+import { inputOf, keptFor, listed, modelOfOne, readSource, type Input } from './sources.js';
+import { fileNameOf, resolveAsset } from './util.js';
 
 type Skeleton = Awaited<ReturnType<typeof readSkeleton>>;
 
@@ -30,6 +34,8 @@ export class PdfDocument implements ReactiveController {
     status: 'idle' | 'loading' | 'ready' | 'error';
     error: string;
     loadProgress: number | null;
+    /** How many of several PDFs are open while they load; null for one. */
+    opening: { open: number; total: number } | null;
     /** Length of the PDF shown, in bytes, as the server reported it; null while unknown. */
     bytes: number | null;
     model: DocumentModel | null;
@@ -39,14 +45,20 @@ export class PdfDocument implements ReactiveController {
   /** Counts the PDFs: what still works on an earlier one stops. */
   #loadId = 0;
   #task: PDFDocumentLoadingTask | null = null;
-  #doc: PDFDocumentProxy | null = null;
+  /** The pages of the PDF shown; null without one. */
+  #pages: Pages | null = null;
+  #opening: OpeningSources | null = null;
+  /** What `sources` listed when the PDFs shown were taken from it; empty for `src`. */
+  #listed = '';
+  /** The PDFs of a list that are shown, without those that could not be opened. */
+  #inputs: Input[] = [];
   /** Where the PDF is loaded from: `src`, or the address last given to `reload()`. */
   #url: string | null = null;
-  /** Absolute URL of the PDF that is shown. */
-  #shownUrl = '';
+  /** Absolute URLs of the PDFs that are shown, in order. */
+  #shownUrls: string[] = [];
   /** The PDF shown, as extensions see it, and its document. */
   #deck: Deck | null = null;
-  #deckDoc: PDFDocumentProxy | null = null;
+  #deckPages: Pages | null = null;
   #reading = new Reading();
   readonly #others = new OtherDecks();
   /** The PDF shown as it was read, with its own bookmarks; `own` is false while they are not looked up. */
@@ -56,6 +68,7 @@ export class PdfDocument implements ReactiveController {
     this.#parts = parts;
     this.state = drawn(parts, {
       status: 'idle' as 'idle' | 'loading' | 'ready' | 'error', error: '', loadProgress: null as number | null,
+      opening: null as { open: number; total: number } | null,
       bytes: null as number | null, model: null as DocumentModel | null, structure: 1,
     });
     parts.host.addController(this);
@@ -89,12 +102,45 @@ export class PdfDocument implements ReactiveController {
     return this.state.structure;
   }
 
-  get doc(): PDFDocumentProxy | null {
-    return this.#doc;
+  get pages(): Pages | null {
+    return this.#pages;
+  }
+
+  /** The key each PDF shown keeps under, in order. */
+  get cacheKeys(): (string | null)[] {
+    return this.#listed ? this.#inputs.map((input) => input.cacheKey) : [this.#parts.host.cacheKey];
+  }
+
+  /** The list of PDFs given, when it holds more than one. */
+  get #several(): readonly SourceInput[] | null {
+    const { sources } = this.#parts.host;
+    return sources && sources.length > 1 ? sources : null;
+  }
+
+  /** What can be downloaded: the PDF, or each of several as it is. */
+  get files(): { url: string; name: string }[] {
+    if (this.#listed) return this.#inputs.map(({ name }, i) => ({ url: this.#shownUrls[i], name }));
+    const { src, fileName } = this.#parts.host;
+    return src ? [{ url: src, name: fileName ?? '' }] : [];
+  }
+
+  /** What the PDF shown is called where it has no title. */
+  get name(): string {
+    const { fileName, src, sources } = this.#parts.host;
+    if (this.#several) return `${this.#several.length} PDFs`;
+    return fileName ?? (sources?.length ? inputOf(sources[0]).name : fileNameOf(src));
+  }
+
+  /** The picture signature of a deck page of the PDF shown, kept where there is a key. */
+  async picture(page: number): Promise<Uint8Array | null> {
+    const pages = this.#pages!;
+    if (this.facts) return this.facts.picture(pages.docs, page);
+    const at = pages.where(page);
+    return renderPictureSignature(pages.docs[at.source], at.page);
   }
 
   /** What is read of the pages of the PDF shown; null before. */
-  get facts(): PageFacts | null {
+  get facts(): DeckFacts | null {
     return this.#parts.text.facts;
   }
 
@@ -132,19 +178,41 @@ export class PdfDocument implements ReactiveController {
 
   /** How much of its pages was read and kept; see the element's `readings`. */
   get readings(): { read: number; kept: number; pictures: number; keptPictures: number } {
-    const all = [this.facts, ...this.#others.facts()].filter((facts): facts is PageFacts => !!facts);
-    const sum = (pick: (facts: PageFacts) => number) => all.reduce((total, facts) => total + pick(facts), 0);
+    const all = [this.facts, ...this.#others.facts()].filter((facts): facts is DeckFacts | PageFacts => !!facts);
+    const sum = (pick: (facts: DeckFacts | PageFacts) => number) => all.reduce((total, facts) => total + pick(facts), 0);
     return { read: sum((f) => f.read), kept: sum((f) => f.kept), pictures: sum((f) => f.rendered), keptPictures: sum((f) => f.keptPictures) };
   }
 
-  /** Takes over `src` and what else changes how the PDF is read. */
+  /** Takes over `src`, `sources` and what else changes how the PDFs are read. */
   update(changed: PropertyValues): void {
-    if (changed.has('src')) this.#parts.missing.drop();
-    if (changed.has('src')) this.#url = this.#parts.host.src;
-    if (changed.has('src') || changed.has('workerSrc') || (changed.has('plainPreviews') && this.#doc)) void this.load();
-    if (!this.#doc || changed.has('src')) return;
+    const { src, sources } = this.#parts.host;
+    const list = listed(sources);
+    const another = list !== this.#listed || (changed.has('src') && !list);
+    if (another) {
+      this.#listed = list;
+      this.#parts.missing.drop();
+      this.#url = list ? (sources!.length === 1 ? sources![0].url : null) : src;
+    }
+    const anew = this.#pages !== null && (['plainPreviews', 'deckTitle'] as const).some((name) => changed.has(name));
+    if (another || anew || changed.has('workerSrc')) void this.load();
+    if (!this.#pages || another) return;
     if ((['leafBookmarks', 'structure'] as const).some((name) => changed.has(name))) void this.load();
-    else if (changed.has('outline')) this.#outlineChanged();
+    // An outline for the element is one of one PDF; each of several brings its own.
+    else if (changed.has('outline') && !this.#several) this.#outlineChanged();
+  }
+
+  /** The PDF shown, where it is one: what it is read with. */
+  get #one(): Input {
+    const { host } = this.#parts;
+    const given = this.#listed ? inputOf(host.sources![0]) : {
+      url: this.#url!, name: this.name, key: '', title: null, cacheKey: host.cacheKey, outline: null,
+    };
+    return { ...given, url: this.#url!, outline: host.outline ?? given.outline };
+  }
+
+  /** The model of the one PDF shown. */
+  build(raw: RawDocument, settings: ModelSettings): DocumentModel {
+    return modelOfOne(this.#one, raw, settings, this.#parts.host.deckTitle);
   }
 
   /**
@@ -153,14 +221,15 @@ export class PdfDocument implements ReactiveController {
    * looked up and are wanted now, it loads again.
    */
   #outlineChanged(): void {
-    const { outline, leafBookmarks, structure } = this.#parts.host;
+    const { leafBookmarks, structure } = this.#parts.host;
+    const { outline } = this.#one;
     if (this.state.status !== 'ready' || this.state.structure < 1 || !this.#raw || !(outline || this.#raw.own)) {
       void this.load();
       return;
     }
     const raw = { ...this.#raw.raw, outline: outline ?? this.#raw.raw.outline };
     const mode = resolveLeafMode(raw, this.state.model!.frames.length, leafBookmarks);
-    this.#parts.reload.remodel(buildModel(raw, { leafBookmarks: mode, structure }));
+    this.#parts.reload.remodel(this.build(raw, { leafBookmarks: mode, structure }));
     // The new model reaches the element's properties with the next update.
     queueMicrotask(() => this.#sayOutline());
   }
@@ -173,9 +242,14 @@ export class PdfDocument implements ReactiveController {
 
   /** See the element's `reload`. */
   async reload(url?: string): Promise<boolean> {
+    if (this.#several) {
+      if (!this.#parts.host.isConnected) return false;
+      await this.load();
+      return this.status === 'ready';
+    }
     if (url !== undefined) this.#url = url;
     if (!this.#url || !this.#parts.host.isConnected) return false;
-    if (!this.state.model || !this.#doc || this.state.status !== 'ready' || this.state.structure < 1) {
+    if (!this.state.model || !this.#pages || this.state.status !== 'ready' || this.state.structure < 1) {
       // Nothing complete to keep: load as on the first time.
       await this.load();
       return this.status === 'ready';
@@ -191,12 +265,12 @@ export class PdfDocument implements ReactiveController {
   /** Gives the extensions the PDF shown now, with this model; null when none is. */
   #tellExtensions(model: DocumentModel | null): void {
     const was = this.#deck;
-    const doc = model ? this.#doc : null;
-    if (doc !== this.#deckDoc) this.#reading = new Reading();
-    this.#deckDoc = doc;
-    this.#deck = model && doc ? deckOf({
-      url: this.#shownUrl, model, doc, thumbs: this.#parts.previews.source!, reading: this.#reading,
-      facts: () => (this.#doc === doc ? this.facts : null),
+    const pages = model ? this.#pages : null;
+    if (pages !== this.#deckPages) this.#reading = new Reading();
+    this.#deckPages = pages;
+    this.#deck = model && pages ? deckOf({
+      urls: this.#shownUrls, model, pages, thumbs: this.#parts.previews.source!, reading: this.#reading,
+      facts: () => (this.#pages === pages ? this.facts : null),
     }) : null;
     if (was || this.#deck) this.#parts.extensions.document(this.#deck, was);
   }
@@ -207,11 +281,14 @@ export class PdfDocument implements ReactiveController {
     this.#parts.text.close();
     this.#parts.previews.drop();
     this.#parts.search.drop();
-    this.#doc = null;
+    this.#pages = null;
     this.#raw = null;
     const task = this.#task;
     this.#task = null;
     if (task) void task.destroy().catch(() => {});
+    const opening = this.#opening;
+    this.#opening = null;
+    if (opening) void opening.destroy().catch(() => {});
   }
 
   /** Lets go of the PDF shown and of all that was set up for it. */
@@ -238,7 +315,9 @@ export class PdfDocument implements ReactiveController {
     this.#clear();
     const id = this.#loadId;
     const url = this.#url;
-    if (!url) {
+    const several = this.#several;
+    this.state.opening = null;
+    if (!url && !several) {
       this.state.status = 'idle';
       return;
     }
@@ -246,7 +325,8 @@ export class PdfDocument implements ReactiveController {
     this.state.loadProgress = null;
     this.state.bytes = null;
     try {
-      await this.#read(id, url);
+      if (several) await this.#readSeveral(id, several.map(inputOf));
+      else await this.#read(id, url!);
     } catch (error) {
       if (id !== this.#loadId) return;
       this.#unload();
@@ -276,15 +356,18 @@ export class PdfDocument implements ReactiveController {
     if (id !== this.#loadId) return;
     const pdf = doc as unknown as PdfDocumentLike;
     const read = await readSkeleton(pdf);
-    const thumbs = await PdfThumbnailSource.create(doc, { enhance: !host.plainPreviews, kept: await keptUnder(host.cacheKey) });
+    const given = this.#one;
+    const thumbs = await PdfThumbnailSource.create(doc, { enhance: !host.plainPreviews, kept: await keptUnder(given.cacheKey) });
     if (id !== this.#loadId) {
       thumbs.destroy();
       return;
     }
-    this.#take(doc, thumbs, url);
+    this.#inputs = [given];
+    this.#take(joinPages([doc]), thumbs, [url]);
     // A given outline takes the place of the bookmarks, whose targets are then not looked up.
-    const found = host.outline ? { raw: { ...read.raw, outline: host.outline }, skeleton: { items: [], flat: [] } } : read;
-    this.#raw = { raw: read.raw, own: !host.outline };
+    const { outline } = given;
+    const found = outline ? { raw: { ...read.raw, outline }, skeleton: { items: [], flat: [] } } : read;
+    this.#raw = { raw: read.raw, own: !outline };
 
     // Slides first: frames need only the page labels. The headings follow as the targets
     // of the bookmarks become known, which in a large file takes most of the download.
@@ -308,23 +391,71 @@ export class PdfDocument implements ReactiveController {
     const model = this.state.model!;
     this.#announce('ready', { title: model.title, frames: model.frames.length, pages: model.numPages, model });
     if (host.outline) this.#sayOutline();
-    void text.read(id, doc, model);
+    void text.read(id, this.#pages!, model);
   }
 
   /** Shows the slides with the headings whose targets are known by now. */
   #show({ raw, skeleton }: Skeleton, leafBookmarks: Exclude<LeafBookmarks, 'auto'>, resolved: number): void {
-    const { host, scroll, view, folds, previews, search } = this.#parts;
     const total = skeleton.flat.length;
     const outline = resolved >= total ? raw.outline : outlinePrefix(raw.outline, resolved);
-    const model = buildModel({ ...raw, outline }, { leafBookmarks, structure: host.structure });
+    this.#adoptModel(this.build({ ...raw, outline }, { leafBookmarks, structure: this.#parts.host.structure }));
+    this.state.structure = total === 0 ? 1 : resolved / total;
+    if (this.#parts.search.query.trim() !== '') this.#parts.search.run();
+  }
+
+  /** Puts a model of the pages shown into the grid. */
+  #adoptModel(model: DocumentModel): void {
+    const { scroll, view, folds, previews, search } = this.#parts;
     scroll.keepThrough(model);
     this.setModel(model);
     view.adopt(model);
     folds.adopt(model);
     previews.forgetCovers();
     search.use(new SearchIndex(model));
-    this.state.structure = total === 0 ? 1 : resolved / total;
+  }
+
+  /**
+   * Reads several PDFs into one model. All are opened and their outlines read before the first
+   * view; one that fails is left out and named.
+   */
+  async #readSeveral(id: number, inputs: readonly Input[]): Promise<void> {
+    const { host, scroll, address, text, panels, search } = this.#parts;
+    const stale = () => id !== this.#loadId;
+    this.state.opening = { open: 0, total: inputs.length };
+    const opening = openSources(inputs, (input) => this.params(input.url), (open, total) => {
+      if (!stale()) this.state.opening = { open, total };
+    });
+    this.#opening = opening;
+    const { docs, failed } = await opening.promise;
+    if (stale()) return;
+    const opened = inputs.flatMap((input, i) => (docs[i] ? [{ input, doc: docs[i] }] : []));
+    if (opened.length === 0) throw failed[0].error;
+    const sources = await Promise.all(opened.map(({ input, doc }) => readSource(input, doc as unknown as PdfDocumentLike, host, stale)));
+    const pages = joinPages(opened.map(({ doc }) => doc));
+    const keys = opened.map(({ input }) => input.cacheKey);
+    const thumbs = await PdfThumbnailSource.create(pages, { enhance: !host.plainPreviews, kept: await keptFor(keys, pages) });
+    if (stale()) {
+      thumbs.destroy();
+      return;
+    }
+    this.#inputs = opened.map(({ input }) => input);
+    this.#take(pages, thumbs, this.#inputs.map((input) => input.url));
+    const model = buildDeckModel(sources, { title: host.deckTitle });
+    scroll.startHold();
+    this.#adoptModel(model);
+    this.state.structure = 1;
     if (search.query.trim() !== '') search.run();
+    this.state.status = 'ready';
+    const detail = { title: model.title, frames: model.frames.length, pages: model.numPages, model };
+    this.#announce('loaded', detail);
+    if (host.deepLinks) address.apply();
+    this.#announce('ready', detail);
+    scroll.endHold();
+    if (failed.length > 0) {
+      const names = failed.map(({ index }) => inputs[index].name).join(', ');
+      panels.say(`${failed.length} of ${inputs.length} PDFs could not be opened: ${names}`);
+    }
+    void text.read(id, pages, model);
   }
 
   /** Looks up where the bookmarks lead, showing the headings now and then meanwhile. */
@@ -347,10 +478,10 @@ export class PdfDocument implements ReactiveController {
   }
 
   /** Makes a PDF that was read the one shown. */
-  #take(doc: PDFDocumentProxy, thumbs: PdfThumbnailSource, url: string): void {
-    this.#doc = doc;
+  #take(pages: Pages, thumbs: PdfThumbnailSource, urls: readonly string[]): void {
+    this.#pages = pages;
     this.#parts.previews.adopt(thumbs);
-    this.#shownUrl = this.#resolve(url);
+    this.#shownUrls = urls.map((url) => this.#resolve(url));
   }
 
   /**
@@ -361,15 +492,15 @@ export class PdfDocument implements ReactiveController {
     const old = this.state.model!;
     this.#parts.previews.drop();
     const read = this.#parts.text.handOver();
-    const spare: OtherDeck | null = this.#task && this.#doc ? {
-      url: this.#shownUrl, task: this.#task, doc: this.#doc, model: old, ...read,
+    const spare: OtherDeck | null = this.#task && this.#pages ? {
+      url: this.#shownUrls[0], task: this.#task, doc: this.#pages.docs[0], model: old, ...read,
     } : null;
     this.#others.keep(spare);
     if (!spare) read.facts?.close();
 
     const id = ++this.#loadId;
     this.#task = task;
-    this.#take(doc, thumbs, url);
+    this.#take(joinPages([doc]), thumbs, [url]);
     return id;
   }
 

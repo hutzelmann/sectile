@@ -1,13 +1,15 @@
 /*
  * The text of the slide shown, laid over it: invisible, selectable and copied as any text.
  */
-import { TextLayer, type PDFDocumentProxy } from 'pdfjs-dist';
+import { TextLayer } from 'pdfjs-dist';
+import { pageAt } from '../../core/model.js';
+import type { Pages } from '../../pdf/joined.js';
 import type { LightboxView } from './view.js';
 
 export class SlideText {
   readonly #view: LightboxView;
   /** The selectable text over the slide: which page of which PDF it is for, and its page width in points. */
-  #text: { doc: PDFDocumentProxy; page: number; layer: TextLayer | null; width: number } | null = null;
+  #text: { doc: Pages; page: number; layer: TextLayer | null; width: number } | null = null;
 
   constructor(view: LightboxView) {
     this.#view = view;
@@ -22,7 +24,7 @@ export class SlideText {
     const frame = this.#view.frame;
     const doc = this.#view.doc;
     const page = frame && this.#view.position && doc && !this.#view.shownPicture && !this.#view.presenting
-      ? frame.pages[this.#view.position.step] : undefined;
+      ? pageAt(this.#view.model!, frame, this.#view.position.step) : undefined;
     if (!box || page === undefined || !doc) {
       this.drop();
       return;
@@ -37,7 +39,7 @@ export class SlideText {
     this.#text = mine;
     void (async () => {
       try {
-        const proxy = await doc.getPage(page + 1);
+        const proxy = await doc.getPage(page);
         const content = await proxy.getTextContent();
         if (this.#text !== mine) return;
         const viewport = proxy.getViewport({ scale: 1 });

@@ -4,13 +4,15 @@
  */
 import { getDocument, type PDFDocumentLoadingTask, type PDFDocumentProxy } from 'pdfjs-dist';
 import { buildModel, type DocumentModel, type ModelSettings } from '../core/model.js';
-import { PageFacts } from '../pdf/facts.js';
+import { PageFacts, type DeckFacts } from '../pdf/facts.js';
+import type { Pages } from '../pdf/joined.js';
 import { readRawDocument, type PdfDocumentLike } from '../pdf/load.js';
 import { renderPictureSignature } from '../pdf/picture.js';
 import { extractFrameText } from '../pdf/text.js';
 import { RenderStore } from '../pdf/store.js';
 import { PdfThumbnailSource, type ThumbnailSource } from '../pdf/thumbs.js';
 import type { Deck, OpenedDeck } from './extension.js';
+import { pageIfAny } from './pages.js';
 
 /** A PDF beside the one shown: its document, slides and their text. */
 export interface OtherDeck {
@@ -27,10 +29,10 @@ export interface OtherDeck {
   facts: PageFacts | null;
 }
 
-const flushing = new WeakMap<PageFacts, ReturnType<typeof setTimeout>>();
+const flushing = new WeakMap<PageFacts | DeckFacts, ReturnType<typeof setTimeout>>();
 
 /** Writes what was read of the pages once no more of it comes for a moment. */
-function flushSoon(facts: PageFacts): void {
+function flushSoon(facts: PageFacts | DeckFacts): void {
   clearTimeout(flushing.get(facts));
   flushing.set(facts, setTimeout(() => facts.flush(), 100));
 }
@@ -95,30 +97,41 @@ export class Reading {
 
 /** The PDF shown, as the element holds it. */
 export interface Shown {
-  url: string;
+  /** Of each PDF, in order. */
+  urls: readonly string[];
   model: DocumentModel;
-  doc: PDFDocumentProxy;
+  pages: Pages;
   thumbs: ThumbnailSource;
   /** What is kept of its pages, once that is opened; null before and after. */
-  facts(): PageFacts | null;
+  facts(): DeckFacts | null;
   reading: Reading;
 }
 
-export function deckOf({ url, model, doc, thumbs, facts, reading }: Shown): Deck {
-  const pageOf = (frame: number, step: number): number | undefined => model.frames[frame]?.pages[step];
+export function deckOf({ urls, model, pages, thumbs, facts, reading }: Shown): Deck {
+  /** As `pictureOf`, for a deck page. */
+  const signatureOf = async (page: number): Promise<Uint8Array | null> => {
+    const kept = facts();
+    if (!kept) {
+      const at = pages.where(page);
+      return renderPictureSignature(pages.docs[at.source], at.page);
+    }
+    const found = await kept.picture(pages.docs, page);
+    flushSoon(kept);
+    return found;
+  };
   return {
-    sources: [{ key: '', url, title: model.title }],
+    sources: model.sources.map((source, i) => ({ key: source.key, url: urls[i], title: model.sources.length > 1 ? source.title : model.title })),
     model,
     texts: (progress) => reading.texts(progress),
     async signature(frame, step) {
-      const page = pageOf(frame, step);
+      const page = pageIfAny(model, frame, step);
       if (page === undefined) return null;
       // Previews for the grid come first.
       await thumbs.whenIdle?.();
-      return pictureOf(facts(), doc, page);
+      return signatureOf(page);
     },
     async pageSize(frame, step) {
-      const page = pageOf(frame, step);
+      const page = pageIfAny(model, frame, step);
       return page === undefined ? null : await thumbs.pageSize?.(page) ?? null;
     },
   };
@@ -232,7 +245,6 @@ export class OtherDecks {
       deck.facts?.flush();
       reading.done(deck.texts);
     };
-    const pageOf = (frame: number, step: number): number | undefined => deck.model.frames[frame]?.pages[step];
     const opened: OpenedDeck = {
       sources: [{ key: opening.cacheKey ?? '', url: deck.url, title: deck.model.title }],
       model: deck.model,
@@ -244,7 +256,7 @@ export class OtherDecks {
         return reading.texts(progress);
       },
       signature: (frame, step) => this.#counted(async () => {
-        const page = pageOf(frame, step);
+        const page = pageIfAny(deck.model, frame, step);
         if (page === undefined) return null;
         let found = pictures.get(page);
         if (found === undefined) {
@@ -255,7 +267,7 @@ export class OtherDecks {
         return found;
       }),
       async pageSize(frame, step) {
-        const page = pageOf(frame, step);
+        const page = pageIfAny(deck.model, frame, step);
         return page === undefined ? null : await thumbs.pageSize?.(page) ?? null;
       },
       close: () => {

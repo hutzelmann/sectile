@@ -4,11 +4,18 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import type { Cell, Row, TileSpec, TrayPart } from '../core/layout.js';
+import { pageAt, type Frame } from '../core/model.js';
 import { icons } from './icons.js';
 import type { ViewerParts } from './parts.js';
 import { dataAttributes, decorated, groupTarget, type Decorated } from './pieces.js';
+import { lastPage } from './pages.js';
 import { renderPile } from './pile.js';
 import { CHAPTER_COLOURS, cellKey, elementLevel, headingElement, rowKey } from './util.js';
+
+function loadingWords({ opening, loadProgress }: ViewerParts['document']['state']): string {
+  if (opening) return `Opening PDF ${Math.min(opening.open + 1, opening.total)} of ${opening.total}`;
+  return `Loading${loadProgress !== null ? ` ${Math.round(loadProgress * 100)} %` : '…'}`;
+}
 
 export class Grid {
   readonly #parts: ViewerParts;
@@ -31,8 +38,7 @@ export class Grid {
               panels.dismiss();
             }}>
             ${document.state.status === 'loading' ? html`
-              <div class="message" role="status">Loading${document.state.loadProgress !== null
-                ? html` ${Math.round(document.state.loadProgress * 100)} %` : '…'}</div>` : nothing}
+              <div class="message" role="status">${loadingWords(document.state)}</div>` : nothing}
             ${document.state.status === 'error' ? html`
               <div class="message error" role="alert">This PDF could not be shown. ${document.state.error}</div>` : nothing}
             ${layout && layout.rows.length === 0 && search.matches && search.matches.size === 0 ? html`
@@ -129,7 +135,7 @@ export class Grid {
     const sheets = Math.max(0, Math.min(3, frames.length - 1, Math.floor((this.#parts.view.trayReach - 1) / 2)));
     const section = !cell.own && inFolder ? heading.parent : null;
     return renderPile({
-      heading, cover, sheets, width, imageHeight: this.#parts.view.imageHeight, captionHeight: this.#parts.view.captionHeight,
+      heading, cover, page: lastPage(this.#parts.document.model!, cover), sheets, width, imageHeight: this.#parts.view.imageHeight, captionHeight: this.#parts.view.captionHeight,
       decided: frames.length === 1 || this.#parts.previews.coverKnown(heading.id),
       pins: this.#parts.tags.pinEdge(this.#parts.tags.pileTags(heading)),
       deco: decorated(this.#parts.extensions.decorate(groupTarget(heading, 'pile', true))),
@@ -138,13 +144,19 @@ export class Grid {
     });
   }
 
+  /** "Slide 7"; among several PDFs with the PDF's name before it: two slides 7 are told apart. */
+  #slideWords({ label, source }: Frame): string {
+    const sources = this.#parts.document.model!.sources;
+    return sources.length > 1 ? `${sources[source].title}, slide ${label}` : `Slide ${label}`;
+  }
+
   #tile(tile: TileSpec): TemplateResult {
     const { frame, step, whole } = tile;
     const steps = frame.pages.length;
-    const page = frame.pages[step];
+    const page = pageAt(this.#parts.document.model!, frame, step);
     const width = this.#parts.zoom.width;
     const imageHeight = this.#parts.view.imageHeight;
-    const name = `Slide ${frame.label}${frame.title ? `: ${frame.title}` : ''}${whole ? '' : `, step ${step + 1} of ${steps}`}`;
+    const name = `${this.#slideWords(frame)}${frame.title ? `: ${frame.title}` : ''}${whole ? '' : `, step ${step + 1} of ${steps}`}`;
     const key = `${frame.index}-${step}`;
     const caption = this.#parts.view.captionHeight;
     const selected = this.#parts.selection.state.selected.has(frame.index);

@@ -2,10 +2,11 @@
  * The text of the slides and the links between them, read in the background once the slides are
  * shown, and what the pages of the PDF shown keep for that.
  */
-import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { DocumentModel, Frame } from '../core/model.js';
 import type { SearchIndex } from '../core/search.js';
-import { PageFacts } from '../pdf/facts.js';
+import { PageFacts, type DeckFacts } from '../pdf/facts.js';
+import type { Pages } from '../pdf/joined.js';
+import { deckPages } from './pages.js';
 import type { ViewerParts } from './parts.js';
 
 export class SlideText {
@@ -14,7 +15,7 @@ export class SlideText {
   #texts: string[] = [];
   #done = false;
   /** Text, links and pictures of the pages of the PDF shown, kept under `cacheKey`. */
-  #facts: PageFacts | null = null;
+  #facts: DeckFacts | null = null;
   #lastUpdate = 0;
 
   constructor(parts: ViewerParts) {
@@ -26,7 +27,7 @@ export class SlideText {
     return this.#texts;
   }
 
-  get facts(): PageFacts | null {
+  get facts(): DeckFacts | null {
     return this.#facts;
   }
 
@@ -44,7 +45,8 @@ export class SlideText {
 
   /** What was read, for whoever holds on to the PDF shown; it is then no longer this one's. */
   handOver(): { texts: string[]; read: boolean; facts: PageFacts | null } {
-    const read = { texts: this.#texts, read: this.#done, facts: this.#facts };
+    // Only a single PDF is ever held beside the one shown.
+    const read = { texts: this.#texts, read: this.#done, facts: this.#facts?.only ?? null };
     this.#facts = null;
     return read;
   }
@@ -67,11 +69,11 @@ export class SlideText {
   }
 
   /** Reads the slide text in the background, giving way to preview rendering. */
-  async read(id: number, doc: PDFDocumentProxy, model: DocumentModel): Promise<void> {
+  async read(id: number, pages: Pages, model: DocumentModel): Promise<void> {
     const stale = () => id !== this.#parts.document.loadId;
     if (model.frames.length === 0) this.#parts.search.state.progress = 1;
     const linkCache = new Map<string, number | null>();
-    const facts = await PageFacts.open(this.#parts.host.cacheKey);
+    const facts = await PageFacts.openAll(this.#parts.document.cacheKeys, pages.where);
     if (stale()) {
       facts.close();
       return;
@@ -80,10 +82,11 @@ export class SlideText {
     for (const frame of model.frames) {
       if (stale()) return;
       // Reading gives way to previews; what is kept is taken at once.
-      if (!facts.knows(frame.pages)) await this.#parts.previews.source?.whenIdle();
+      const steps = deckPages(model, frame);
+      if (!facts.knows(steps)) await this.#parts.previews.source?.whenIdle();
       let text = '';
       try {
-        text = await facts.frameText(doc, frame.pages);
+        text = await facts.frameText(pages.docs, steps);
       } catch {
         // A page without readable text stays searchable by its title.
       }
@@ -92,7 +95,7 @@ export class SlideText {
       index.setFrameText(frame.index, text);
       this.#texts[frame.index] = text;
       // The same pass collects the links between slides.
-      await this.#readLinks(facts, doc, model, frame, linkCache);
+      await this.#readLinks(facts, pages, model, frame, linkCache);
       if (stale()) return;
       const now = performance.now();
       const done = frame.index === model.frames.length - 1;
@@ -114,11 +117,11 @@ export class SlideText {
   }
 
   async #readLinks(
-    facts: PageFacts, doc: PDFDocumentProxy, model: DocumentModel, frame: Frame, cache: Map<string, number | null>,
+    facts: DeckFacts, pages: Pages, model: DocumentModel, frame: Frame, cache: Map<string, number | null>,
   ): Promise<void> {
     try {
-      for (const page of frame.pages) {
-        for (const target of await facts.pageLinks(doc, page, cache)) {
+      for (const page of deckPages(model, frame)) {
+        for (const target of await facts.pageLinks(pages.docs, page, cache)) {
           this.#parts.selection.addLink(frame.index, model.frameOfPage[target]);
         }
       }

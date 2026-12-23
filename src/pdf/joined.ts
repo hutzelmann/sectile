@@ -6,6 +6,8 @@ import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
  */
 export interface Pages {
   readonly numPages: number;
+  /** The documents, in order, for what depends on the PDF. */
+  readonly docs: readonly PDFDocumentProxy[];
   /** `page` is a deck page from 0. */
   getPage(page: number): Promise<PDFPageProxy>;
   /** The PDF of a deck page and the page within it, from 0. */
@@ -26,6 +28,7 @@ export function joinPages(docs: readonly PDFDocumentProxy[]): Pages {
   };
   return {
     numPages,
+    docs,
     where,
     getPage(page) {
       if (!(page >= 0 && page < numPages)) return Promise.reject(new RangeError(`no page ${page} of ${numPages}`));

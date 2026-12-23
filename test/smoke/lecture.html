@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Several PDFs as one overview</title>
+    <style>
+      html, body { margin: 0; height: 100%; }
+      sectile-viewer { display: block; height: 100%; }
+    </style>
+    <script type="module" src="./sectile.js"></script>
+  </head>
+  <body>
+    <!--
+      A host page that shows the PDFs named in the address: ?pdf=a.pdf&pdf=b.pdf, each with its
+      part of the name after the number as its title, and its number as its key.
+    -->
+    <sectile-viewer deep-links deck-title="Offshore Sailings"></sectile-viewer>
+    <script type="module">
+      const viewer = document.querySelector('sectile-viewer');
+      const query = new URLSearchParams(location.search);
+      viewer.sources = query.getAll('pdf').map((url) => {
+        const [, key, title] = /-(\d+)-(\w+)\.pdf$/.exec(url) ?? [];
+        return { url, key, title, cacheKey: query.has('keep') ? `lecture-${url}` : null };
+      });
+    </script>
+  </body>
+</html>

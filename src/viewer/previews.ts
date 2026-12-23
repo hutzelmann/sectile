@@ -6,9 +6,10 @@ import type { ReactiveController } from 'lit';
 import { coverOf, pictureShare } from '../core/cover.js';
 import { rowAt, type Row } from '../core/layout.js';
 import type { DocumentModel, Frame, Heading } from '../core/model.js';
-import { renderPictureSignature } from '../pdf/picture.js';
 import { PdfThumbnailSource, type Thumbnail, type ThumbnailSource } from '../pdf/thumbs.js';
+import { deckPages, lastPage } from './pages.js';
 import { drawn, type ViewerParts } from './parts.js';
+import { pageAt } from '../core/model.js';
 import { coverStartOf, pixelRatio } from './util.js';
 
 export class Previews implements ReactiveController {
@@ -91,7 +92,7 @@ export class Previews implements ReactiveController {
     for (const row of rows) {
       if (row.kind !== 'tiles') continue;
       const target = row.top + row.height > top && row.top < bottom ? inView : nearby;
-      for (const tile of row.tiles) target.push(tile.frame.pages[tile.step]);
+      for (const tile of row.tiles) target.push(this.#pageOf(tile));
       target.push(...this.coverPages(row));
     }
     const wanted = new Map<number, number>();
@@ -115,7 +116,7 @@ export class Previews implements ReactiveController {
     const add = (row: Row | undefined): void => {
       if (row?.kind !== 'tiles') return;
       for (const tile of row.tiles) {
-        const page = tile.frame.pages[tile.step];
+        const page = this.#pageOf(tile);
         if (!wanted.has(page)) later.set(page, width);
       }
       for (const page of this.coverPages(row)) if (!wanted.has(page)) later.set(page, width);
@@ -165,7 +166,7 @@ export class Previews implements ReactiveController {
     let count = 0;
     for (const row of layout.rows) {
       if (row.kind !== 'tiles') continue;
-      for (const tile of row.tiles) if (waiting.has(tile.frame.pages[tile.step])) count++;
+      for (const tile of row.tiles) if (waiting.has(this.#pageOf(tile))) count++;
       for (const page of this.coverPages(row)) if (waiting.has(page)) count++;
     }
     return count;
@@ -184,7 +185,7 @@ export class Previews implements ReactiveController {
       near = new Set();
       for (const row of this.#parts.view.visibleRows().rows) {
         if (row.kind !== 'tiles') continue;
-        for (const tile of row.tiles) near.add(tile.frame.pages[tile.step]);
+        for (const tile of row.tiles) near.add(pageAt(old, tile.frame, tile.step));
         for (const page of this.coverPages(row)) near.add(page);
       }
     }
@@ -192,8 +193,10 @@ export class Previews implements ReactiveController {
     old.frames.forEach((frame, i) => {
       const now = target[i] >= 0 ? model.frames[target[i]] : undefined;
       if (!now) return;
-      const steps = Math.min(frame.pages.length, now.pages.length);
-      for (let s = 1; s <= steps; s++) pageOf.set(frame.pages[frame.pages.length - s], now.pages[now.pages.length - s]);
+      const was = deckPages(old, frame);
+      const is = deckPages(model, now);
+      const steps = Math.min(was.length, is.length);
+      for (let s = 1; s <= steps; s++) pageOf.set(was[was.length - s], is[is.length - s]);
     });
     const carried = new Map<number, Thumbnail>();
     const left: Thumbnail[] = [];
@@ -215,7 +218,7 @@ export class Previews implements ReactiveController {
 
   /** Asks for the covers of the folded groups near the view that have none yet. */
   wantCovers(): void {
-    if (this.#parts.document.structure < 1 || !this.#parts.document.doc) return;
+    if (this.#parts.document.structure < 1 || !this.#parts.document.pages) return;
     for (const row of this.#parts.view.visibleRows().rows) {
       if (row.kind !== 'tiles') continue;
       for (const cell of row.cells) {
@@ -236,20 +239,20 @@ export class Previews implements ReactiveController {
    * behind scrolling and the previews.
    */
   async #findCovers(): Promise<void> {
-    const doc = this.#parts.document.doc;
+    const pages = this.#parts.document.pages;
     const model = this.#parts.document.model;
-    if (!doc || !model) return;
+    if (!pages || !model) return;
     // Another PDF or another reading of its outline since: these groups are no longer shown.
-    const stale = () => this.#parts.document.doc !== doc || this.#parts.document.model !== model;
+    const stale = () => this.#parts.document.pages !== pages || this.#parts.document.model !== model;
     this.#coverBusy = true;
     try {
       for (let heading = this.#coverQueue.shift(); heading; heading = this.#coverQueue.shift()) {
         const shares: number[] = [];
         for (const frame of heading.frames) {
-          const page = frame.pages[frame.pages.length - 1];
+          const page = lastPage(model, frame);
           let share = this.#shares.get(page);
           if (share === undefined) {
-            const signature = this.#parts.document.facts ? await this.#parts.document.facts.picture(doc, page) : await renderPictureSignature(doc, page);
+            const signature = await this.#parts.document.picture(page);
             if (stale()) return;
             share = pictureShare(signature);
             this.#shares.set(page, share);
@@ -274,6 +277,11 @@ export class Previews implements ReactiveController {
     return heading.frames[this.#covers.get(heading.id) ?? coverStartOf(heading)] ?? heading.frames[0];
   }
 
+  /** The deck page a tile shows. */
+  #pageOf({ frame, step }: { frame: Frame; step: number }): number {
+    return pageAt(this.#parts.document.model!, frame, step);
+  }
+
   /** The pages shown on the piles of a row: the last step of each cover. */
   coverPages(row: Row): number[] {
     if (row.kind !== 'tiles') return [];
@@ -281,7 +289,7 @@ export class Previews implements ReactiveController {
     for (const cell of row.cells) {
       if (cell.kind !== 'stub') continue;
       const cover = this.coverFrame(cell.heading);
-      pages.push(cover.pages[cover.pages.length - 1]);
+      pages.push(lastPage(this.#parts.document.model!, cover));
     }
     return pages;
   }

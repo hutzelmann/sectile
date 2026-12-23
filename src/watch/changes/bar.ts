@@ -62,7 +62,7 @@ export function changesBar(state: ChangesState): BarSection {
     icon: 'changes',
     order: 10,
     // The page's words at the start of the section keep it there without a comparison.
-    present: () => state.base !== null || !!state.ctx?.element.querySelector(':scope > [slot="changes-start"]'),
+    present: () => !state.several && (state.base !== null || !!state.ctx?.element.querySelector(':scope > [slot="changes-start"]')),
     count: () => (state.base && state.diff ? state.flagged.length + state.diff.removed.length : null),
     render(host) {
       const diff = state.diff;

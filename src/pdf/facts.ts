@@ -142,7 +142,7 @@ type Where = (page: number) => { source: number; page: number };
  * The facts of several PDFs, each kept under its own key and by the pages within it. It has
  * the methods of {@link PageFacts}, taking deck pages and the documents of all PDFs.
  */
-class DeckFacts {
+export class DeckFacts {
   #parts: readonly PageFacts[];
   #where: Where;
   /** Named destinations are looked up per PDF: two PDFs may use one name for two pages. */
@@ -153,6 +153,8 @@ class DeckFacts {
     this.#where = where;
   }
 
+  /** The facts of the only PDF, for who holds on to that one alone; null with several. */
+  get only(): PageFacts | null { return this.#parts.length === 1 ? this.#parts[0] : null; }
   get read(): number { return this.#sum('read'); }
   get kept(): number { return this.#sum('kept'); }
   get rendered(): number { return this.#sum('rendered'); }

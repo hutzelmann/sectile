@@ -3,8 +3,8 @@
  */
 import { html, nothing, type TemplateResult } from 'lit';
 import type { DocumentModel } from '../core/model.js';
-import { formatSize } from '../core/statistics.js';
 import type { BarToggleDetail } from './details.js';
+import { downloadControl } from './download.js';
 import { icons } from './icons.js';
 import { drawn, type ViewerParts } from './parts.js';
 import { barName, renderBarButton } from './surfaces.js';
@@ -55,7 +55,7 @@ export class Toolbar {
           <button class="tool" data-testid="info-toggle" aria-expanded=${this.#parts.panels.state.info ? 'true' : 'false'}
             aria-label="About this PDF" title="About this PDF" ?disabled=${!layout || !model}
             @click=${() => this.#parts.panels.toggleInfo()}>${icons.info}</button>
-          ${this.#download()}
+          ${downloadControl(this.#parts)}
         </div>`;
   }
 
@@ -131,15 +131,6 @@ export class Toolbar {
               @click=${() => { this.#parts.scroll.keepPlace(); this.#parts.host.overlays = this.#parts.host.overlays === 'expand' ? 'collapse' : 'expand'; }}>
               ${icons.layers}
             </button>`;
-  }
-
-  #download(): TemplateResult | typeof nothing {
-    const { host: { src, noDownload }, document: { bytes } } = this.#parts;
-    if (!src || noDownload) return nothing;
-    const downloadName = bytes === null ? 'Download PDF' : `Download PDF (${formatSize(bytes)})`;
-    return html`
-            <a class="tool" href=${this.#parts.host.src} download=${this.#parts.host.fileName ?? ''} aria-label=${downloadName} title=${downloadName}
-              data-testid="download">${icons.download}</a>`;
   }
 
   #toggle(): void {

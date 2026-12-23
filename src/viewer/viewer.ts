@@ -8,8 +8,9 @@ import { type LinkFragment } from '../core/fileparam.js';
 import { theme } from './theme.js';
 import { viewerStyles } from './viewer.styles.js';
 import './lightbox/lightbox.js';
-import type { Place } from './details.js';
+import type { Place, SourceInput } from './details.js';
 import { Panels } from './panels.js';
+import { downloadList } from './download.js';
 import { iconMarkup } from './pieces.js';
 import { createContext, type ContextSource } from './context.js';
 import type { Extension } from './extension.js';
@@ -61,6 +62,8 @@ import { isTextField } from './util.js';
 export class SectileViewer extends LitElement {
   static properties = {
     src: { type: String },
+    sources: { attribute: false },
+    deckTitle: { type: String, attribute: 'deck-title' },
     leafBookmarks: { type: String, attribute: 'leaf-bookmarks' },
     structure: { type: String },
     outline: { attribute: false },
@@ -83,6 +86,13 @@ export class SectileViewer extends LitElement {
 
   /** URL of the PDF. */
   declare src: string | null;
+  /**
+   * Several PDFs shown as one overview, each a chapter; it wins over `src`. A list of one is
+   * that PDF alone. A list with the same addresses and keys as before loads nothing anew.
+   */
+  declare sources: SourceInput[] | null;
+  /** The title of several PDFs shown as one, where a PDF's title is shown. */
+  declare deckTitle: string | null;
   /** How bookmarks without children are shown: `auto`, `title` or `heading`. */
   declare leafBookmarks: LeafBookmarks;
   /** How pages and bookmarks are read: `auto`, `labels`, `pages`, or a reader of the host's. */
@@ -235,6 +245,8 @@ export class SectileViewer extends LitElement {
   constructor() {
     super();
     this.src = null;
+    this.sources = null;
+    this.deckTitle = null;
     this.leafBookmarks = 'auto';
     this.structure = 'auto';
     this.outline = null;
@@ -540,6 +552,7 @@ export class SectileViewer extends LitElement {
         ${this.#surfaces.renderPanel()}
           ${this.#missing.panel()}
           ${this.#panels.state.options ? this.#panels.options() : nothing}
+          ${downloadList(this.#parts)}
           ${this.#tags.state.open && tagged ? this.#tags.panel(model!) : nothing}
           ${this.#panels.state.info && model
             ? guard([model, this.#document.state.bytes, this.#document.state.structure, this.src, this.#missing.line], () => this.#panels.info(model))
@@ -552,7 +565,7 @@ export class SectileViewer extends LitElement {
     return html`
         <sectile-lightbox
           .model=${model}
-          .doc=${this.#document.doc}
+          .doc=${this.#document.pages}
           .thumbs=${this.#previews.source}
           .order=${this.#opening.state.position ? this.#search.order() : []}
           .position=${this.#opening.state.position}

@@ -2,7 +2,9 @@
  * The picture of the slide shown: fitted into the stage, drawn sharp, with the neighbours
  * made ahead, and the links of the PDF's page over it.
  */
+import { pageAt } from '../../core/model.js';
 import { resolveDestination, type PdfDocumentLike } from '../../pdf/load.js';
+import { deckPages, pageIfAny } from '../pages.js';
 import type { ThumbnailSource } from '../../pdf/thumbs.js';
 import type { LinkBox } from '../lightbox.types.js';
 import type { LightboxView } from './view.js';
@@ -120,7 +122,7 @@ export class SlidePicture {
     const canvas = this.#view.root.querySelector<HTMLCanvasElement>('.slide > canvas');
     if (!frame || !canvas || !this.#view.thumbs || !this.#view.position || this.#view.size.width === 0) return;
     const other = this.#view.shownPicture;
-    const page = other ? other.page : frame.pages[this.#view.position.step];
+    const page = other ? other.page : pageAt(this.#view.model!, frame, this.#view.position.step);
     const pixels = Math.min(4096, Math.round(this.#view.size.width * (window.devicePixelRatio || 1)));
     const name = other ? other.name : `now:${page}`;
     const key = `${name}@${pixels}`;
@@ -193,14 +195,11 @@ export class SlidePicture {
     const jobs: [string, ThumbnailSource, number][] = [];
     const toward = (direction: 1 | -1): void => {
       const step = this.#view.position!.step + direction;
-      let page: number | undefined;
-      if (step >= 0 && step < frame.pages.length) page = frame.pages[step];
-      else {
+      const model = this.#view.model!;
+      let page = pageIfAny(model, frame.index, step);
+      if (page === undefined) {
         const other = this.#view.neighbour(frame.index, direction);
-        if (other !== null) {
-          const pages = this.#view.model!.frames[other].pages;
-          page = pages[direction === 1 ? 0 : pages.length - 1];
-        }
+        if (other !== null) page = pageIfAny(model, other, direction === 1 ? 0 : model.frames[other].pages.length - 1);
       }
       if (page !== undefined) jobs.push([`now:${page}@${pixels}`, this.#view.thumbs!, page]);
     };
@@ -208,7 +207,7 @@ export class SlidePicture {
     toward(this.direction === 1 ? -1 : 1);
     const picture = this.#view.picture;
     if (picture) {
-      const page = frame.pages[this.#view.position.step];
+      const page = pageAt(this.#view.model, frame, this.#view.position.step);
       jobs.push(picture.held
         ? [`${picture.name}@${pixels}`, picture.thumbs, picture.page]
         : [`now:${page}@${pixels}`, this.#view.thumbs, page]);
@@ -225,11 +224,11 @@ export class SlidePicture {
   async #loadLinks(page: number): Promise<void> {
     if (!this.#view.doc) return;
     try {
-      const proxy = await this.#view.doc.getPage(page + 1);
+      const proxy = await this.#view.doc.getPage(page);
       const viewport = proxy.getViewport({ scale: 1 });
       const shown = () => {
         const frame = this.#view.frame;
-        return frame !== null && this.#view.position !== null && frame.pages[this.#view.position.step] === page;
+        return frame !== null && this.#view.position !== null && pageAt(this.#view.model!, frame, this.#view.position.step) === page;
       };
       if (shown() && viewport.width > 0) this.#view.aspect = viewport.height / viewport.width;
       const annotations = (await proxy.getAnnotations()) as {
@@ -258,14 +257,18 @@ export class SlidePicture {
 
   async follow(event: Event, dest: string | unknown[] | null): Promise<void> {
     event.preventDefault();
-    if (!this.#view.doc || !this.#view.model) return;
-    const page = await resolveDestination(this.#view.doc as unknown as PdfDocumentLike, dest);
-    if (page === null || page < 0 || page >= this.#view.model.numPages) return;
-    const frame = this.#view.model.frames[this.#view.model.frameOfPage[page]];
+    const { doc, model, frame: from } = this.#view;
+    if (!doc || !model || !from) return;
+    // A link leads within the PDF it stands in.
+    const source = model.sources[from.source];
+    const within = await resolveDestination(doc.docs[from.source] as unknown as PdfDocumentLike, dest);
+    if (within === null || within < 0 || within >= source.numPages) return;
+    const page = source.firstPage + within;
+    const frame = model.frames[model.frameOfPage[page]];
     // A link to a frame lands on its first page (Beamer's frame labels do), but the frame is
     // meant as a whole, as in the handout: show its final slide. A link to a later overlay
     // keeps its page.
-    const step = frame.pages.indexOf(page);
+    const step = deckPages(model, frame).indexOf(page);
     this.#view.go({ frame: frame.index, step: step <= 0 ? frame.pages.length - 1 : step });
   }
 }

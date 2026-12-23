@@ -10,6 +10,7 @@ import type { OutlineCheckDetail } from './details.js';
 import type { Deck } from './extension.js';
 import type { ExtensionHost } from './host.js';
 import { icons } from './icons.js';
+import { deckPages } from './pages.js';
 import { drawn, type ViewerParts } from './parts.js';
 import { fileNameOf } from './util.js';
 import type { PastedOutline } from './structure.js';
@@ -82,7 +83,7 @@ export class Missing implements ReactiveController {
     const { outline } = host;
     if (!outline || !model || search.progress < 1 || this.#fit?.outline === outline) return;
     const pageTexts = Array.from({ length: model.numPages }, () => '');
-    for (const frame of model.frames) for (const page of frame.pages) pageTexts[page] = text.texts[frame.index] ?? '';
+    for (const frame of model.frames) for (const page of deckPages(model, frame)) pageTexts[page] = text.texts[frame.index] ?? '';
     const fit = titleFit(outline, pageTexts);
     this.#fit = { outline, misfit: misfitOf(fit) };
     host.dispatchEvent(new CustomEvent<OutlineCheckDetail>('outlinecheck', {

@@ -42,6 +42,7 @@ exports[`exports > of sectile 1`] = `
   "type ReadyDetail",
   "type SelectDetail",
   "type SelectionDetail",
+  "type SourceInput",
   "type Surface",
   "type Target",
   "type Thumbnail",

@@ -7,7 +7,7 @@ import type { DocumentModel, Heading } from '../core/model.js';
 import type { Tag } from '../core/tags.js';
 import { countName, deckStatistics, formatSize, outsideName, type StatisticsCounts } from '../core/statistics.js';
 import { drawn, type ViewerParts } from './parts.js';
-import { chapterStrong, fileNameOf } from './util.js';
+import { chapterStrong } from './util.js';
 
 interface InfoPanel {
   model: DocumentModel;
@@ -170,6 +170,8 @@ export class Panels implements ReactiveController {
     info: boolean;
     /** The table of contents is open. */
     contents: boolean;
+    /** The list of the PDFs to download is open. */
+    downloads: boolean;
     /** The short note at the bottom; empty for none. */
     note: string;
   };
@@ -177,7 +179,7 @@ export class Panels implements ReactiveController {
 
   constructor(parts: ViewerParts) {
     this.#parts = parts;
-    this.state = drawn(parts, { options: false, info: false, contents: false, note: '' as string });
+    this.state = drawn(parts, { options: false, info: false, contents: false, downloads: false, note: '' as string });
     parts.host.addController(this);
   }
 
@@ -192,11 +194,16 @@ export class Panels implements ReactiveController {
     this.state.options = false;
     this.#parts.tags.state.open = false;
     this.state.info = false;
+    this.state.downloads = false;
   }
 
   /** Closes what is open beside the grid; false when nothing was. */
   close(): boolean {
     if (this.#parts.extensions.closePanel(true) || this.#parts.missing.close()) return true;
+    if (this.state.downloads) {
+      this.toggleDownloads(false);
+      return true;
+    }
     if (!(this.state.options || this.state.info || this.#parts.tags.state.open)) return false;
     this.state.options = false;
     this.#parts.tags.state.open = false;
@@ -212,10 +219,27 @@ export class Panels implements ReactiveController {
     const panel = this.#parts.host.renderRoot.querySelector('[data-testid="info"]');
     const inside = panel?.contains((this.#parts.host.renderRoot as ShadowRoot).activeElement) ?? false;
     this.state.info = open;
-    if (open) this.#parts.missing.close(false);
+    if (open) {
+      this.#parts.missing.close(false);
+      this.state.downloads = false;
+    }
     void this.#parts.host.updateComplete.then(() => {
       if (open) this.#parts.host.renderRoot.querySelector<HTMLElement>('[data-testid="info"]')?.focus({ preventScroll: true });
       else if (inside) this.#parts.host.renderRoot.querySelector<HTMLElement>('[data-testid="info-toggle"]')?.focus({ preventScroll: true });
+    });
+  }
+
+  /** Opens or closes the list of PDFs to download; the focus goes into it and back to its button. */
+  toggleDownloads(open = !this.state.downloads): void {
+    this.state.downloads = open;
+    if (open) {
+      this.#parts.missing.close(false);
+      this.state.info = false;
+      this.state.options = false;
+      this.#parts.tags.state.open = false;
+    }
+    void this.#parts.host.updateComplete.then(() => {
+      this.#parts.host.renderRoot.querySelector<HTMLElement>(open ? '.downloads a' : '[data-testid="download"]')?.focus({ preventScroll: true });
     });
   }
 
@@ -249,7 +273,7 @@ export class Panels implements ReactiveController {
 
   info(model: DocumentModel): TemplateResult {
     return renderInfo({
-      model, name: model.title ?? this.#parts.host.fileName ?? fileNameOf(this.#parts.host.src), bytes: this.#parts.document.bytes, structure: this.#parts.document.structure,
+      model, name: model.title ?? this.#parts.document.name, bytes: this.#parts.document.bytes, structure: this.#parts.document.structure,
       line: this.#parts.missing.line, open: () => this.#parts.missing.toggle('info'),
       go: (heading) => {
         if (this.#parts.view.state.narrow) this.state.info = false;

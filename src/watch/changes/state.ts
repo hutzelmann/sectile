@@ -99,6 +99,11 @@ export class ChangesState {
     return { ...summary, base: this.base, complete: this.#complete, mostlyChanged: this.mostlyChanged };
   }
 
+  /** Several PDFs are shown as one: there is no earlier version of that to compare with. */
+  get several(): boolean {
+    return (this.ctx?.deck?.sources.length ?? 0) > 1;
+  }
+
   /** The PDF shown is another, is read anew, or is gone. */
   document(deck: Deck | null, was: Deck | null): void {
     this.#run++;
@@ -116,7 +121,7 @@ export class ChangesState {
       const cursor = this.cursor === null ? -1 : target[this.cursor] ?? -1;
       this.cursor = cursor >= 0 ? cursor : null;
     }
-    this.phase = this.base ? 'waiting' : 'off';
+    this.phase = this.base && !this.several ? 'waiting' : 'off';
     if (deck) void this.compare();
   }
 
@@ -124,7 +129,7 @@ export class ChangesState {
   rebase(): void {
     this.#run++;
     this.#closePanel();
-    if (!this.base) {
+    if (!this.base || this.several) {
       this.close();
       this.#keep(null);
       this.stale = false;
@@ -146,7 +151,7 @@ export class ChangesState {
     const live = () => id === this.#run;
     const ctx = this.ctx;
     const deck = ctx?.deck;
-    if (!this.base || !ctx || !deck) return;
+    if (!this.base || !ctx || !deck || this.several) return;
     try {
       const shown = await deck.texts();
       if (!live()) return;

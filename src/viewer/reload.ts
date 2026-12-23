@@ -113,7 +113,7 @@ export class Reload {
   }
 
   async #modelOf(doc: PDFDocumentProxy): Promise<DocumentModel> {
-    const { structure, leafBookmarks } = this.#parts.host;
+    const { host: { structure, leafBookmarks }, document } = this.#parts;
     const own = await readRawDocument(doc as unknown as PdfDocumentLike);
     this.#own = own;
     const outline = this.#parts.missing.outlineFor(own.numPages);
@@ -122,7 +122,7 @@ export class Reload {
     // A file cut off while it was written may still open; its last page is then missing.
     await doc.getPage(raw.numPages);
     const frameCount = buildModel({ ...raw, outline: [] }, { structure }).frames.length;
-    return buildModel(raw, { leafBookmarks: resolveLeafMode(raw, frameCount, leafBookmarks), structure });
+    return document.build(raw, { leafBookmarks: resolveLeafMode(raw, frameCount, leafBookmarks), structure });
   }
 
   /** Puts a new version of the PDF in the place of the one shown. */
@@ -148,7 +148,7 @@ export class Reload {
     search.use(index);
     text.adopt(texts);
     this.#carry(old, model, move, foldAgain);
-    void text.read(id, doc, model);
+    void text.read(id, document.pages!, model);
   }
 
   /** The same pages under another outline: the model changes in place, the headings are new. */

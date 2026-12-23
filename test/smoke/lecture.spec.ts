@@ -1,0 +1,162 @@
+/* Several PDFs as one overview. */
+import { expect, test, type Page } from '@playwright/test';
+import { installChanges } from './extensions.js';
+import { dialog, heading, lightboxLabel, openDeck, textRead } from './viewer-helpers.js';
+
+const CHAPTERS = ['Networks', 'Storage', 'Passages', 'Backups'];
+const chapter = (name: string): string => `Offshore-Sailings-${CHAPTERS.indexOf(name) + 1}-${name}.pdf`;
+const address = (pdfs: string[], rest = ''): string => `lecture.html?${pdfs.map((pdf) => `pdf=${pdf}`).join('&')}${rest}`;
+
+const open = (page: Page, names: string[], rest = ''): Promise<void> => openDeck(page, address(names.map(chapter), rest));
+
+test.describe('a lecture of several PDFs', () => {
+  test('shows each PDF as a chapter with its sections below', async ({ page }) => {
+    await open(page, ['Networks', 'Storage']);
+    await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer')!.model!.frames.length)).toBe(29);
+    await expect(heading(page, 'Networks')).toHaveCount(1);
+    await expect(heading(page, 'Storage')).toBeAttached();
+    await page.getByTestId('toc-toggle').click();
+    const entries = page.locator('.toc-entry');
+    await expect(entries.filter({ hasText: 'Storage' })).toHaveCount(1);
+    await expect(entries.filter({ hasText: 'Networks' })).toHaveCount(1);
+    await expect(entries.filter({ hasText: 'File systems' })).toHaveCount(1);
+  });
+
+  test('names a slide after its PDF and finds it by the address', async ({ page }) => {
+    await open(page, ['Networks', 'Storage'], '#p=2/7');
+    await expect(page.locator('.tile.marked')).toBeInViewport();
+    await expect(page.locator('.tile.marked .title')).toHaveText('Journals');
+  });
+
+  test('is shown without a PDF that cannot be opened, which is named', async ({ page }) => {
+    await openDeck(page, address([chapter('Networks'), 'missing.pdf', chapter('Storage')]));
+    await expect(page.getByTestId('note')).toHaveText('1 of 3 PDFs could not be opened: missing.pdf');
+    expect(await page.evaluate(() => document.querySelector('sectile-viewer')!.model!.frames.length)).toBe(29);
+  });
+
+  test('is not shown when none can be opened', async ({ page }) => {
+    await page.goto(address(['missing.pdf', 'gone.pdf']));
+    await expect(page.getByRole('alert')).toContainText('This PDF could not be shown.');
+  });
+
+  test('is one PDF when the list holds one', async ({ page }) => {
+    await open(page, ['Storage']);
+    await expect(heading(page, 'Disks')).toBeAttached();
+    const found = await page.evaluate(() => {
+      const viewer = document.querySelector('sectile-viewer')!;
+      return { headings: viewer.model!.chapters.length, sources: viewer.model!.sources.map((source) => source.key), names: viewer.model!.frames[6].name };
+    });
+    expect(found.sources).toEqual(['2']);
+    expect(found.names).toBe('7');
+  });
+
+  test('loads nothing anew for an equal list', async ({ page }) => {
+    await open(page, ['Networks', 'Storage']);
+    const same = await page.evaluate(async () => {
+      const viewer = document.querySelector('sectile-viewer')!;
+      const model = viewer.model;
+      viewer.sources = viewer.sources!.map((source) => ({ ...source }));
+      await viewer.updateComplete;
+      return viewer.model === model;
+    });
+    expect(same).toBe(true);
+  });
+});
+
+test.describe('across the PDFs of a lecture', () => {
+  test.beforeEach(async ({ page }) => {
+    await open(page, CHAPTERS);
+  });
+
+  test('a search finds slides of several PDFs', async ({ page }) => {
+    await textRead(page);
+    await page.getByRole('searchbox').fill('example');
+    await expect(page.getByTestId('search-status')).toHaveText('3 of 50');
+    await expect(page.locator('.tile')).toHaveCount(3);
+    await expect(page.locator('.row.heading.rank-1')).toHaveText(['Networks', 'Storage', 'Passages']);
+  });
+
+  test('the large view goes on from one PDF into the next', async ({ page }) => {
+    await page.evaluate(() => document.querySelector('sectile-viewer')!.open('1/16'));
+    await expect(lightboxLabel(page)).toHaveText('16');
+    await page.keyboard.press('ArrowRight');
+    await expect(lightboxLabel(page)).toHaveText('1');
+    await expect(page.getByTestId('lightbox-path')).toContainText('Storage');
+    // The page drawn is that of the second PDF, not the first page of the deck.
+    await expect(page.getByTestId('lightbox-text')).toContainText('Point one about storage');
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByTestId('lightbox-text')).toContainText('Summary of Networks');
+    await expect(dialog(page)).toBeVisible();
+  });
+
+  test('folding everything leaves one row per PDF', async ({ page }) => {
+    await page.getByTestId('collapse-all').click();
+    await page.getByTestId('collapse-all').click();
+    await expect(page.locator('.row.heading')).toHaveText(CHAPTERS);
+  });
+
+  test('a card says which PDF it is of', async ({ page }) => {
+    await expect(page.getByRole('button', { name: 'Networks, slide 1: Networks' })).toBeVisible();
+  });
+});
+
+test('no comparison with an earlier version is offered for a lecture', async ({ page }) => {
+  await open(page, ['Networks', 'Storage']);
+  await installChanges(page);
+  await page.evaluate(() => { (document.querySelector('sectile-viewer') as unknown as { base: string }).base = 'deck.pdf'; });
+  await expect(page.getByTestId('changes-toggle')).toHaveCount(0);
+  expect(await page.evaluate(() => (document.querySelector('sectile-viewer') as unknown as { changes: unknown }).changes)).toBeNull();
+});
+
+test.describe('downloading a lecture', () => {
+  test('offers each PDF as it is', async ({ page }) => {
+    await open(page, CHAPTERS);
+    await page.getByTestId('download').click();
+    const links = page.getByTestId('downloads').getByRole('link');
+    await expect(links).toHaveText(CHAPTERS.map(chapter));
+    await expect(links.first()).toHaveAttribute('download', chapter('Networks'));
+    await expect(links.first()).toHaveAttribute('href', new RegExp(`/${chapter('Networks')}$`));
+    await expect(links.first()).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('downloads')).toHaveCount(0);
+    await expect(page.getByTestId('download')).toBeFocused();
+  });
+
+  test('is not offered where the host hides downloads', async ({ page }) => {
+    await open(page, ['Networks', 'Storage']);
+    await page.evaluate(() => { document.querySelector('sectile-viewer')!.noDownload = true; });
+    await expect(page.getByTestId('download')).toHaveCount(0);
+  });
+});
+
+test('cards of another page format have the same box, their slide whole inside it', async ({ page }) => {
+  await openDeck(page, address([chapter('Networks'), 'Offshore-Sailings-5-Wide.pdf']));
+  await page.evaluate(() => document.querySelector('sectile-viewer')!.goTo('5/2'));
+  const wide = page.locator('.tile[data-frame="17"] canvas.preview[data-ready]');
+  await expect(wide).toBeVisible();
+  const boxes = await page.evaluate(() => {
+    const box = (frame: number) => {
+      const canvas = document.querySelector('sectile-viewer')!.shadowRoot!.querySelector<HTMLCanvasElement>(`.tile[data-frame="${frame}"] canvas.preview`)!;
+      const { width, height } = canvas.getBoundingClientRect();
+      return { width, height, shape: canvas.width / canvas.height, fit: getComputedStyle(canvas).objectFit };
+    };
+    return [box(15), box(17)];
+  });
+  expect(boxes[1].width).toBeCloseTo(boxes[0].width, 0);
+  expect(boxes[1].height).toBeCloseTo(boxes[0].height, 0);
+  // Drawn whole: its own shape, 4 to 3, fitted into the box.
+  expect(boxes[1].fit).toBe('contain');
+  expect(boxes[1].shape).toBeCloseTo(4 / 3, 1);
+  expect(boxes[1].height * boxes[1].shape).toBeLessThan(boxes[1].width);
+});
+
+test('a PDF of a lecture takes the previews kept when it was shown alone', async ({ page }) => {
+  const count = () => page.evaluate(() => (document.querySelector('sectile-viewer') as unknown as { previews: { held: number; kept: number } }).previews);
+  const alone = chapter('Networks');
+  await page.goto(`kept.html?file=${alone}&key=lecture-${alone}`);
+  await expect.poll(async () => (await count()).held).toBeGreaterThanOrEqual(16);
+  await page.waitForTimeout(500);
+  await page.goto(address([chapter('Storage'), alone], '&keep'));
+  await expect.poll(async () => (await count()).held).toBeGreaterThanOrEqual(29);
+  expect((await count()).kept).toBe(16);
+});

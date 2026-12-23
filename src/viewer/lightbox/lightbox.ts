@@ -1,5 +1,6 @@
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from 'lit';
-import type { PDFDocumentProxy } from 'pdfjs-dist';
+import type { Pages } from '../../pdf/joined.js';
+import { pageIfAny } from '../pages.js';
 import { headingPath, type DocumentModel, type Frame } from '../../core/model.js';
 import { isField } from '../lightboxkeys.js';
 import type { ThumbnailSource } from '../../pdf/thumbs.js';
@@ -79,7 +80,7 @@ export class SectileLightbox extends LitElement {
   };
 
   declare model: DocumentModel | null;
-  declare doc: PDFDocumentProxy | null;
+  declare doc: Pages | null;
   declare thumbs: ThumbnailSource | null;
   /** Frame indices that stepping moves through, in order (the frames shown in the grid). */
   declare order: readonly number[];
@@ -202,7 +203,7 @@ export class SectileLightbox extends LitElement {
     this.#picture = null;
     const picture = this.presenting ? null : otherPicture(this.parts, this.position);
     const thumbs = picture && this.pictureOf?.(picture.deck);
-    const page = picture?.deck.model.frames[picture.frame]?.pages[picture.step];
+    const page = picture ? pageIfAny(picture.deck.model, picture.frame, picture.step) : undefined;
     if (!picture || !thumbs || page === undefined) return;
     let id = this.#decks.get(picture.deck);
     if (id === undefined) this.#decks.set(picture.deck, id = ++this.#deckCount);
