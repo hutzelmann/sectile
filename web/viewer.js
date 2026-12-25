@@ -5,7 +5,8 @@ import { $, element } from './dom.js';
 import { blocks, canOpen, entryById, state } from './state.js';
 
 const ALL_PDFS = '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>';
-const PLUS = '<path d="M12 5v14M5 12h14"/>';
+// A page with a plus: adding PDFs is told apart from the plus that zooms in.
+const PLUS = '<path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7z"/><path d="M12 10.5v6M9 13.5h6"/>';
 
 function toolButton(testId, label, icon) {
   const button = element('button', { type: 'button', slot: 'toolbar-start', 'data-testid': testId, 'aria-label': label, title: label });

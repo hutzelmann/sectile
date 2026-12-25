@@ -16,12 +16,13 @@ npx playwright install chromium firefox   # once, for the smoke tests
 ## The four commands
 
 `npm run check`, `npm test`, `npm run build` and `npm run test:ui`. All four pass before a
-change is done; [AGENTS.md](AGENTS.md#commands) says what each covers.
+change is done; [AGENTS.md](AGENTS.md#commands) says what each covers. A second run of the smoke
+tests beside another needs its own port: `SECTILE_PORT=4190 npm run test:ui`.
 
 ## Looking at it
 
 ```sh
-npm run serve       # http://127.0.0.1:4173/ with the fixture decks; ?file=sheet.pdf
+npm run serve       # http://127.0.0.1:4173/ with the fixture PDFs; ?file=sheet.pdf
                     # http://127.0.0.1:4173/sectile/ is the web page (dist/site)
 node test/serve.mjs 4173 <folder>   # also serve the PDFs of a folder, read-only
 node test/decks.mjs <file.pdf> ...  # how sectile reads real PDFs
@@ -31,8 +32,12 @@ node test/serve.mjs 4180 --only test/lab node_modules/pdfjs-dist/build <folder w
                                     # then /readability.html: ways of rendering previews, side by side
 ```
 
-`test/moodle/` holds a local Moodle in podman and a script that checks the viewer inside it; see
-its README.
+`test/moodle/` holds a local Moodle in podman; see [its README](test/moodle/README.md).
+
+## The picture in the README
+
+`npm run picture`, after a build, takes `docs/images/overview.jpg` and `overview-dark.jpg` anew.
+Run it when the interface changes.
 
 ## How a change goes through OpenSpec
 
@@ -45,14 +50,13 @@ that behaviour is planned before it is built, in `openspec/changes/<name>/`:
 - `tasks.md`: the steps, each ending with all four commands passing
 
 When a change is built, its requirements move into `openspec/specs/` and its folder into
-`openspec/changes/archive/`. The [OpenSpec](https://github.com/Fission-AI/OpenSpec) command line
-tool helps with these steps; the files can also be written by hand. A fix that only brings the
-code back to what a spec already says needs a test, not a change.
+`openspec/changes/archive/`; the [OpenSpec](https://github.com/Fission-AI/OpenSpec) tool helps.
+A fix that only brings the code back to what a spec says needs a test, not a change.
 
 ## Words in the interface
 
-What the interface shows uses these words, and no others for the same thing. Names in the code,
-attributes, events and the specs keep theirs.
+What the interface and the documentation show uses these words, and no others for the same
+thing. Names in the code, attributes, events and the specs keep theirs.
 
 | Word | For | Not |
 |---|---|---|
@@ -77,6 +81,5 @@ attributes, events and the specs keep theirs.
 
 ## Tests
 
-Tests use PDFs that `test/fixtures/` generates. Never add a PDF, slide text or a title from real
-teaching material, also not in a bug report turned into a test: build a fixture that shows the
-same thing.
+Tests use PDFs that `test/fixtures/` generates. Never add a PDF, text or a title from real
+teaching material, also not from a bug report: build a fixture that shows the same thing.

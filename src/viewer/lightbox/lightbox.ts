@@ -394,13 +394,42 @@ export class SectileLightbox extends LitElement {
     return { word, Word: word === 'slide' ? 'Slide' : 'Page' };
   }
 
-  /** Where one is: "3 of 62", counted in slides and within the PDF of the one shown. Not while presenting. */
-  get #place(): TemplateResult | typeof nothing {
+  /** The place among the slides of the PDF of the one shown, as [3, 62]. None in a PDF of one slide and while presenting. */
+  get #place(): [number, number] | null {
     const frame = this.#frame;
-    if (!frame || !this.model || this.#presentation.state.presenting) return nothing;
+    if (!frame || !this.model || this.#presentation.state.presenting) return null;
     const own = this.model.frames.filter((other) => other.source === frame.source);
-    if (own.length < 2) return nothing;
-    return html`<span class="place" data-testid="lightbox-place">${own.indexOf(frame) + 1} of ${own.length}</span>`;
+    return own.length < 2 ? null : [own.indexOf(frame) + 1, own.length];
+  }
+
+  /** "step 3 of 3" while the slide shown is built up, else nothing. */
+  get #stepWords(): string {
+    const frame = this.#frame;
+    return frame && this.position && frame.pages.length > 1 ? `step ${this.position.step + 1} of ${frame.pages.length}` : '';
+  }
+
+  /**
+   * Where one is, to read by itself: "5 of 54", the step in words while a slide is built up, and
+   * the number of the card only where it says something else than the place.
+   */
+  #where(trail: string): TemplateResult {
+    const place = this.#place;
+    const label = this.#frame?.label ?? '';
+    const step = this.#stepWords;
+    return html`
+          <div class="where" aria-live="polite">
+            ${place ? html`<span class="place" data-testid="lightbox-place">${place[0]} of ${place[1]}</span>` : nothing}
+            ${step ? html`<span class="steps">${step}</span>${partElements(this.parts, 'steps')}` : nothing}
+            <span class="label" data-testid="lightbox-label" ?hidden=${place !== null && label === String(place[0])}>${label}</span>
+            <span class="path" data-testid="lightbox-path">${trail}</span>
+          </div>`;
+  }
+
+  /** All of it for the accessible name: "Slide 0:03, 5 of 54, step 3 of 3". */
+  #named(word: string): string {
+    const place = this.#place;
+    const frame = this.#frame;
+    return [frame ? `${word} ${frame.label}` : word, ...(place ? [`${place[0]} of ${place[1]}`] : []), ...(this.#stepWords ? [this.#stepWords] : [])].join(', ');
   }
 
   protected render(): TemplateResult {
@@ -420,21 +449,13 @@ export class SectileLightbox extends LitElement {
     return html`
       <dialog
         tabindex="-1"
-        aria-label=${frame ? `${Word} ${frame.label}` : Word}
+        aria-label=${this.#named(Word)}
         @cancel=${this.#onCancel}
         @click=${this.#onDialogClick}
         @pointerdown=${this.#onPress}
       >
         <header ?inert=${presenting}>
-          <div class="where" aria-live="polite">
-            <span class="label" data-testid="lightbox-label">${frame?.label ?? ''}</span>
-            ${steps > 1 && position ? html`<span class="steps">${position.step + 1} / ${steps}</span>` : nothing}
-            ${steps > 1 && position ? partElements(this.parts, 'steps') : nothing}
-            ${this.#place}
-            <span class="path" data-testid="lightbox-path">
-              ${[...path, ...(title ? [title] : [])].join(' › ')}
-            </span>
-          </div>
+          ${this.#where([...path, ...(title ? [title] : [])].join(' › '))}
           ${partElements(this.parts, 'header')}
           ${this.copyLinks && frame ? html`
             <button class="tool" title="Copy link to this ${word}" aria-label="Copy link to this ${word}"

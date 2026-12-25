@@ -4,7 +4,10 @@ See every page of a PDF at once. sectile shows a PDF as a zoomable grid of page 
 its chapter and section headings, so that you find the page you mean without scrolling through
 hundreds of them.
 
-![The pages of a PDF as a grid of previews under chapter and section headings](docs/images/overview.jpg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.jpg">
+  <img src="docs/images/overview.jpg" width="1000" alt="sectile showing a PDF about baking bread: page previews in rows under a chapter heading, two section headings and their subsections; the next chapter begins in another colour">
+</picture>
 
 It works with any PDF and runs in the browser: your files are not uploaded anywhere.
 
@@ -14,41 +17,25 @@ It works with any PDF and runs in the browser: your files are not uploaded anywh
   built up over several pages is one card, and you present straight from the overview.
 - **A thesis or another long document.** Its chapters and sections stand as headings between
   the pages; you search the text and jump to the place.
-- **A set of exams,** or of other short PDFs: they are listed side by side with their first
-  pages. Put them into a group, and they open as one overview with one search through all.
-- **A report or handbook without bookmarks.** An AI assistant works out its sections; sectile
-  checks them, shows them and saves them as a file beside the PDF.
+- **A set of exams,** or of other short PDFs: put them into a group, and they open as one
+  overview with one search through all.
+- **A report or handbook without bookmarks.** An AI assistant of your choice works out its
+  sections from a prompt you copy. sectile sends nothing itself.
 
 ## Try it
 
-**[Open the web page](https://hutzelmann.github.io/sectile/)** and drag your PDFs onto it, or
-pick them with the button. They are listed as cards with their first page, those that belong
-together as a group; you open one PDF or a whole group from there, and the toolbar switches
-between them. The files stay on your device: a reload forgets them, so you add them again.
+**[Open the web page](https://hutzelmann.github.io/sectile/)** and drag your PDFs onto it. The
+files stay on your device; a reload forgets them.
 
-## What you get
-
-- **Overview.** Zoom from the whole PDF to one page per row. Chapters have their own colour, in
-  the grid, the table of contents and a map at the right edge. A slide built up over several
-  pages is one card.
-- **Folding.** Fold sections into piles, then sections and chapters, and open them again.
-- **Search** in titles and text, tolerant of typos, with `OR`, `-word` and `"phrases"`.
-- **Enlarge and present.** Double-click a page; `F` presents it on the full screen with the
-  keys you know from PowerPoint.
-- **Select pages** as you select files, and copy them as a page range such as `0:02-0:05`.
-- **Links** to single pages in packed and embedded PDFs (the web page addresses nothing on
-  purpose: your files are only in your browser), and the links between pages made visible.
-- **Sections for a PDF that has none:** an AI assistant of your choice writes them from a
-  prompt you copy; nothing is sent by sectile.
-- **For Moodle:** pack a PDF into a zip that opens in the course.
-- **While you write:** `sectile watch` follows your builds and flags the pages a build changed.
-- **For your own pages:** an element `<sectile-viewer>` with [marks](docs/marks.md) and
-  [extensions](docs/extensions.md).
+- **Zoom** from the whole PDF to one page per row. Each chapter has its own colour.
+- **Fold** the pages of each section into a pile, then sections and chapters.
+- **Search** titles and text, tolerant of typos, with `OR`, `-word` and `"phrases"`.
+- **Enlarge** a page with a double click; `F` presents it on the full screen.
+- **Select** pages as you select files, and copy them as a page range such as `0:02-0:05`.
 
 ## Install
 
-The command line and the files for your own web page are built from the source. You need
-Node 22.13 or newer.
+The command line is built from the source, with Node 22.13 or newer.
 
 ```sh
 git clone https://github.com/hutzelmann/sectile.git
@@ -59,55 +46,56 @@ npm run build
 
 ## Quick start
 
-**Keep a deck open while you work on it.** This prints an address, `http://127.0.0.1:4178/`, that
-updates when the PDF is rebuilt:
-
-```sh
-node bin/sectile.mjs watch path/to/slides.pdf
-```
-
-**Give a deck to students on Moodle.** This writes `slides-sectile.zip` beside the PDF;
+**Give a PDF to a course on Moodle.** This writes `slides-sectile.zip`;
 [how to add it to a course](docs/moodle.md):
 
 ```sh
 node bin/sectile.mjs pack path/to/slides.pdf
 ```
 
-**Put the viewer on a web page.** This writes the folder `sectile` into your site, with all
-the viewer needs; run it again to update it:
+**Put the viewer on a web page.** This writes the folder `sectile` into your site:
 
 ```sh
 node bin/sectile.mjs embed path/to/site
 ```
 
-Put these two lines into a page there, your PDF beside it, and serve the site over HTTP
-([details](docs/embedding.md)):
+Put these two lines into a page there, with your PDF beside it as `deck.pdf`, and serve the site
+over HTTP ([details](docs/embedding.md)):
 
 ```html
 <script type="module" src="sectile/sectile.js"></script>
 <sectile-viewer src="deck.pdf" deep-links style="height: 80vh"></sectile-viewer>
 ```
 
+**Keep a PDF open while you build it.** This prints an address whose page follows your builds
+and flags the pages each build changed ([details](docs/watch.md)):
+
+```sh
+node bin/sectile.mjs watch path/to/slides.pdf
+```
+
 ## Documentation
 
-| | |
+| For readers | |
 |---|---|
-| [What the viewer does](docs/viewer.md) | grid, folding, contents, map and the rest in detail, and what is untested |
-| [A lecture in several PDFs](docs/lectures.md) | one overview of all chapters; exams stay apart |
+| [What the viewer does](docs/viewer.md) | and what is untested |
 | [Keys, mouse and search](docs/keys.md) | |
+| [Several PDFs as one overview](docs/groups.md) | groups on the web page |
 | [Any PDF](docs/any-pdf.md) | what bookmarks and page labels give |
-| [PDFs without sections](docs/sections.md) | let an AI assistant work them out; the sections file |
-| [Put a deck on Moodle](docs/moodle.md) | |
-| [Watch a build folder](docs/watch.md) | and compare two versions of a deck |
-| [Embed the element](docs/embedding.md) | attributes, events, methods, colours; the model without the viewer |
-| [Lay marks over a deck](docs/marks.md) | review items and ideas on slides |
+| [PDFs without sections](docs/sections.md) | sections from an AI assistant; the sections file |
+| [Tags](docs/tags.md) | `#exam` finds the pages a PDF marks as exam tasks |
+
+| For authors and web sites | |
+|---|---|
+| [Put a PDF on Moodle](docs/moodle.md) | `sectile pack` |
+| [Watch a build folder](docs/watch.md) | `sectile watch` |
+| [Embed the element](docs/embedding.md) | `sectile embed`; attributes, methods, events, colours |
+| [Lay marks over pages](docs/marks.md) | such as review items |
 | [Write an extension](docs/extensions.md) | |
-| [Frame tags](docs/tags.md) | `#exam` finds the slides of past exams, where the PDF says so |
 
 To help, see [CONTRIBUTING](https://github.com/hutzelmann/sectile/blob/main/CONTRIBUTING.md).
 
 ## Licence
 
-MIT, see `LICENSE`. The built viewer includes PDF.js (Apache-2.0), Lit (BSD-3-Clause),
-MiniSearch (MIT) and PDF.js's decoders, fonts and character maps. `LICENSES.txt`, which goes
-wherever the built viewer goes, has all their licences.
+MIT, see `LICENSE`. The built viewer includes PDF.js (Apache-2.0), Lit (BSD-3-Clause) and
+MiniSearch (MIT); `LICENSES.txt` beside its files has all licences.

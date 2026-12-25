@@ -43,7 +43,13 @@ if (process.env.SECTILE_THROTTLE && engine !== 'firefox') {
 
 const problems = [];
 const responses = [];
-page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text().slice(0, 200)}`); });
+/** A sections file beside the PDF is optional: the page asks for it, and a 404 is the usual answer. */
+const isSections = (url) => /(^|[/.])sections\.txt$/.test(url);
+page.on('console', (m) => {
+  // The browser's own line about such a 404 is no error of a script.
+  if (m.type() !== 'error' || (m.text().startsWith('Failed to load resource') && isSections(m.location().url))) return;
+  problems.push(`console: ${m.text().slice(0, 200)}`);
+});
 page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
 page.on('worker', (w) => console.log(`worker started: ${short(w.url())}`));
 page.on('response', (r) => responses.push({ url: short(r.url()), status: r.status(), range: r.request().headers().range }));
@@ -145,7 +151,7 @@ if (process.env.SECTILE_SECOND) {
   check('second file through ?file=', true, await page.title());
 }
 
-const failed = responses.filter((r) => r.status >= 400);
+const failed = responses.filter((r) => r.status >= 400 && !(r.status === 404 && isSections(r.url)));
 check('no failed requests', failed.length === 0, JSON.stringify(failed).slice(0, 300));
 check('no script errors', problems.length === 0, problems.join(' | ').slice(0, 400));
 const types = [...new Set(responses.map((r) => r.url.replace(/\?.*/, '')).filter((u) => !u.startsWith('http')))];

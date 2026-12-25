@@ -31,7 +31,7 @@ const open = (page: Page, label: string, step = 0): Promise<boolean> => page.eva
 async function at(page: Page, expected: string): Promise<void> {
   await expect.poll(() => page.evaluate(() => {
     const root = document.querySelector('sectile-viewer')!.shadowRoot!.querySelector('sectile-lightbox')!.shadowRoot!;
-    const steps = root.querySelector('.steps')?.textContent?.replaceAll(' ', '');
+    const steps = root.querySelector('.steps')?.textContent?.replace(/^step (\d+) of (\d+)$/, '$1/$2');
     return root.querySelector('[data-testid=lightbox-label]')!.textContent + (steps ? ` ${steps}` : '');
   })).toBe(expected);
 }

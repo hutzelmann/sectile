@@ -103,8 +103,8 @@ describe('extension host', () => {
   it('reads a colour of the theme as the colour in use', () => {
     const extensions = host();
     extensions.use(coloured('var(--sectile-tone-info)'));
-    extensions.use(coloured('var(--sectile-card-border) var(--sectile-gap)'));
-    expect(extensions.mapColours(target)).toEqual(['var(--_tone-info)', 'var(--_card-border) var(--sectile-gap)']);
+    extensions.use(coloured('var(--sectile-card-border) var(--sectile-font)'));
+    expect(extensions.mapColours(target)).toEqual(['var(--_tone-info)', 'var(--_card-border) var(--sectile-font)']);
   });
 
   it('keeps values under the id, and does without storage', () => {

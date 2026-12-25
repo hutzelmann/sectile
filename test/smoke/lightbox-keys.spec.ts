@@ -21,7 +21,7 @@ async function open(page: Page, label: string, step = 0): Promise<void> {
 /** The slide and step on the screen, as "0:03 2/3". */
 async function at(page: Page, expected: string): Promise<void> {
   await expect.poll(() => page.locator('sectile-lightbox .where').evaluate((where) => {
-    const steps = where.querySelector('.steps')?.textContent?.replaceAll(' ', '');
+    const steps = where.querySelector('.steps')?.textContent?.replace(/^step (\d+) of (\d+)$/, '$1/$2');
     return where.querySelector('[data-testid=lightbox-label]')!.textContent + (steps ? ` ${steps}` : '');
   })).toBe(expected);
 }
@@ -75,6 +75,10 @@ test.describe('keys of the lightbox', () => {
     await page.keyboard.press('Space');
     await at(page, '0:03 2/3');
     await expect(place).toHaveText(`${index + 1} of ${total}`);
+    // The step in words, the card's number after the place where it says something else, and all of it in the name.
+    await expect(page.locator('sectile-lightbox .steps')).toHaveText('step 2 of 3');
+    await expect(page.getByTestId('lightbox-label')).toBeVisible();
+    await expect(dialog(page)).toHaveAttribute('aria-label', `Slide 0:03, ${index + 1} of ${total}, step 2 of 3`);
     await page.keyboard.press('End');
     await expect(place).toHaveText(`${total} of ${total}`);
     // Not in the presentation.

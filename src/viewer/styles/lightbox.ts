@@ -49,14 +49,20 @@ export const lightbox = css`
       font-variant-numeric: tabular-nums;
     }
     .steps {
+      flex: none;
       opacity: 0.7;
       font-variant-numeric: tabular-nums;
     }
+    /* The place reads first; the card's number, where it differs, stands quietly after it. */
     .place {
       flex: none;
-      opacity: 0.7;
-      font-size: 12px;
+      font-weight: 600;
       font-variant-numeric: tabular-nums;
-      white-space: nowrap;
+    }
+    .place ~ .label {
+      background: none;
+      padding: 0;
+      font-weight: 400;
+      opacity: 0.7;
     }
 `;

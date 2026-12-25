@@ -74,7 +74,8 @@
     "test": "vitest run",
     "test:ui": "npm run fixtures && npm run build && playwright test",
     "serve": "node test/serve.mjs",
-    "decks": "node test/decks.mjs"
+    "decks": "node test/decks.mjs",
+    "picture": "node scripts/picture.mjs"
   },
   "dependencies": {
     "lit": "^3.3.3",

@@ -49,7 +49,7 @@ test.describe('slide text', () => {
     await expect.poll(() => selected(page)).toContain('0:03, step 1 of 3');
     await expect(dialog(page)).toHaveAttribute('open', '');
     await expect(label(page)).toHaveText('0:03');
-    await expect(steps(page)).toHaveText('1 / 3');
+    await expect(steps(page)).toHaveText('step 1 of 3');
   });
 
   test('runs lie over their glyphs and are not seen (scenario: Looks unchanged)', async ({ page }) => {
@@ -92,7 +92,7 @@ test.describe('slide text', () => {
     await page.keyboard.press('ControlOrMeta+a');
     await expect.poll(() => selected(page)).not.toBe('');
     await page.keyboard.press('ArrowRight');
-    await expect(steps(page)).toHaveText('2 / 3');
+    await expect(steps(page)).toHaveText('step 2 of 3');
     await expect.poll(() => selected(page)).toBe('');
     await expect(run(page, 'Slide 0:03, step 2 of 3')).toHaveCount(1);
     await expect(run(page, 'Slide 0:03, step 1 of 3')).toHaveCount(0);
@@ -121,7 +121,7 @@ test.describe('slide text', () => {
     await expect.poll(() => page.locator('sectile-lightbox .stage').evaluate((el) => el.matches(':fullscreen'))).toBe(true);
     await expect(page.locator('sectile-lightbox [data-testid=lightbox-text] span')).toHaveCount(0);
     await page.mouse.click(640, 400);
-    await expect(steps(page)).toHaveText('2 / 3');
+    await expect(steps(page)).toHaveText('step 2 of 3');
     expect(await selected(page)).toBe('');
     await page.keyboard.press('Escape');
     await expect.poll(() => page.locator('sectile-lightbox .stage').evaluate((el) => el.matches(':fullscreen'))).toBe(false);

@@ -343,7 +343,7 @@ test.describe('the tree behind the name of what is open', () => {
   test('closes with a press beside it, and holds long names and its foot at 320 px', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
     await open(page);
-    const long = ['Einfuehrung-in-die-Informationssicherheit-und-Datenschutzgrundlagen-1-Grundbegriffe.pdf', 'Einfuehrung-in-die-Informationssicherheit-und-Datenschutzgrundlagen-2-Zugriffskontrollmechanismen.pdf'];
+    const long = ['Einfuehrung-in-die-Gartenbaukunde-und-Bodenpflegegrundlagen-1-Grundbegriffe.pdf', 'Einfuehrung-in-die-Gartenbaukunde-und-Bodenpflegegrundlagen-2-Kompostierungsverfahren.pdf'];
     await page.getByTestId('picker').setInputFiles(long.map((name, i) => asFile(name, readFileSync(fixture(`Module_${i + 1}.pdf`)))));
     await covered(page, 2);
     await page.getByTestId('lecture-open').click();

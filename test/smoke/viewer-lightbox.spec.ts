@@ -34,15 +34,15 @@ test.describe('lightbox', () => {
     await expect(lightboxLabel(page)).toHaveText('0:03');
     await expect(page.getByTestId('lightbox-path'))
       .toHaveText('0. Organization › 1. Organization part 1 › Anchorage Models 0.1.2');
-    await expect(page.locator('sectile-lightbox .steps')).toHaveText('1 / 3');
+    await expect(page.locator('sectile-lightbox .steps')).toHaveText('step 1 of 3');
     await expect(page.locator('sectile-lightbox canvas[data-sharp="true"]')).toBeVisible();
     // The double click selected the slide on its way; the address names both.
     expect(new URL(page.url()).hash).toBe('#p=0:03&sel=0:03');
 
     await page.keyboard.press('ArrowRight');
-    await expect(page.locator('sectile-lightbox .steps')).toHaveText('2 / 3');
+    await expect(page.locator('sectile-lightbox .steps')).toHaveText('step 2 of 3');
     await page.keyboard.press('ArrowRight');
-    await expect(page.locator('sectile-lightbox .steps')).toHaveText('3 / 3');
+    await expect(page.locator('sectile-lightbox .steps')).toHaveText('step 3 of 3');
     await page.keyboard.press('ArrowRight');
     await expect(lightboxLabel(page)).toHaveText('0:04');
     // The address follows the slide shown, without new history entries.
@@ -50,7 +50,7 @@ test.describe('lightbox', () => {
     expect(await page.evaluate(() => history.length)).toBeLessThanOrEqual(2);
     await page.keyboard.press('ArrowLeft');
     await expect(lightboxLabel(page)).toHaveText('0:03');
-    await expect(page.locator('sectile-lightbox .steps')).toHaveText('3 / 3');
+    await expect(page.locator('sectile-lightbox .steps')).toHaveText('step 3 of 3');
 
     for (let i = 0; i < 6; i++) await page.keyboard.press('Shift+ArrowDown');
     await expect(lightboxLabel(page)).toHaveText('0:09');
@@ -77,9 +77,9 @@ test.describe('lightbox', () => {
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowLeft');
     await expect(lightboxLabel(page)).toHaveText('0:05');
-    await expect(page.locator('sectile-lightbox .steps')).toHaveText('2 / 2');
+    await expect(page.locator('sectile-lightbox .steps')).toHaveText('step 2 of 2');
     await page.keyboard.press('ArrowLeft');
-    await expect(page.locator('sectile-lightbox .steps')).toHaveText('1 / 2');
+    await expect(page.locator('sectile-lightbox .steps')).toHaveText('step 1 of 2');
     await page.keyboard.press('Shift+ArrowDown');
     await expect(lightboxLabel(page)).toHaveText('0:06');
     // The grid behind does not react to the keys (no zoom on "+").
@@ -148,12 +148,12 @@ test.describe('lightbox', () => {
     await from();
     await links.nth(0).click();
     await expect(lightboxLabel(page)).toHaveText('2');
-    await expect(steps).toHaveText('3 / 3');
+    await expect(steps).toHaveText('step 3 of 3');
 
     await from();
     await links.nth(1).click();
     await expect(lightboxLabel(page)).toHaveText('2');
-    await expect(steps).toHaveText('2 / 3');
+    await expect(steps).toHaveText('step 2 of 3');
 
     await from();
     await links.nth(2).click();

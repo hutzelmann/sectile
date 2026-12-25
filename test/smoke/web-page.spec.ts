@@ -115,6 +115,14 @@ test.describe('phone', () => {
     await shown(page, 'talk_part1.pdf');
     // The menu says what is open: the title the PDF gives itself does not stand beside it.
     await expect(page.locator('sectile-viewer .doc-title')).toBeHidden();
+    // Adding PDFs is a page with a plus, not the plus that zooms in.
+    expect(await page.getByTestId('deck-add').locator('svg').innerHTML()).not.toBe(await page.locator('sectile-viewer [data-testid="zoom-in"] svg').innerHTML());
+    // Enlarged, a page whose number is its place says the place once.
+    await page.locator('sectile-viewer .tile .thumb').nth(1).tap();
+    await expect(page.getByTestId('lightbox-place')).toHaveText(/^2 of \d+$/);
+    await expect(page.getByTestId('lightbox-label')).toBeHidden();
+    await expect(page.locator('sectile-lightbox .steps')).toHaveCount(0);
+    await page.getByTestId('lightbox-close').tap();
     // The back gesture of a phone: the list, and nothing is lost.
     await page.goBack();
     await expect(card(page, 'talk_part1.pdf')).toBeVisible();

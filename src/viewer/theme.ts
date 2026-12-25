@@ -92,7 +92,6 @@ export const theme = css`
     --_card-radius: var(--sectile-radius, 0px);
     --_radius: 8px;
     --_radius-small: 7px;
-    --_gap: var(--sectile-gap, 16px);
     --_font: var(--sectile-font, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif);
     --_mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-family: var(--_font);

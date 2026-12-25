@@ -107,7 +107,7 @@ function metadataTitle(pdfs: readonly TitledPdf[]): string | null {
   return DEFAULT_TITLE.test(title) || stems.includes(keyOf(title)) || !titleLike(title) ? null : title;
 }
 
-/** A word for a part at the end of what file names share: "Security Chapter" is "Security". */
+/** A word for a part at the end of what file names share: "Botany Chapter" is "Botany". */
 const PART_WORD = /(?:^|[\s_.-]+)(chapter|kapitel|kap|teil|part|unit|week|woche|vl|lecture|vorlesung|session|lektion|lesson|folien|slides|foliensatz)$/i;
 
 /** What the file names have in common, without a word for a part; null where nothing is left. */

@@ -31,7 +31,7 @@
       "src/core/layout.ts::computeLayout": 74,
       "src/core/present.ts::presentKey": 16,
       "src/core/tags.ts::parseTagRecord": 22,
-      "src/viewer/lightbox/lightbox.ts::render": 39,
+      "src/viewer/lightbox/lightbox.ts::render": 32,
       "src/viewer/lightbox/lightbox.ts::updated": 31,
       "src/viewer/lightbox/picture.ts::show": 25,
       "src/viewer/minimap.ts::describe": 17,

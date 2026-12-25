@@ -1,12 +1,13 @@
 // Minimal PDF writer for test fixtures: pages with text, an outline, page labels,
-// named destinations and link annotations. ASCII text only.
+// named destinations and link annotations. ASCII text only, Latin-1 in `draw`.
 
 const esc = (s) => String(s).replace(/([\\()])/g, '\\$1');
 
 /**
  * @typedef {{ rect: number[], page?: number, name?: string, uri?: string }} Link
  * @typedef {{ label?: string, bg?: number[], lines?: {text: string, size?: number, x?: number, y?: number}[],
- *             links?: Link[], name?: string, rects?: {rect: number[], color: number[]}[], size?: number[] }} Page
+ *             links?: Link[], name?: string, rects?: {rect: number[], color: number[]}[], size?: number[],
+ *             draw?: string }} Page
  * @typedef {{ title: string, page?: number, name?: string, children?: Outline[] }} Outline
  * @param {{ size: number[], pages: Page[], outline?: Outline[], labels?: boolean, title?: string,
  *           meta?: { producer?: string, created?: string, id?: string, subject?: string, keywords?: string,
@@ -15,6 +16,7 @@ const esc = (s) => String(s).replace(/([\\()])/g, '\\$1');
  *   the Subject and Keywords of the Info dictionary; and `custom` entries of the Info dictionary,
  *   each a name and a string (ASCII), such as `SectileTags`.
  *   A page without a `size` of its own has the document's. `labels: false` writes no page labels.
+ *   `draw` is page content as PDF operators, painted after the lines; its fonts are /F1 and /F2 (bold).
  * @returns {Buffer}
  */
 export function writePdf(doc) {
@@ -26,6 +28,7 @@ export function writePdf(doc) {
   const catalog = reserve();
   const pagesRoot = reserve();
   const font = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+  const bold = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
 
   const pageNums = doc.pages.map(() => reserve());
   const destOf = (target) =>
@@ -45,6 +48,7 @@ export function writePdf(doc) {
       stream += `BT /F1 ${size} Tf ${line.x ?? 24} ${ly} Td (${esc(line.text)}) Tj ET\n`;
       y = ly - size * 1.5;
     }
+    stream += page.draw ?? '';
     const content = add(`<< /Length ${stream.length} >>\nstream\n${stream}endstream`);
     const annots = (page.links ?? []).map((link) => {
       const action = link.uri !== undefined
@@ -54,7 +58,7 @@ export function writePdf(doc) {
     });
     set(pageNums[i],
       `<< /Type /Page /Parent ${pagesRoot} 0 R /MediaBox [0 0 ${width} ${height}] ` +
-      `/Resources << /Font << /F1 ${font} 0 R >> >> /Contents ${content} 0 R` +
+      `/Resources << /Font << /F1 ${font} 0 R /F2 ${bold} 0 R >> >> /Contents ${content} 0 R` +
       (annots.length ? ` /Annots [${annots.map((a) => `${a} 0 R`).join(' ')}]` : '') + ' >>');
   });
 

@@ -256,10 +256,18 @@ the page as before.
 Outside the presentation the lightbox SHALL say where the slide shown stands as "3 of 62": the
 position among the slides of its PDF and their count, also where several PDFs are one overview.
 A slide of several pages SHALL count once. A PDF of one slide SHALL show no place.
+The place SHALL stand first. While the slide shown is built up over several pages, its step
+SHALL follow in words ("step 3 of 3"). The number of the card SHALL follow only where it is
+not the number of the place. The accessible name of the lightbox SHALL hold all of it, as
+"Slide 0:03, 5 of 54, step 3 of 3".
 
 #### Scenario: 3 of 62
 - **WHEN** the third slide of a PDF of 62 slides is open and the reader goes to its second step
 - **THEN** the place reads "3 of 62" before and after
+
+#### Scenario: A page whose number is its place
+- **WHEN** the second page of a PDF whose pages are numbered from 1 is open
+- **THEN** the lightbox shows "2 of" and the count, and no second number
 
 #### Scenario: Not in the presentation
 - **WHEN** the presentation starts
