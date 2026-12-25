@@ -1,13 +1,17 @@
 // The arrangement the visitor made of the PDFs: their order in a group, which group a PDF is
 // in, what a group is called. In memory only; the latest thing the visitor did wins over what
 // the names or a sections file propose.
-import { memberTitle } from './collection.js';
+import { nameKey } from './sectile.js';
+import { memberTitle, stemOf } from './collection.js';
 import { blocks, entryById, state } from './state.js';
 
 let made = 0;
 
 /** What each PDF was called in a group it was in, by its id: it is called so again when it comes back. */
 const called = new Map();
+
+/** The words of a name that something follows, each with the separator after it. */
+const wordsOf = (name) => name.match(/[^\s_.-]*[\s_.-]/g) ?? [];
 
 /**
  * What a PDF is called in a group it is moved into: what it was called in a group before, else
@@ -16,13 +20,16 @@ const called = new Map();
 function titleAmong(id, names) {
   const name = memberTitle(entryById(id).name);
   if (called.has(id)) return called.get(id);
-  const shared = Math.min(name.length, ...names.map(memberTitle).map((other) => {
+  // Compared word by word: one letter may be one character in one name and two in another.
+  const own = wordsOf(name);
+  const shared = Math.min(own.length, ...names.map(memberTitle).map((other) => {
+    const theirs = wordsOf(other).map(nameKey);
     let at = 0;
-    while (at < other.length && other[at].toLowerCase() === name[at]?.toLowerCase()) at++;
+    while (at < own.length && nameKey(own[at]) === theirs[at]) at++;
     return at;
   }));
-  // Back to the start of the word in which the names part.
-  const cut = name.slice(0, shared).search(/[^\s_.-]*$/);
+  // Up to the start of the word in which the names part.
+  const cut = own.slice(0, shared).join('').length;
   const rest = name.slice(cut).replace(/^[\s_.-]*\d+[\s_.-]*/, '').replace(/[_-]+/g, ' ').trim();
   return names.length > 0 && cut > 0 && rest ? rest : name;
 }
@@ -115,8 +122,8 @@ export function setApart(key, apart) {
  * group the visitor gave a name stays as they arranged and called it.
  */
 export function yieldTo(names) {
-  const said = new Set(names.map((name) => name.replace(/\.pdf$/i, '').toLowerCase()));
-  const named = (id) => said.has((entryById(id)?.name ?? '').replace(/\.pdf$/i, '').toLowerCase());
+  const said = new Set(names.map(stemOf));
+  const named = (id) => said.has(stemOf(entryById(id)?.name ?? ''));
   state.pinned = state.pinned.filter((group) => group.typed || !group.members.some(({ id }) => named(id)));
   for (const id of state.alone) if (named(id)) state.alone.delete(id);
 }

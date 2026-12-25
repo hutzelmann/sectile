@@ -317,3 +317,88 @@ describe('readAnswer', () => {
       .toBe('Your answer does not fit yet. Line 9: page 40, but the PDF has 36 pages. Please send the complete answer again, corrected, in the same format.');
   });
 });
+
+describe('headings that carry a printed number', () => {
+  const text = `sectile: 1
+
+file: sailing.pdf
+pages: 14
+1 Sailing for Beginners
+2 Chapter 3.1 Knots
+  3 The bowline
+  4 12 knots to know
+5 Chapter 3.2 Rigging
+  5 3.2.1 Standing rigging
+    6 Shrouds and stays
+    7 2024 in review
+  8 3.2.2 Running rigging
+    9 Halyards
+    10 Sheets
+11 4 Weather
+  12 Reading the sky
+  13 4.1
+14 Thanks
+`;
+  const pdf = { name: 'sailing.pdf', pages: 14 };
+
+  it('reads the first number as the page and leaves the second in the title', () => {
+    expect(entries('12 3.1 Rigging\n  13 Chapter 3.1 Rigging\n  14. 3. Rigging\n  - 15: 2 Rigging\n  16 3.1\n  17 12\n')).toEqual([
+      [0, 12, '3.1 Rigging'], [2, 13, 'Chapter 3.1 Rigging'], [2, 14, '3. Rigging'], [2, 15, '2 Rigging'], [2, 16, '3.1'], [2, 17, '12'],
+    ]);
+  });
+
+  it('takes no number of a chapter for a page: a line without a page number is no entry', () => {
+    expect(entries('1 Start\n3.1 Rigging\n  2 Shrouds\n')).toEqual([[0, 1, 'Start'], [2, 2, 'Shrouds']]);
+  });
+
+  it('gives the headings to the viewer as written, numbered on one level or on all', () => {
+    const read = readAnswer(text, [pdf]);
+    expect(read.problems).toEqual([]);
+    const model = buildModel({ numPages: 14, labels: null, outline: read.fits[0].items, title: null });
+    expect(model.headings.map(({ title, rank }) => [rank, title])).toEqual([
+      [1, 'Chapter 3.1 Knots'], [1, 'Chapter 3.2 Rigging'], [2, '3.2.1 Standing rigging'], [2, '3.2.2 Running rigging'], [1, '4 Weather'],
+    ]);
+    // A title of a slide that begins with a number is no number of a chapter, and stays whole too.
+    expect([3, 6, 12].map((index) => model.frames[index].title)).toEqual(['12 knots to know', '2024 in review', '4.1']);
+  });
+
+  it('writes them back as they were read', () => {
+    const { items } = readAnswer(text, [pdf]).fits[0];
+    expect(formatSections({ files: [{ file: 'sailing.pdf', pages: 14, items }] })).toBe(text);
+  });
+});
+
+describe('a PDF that bears the title of the whole', () => {
+  const pdfs = [{ name: 'a.pdf', pages: 9 }, { name: 'b.pdf', pages: 9 }, { name: 'c.pdf', pages: 9 }];
+  const block = (name: string, title: string, entries: string, group = '') =>
+    `file: ${name}\npages: 9\ntitle: ${title}\n${group}${entries}\n`;
+  const part = (n: number, word: string) => `1 Part ${n}: ${word}\n2 First\n  2 One\n  3 Two\n5 Second\n  5 Three`;
+  const answer = (first: string) => `sectile: 1\ntitle: Sailing for Beginners\n\n${first}\n${block('b.pdf', 'Part 1: Knots', part(1, 'Knots'))}\n${block('c.pdf', 'Part 2: Rigging', part(2, 'Rigging'))}`;
+  const course = '1 Sailing for Beginners\n2 Part 0: The Boat\n3 First\n  3 One\n  4 Two\n5 Second\n  5 Three';
+
+  it('is said where a page of it names it as the others are named', () => {
+    const read = readAnswer(answer(block('a.pdf', 'Sailing for Beginners', course)), pdfs);
+    expect(read.problems).toEqual([]);
+    expect(read.fits).toHaveLength(3);
+    expect(read.warnings).toEqual(['a.pdf: its title is that of the whole, "Sailing for Beginners", but page 2 names it "Part 0: The Boat", as the other PDFs are named. You can change its line "title:".']);
+  });
+
+  it('is said of the title of its group too, in another spelling', () => {
+    const grouped = block('a.pdf', 'sailing for beginners', course, 'group: Sailing for Beginners\n');
+    expect(readAnswer(answer(grouped).replace('title: Sailing for Beginners\n\n', '\n'), pdfs).warnings).toHaveLength(1);
+  });
+
+  it('is not said of a PDF that has only the name of the whole', () => {
+    const handout = '1 Sailing for Beginners\n2 Knots\n  2 One\n  3 Two\n5 Rigging\n  5 Three';
+    expect(readAnswer(answer(block('a.pdf', 'Sailing for Beginners', handout)), pdfs).warnings).toEqual([]);
+    // Nor where it lists the parts by their names: these are the names of the others.
+    const contents = '1 Sailing for Beginners\n2 Part 1: Knots\n  2 One\n  3 Two\n5 Part 2: Rigging\n  5 Three';
+    expect(readAnswer(answer(block('a.pdf', 'Sailing for Beginners', contents)), pdfs).warnings).toEqual([]);
+  });
+
+  it('is not said of a PDF with a title of its own, or of one PDF alone', () => {
+    expect(readAnswer(answer(block('a.pdf', 'Part 0: The Boat', course)), pdfs).warnings).toEqual([]);
+    expect(readAnswer(`sectile: 1\ntitle: Sailing for Beginners\n${block('a.pdf', 'Sailing for Beginners', course)}`, [pdfs[0]]).warnings).toEqual([]);
+  });
+});
+

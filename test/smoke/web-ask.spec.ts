@@ -19,6 +19,25 @@ async function tabTo(page: Page, testId: string): Promise<void> {
   await expect(page.getByTestId(testId)).toBeFocused();
 }
 
+test('gives a PDF with a decomposed name the sections an answer writes composed', async ({ page }) => {
+  // As macOS writes names (u and a combining mark), and as an assistant writes them.
+  const onDisk = 'Ku\u0308stenkunde.pdf';
+  const written = 'K\u00FCstenkunde.pdf';
+  await open(page);
+  await page.getByTestId('picker').setInputFiles([
+    asFile(onDisk, readFileSync(fixture('plain.pdf'))),
+    asFile('untitled-deck.pdf', readFileSync(fixture('untitled-deck.pdf'))),
+  ]);
+  await covered(page, 2);
+  await page.getByTestId('ask-open').click();
+  await box(page).fill(answer(block(written, 5), block('untitled-deck.pdf', 36)));
+  await expect(page.getByTestId('answer-found')).toContainText('4 chapters for all 2 PDFs');
+  await expect(page.getByTestId('sections-problems')).toHaveCount(0);
+  await page.getByTestId('sections-show').click();
+  await expect(page.getByTestId('card-sections')).toHaveCount(2);
+  await expect(card(page, onDisk)).toContainText('Sections added');
+});
+
 test.describe('in the list', () => {
   test.beforeEach(async ({ page, context, browserName }) => {
     if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);

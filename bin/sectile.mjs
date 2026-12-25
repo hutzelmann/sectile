@@ -109,15 +109,18 @@ export function configureIndex(html, config) {
     .replace(marker, `${packConfigScript(config)}\n    ${marker}`);
 }
 
+/** What names are compared by, as nameKey of the library: the command line runs without a build of it. */
+const nameKey = (name) => name.toLowerCase().normalize('NFC');
+
 /**
  * The sections files that go with the PDFs: `<name>.sections.txt` beside each, under the name
  * it has in the zip, and the `sections.txt` of the first folder that has one. A block that
  * names a PDF by another name than it gets is renamed with it.
  */
 function sectionsEntries(pdfs, packed) {
-  const renamed = new Map(pdfs.map((path, i) => [basename(path).toLowerCase(), packed[i].name]));
+  const renamed = new Map(pdfs.map((path, i) => [nameKey(basename(path)), packed[i].name]));
   const read = (path) => Buffer.from(readFileSync(path, 'utf8').replace(/^(file[ \t]*:[ \t]*)(.*?)[ \t]*$/gim,
-    (line, key, name) => `${key}${renamed.get(name.toLowerCase()) ?? name}`), 'utf8');
+    (line, key, name) => `${key}${renamed.get(nameKey(name)) ?? name}`), 'utf8');
   const stem = (name) => name.slice(0, -extname(name).length);
   const entries = pdfs.flatMap((path, i) => {
     const beside = join(dirname(path), `${stem(basename(path))}.sections.txt`);
@@ -156,7 +159,7 @@ function pack(args) {
   const entries = viewerEntries([...PAGE_FILES, ...VIEWER_FILES, ...EXTENSION_FILES], fail);
   // The viewer without any PDF or configuration: what changes when sectile changes.
   const viewer = viewerHash(entries);
-  const taken = new Set(entries.map((entry) => entry.name.toLowerCase()));
+  const taken = new Set(entries.map((entry) => nameKey(entry.name)));
   const keys = {};
   const packed = [];
   pdfs.forEach((path, i) => {
@@ -170,8 +173,8 @@ function pack(args) {
     if (!/^[^/\\:?#%\u0000-\u001f]+\.pdf$/i.test(name) || name.startsWith('.')) {
       fail(`${name} cannot be opened with ?file=; rename it (no ":", "?", "#", "%" and no leading dot)`);
     }
-    if (taken.has(name.toLowerCase())) fail(`two files would be named ${name} in the zip`);
-    taken.add(name.toLowerCase());
+    if (taken.has(nameKey(name))) fail(`two files would be named ${name} in the zip`);
+    taken.add(nameKey(name));
     keys[name] = sha256(data);
     packed.push({ name, sha256: keys[name], bytes: data.length });
     entries.push({ name, data });

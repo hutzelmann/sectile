@@ -106,15 +106,16 @@ function pageNumbers({ pdfs, labels, several, lines }: Asked): string {
 A page number is the position of a page in its PDF file: the first page is 1, the last page of ${last.name} is ${last.facts.pages}. ${how}${several ? ' Every PDF starts again at 1.' : ''}`;
 }
 
-function chapters({ several, lines }: Asked): string {
+function chapters({ lines }: Asked): string {
   const where = lines
     ? 'Find them in the lines below: an agenda, titles that repeat or announce a topic, numbers such as "2.3".'
     : 'Find them on the slides: divider slides, an agenda slide that lists the topics, a header or footer line that names the current topic, numbers such as "2.3".';
   const shown = lines ? 'numbers' : 'a header line, numbers';
   const whole = 'PDF';
+  const printed = lines ? 'the lines show' : 'the PDF prints';
   return `1. Chapters, level 1: the main topics of the ${whole} in page order, usually 3 to 12. ${where} Do not wrap the whole ${whole} in one top entry, not even when its first slide reads "Chapter 3" (the topics within it are then the chapters), and make no chapter per slide.
 2. Sections, level 2: the sub-topics of a chapter, where the slides show them: ${shown}, divider slides, a title that several slides in a row share or begin with. Where they show none, make sections of your own only in a chapter of more than about 12 slides. A section has at least 2 slides; a single slide between two sections belongs to the one before it. A third level only where the slides themselves show three; never more.
-3. Names of chapters and sections: 2 to 6 words that say what the slides below are about, in the language of the slides; do not translate. Take the name the slides give the topic (agenda, divider, header line); else name what the slides below have in common, in words that stand on them. The title of the first slide is the name only if it covers them all. No whole sentence or question, not the name of the ${whole} or of the heading above, no two alike side by side. Numbers only as the slides print them ("2", "2.1"), then on every level${several ? ' of that PDF, or on none' : ''}.`;
+3. Names of chapters and sections: 2 to 6 words that say what the slides below are about, in the language of the slides; do not translate. Take the name the slides give the topic (agenda, divider, header line); else name what the slides below have in common, in words that stand on them. The title of the first slide is the name only if it covers them all. No whole sentence or question, not the name of the ${whole} or of the heading above, no two alike side by side. Numbers: where ${printed} a number with a topic (on its divider, in the agenda, in a header line), the heading begins with it as printed there, with the word before it: "Chapter 2.1 Soil", "2.1 Soil". The number does not count among the words, and it stays where only some headings or only one level have one. Add no number of your own: a topic printed without one has none.`;
 }
 
 /** Where the title of a slide comes from, and when it has none. */
@@ -143,8 +144,8 @@ function headings({ lines }: Asked): string {
   const unclear = lines
     ? 'Where the words do not show which entry is set off, count: the first repeat opens the first entry. Where you cannot tell from its line whether a slide is a divider, give it an entry of its own.'
     : 'Where the text of the page does not show which entry is set off, look at the picture of the page, or count: the first repeat opens the first entry.';
-  return `5. A heading has the page where its chapter or section begins: the page of the first entry below it. One exception, the divider: a slide that only opens a topic and has no content of its own (a name, a date, a logo or a footer is no content) gets no entry of its own; the heading stands for it and has its page. A slide that repeats the agenda with one entry set off is such a divider, and that entry is the heading. ${unclear}
-6. Slides before the first chapter (title slide, agenda) and after the last one (questions, literature, thanks) have their entries on level 1, outside the chapters.`;
+  return `5. A heading has the page where its chapter or section begins: the page of the first entry below it. One exception, the divider: a slide that only opens a topic and has no content of its own (a name, a date, a logo or a footer is no content) gets no entry of its own; the heading stands for it and has the divider's page, not the next one. A slide that repeats the agenda with one entry set off is such a divider, and that entry is the heading. ${unclear}
+6. Slides before the first chapter (a title slide, also one that names a whole course or book, an agenda) and after the last one (questions, literature, thanks) have their entries on level 1, outside the chapters: none of them is a heading.`;
 }
 
 const structure = (asked: Asked) => [
@@ -152,7 +153,7 @@ const structure = (asked: Asked) => [
 ].join('\n');
 
 const textDocument = ({ lines }: Asked) => `The structure to make: for a text document
-List the headings only, at most three levels, each with the page where it begins, and no pages of their own: points 4 to 6 do not apply. Take them from the printed table of contents where there is one, in its words and with its numbers ("2.1"), else from the headings in the text; an abstract, a bibliography and an appendix are chapters too. In an exam the tasks are the chapters ("Task 3: Tides") and their parts (a, b) the sections, named by what they ask.${lines ? '' : ' A table of contents gives printed numbers: go to each heading and take the position of its page.'} In a document of more than 20 pages keep the entries below half the number of pages; leave out the lowest level if you must.`;
+List the headings only, at most three levels, each with the page where it begins, and no pages of their own: points 4 to 6 do not apply. Take them from the printed table of contents where there is one, else from the headings in the text, in their words and with the numbers printed there ("2.1 Methods"), and number nothing yourself; an abstract, a bibliography and an appendix are chapters too. In an exam the tasks are the chapters ("Task 3: Tides") and their parts (a, b) the sections, named by what they ask.${lines ? '' : ' A table of contents gives printed numbers: go to each heading and take the position of its page.'} In a document of more than 20 pages keep the entries below half the number of pages; leave out the lowest level if you must.`;
 
 /** Whether one of the PDFs is so short that it may have no chapters. */
 const isShort = (pdfs: readonly PromptPdf[]) => pdfs.some(({ facts }) => facts.pages < SHORT_PDF);
@@ -168,12 +169,13 @@ function format({ pdfs, several, open }: Asked): string {
     ? ', then a line "title:" naming the whole; leave it out unless all PDFs belong together'
     : ', then a line "title:" with the name of the whole, such as the course or the book';
   const filled = `, except that you fill in the lines that end in "…":
-- "title:" is what this PDF is among the others, in the words of its first page.${group} "kind:" says what the PDF is in a word or two of your own, such as lecture, exercises, exam, thesis, report. Leave out "title:" or "kind:" where the PDF does not tell; a person, a date or an institution is no title`;
+- "title:" is the name of this PDF's own part: it tells the PDF from the others and reads like theirs ("Chapter 0: Start" beside "Chapter 1: Soil"). Take the words of its first page, or, where that page names only the whole, of the next page or divider that names this part. No PDF has the title of the whole${open ? ' or of its group' : ''} if it shows a name of its own.${group} "kind:" says what the PDF is in a word or two of your own, such as lecture, exercises, exam, thesis, report. Leave out "title:" or "kind:" where the PDF does not tell; a person, a date or an institution is no title`;
   return `The format
 Answer with one code block and in it nothing but this:
 - first the line "sectile: 1"${whole};
 - for ${several ? 'each PDF' : 'the PDF'} the header lines below, copied exactly${several ? filled : ''}, then its entries;
 - an entry is one line: two spaces for every level below the first, the page number, then a space and the title;
+- a title that begins with a printed number keeps it behind the page number: "12 2.1 Soil" is page 12 with the title "2.1 Soil";
 - a heading always has a title; a slide is an entry with nothing below it, and one without a title is the page number alone${isShort(pdfs) ? `;
 - a PDF of fewer than ${SHORT_PDF} pages needs no chapters: where it shows none, give its header lines alone` : ''}.
 
@@ -181,14 +183,14 @@ The header lines
 ${headers}`;
 }
 
-const example = () => `An example of the form, with invented content and lines left out
+const example = () => `An example of the form, with invented content and lines left out; this PDF prints a number on its chapter dividers and none elsewhere, many print none
 sectile: 1
 
 file: garden-year.pdf
 pages: 48
 1 A Garden through the Year
 2 Overview
-3 Soil
+3 Chapter 1 Soil
   4 Texture and structure
     4 Sand, silt and clay
     5 Reading a soil sample
@@ -198,7 +200,7 @@ pages: 48
     8 Compost heaps | a closed bin
 47 Further reading`;
 
-function check({ pdfs, steps, several, lines }: Asked): string {
+function check({ pdfs, steps, several, open, lines }: Asked): string {
   const numbers = lines
     ? 'Every page number is one of those given below, and an entry with nothing below it has the number of the line it is for.'
     : `Take ${several ? 'in each PDF ' : ''}three entries, among them the last, and go to their pages by position: each title stands on its page. If it stands some pages before or after, your numbers are printed numbers; correct all of them.`;
@@ -212,6 +214,8 @@ function check({ pdfs, steps, several, lines }: Asked): string {
 3. For slides: every ${every} has exactly one entry with nothing below it, except dividers, and every heading has a title and slides below it. For a text document: at least two levels, and in one of more than 20 pages fewer entries than half the pages.
 4. No heading lies deeper than level 3, and ${chapters} at least 2 chapters.
 5. For slides: no heading repeats the heading above or beside it, or only the title of its first slide${lines === 'titles' ? '' : ', and what you added after " | " stands on its slide'}.
+6. Every number that ${lines ? 'the lines show' : 'the PDF prints'} with a chapter or section stands in its heading as printed, behind the page number, also where other headings have none; no heading has a number that is not printed.${several ? `
+7. No two PDFs have the same "title:", and none has the title of the whole${open ? ' or of its group' : ''} while a page of it names its own part.` : ''}
 Fix what fails and check again.`;
 }
 

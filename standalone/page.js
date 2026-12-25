@@ -1,5 +1,5 @@
 // The standalone page: shows deck.pdf from this folder, or the PDF named by ?file=.
-import { blockFor, chooseFile, isPlainPdfName, outlineOf, parseSections, versionProblem } from './sectile.js';
+import { blockFor, chooseFile, isPlainPdfName, nameKey, outlineOf, parseSections, versionProblem } from './sectile.js';
 
 /**
  * What `sectile pack` wrote into index.html: the PDF shown by default, a cache key per PDF
@@ -84,7 +84,7 @@ function showSections(viewer, name, { file, own }) {
   const chosen = blockFor(file, { name, pages, alone: own }, true);
   if (!chosen.block) {
     // A file of the folder that speaks of other PDFs only says nothing of this one.
-    const stem = (text) => text.replace(/\.pdf$/i, '').toLowerCase();
+    const stem = (text) => nameKey(text.replace(/\.pdf$/i, ''));
     if (own || file.files.some((block) => block.file !== null && stem(block.file) === stem(name))) viewer.notify(chosen.why);
     return;
   }

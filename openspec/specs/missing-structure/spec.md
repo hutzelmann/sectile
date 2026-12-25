@@ -282,7 +282,17 @@ button in plain words that opens the dialog with the same steps, offered while a
 list has no sections. The header of the list SHALL hold no button for a prompt. The prompt SHALL
 hold the file name and page count of each PDF and no text of the pages, and SHALL ask for one
 answer with a block per PDF. For several PDFs it SHALL also ask for the title of each PDF and
-of the whole and for what each PDF is, in the assistant's own words; it SHALL say that the PDFs
+of the whole and for what each PDF is, in the assistant's own words. The title of a PDF SHALL
+be asked for as the name of its own part, which tells it from the others and reads like their
+titles: from its first page, or, where that page names only the whole, from the next page or
+divider that names this part. The prompt SHALL say that no PDF has the title of the whole or
+of its group if it shows a name of its own, SHALL leave a PDF without one free to have no
+title, and SHALL ask for this again in its closing check. In every variant it SHALL say that a
+title page of a whole course or book is an entry before the first chapter and no heading. An
+answer that gives a PDF the title of the whole or of its group, while one of its first three
+entries names it as the other PDFs are named (the same word before a number), SHALL be said
+in the dialog with that page and name, and SHALL NOT be said of a PDF that has only the name
+of the whole. It SHALL say that the PDFs
 belong together only where the list shows all of them as one group, and SHALL otherwise ask
 which belong together. A PDF that has its sections SHALL be asked about for these header lines
 only: no answer for it is no problem, and entries for it SHALL NOT be taken. An answer of
@@ -307,6 +317,23 @@ it is opened again, and for the other PDFs it holds sections for.
   title and a kind
 - **THEN** the list shows the two as one group of that name and the third alone under its title,
   each card with its kind
+
+#### Scenario: A title page of the course
+- **WHEN** an assistant gets the prompt and three PDFs, the first of which opens with the title
+  page of the course and reads "Part 0: Getting Ready" on its second page, beside "Part 1: …"
+  and "Part 2: …"
+- **THEN** its answer calls the first PDF "Part 0: Getting Ready", and the title page is an
+  entry on level 1 with nothing below it
+
+#### Scenario: Only the name of the course
+- **WHEN** one of the PDFs shows no name but that of the course
+- **THEN** its answer calls it so or gives it no title, and the dialog says nothing about it
+
+#### Scenario: Called like the whole
+- **WHEN** an answer calls the whole and `a.pdf` "Sailing for Beginners", the other PDFs "Part
+  1: Knots" and "Part 2: Rigging", and the second entry of `a.pdf` is "Part 0: The Boat"
+- **THEN** the dialog says that the title of `a.pdf` is that of the whole and that page 2 names
+  it "Part 0: The Boat"
 
 #### Scenario: Saved and brought back
 - **WHEN** the visitor saves the file, reloads, and adds the PDFs with that file
@@ -349,8 +376,18 @@ The prompt SHALL ask for names of chapters and sections that say what the slides
 are about: 2 to 6 words in the language of the slides, the name the slides give the topic and
 else words that stand on the slides below. It SHALL say that the title of the first slide is
 the name only where it covers all of them, and that a name is no whole sentence, not the name
-of the PDF or of the heading above, and not the same as a heading beside it. Numbers SHALL be
-asked for only as the slides print them, for the PDFs of a lecture in all of them or in none.
+of the PDF or of the heading above, and not the same as a heading beside it.
+
+Where the PDF itself numbers a chapter or section (on its divider, in the agenda, in a header
+line), the prompt SHALL ask for a heading that begins with that number as printed, with the
+word before it ("Chapter 2.1 Soil"), also where only some headings or only one level are
+numbered. It SHALL say that the number does not count among the words of the name and that a
+topic printed without a number gets none. This SHALL hold in every variant of the prompt: for
+one PDF and for several, with the PDFs or with lines of their pages, and for a text document.
+The format SHALL say that such a number follows the page number, the example SHALL show a
+heading with a number beside headings without, and the check at the end SHALL ask for the
+numbers again. A line "12 3.1 Rigging" SHALL be read as page 12 with the title "3.1 Rigging",
+and a heading SHALL be shown and saved with its number as it was written.
 
 For slides in a row that have one title and show different things, a prompt for an assistant
 that sees the slides or their first words SHALL ask to keep the title and to add, after
@@ -367,6 +404,16 @@ carries the titles only SHALL NOT ask for added words and SHALL say that such ti
 #### Scenario: Only titles are given
 - **WHEN** the prompt carries the slide titles
 - **THEN** it does not mention ` | ` and says that slides in a row may keep the same title
+
+#### Scenario: Numbers on one level only
+- **WHEN** an assistant gets the prompt and slides whose chapter dividers read "Chapter 3.1
+  Knots", "Chapter 3.2 Rigging" and whose sections have no numbers
+- **THEN** the chapters of its answer are "Chapter 3.1 Knots" and "Chapter 3.2 Rigging", the
+  sections have no numbers, and sectile shows the headings so
+
+#### Scenario: No numbers in the PDF
+- **WHEN** an assistant gets the prompt and slides that print no number with any topic
+- **THEN** no heading of its answer begins with a number
 
 ### Requirement: The prompt serves slides and text documents
 The prompt SHALL name what is given as PDFs and pages, not as a lecture or a deck, and SHALL

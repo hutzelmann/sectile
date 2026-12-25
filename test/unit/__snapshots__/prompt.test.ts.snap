@@ -18,33 +18,34 @@ A page number is the position of a page in its PDF file: the first page is 1, th
 The structure to make: for slides
 1. Chapters, level 1: the main topics of the PDF in page order, usually 3 to 12. Find them on the slides: divider slides, an agenda slide that lists the topics, a header or footer line that names the current topic, numbers such as "2.3". Do not wrap the whole PDF in one top entry, not even when its first slide reads "Chapter 3" (the topics within it are then the chapters), and make no chapter per slide.
 2. Sections, level 2: the sub-topics of a chapter, where the slides show them: a header line, numbers, divider slides, a title that several slides in a row share or begin with. Where they show none, make sections of your own only in a chapter of more than about 12 slides. A section has at least 2 slides; a single slide between two sections belongs to the one before it. A third level only where the slides themselves show three; never more.
-3. Names of chapters and sections: 2 to 6 words that say what the slides below are about, in the language of the slides; do not translate. Take the name the slides give the topic (agenda, divider, header line); else name what the slides below have in common, in words that stand on them. The title of the first slide is the name only if it covers them all. No whole sentence or question, not the name of the PDF or of the heading above, no two alike side by side. Numbers only as the slides print them ("2", "2.1"), then on every level.
+3. Names of chapters and sections: 2 to 6 words that say what the slides below are about, in the language of the slides; do not translate. Take the name the slides give the topic (agenda, divider, header line); else name what the slides below have in common, in words that stand on them. The title of the first slide is the name only if it covers them all. No whole sentence or question, not the name of the PDF or of the heading above, no two alike side by side. Numbers: where the PDF prints a number with a topic (on its divider, in the agenda, in a header line), the heading begins with it as printed there, with the word before it: "Chapter 2.1 Soil", "2.1 Soil". The number does not count among the words, and it stays where only some headings or only one level have one. Add no number of your own: a topic printed without one has none.
 4. Slides, the lowest entries: every slide gets exactly one entry with nothing below it, under the heading it belongs to; the only slides without one are the dividers of point 5. Its title is that of the slide's bookmark. Where that is empty or a placeholder ("Slide 7", "Title goes here", a file name), take the heading line of the slide. A slide without a heading line, or where you are in doubt which line that is, gets its page number alone. Slides in a row with the same title that show different things keep the title and get, after " | ", two to five words from the slide itself (its text, a caption, the labels of a figure) that say what this one shows and its neighbours do not: "Kneading | by hand". Nothing is added to a slide with a title of its own, or to the steps of a slide that builds up. Never write what a slide does not show; in doubt keep the title alone.
-5. A heading has the page where its chapter or section begins: the page of the first entry below it. One exception, the divider: a slide that only opens a topic and has no content of its own (a name, a date, a logo or a footer is no content) gets no entry of its own; the heading stands for it and has its page. A slide that repeats the agenda with one entry set off is such a divider, and that entry is the heading. Where the text of the page does not show which entry is set off, look at the picture of the page, or count: the first repeat opens the first entry.
-6. Slides before the first chapter (title slide, agenda) and after the last one (questions, literature, thanks) have their entries on level 1, outside the chapters.
+5. A heading has the page where its chapter or section begins: the page of the first entry below it. One exception, the divider: a slide that only opens a topic and has no content of its own (a name, a date, a logo or a footer is no content) gets no entry of its own; the heading stands for it and has the divider's page, not the next one. A slide that repeats the agenda with one entry set off is such a divider, and that entry is the heading. Where the text of the page does not show which entry is set off, look at the picture of the page, or count: the first repeat opens the first entry.
+6. Slides before the first chapter (a title slide, also one that names a whole course or book, an agenda) and after the last one (questions, literature, thanks) have their entries on level 1, outside the chapters: none of them is a heading.
 
 The structure to make: for a text document
-List the headings only, at most three levels, each with the page where it begins, and no pages of their own: points 4 to 6 do not apply. Take them from the printed table of contents where there is one, in its words and with its numbers ("2.1"), else from the headings in the text; an abstract, a bibliography and an appendix are chapters too. In an exam the tasks are the chapters ("Task 3: Tides") and their parts (a, b) the sections, named by what they ask. A table of contents gives printed numbers: go to each heading and take the position of its page. In a document of more than 20 pages keep the entries below half the number of pages; leave out the lowest level if you must.
+List the headings only, at most three levels, each with the page where it begins, and no pages of their own: points 4 to 6 do not apply. Take them from the printed table of contents where there is one, else from the headings in the text, in their words and with the numbers printed there ("2.1 Methods"), and number nothing yourself; an abstract, a bibliography and an appendix are chapters too. In an exam the tasks are the chapters ("Task 3: Tides") and their parts (a, b) the sections, named by what they ask. A table of contents gives printed numbers: go to each heading and take the position of its page. In a document of more than 20 pages keep the entries below half the number of pages; leave out the lowest level if you must.
 
 The format
 Answer with one code block and in it nothing but this:
 - first the line "sectile: 1";
 - for the PDF the header lines below, copied exactly, then its entries;
 - an entry is one line: two spaces for every level below the first, the page number, then a space and the title;
+- a title that begins with a printed number keeps it behind the page number: "12 2.1 Soil" is page 12 with the title "2.1 Soil";
 - a heading always has a title; a slide is an entry with nothing below it, and one without a title is the page number alone.
 
 The header lines
 file: talk.pdf
 pages: 36
 
-An example of the form, with invented content and lines left out
+An example of the form, with invented content and lines left out; this PDF prints a number on its chapter dividers and none elsewhere, many print none
 sectile: 1
 
 file: garden-year.pdf
 pages: 48
 1 A Garden through the Year
 2 Overview
-3 Soil
+3 Chapter 1 Soil
   4 Texture and structure
     4 Sand, silt and clay
     5 Reading a soil sample
@@ -60,6 +61,7 @@ Check before you answer
 3. For slides: every page has exactly one entry with nothing below it, except dividers, and every heading has a title and slides below it. For a text document: at least two levels, and in one of more than 20 pages fewer entries than half the pages.
 4. No heading lies deeper than level 3, and there are at least 2 chapters.
 5. For slides: no heading repeats the heading above or beside it, or only the title of its first slide, and what you added after " | " stands on its slide.
+6. Every number that the PDF prints with a chapter or section stands in its heading as printed, behind the page number, also where other headings have none; no heading has a number that is not printed.
 Fix what fails and check again.
 
 After the code block, say in one or two sentences which headings stand in the PDF and which are your own reading. If you work in a folder and can write files, also save the content of the block as "sections.txt" beside the PDF. Write no other file.

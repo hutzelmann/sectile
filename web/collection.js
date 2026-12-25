@@ -2,7 +2,7 @@
 // and what is said about it. No DOM.
 
 import {
-  LECTURE_KINDS, OTHER_SHELF, blockFor, lecturesOfSections, outlineOf, parseSections, proposeLectures, shelfLecture, shelve, versionProblem,
+  LECTURE_KINDS, OTHER_SHELF, blockFor, lecturesOfSections, nameKey, outlineOf, parseSections, proposeLectures, shelfLecture, shelve, versionProblem,
 } from './sectile.js';
 
 /** Files up to this size are hashed, to recognise the same file; larger ones never are "the same". */
@@ -34,14 +34,14 @@ export function looksLikeSections(head) {
 
 /** The name, or with " (2)", " (3)" … before the extension when it is taken, without case. */
 export function uniqueName(name, taken) {
-  const used = new Set(Array.from(taken, (other) => other.toLowerCase()));
-  if (!used.has(name.toLowerCase())) return name;
+  const used = new Set(Array.from(taken, (other) => nameKey(other)));
+  if (!used.has(nameKey(name))) return name;
   const dot = name.lastIndexOf('.');
   const stem = dot > 0 ? name.slice(0, dot) : name;
   const extension = dot > 0 ? name.slice(dot) : '';
   for (let n = 2; ; n++) {
     const candidate = `${stem} (${n})${extension}`;
-    if (!used.has(candidate.toLowerCase())) return candidate;
+    if (!used.has(nameKey(candidate))) return candidate;
   }
 }
 
@@ -85,7 +85,10 @@ export function problemText(problem) {
 const REASONS = { 'not-pdf': 'not a PDF', duplicate: 'already open' };
 
 /** Why a file was not added; a duplicate under another name is named by the one it repeats. */
-const reasonOf = ({ name, reason, of }) => (of && of !== name ? `${REASONS[reason]} as ${of}` : REASONS[reason]);
+const reasonOf = ({ name, reason, of }) => (otherName(name, of) ? `${REASONS[reason]} as ${of}` : REASONS[reason]);
+
+/** Whether `of` reads as another name than `name`: case shows, how a letter is spelled does not. */
+export const otherName = (name, of) => Boolean(of) && of.normalize('NFC') !== name.normalize('NFC');
 
 /** The sentence about the files just given. */
 export function intakeNote(added, refused, ignored, unopened = 0) {
@@ -119,7 +122,7 @@ export function readyNote(total, read, unopened) {
 const listed = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
 /** The name a sections file and its PDF are matched by: without `.pdf` and case. */
-export const stemOf = (name) => name.replace(/\.pdf$/i, '').toLowerCase();
+export const stemOf = (name) => nameKey(name.replace(/\.pdf$/i, ''));
 const stem = stemOf;
 
 /** The sentences about sections just given: `named` are the PDFs they name, `present` the PDFs here. */

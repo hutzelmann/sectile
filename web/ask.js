@@ -1,6 +1,6 @@
 // Sections for the PDFs of the list through an AI assistant: the offer below the PDFs, the
 // dialog with the steps, and what an answer brought, to keep or to take back as a whole.
-import { buildModel, sectionsPrompt } from './sectile.js';
+import { buildModel, nameKey, sectionsPrompt } from './sectile.js';
 import { stemOf } from './collection.js';
 import { $, byTest } from './dom.js';
 import { drawShelves } from './list.js';
@@ -54,7 +54,7 @@ const counted = (count) => (count === 1 ? '1 PDF' : `${count} PDFs`);
 
 /** What an answer brought, in a sentence, and that a reload forgets it. */
 function saidOf({ fits, named }) {
-  const groups = new Set(named.pdfs.flatMap(({ group }) => (group ? [group.replace(/\s+/g, ' ').trim().toLowerCase()] : []))).size;
+  const groups = new Set(named.pdfs.flatMap(({ group }) => (group ? [nameKey(group.replace(/\s+/g, ' ').trim())] : []))).size;
   const parts = [...(fits.length > 0 ? [`sections for ${counted(fits.length)}`] : []), ...(named.pdfs.length > 0 ? [`titles for ${counted(named.pdfs.length)}`] : []),
     ...(groups > 0 ? [groups === 1 ? '1 group' : `${groups} groups`] : [])];
   const see = fits.length === 0 ? '' : ` Open ${fits.length === 1 ? 'it' : 'them'} to see the table of contents.`;

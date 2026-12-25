@@ -3,6 +3,7 @@
  * the page count and the size of the first page of every PDF and nothing else.
  */
 
+import { nameKey } from './namekey.js';
 import type { SectionsFile } from './sections.js';
 
 export interface PdfFile {
@@ -47,7 +48,7 @@ function runsOf(files: readonly PdfFile[]): [string, Found[]][] {
   for (const file of files) {
     for (const match of stemOf(file.name).matchAll(/\d+/g)) {
       const before = file.name.slice(0, match.index);
-      const shared = before === '' ? `#${match[0].length}` : before.toLowerCase();
+      const shared = before === '' ? `#${match[0].length}` : nameKey(before);
       const run = runs.get(shared) ?? [];
       runs.set(shared, run);
       run.push({ file, before, digits: match[0] });
@@ -104,13 +105,13 @@ export interface SectionsLecture extends Lecture {
  * or page format is asked for.
  */
 export function lectureOfSections(file: SectionsFile, names: readonly string[]): SectionsLecture | null {
-  const present = new Map(names.map((name) => [stemOf(name).toLowerCase(), name]));
+  const present = new Map(names.map((name) => [nameKey(stemOf(name)), name]));
   const sources: Lecture['sources'] = [];
   const seen = new Set<string>();
   let missing = 0;
   file.files.forEach((block, i) => {
     if (block.file === null) return;
-    const stem = stemOf(block.file).toLowerCase();
+    const stem = nameKey(stemOf(block.file));
     // A second block of the same PDF adds nothing.
     if (seen.has(stem)) return;
     seen.add(stem);
@@ -121,7 +122,7 @@ export function lectureOfSections(file: SectionsFile, names: readonly string[]):
   return sources.length < 2 ? null : { key: 'sections', title: file.title, by: 'sections', sources, missing };
 }
 
-const groupKey = (group: string) => group.replace(/\s+/g, ' ').trim().toLowerCase();
+const groupKey = (group: string) => nameKey(group.replace(/\s+/g, ' ').trim());
 
 /**
  * The groups a sections file names. Where its blocks say which PDFs belong together
@@ -148,8 +149,8 @@ export function lecturesOfSections(file: SectionsFile, names: readonly string[])
   // A PDF is in the first group that names it.
   const taken = new Set<string>();
   return [...groups].flatMap(([key, group]) => {
-    const own = { ...group, files: group.files.filter((block) => block.file !== null && !taken.has(stemOf(block.file).toLowerCase())) };
-    for (const block of own.files) taken.add(stemOf(block.file!).toLowerCase());
+    const own = { ...group, files: group.files.filter((block) => block.file !== null && !taken.has(nameKey(stemOf(block.file)))) };
+    for (const block of own.files) taken.add(nameKey(stemOf(block.file!)));
     const lecture = lectureOfSections(own, names);
     return lecture ? [{ ...lecture, key: `sections:${key}` }] : [];
   });

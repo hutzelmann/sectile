@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- The prompt for several PDFs asks for a title that tells each PDF from the others: where the
+  first page of a PDF is the title page of the whole course, its title is the name of its own
+  part from the next page. Before, such a PDF could get the course's title and stand above its
+  own chapter. An answer that still does so is pointed out in the dialog.
+- The prompt for an assistant keeps the numbers a PDF prints: a chapter whose divider reads
+  "Chapter 3.1 Knots" is called so in the answer, also where the sections below have no number.
+  Before, the numbers were dropped unless every level had them. Nothing is numbered that the PDF
+  does not number.
+- A file name finds its sections however its letters are spelled: macOS writes "ü" as u and a
+  combining mark, most texts as one character.
 - The element tells which page is shown enlarged or presented: the event `pagechange` and the
   property `current` ([embedding](docs/embedding.md#the-page-shown)).
 

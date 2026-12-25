@@ -1,6 +1,6 @@
 // What the cards of a lecture are called: what heads them in the viewer, so that both agree.
 import { buildDeckModel, buildModel, resolveLeafMode } from './sectile.js';
-import { sectionsFor } from './collection.js';
+import { sectionsFor, stemOf } from './collection.js';
 
 const made = new Map();
 
@@ -14,7 +14,7 @@ function sourceOf({ entry, key, title }, kept) {
 }
 
 function headingsOf(parts, kept) {
-  const id = JSON.stringify(parts.map(({ entry, key, title }) => [entry.id, key, title, kept.get(entry.name.replace(/\.pdf$/i, '').toLowerCase())]));
+  const id = JSON.stringify(parts.map(({ entry, key, title }) => [entry.id, key, title, kept.get(stemOf(entry.name))]));
   if (!made.has(id)) made.set(id, buildDeckModel(parts.map((part) => sourceOf(part, kept))).sources.map((source) => source.title));
   return made.get(id);
 }

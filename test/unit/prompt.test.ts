@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { pdfFacts, type PdfFacts } from '../../src/core/features.js';
 import { buildModel } from '../../src/core/model.js';
 import { carried, carryLines, sectionsPrompt } from '../../src/core/prompt.js';
+import { outlineOf, parseSections } from '../../src/core/sections.js';
 import { rawFixture } from './helpers.js';
 
 async function flat() {
@@ -107,8 +108,8 @@ describe('the prompt for the PDFs of a lecture', () => {
     expect(prompt).toContain('file: os-1-networks.pdf\npages: 36\ntitle: …\ngroup: …\nkind: …');
     expect(prompt).toContain('in the same words for all PDFs that belong together; for a PDF that stands alone write "group: -"');
     expect(prompt).toContain('a line "title:" naming the whole; leave it out unless all PDFs belong together');
-    // Numbers are kept or left out for each PDF on its own: a numbered thesis beside a deck without numbers.
-    expect(prompt).toContain('then on every level of that PDF, or on none.');
+    // A number is kept wherever it is printed: no PDF and no level decides for another.
+    expect(prompt).not.toContain('or on none');
   });
 
   it('asks a PDF that has its sections for its header lines only', () => {
@@ -203,3 +204,86 @@ describe('the prompt that carries lines of the slides', () => {
     expect(carried('text', ['1 abc'])).toBe('The prompt contains the first words of 1 page (3 characters). Whoever gets the prompt gets that text.');
   });
 });
+
+describe('the prompt keeps the numbers a PDF prints', () => {
+  const one = [{ name: 'talk.pdf', facts: { pages: 30, slides: 30, bookmarks: 0 } }];
+  const three = [...one, { name: 'more.pdf', facts: { pages: 40 } }, { name: 'sheet.pdf', facts: { pages: 2 } }];
+  const withLines = one.map((pdf) => ({ ...pdf, lines: ['1 A'] }));
+  const variants: [string, string, string][] = [
+    ['one PDF', sectionsPrompt(one), 'the PDF prints'],
+    ['several PDFs that belong together', sectionsPrompt(three), 'the PDF prints'],
+    ['several PDFs of which that is asked', sectionsPrompt(three, { has: 'pdfs', related: 'open' }), 'the PDF prints'],
+    ['the titles of the pages', sectionsPrompt(withLines, { has: 'text', carried: 'titles' }), 'the lines show'],
+    ['the first words of the pages', sectionsPrompt(withLines, { has: 'text', carried: 'text' }), 'the lines show'],
+  ];
+
+  it.each(variants)('asks for them with %s', (_, prompt, printed) => {
+    expect(prompt).toContain(`Numbers: where ${printed} a number with a topic (on its divider, in the agenda, in a header line), the heading begins with it as printed there, with the word before it: "Chapter 2.1 Soil", "2.1 Soil".`);
+    expect(prompt).toContain('The number does not count among the words, and it stays where only some headings or only one level have one.');
+    expect(prompt).toContain('Add no number of your own: a topic printed without one has none.');
+    // The rule that made an assistant drop the numbers of the chapters because the sections had none.
+    for (const words of ['on every level', 'or on none', 'Numbers only as']) expect(prompt).not.toContain(words);
+  });
+
+  it.each(variants)('tells the page number from the number of a chapter with %s', (_, prompt) => {
+    expect(prompt).toContain('- a title that begins with a printed number keeps it behind the page number: "12 2.1 Soil" is page 12 with the title "2.1 Soil";');
+    // The example numbers one level only, and says that many PDFs print none.
+    expect(prompt).toContain('this PDF prints a number on its chapter dividers and none elsewhere, many print none\n');
+    expect(prompt).toContain('\n3 Chapter 1 Soil\n  4 Texture and structure\n');
+    expect(prompt).toContain('\n  7 Compost\n');
+  });
+
+  it.each(variants)('checks them at the end with %s', (_, prompt, printed) => {
+    expect(prompt).toContain(`6. Every number that ${printed} with a chapter or section stands in its heading as printed, behind the page number, also where other headings have none; no heading has a number that is not printed.\n`);
+  });
+
+  it.each(variants)('asks for the numbers of a text document with %s', (_, prompt) => {
+    expect(prompt).toContain('else from the headings in the text, in their words and with the numbers printed there ("2.1 Methods"), and number nothing yourself;');
+  });
+
+  it('reads its own example with the numbers in the headings', () => {
+    const example = sectionsPrompt(one).split('many print none\n')[1].split('\n\nCheck before you answer')[0];
+    const { items } = outlineOf(parseSections(example).files[0], { pages: 48, slides: 48 });
+    expect(items.filter((item) => item.children.length > 0).map(({ title, page }) => [page, title])).toEqual([[2, 'Chapter 1 Soil']]);
+    expect(items[2].children.map(({ title }) => title)).toEqual(['Texture and structure', 'Compost']);
+  });
+});
+
+describe('the prompt asks for a title that tells a PDF from the others', () => {
+  const pdf = (name: string, pages: number) => ({ name, facts: { pages } });
+  const three = [pdf('a.pdf', 30), pdf('b.pdf', 40), pdf('c.pdf', 50)];
+  const withLines = three.map((each) => ({ ...each, lines: ['1 A'] }));
+  const several: [string, string, string][] = [
+    ['PDFs that belong together', sectionsPrompt(three), ''],
+    ['PDFs of which that is asked', sectionsPrompt(three, { has: 'pdfs', related: 'open' }), ' or of its group'],
+    ['the titles of the pages', sectionsPrompt(withLines, { has: 'text', carried: 'titles' }), ''],
+    ['the first words of the pages', sectionsPrompt(withLines, { has: 'text', carried: 'text', related: 'open' }), ' or of its group'],
+  ];
+
+  it.each(several)('names its own part, from a later page where the first names the whole, with %s', (_, prompt, group) => {
+    expect(prompt).toContain('- "title:" is the name of this PDF\'s own part: it tells the PDF from the others and reads like theirs ("Chapter 0: Start" beside "Chapter 1: Soil").');
+    expect(prompt).toContain('Take the words of its first page, or, where that page names only the whole, of the next page or divider that names this part.');
+    expect(prompt).toContain(`No PDF has the title of the whole${group} if it shows a name of its own.`);
+    // Nothing is invented for a PDF that has no name of its own.
+    expect(prompt).toContain('Leave out "title:" or "kind:" where the PDF does not tell');
+    expect(prompt).not.toContain('in the words of its first page');
+  });
+
+  it.each(several)('checks the titles at the end with %s', (_, prompt, group) => {
+    expect(prompt).toContain(`7. No two PDFs have the same "title:", and none has the title of the whole${group} while a page of it names its own part.\nFix what fails and check again.`);
+  });
+
+  it.each([...several, ['one PDF', sectionsPrompt([three[0]]), ''] as [string, string, string]])('makes no heading of a title page of the whole with %s', (_, prompt) => {
+    expect(prompt).toContain('6. Slides before the first chapter (a title slide, also one that names a whole course or book, an agenda) and after the last one (questions, literature, thanks) have their entries on level 1, outside the chapters: none of them is a heading.');
+  });
+
+  it.each([...several, ['one PDF', sectionsPrompt([three[0]]), ''] as [string, string, string]])('gives a heading the page of its divider with %s', (_, prompt) => {
+    expect(prompt).toContain("gets no entry of its own; the heading stands for it and has the divider's page, not the next one.");
+  });
+
+  it('asks one PDF alone for no title, and checks none', () => {
+    const prompt = sectionsPrompt([three[0]]);
+    for (const words of ['"title:"', 'own part', '7. No two PDFs']) expect(prompt).not.toContain(words);
+  });
+});
+

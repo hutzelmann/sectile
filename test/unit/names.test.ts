@@ -124,5 +124,6 @@ describe('names that repeat in an outline', () => {
   it('has a sentence for the assistant that keeps the form', () => {
     expect(BETTER_NAMES).toContain('after " | "');
     expect(BETTER_NAMES).toContain('every page number, level and line stays');
+    expect(BETTER_NAMES).toContain('A number printed with a heading stays in front of it.');
   });
 });

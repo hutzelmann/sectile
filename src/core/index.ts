@@ -24,3 +24,4 @@ export * from './prompt.js';
 export * from './titles.js';
 export * from './lectures.js';
 export * from './names.js';
+export * from './namekey.js';

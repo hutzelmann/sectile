@@ -106,7 +106,7 @@ export function repeatedNames(items: readonly RawOutlineItem[]): RepeatedNames {
  * assistant can see the slides; from titles alone it can only rename headings.
  */
 export const BETTER_NAMES = `Many names in your answer repeat. Please improve them and change nothing else: every page number, level and line stays.
-- A heading says what the slides below it are about, in 2 to 6 words of the slides' language. Where it only repeats the title of its first slide and the slides below show more than that, name the topic they share. Headings side by side differ.
+- A heading says what the slides below it are about, in 2 to 6 words of the slides' language. Where it only repeats the title of its first slide and the slides below show more than that, name the topic they share. Headings side by side differ. A number printed with a heading stays in front of it.
 - Where slides in a row have the same title and show different things, keep the title and add after " | " two to five words from that slide which say what it shows and its neighbours do not: "Kneading | by hand". Steps of one slide that builds up stay as they are.
 - Use only what stands on the slides. Where you cannot see what a slide shows, leave its title as it is.
 Answer with the whole text again in the same format.`;

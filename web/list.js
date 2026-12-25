@@ -1,6 +1,6 @@
 // The list: one card per PDF, by shelf, and the files that were not added.
-import { formatSize } from './sectile.js';
-import { cardName, lectureNote, problemText, readyNote } from './collection.js';
+import { formatSize, nameKey } from './sectile.js';
+import { cardName, lectureNote, otherName, problemText, readyNote } from './collection.js';
 import { $, byTest, element } from './dom.js';
 import { cardTool, renameButton } from './move.js';
 import { setApart } from './arrange.js';
@@ -8,9 +8,9 @@ import { blocks, canOpen, state } from './state.js';
 
 /** The date a file was last changed, where the names alone do not tell two PDFs apart. */
 function dateOf(entry) {
-  const name = entry.file.name.toLowerCase();
+  const name = nameKey(entry.file.name);
   const clashes = entry.name !== entry.file.name ||
-    state.entries.some((other) => other !== entry && other.file.name.toLowerCase() === name);
+    state.entries.some((other) => other !== entry && nameKey(other.file.name) === name);
   return clashes ? new Date(entry.modified).toLocaleDateString() : null;
 }
 
@@ -175,5 +175,5 @@ export function drawRefused() {
   section.hidden = state.refused.length === 0;
   section.querySelector('ul').replaceChildren(
     ...state.refused.map(({ name, reason, of }) =>
-      element('li', {}, `${name} (${REFUSALS[reason]}${of && of !== name ? ` as ${of}` : ''})`)));
+      element('li', {}, `${name} (${REFUSALS[reason]}${otherName(name, of) ? ` as ${of}` : ''})`)));
 }

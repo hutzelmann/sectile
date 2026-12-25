@@ -4,6 +4,8 @@
  * in common. A person, an institution, a date or "Chapter 1" is no title.
  */
 
+import { nameKey } from './namekey.js';
+
 /** What is known of a PDF for this: its name, its metadata title, and its first page. */
 export interface TitledPdf {
   name: string;
@@ -22,7 +24,7 @@ export interface GroupTitle {
 
 const tidy = (text: string) => text.replace(/\s+/g, ' ').trim();
 /** Two lines are the same where they differ in case, spacing and punctuation only. */
-const keyOf = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+const keyOf = (text: string) => nameKey(text).replace(/[^\p{L}\p{N}]+/gu, '');
 
 const NOT_A_TITLE = [
   // A year, a date, a term.
@@ -92,7 +94,7 @@ const OPENING = /(^|[\s_.-])(0+|intro(duction)?|welcome|willkommen|einf(ü|ue)hr
 function openingTitle(pdfs: readonly TitledPdf[]): string | null {
   const [first, ...rest] = pdfs;
   const title = first?.firstTitle ? tidy(first.firstTitle) : '';
-  if (rest.length === 0 || !OPENING.test(first.name.replace(/\.pdf$/i, '')) || !titleLike(title)) return null;
+  if (rest.length === 0 || !OPENING.test(first.name.replace(/\.pdf$/i, '').normalize('NFC')) || !titleLike(title)) return null;
   return rest.some((pdf) => pdf.firstTitle && keyOf(pdf.firstTitle) === keyOf(title)) ? null : title;
 }
 

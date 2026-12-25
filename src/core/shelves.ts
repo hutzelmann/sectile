@@ -4,6 +4,8 @@
  * watch server sends the result, the page draws it.
  */
 
+import { nameKey } from './namekey.js';
+
 /** What is known of a PDF for shelving: its name and, once read, fields of its Info dictionary. */
 export interface ShelfInput {
   name: string;
@@ -40,7 +42,8 @@ export const OTHER_SHELF = 'Other PDFs';
 
 const SEPARATOR = /[-_]/;
 const isSeparator = (char: string | undefined): boolean => char !== undefined && SEPARATOR.test(char);
-const stemOf = (name: string): string => name.replace(/\.pdf$/i, '');
+/** Composed, so that names which differ only in how a letter is spelled share their shelf. */
+const stemOf = (name: string): string => name.replace(/\.pdf$/i, '').normalize('NFC');
 
 /** A comma-separated list of kinds, as `--kinds` takes it, or `lecture` for `LECTURE_KINDS`. */
 export function parseKinds(text: string): string[] {
@@ -117,10 +120,10 @@ export function shelve(files: readonly ShelfInput[], kinds: readonly string[] = 
     groups.get(key)!.push({ file, kind: place?.kind ?? '' });
   });
 
-  const order = kinds.map((kind) => kind.toLowerCase());
+  const order = kinds.map(nameKey);
   const rank = (kind: string) => {
     if (kind === '') return -1;
-    const at = order.indexOf(kind.toLowerCase());
+    const at = order.indexOf(nameKey(kind));
     return at < 0 ? order.length : at;
   };
   const shelves: Shelf[] = [];

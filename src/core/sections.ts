@@ -20,6 +20,7 @@
  * words of whoever wrote it; `group: -` is a PDF that stands alone. A block may hold header lines alone. Key lines of a later version are skipped.
  */
 import type { RawOutlineItem } from './model.js';
+import { nameKey } from './namekey.js';
 
 export interface SectionsLine {
   /** The line of the text, from 1. */
@@ -182,7 +183,7 @@ export type BlockChoice =
   | { block: SectionsBlock; renamed: string | null; note: string | null }
   | { block: null; why: string };
 
-const stem = (name: string) => name.replace(/\.pdf$/i, '').toLowerCase();
+const stem = (name: string) => nameKey(name.replace(/\.pdf$/i, ''));
 
 const fits = (block: SectionsBlock, pages: number) => block.pages === null || block.pages === pages;
 
@@ -259,7 +260,37 @@ export function readAnswer(text: string, pdfs: readonly AskedPdf[]): Answer {
   const open = (text.match(/^\s*```/gm) ?? []).length % 2 === 1;
   const answer: Answer = { fits: [], problems: [], warnings: open ? ['The answer ends inside its code block: it may be cut off.'] : [], named };
   for (const pdf of pdfs) readFor(file, pdf, several, answer);
+  if (several) answer.warnings.push(...calledLikeTheWhole(file));
   return headed(answer, file);
+}
+
+/** The word a title begins with where a number follows it: "chapter" of "Chapter 2: Soil". */
+const numberedBy = (title: string) => /^(\p{L}+)\s*\d/u.exec(nameKey(title))?.[1] ?? null;
+
+/** How many entries from the start of a PDF are looked at for its own name. */
+const OWN_NAME_WITHIN = 3;
+
+/**
+ * PDFs that bear the title of the whole or of their group although one of their first pages
+ * names them as the other PDFs are named: "Chapter 0: Start" beside "Chapter 1: Soil". A PDF
+ * that has only the name of the whole is rightly called so and is not reported.
+ */
+function calledLikeTheWhole(file: SectionsFile): string[] {
+  const titled = file.files.filter((block) => block.title);
+  return titled.flatMap((block) => {
+    const key = nameKey(block.title!);
+    const whole = [file.title, block.group].some((name) => name && nameKey(name) === key);
+    const others = titled.filter((other) => other !== block && nameKey(other.title!) !== key);
+    if (!whole || others.length === 0) return [];
+    const top = Math.min(...block.lines.map((line) => line.indent));
+    const own = block.lines.slice(0, OWN_NAME_WITHIN).find(({ indent, title }) => {
+      const word = numberedBy(title);
+      // A page that bears the title of another PDF lists the parts; it does not name this one.
+      return indent === top && word !== null && others.some((other) => numberedBy(other.title!) === word) && others.every((other) => nameKey(other.title!) !== nameKey(title));
+    });
+    if (!own) return [];
+    return [`${block.file}: its title is that of the whole, "${block.title}", but page ${own.page} names it "${own.title}", as the other PDFs are named. You can change its line "title:".`];
+  });
 }
 
 /**
