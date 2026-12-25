@@ -179,19 +179,40 @@ test.describe('a lecture and missing sections', () => {
     await expect(page.getByTestId('info-no-sections')).toHaveCount(0);
   });
 
-  test('are said where none has, contents and folding working on the PDFs', async ({ page }) => {
+  test('are added for all PDFs at once in the same steps, and taken back with one press', async ({ page }) => {
     await openDeck(page, address(['Offshore-Sailings-5-Wide.pdf', 'untitled-deck.pdf']));
+    // Contents and folding work on the PDFs themselves; the button with words says what is missing.
     await expect(page.getByTestId('toc-toggle')).not.toHaveAttribute('data-missing');
     await page.getByTestId('info-toggle').click();
-    await expect(page.getByTestId('info-no-sections')).toContainText('add its answer as a text file beside them');
+    await expect(page.getByTestId('info')).not.toContainText(/sections\./);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('sections-add')).toHaveText('Add sections');
+    await page.getByTestId('sections-add').click();
     await page.evaluate(() => {
       navigator.clipboard.writeText = async (text) => { (window as unknown as { __copied: string }).__copied = text; };
     });
-    await page.getByTestId('info-prompt').click();
-    await expect(page.getByTestId('note')).toHaveText('Prompt for 2 PDFs copied. It holds their file names and no text of the slides.');
+    await page.getByTestId('prompt-copy').click();
+    await expect(page.getByTestId('prompt-copy')).toHaveText('Copied');
+    await expect(page.getByTestId('step-attach')).toContainText('Attach the 2 PDFs there too. They then leave your device through you');
     const copied = await page.evaluate(() => (window as unknown as { __copied: string }).__copied);
     expect(copied).toContain('Offshore-Sailings-5-Wide.pdf');
     expect(copied).toContain('untitled-deck.pdf');
+    const pages = await page.evaluate(() => document.querySelector('sectile-viewer')!.model!.sources.map((source) => source.numPages));
+    const block = (name: string, count: number) => `file: ${name}\npages: ${count}\n1 Opening\n  1 Welcome\n  2 Plan\n`;
+    // Cut off after the first PDF: what is there can be shown, and the rest is named.
+    await page.getByTestId('sections-text').fill(`sectile: 1\n${block('Offshore-Sailings-5-Wide.pdf', pages[0])}`);
+    await expect(page.getByTestId('answer-found')).toContainText('1 chapter for 1 of 2 PDFs');
+    await expect(page.getByTestId('sections-problems')).toContainText('untitled-deck.pdf: the answer has no sections for it.');
+    await page.getByTestId('sections-text').fill(`sectile: 1\n${block('Offshore-Sailings-5-Wide.pdf', pages[0])}\n${block('untitled-deck.pdf', pages[1])}`);
+    await expect(page.getByTestId('answer-found')).toContainText('2 chapters for all 2 PDFs');
+    await page.getByTestId('sections-show').click();
+    await expect(page.getByTestId('structure')).toBeHidden();
+    await expect(page.getByTestId('note')).toContainText('2 chapters added to 2 PDFs.');
+    await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer')!.model?.headings.filter((heading) => heading.rank > 1).length)).toBeGreaterThan(0);
+    await expect(page.getByTestId('sections-add')).toHaveCount(0);
+    await page.getByTestId('note-action').click();
+    await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer')!.model?.headings.filter((heading) => heading.rank > 1).length)).toBe(0);
+    await expect(page.getByTestId('sections-add')).toHaveText('Add sections');
   });
 });
 
@@ -239,7 +260,7 @@ test.describe('PDFs of a lecture with one title between them', () => {
     test(`are called on their cards in the list as they are headed: ${expected.join(', ')}`, async ({ page }) => {
       await openPage(page);
       await pick(page, ...names);
-      // A lecture alone opens at once.
+      await page.getByTestId('lecture-open').click();
       await expect.poll(() => headings(page).catch(() => [])).toEqual(expected);
       await page.getByTestId('all-pdfs').click();
       await expect(page.getByTestId('lecture').locator('.label')).toHaveText(expected);

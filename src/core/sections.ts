@@ -152,7 +152,10 @@ export function outlineOf(block: SectionsBlock, pdf: { pages: number; slides: nu
   if (lines.length === 0) {
     problems.push({ line: 0, message: 'No line of this text is an entry. A line looks like: 12 Title of the slide' });
   } else if (items.length === lines.length && lines.length * 2 >= pdf.slides) {
-    problems.push({ line: 0, message: 'This text has no sections: every line is on the same level.' });
+    problems.push({ line: 0, message: 'This text has no headings: every line is on the same level, one for nearly every page. A heading stands on a level of its own, with its pages indented below it.' });
+  } else if (items.length === lines.length) {
+    // A few entries on one level, as the tasks of an exam: each is a heading over its pages up to the next.
+    return { items: items.map((item) => ({ ...item, branch: true })), problems };
   }
   return { items, problems };
 }
@@ -203,6 +206,101 @@ export function blockFor(file: SectionsFile, pdf: SectionsPdf, strict = false): 
   const block = named.find((candidate) => candidate.pages === pdf.pages) ?? named[0];
   if (fits(block, pdf.pages)) return { block, renamed: null, note: null };
   return { block: null, why: `${otherPages(block.pages!, pdf.pages)} The PDF has changed since.` };
+}
+
+/** A PDF an assistant was asked about. `slides` defaults to its pages. */
+export interface AskedPdf { name: string; pages: number; slides?: number }
+
+/** What an assistant's answer gives the PDFs it was asked about, and what of it does not fit. */
+export interface Answer {
+  fits: { name: string; items: RawOutlineItem[]; note: string | null }[];
+  /** For one PDF as the checks say it; for several, each begins with the name of its PDF. */
+  problems: string[];
+  /** What looks wrong in what fits and does not stop it: an answer that seems cut off. */
+  warnings: string[];
+}
+
+/**
+ * Reads a pasted answer for the PDFs asked about. One PDF may take a block written for another
+ * name, as a pasted text does; of several each takes the block of its own name only.
+ */
+export function readAnswer(text: string, pdfs: readonly AskedPdf[]): Answer {
+  const file = parseSections(text);
+  const version = versionProblem(file);
+  if (version) return { fits: [], problems: [version.message], warnings: [] };
+  const nothing: SectionsBlock = { file: null, pages: null, title: null, lines: [] };
+  // A text without an entry has no block: it is told once what a line looks like.
+  if (file.files.length === 0) return { fits: [], problems: outlineOf(nothing, { pages: 1, slides: 1 }).problems.map(({ message }) => message), warnings: [] };
+  const several = pdfs.length > 1;
+  // A code block that is opened and not closed: the text ends inside it.
+  const open = (text.match(/^\s*```/gm) ?? []).length % 2 === 1;
+  const answer: Answer = { fits: [], problems: [], warnings: open ? ['The answer ends inside its code block: it may be cut off.'] : [] };
+  for (const { name, pages, slides = pages } of pdfs) {
+    const named = file.files.some((block) => block.file !== null && stem(block.file) === stem(name));
+    if (several && !named) {
+      answer.problems.push(`${name}: the answer has no sections for it.`);
+      continue;
+    }
+    const chosen = blockFor(file, { name, pages });
+    if (!chosen.block) {
+      answer.problems.push(several ? `${name}: ${chosen.why}` : chosen.why);
+      continue;
+    }
+    const { items, problems } = outlineOf(chosen.block, { pages, slides });
+    if (problems.length > 0) {
+      answer.problems.push(...problems.map(({ message }) => (several ? `${name}: ${message}` : message)));
+      continue;
+    }
+    answer.fits.push({ name, items, note: chosen.note });
+    const short = endsEarly(chosen.block, pages);
+    if (short) answer.warnings.push(several ? `${name}: ${short}` : short);
+  }
+  return headed(answer, file);
+}
+
+/** Where something does not fit and the text has no first line of the format, that is said too. */
+function headed(answer: Answer, file: SectionsFile): Answer {
+  if (answer.problems.length > 0 && file.version === null) answer.problems.push('The text has no line "sectile: 1": the answer may not be in the format asked for.');
+  return answer;
+}
+
+/** A PDF of this many pages whose last entry lies before this share of them may have a cut-off answer. */
+const CUT_OFF_FROM = 10;
+const CUT_OFF_SHARE = 0.5;
+
+/** Said of a block whose last entry lies early in a long PDF; null else. */
+function endsEarly(block: SectionsBlock, pages: number): string | null {
+  const last = Math.max(0, ...block.lines.map((line) => line.page));
+  return pages >= CUT_OFF_FROM && last < pages * CUT_OFF_SHARE ? `The last entry is page ${last} of ${pages}. The answer may be cut off.` : null;
+}
+
+const isHeading = (item: RawOutlineItem) => item.children.length > 0 || item.branch === true;
+
+/** How many headings an outline holds: its entries that have entries below them. */
+export function countSections(items: readonly RawOutlineItem[]): number {
+  return items.reduce((sum, item) => sum + (isHeading(item) ? 1 + countSections(item.children) : 0), 0);
+}
+
+/** The headings of outlines in words, by their level: "4 chapters, 4 sections". */
+export function headingsWords(outlines: readonly (readonly RawOutlineItem[])[]): string {
+  const chapters = outlines.reduce((sum, items) => sum + items.filter(isHeading).length, 0);
+  const sections = outlines.reduce((sum, items) => sum + countSections(items), 0) - chapters;
+  const words = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+  return sections > 0 ? `${words(chapters, 'chapter')}, ${words(sections, 'section')}` : words(chapters, 'chapter');
+}
+
+/** What a read answer gives, in a few words; null where nothing of it fits. */
+export function answerSummary({ fits }: Answer, pdfs: readonly AskedPdf[]): string | null {
+  if (fits.length === 0) return null;
+  const counted = headingsWords(fits.map((fit) => fit.items));
+  if (pdfs.length === 1) return `${counted} for ${pdfs[0].pages} ${pdfs[0].pages === 1 ? 'page' : 'pages'}`;
+  return `${counted} for ${fits.length === pdfs.length ? `all ${pdfs.length}` : `${fits.length} of ${pdfs.length}`} PDFs`;
+}
+
+/** A sentence to send back to the assistant about an answer that does not fit. */
+export function mendSentence(problems: readonly string[]): string {
+  const sentences = problems.map((problem) => (/[.!?]$/.test(problem) ? problem : `${problem}.`));
+  return `Your answer does not fit yet. ${sentences.join(' ')} Please send the complete answer again, corrected, in the same format.`;
 }
 
 export interface SectionsToWrite {

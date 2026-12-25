@@ -38,6 +38,25 @@ export const structureStyles = css`
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
+  fieldset label {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .recommended {
+    margin-left: 4px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--_accent-soft);
+    color: var(--_accent);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  fieldset small {
+    display: block;
+    color: var(--_muted);
+    font-size: 12px;
+  }
   .stacked {
     display: block;
     margin: 14px 0 6px;

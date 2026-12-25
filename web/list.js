@@ -121,6 +121,7 @@ export function drawShelves(open = drawShelves.open) {
   const all = blocks();
   $('#shelves').replaceChildren(...all.map((block, at) => blockOf(block, at, all.length === 1, open)));
   drawReady();
+  drawShelves.after?.();
 }
 
 /** The one PDF that can be opened, where no lecture stands for it; else null. */

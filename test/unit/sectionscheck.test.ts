@@ -118,6 +118,27 @@ describe('titles on their pages', () => {
     expect(titleFit(title('Static routes'), ['static things']).share).toBe(0);
   });
 
+  it('looks for the printed title, not for the words added to it', () => {
+    const added = (text: string) => [entry(text, 0)];
+    const page = ['Kneading\nPush, fold and turn on a floured board'];
+    expect(titleFit(added('Kneading | by hand'), page).share).toBe(1);
+    // Added words that paraphrase the slide are no wrong page.
+    expect(titleFit(added('Kneading | manual technique, ten minutes'), page).off).toEqual([]);
+    expect(titleFit(added('Resting | by hand'), page).off).toEqual([1]);
+    // Without a printed title there is nothing to look for.
+    expect(titleFit(added('| push, fold and turn'), page).asked).toBe(0);
+  });
+
+  it('still finds shifted numbers under titles with added words', () => {
+    const withAdded = (items: readonly RawOutlineItem[]): RawOutlineItem[] => items.map((item) => ({
+      ...item,
+      title: item.children.length === 0 && item.title ? `${item.title} | what this one shows` : item.title,
+      children: withAdded(item.children),
+    }));
+    expect(titleFit(withAdded(answer), texts)).toEqual({ asked: 32, share: 1, off: [], better: null });
+    expect(titleFit(shiftPages(withAdded(answer), -1), texts).better).toEqual({ shift: 1, share: 1 });
+  });
+
   it('leaves a slide without a title out of the check', async () => {
     const untitled = outlineOf(parseSections(UNTITLED).files[0], { pages: 36, slides: 36 }).items;
     const doc = await openFixture('untitled-deck.pdf');

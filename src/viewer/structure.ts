@@ -7,9 +7,12 @@ import { titleOf } from './util.js';
 import { LitElement, html, nothing, type TemplateResult } from 'lit';
 import { NEEDS, missingNeeds, type PdfFacts } from '../core/features.js';
 import type { DocumentModel, RawOutlineItem } from '../core/model.js';
+import { NAMES_FROM } from '../core/names.js';
 import { carried, carryLines, sectionsPrompt, type Carried } from '../core/prompt.js';
-import { blockFor, formatSections, outlineOf, parseSections, versionProblem } from '../core/sections.js';
+import { formatSections, type AskedPdf } from '../core/sections.js';
 import type { Judgement } from '../core/sectionscheck.js';
+import './ask.js';
+import type { ShownAnswer } from './ask.js';
 import { legacyCopy } from './clipboard.js';
 import type { Misfit } from './missing.js';
 import type { ExtensionHost } from './host.js';
@@ -26,9 +29,9 @@ function bookmarkSentence({ bookmarks, levels, slides }: PdfFacts): string {
 type Choice = 'none' | Carried;
 
 const CHOICES: Record<Choice, string> = {
-  none: 'The PDF: I attach it there',
-  titles: 'Only the slide titles, in the prompt',
-  text: 'Only the first words of every slide, in the prompt',
+  none: 'Attach the PDF yourself',
+  titles: 'Only the page titles, in the prompt',
+  text: 'Only the first words of every page, in the prompt',
 };
 
 /** What the reader pasted and asks to see: the entries, and the page count they were read for. */
@@ -37,20 +40,8 @@ export interface PastedOutline {
   pages: number;
   /** Which block was taken, when it was written for another name. */
   note: string | null;
-}
-
-/** The outline a pasted text gives for this PDF, or what is wrong with it. */
-function readPasted(text: string, name: string, { pages, slides }: PdfFacts): { items: RawOutlineItem[]; note: string | null } | { problems: string[] } {
-  const file = parseSections(text);
-  const version = versionProblem(file);
-  if (version) return { problems: [version.message] };
-  // A text without an entry has no block: it is told what a line looks like.
-  const chosen = file.files.length === 0
-    ? { block: { file: null, pages: null, title: null, lines: [] }, note: null }
-    : blockFor(file, { name, pages });
-  if (!chosen.block) return { problems: [chosen.why] };
-  const { items, problems } = outlineOf(chosen.block, { pages, slides });
-  return problems.length > 0 ? { problems: problems.map(({ message }) => message) } : { items, note: chosen.note };
+  /** All that was pasted: it may speak of other PDFs too. */
+  text: string;
 }
 
 export class SectileStructure extends LitElement {
@@ -68,7 +59,9 @@ export class SectileStructure extends LitElement {
     misfit: { attribute: false },
     rows: { attribute: false },
     outline: { attribute: false },
-    problems: { state: true },
+    pdfs: { attribute: false },
+    only: { attribute: false },
+    changing: { state: true },
   };
 
   declare facts: PdfFacts | null;
@@ -95,8 +88,12 @@ export class SectileStructure extends LitElement {
   declare rows: ReturnType<ExtensionHost['missing']>;
   /** The given outline that is shown. */
   declare outline: RawOutlineItem[] | null;
-  /** Why the pasted text is not shown. */
-  declare problems: readonly string[];
+  /** Several PDFs are shown: the panel asks for the sections of all of them. */
+  declare pdfs: readonly AskedPdf[] | null;
+  /** `others`: only what else a PDF can carry, for "About this PDF". */
+  declare only: 'all' | 'others';
+  /** The reader asked to replace the sections shown. */
+  declare changing: boolean;
   /** The pasted text, kept while the panel stays. */
   #text = '';
 
@@ -115,24 +112,36 @@ export class SectileStructure extends LitElement {
     this.misfit = null;
     this.rows = [];
     this.outline = null;
-    this.problems = [];
+    this.pdfs = null;
+    this.only = 'all';
+    this.changing = false;
   }
 
   protected render() {
     const { facts } = this;
+    if (this.only === 'others') return facts ? this.#others(facts) : nothing;
+    if (this.pdfs) return this.#several(this.pdfs);
     if (!facts) return nothing;
-    if (this.given) return html`<h2>Sections for this PDF</h2>${this.#result()}${this.#others(facts, false)}`;
+    if (this.given) {
+      return html`${this.#result()}
+        <details data-testid="sections-change" ?open=${this.changing} @toggle=${(event: Event) => { this.changing = (event.target as HTMLDetailsElement).open; }}>
+          <summary>Change sections</summary>
+          ${this.changing ? this.#prompt(facts) : nothing}
+        </details>`;
+    }
     const lacking = missingNeeds(facts).includes('sections');
-    // Sections of the PDF's own that look wrong can be replaced the same way.
-    const remedy = lacking || (this.judged?.warnings.length ?? 0) > 0;
     return html`
-      <h2>Sections for this PDF</h2>
       ${lacking ? html`
         <p data-testid="structure-lack"><strong>This PDF has no sections.</strong> ${bookmarkSentence(facts)}
-          With sections you get a table of contents, a colour for each chapter, sections that fold, and numbers per chapter.</p>`
+          With sections you get a table of contents, a colour for each chapter, and sections you can collapse.</p>`
         : this.#warnings()}
-      ${remedy ? html`${this.#prompt(facts)}${this.#paste(facts)}` : nothing}
-      ${this.#others(facts, !remedy)}`;
+      ${this.#prompt(facts)}`;
+  }
+
+  /** Puts the focus on the step to do, where the steps are shown. */
+  async focusStep(): Promise<void> {
+    await this.updateComplete;
+    await this.renderRoot.querySelector('sectile-ask')?.focusStep();
   }
 
   /** Slides with a title of their own or one read from them. */
@@ -149,8 +158,8 @@ export class SectileStructure extends LitElement {
     const titles = own || (this.texts ? this.#titled * 2 >= slides : this.coming);
     return [
       { value: 'none', ready: true },
-      ...(titles ? [{ value: 'titles' as const, ready: own || !!this.texts }] : []),
       { value: 'text', ready: !!this.texts },
+      ...(titles ? [{ value: 'titles' as const, ready: own || !!this.texts }] : []),
     ];
   }
 
@@ -168,19 +177,38 @@ export class SectileStructure extends LitElement {
     const choice = choices.some(({ value, ready }) => ready && value === this.carry) ? this.carry : 'none';
     const { prompt, holds } = this.#asked(facts, choice);
     return html`
-      <p>An AI assistant can work ${missingNeeds(facts).includes('sections') ? 'them' : 'sections'} out. sectile does not contact one: copy the prompt, give it to an assistant, and paste its
-        answer below. The PDF is not changed.</p>
-      <fieldset>
-        <legend>What the assistant gets</legend>
-        ${choices.map(({ value, ready }) => html`
-          <label><input type="radio" name="carry" data-testid="carry-${value}" .checked=${value === choice} ?disabled=${!ready}
-            @change=${() => { this.carry = value; }} /> ${CHOICES[value]}${value === 'titles' && ready ? ` (${this.#titled} titles)` : ''}</label>`)}
-      </fieldset>
-      <p class="quiet" data-testid="prompt-carries">${holds}</p>
-      <textarea class="prompt" data-testid="prompt" aria-label="The prompt" readonly rows="7" .value=${prompt}></textarea>
-      <button class="primary" data-testid="prompt-copy" @click=${() => this.#copy(prompt)}>Copy prompt</button>`;
+      <p class="quiet">An AI assistant writes them. sectile does not contact one itself: you copy a prompt, give it to a chat assistant you use, and bring its answer back. The PDF is not changed.</p>
+      <sectile-ask .prompt=${prompt} .pdfs=${[{ name: this.name, pages: facts.pages, slides: facts.slides }]} .attach=${choice === 'none'} .choice=${choices.length > 1} .text=${this.#text}
+        @copied=${(event: CustomEvent<boolean>) => this.#tell('asked', event.detail)}
+        @show=${(event: CustomEvent<ShownAnswer>) => this.#show(facts, event.detail)}>
+        <div slot="holds">
+          <fieldset>
+            <legend>What the assistant gets</legend>
+            ${choices.map(({ value, ready }) => html`
+              <label><input type="radio" name="carry" data-testid="carry-${value}" .checked=${value === choice} ?disabled=${!ready}
+                @change=${() => { this.carry = value; }} /> <span>${CHOICES[value]}${value === 'titles' && ready ? ` (${this.#titled} of ${facts.slides} have one)` : ''}${value === 'none'
+                  ? html` <span class="recommended">Recommended</span>` : nothing}</span></label>`)}
+          </fieldset>
+          <p class="quiet" data-testid="names-from">${NAMES_FROM[choice === 'none' ? 'pdfs' : choice]}</p>
+          <p class="quiet" data-testid="prompt-carries">${holds}</p>
+        </div>
+      </sectile-ask>`;
   }
 
+  /** The same steps for several PDFs: one prompt with their names and page counts, one answer for all. */
+  #several(pdfs: readonly AskedPdf[]): TemplateResult {
+    return html`
+      <p>Chapters and sections for these PDFs: a table of contents, and sections you can collapse.</p>
+      <p class="quiet">An AI assistant writes them. sectile does not contact one itself: you copy a prompt, give it to a chat assistant you use, and bring its answer back. The PDFs are not changed.</p>
+      <sectile-ask .prompt=${sectionsPrompt(pdfs.map(({ name, pages }) => ({ name, facts: { pages } })))} .pdfs=${pdfs} .text=${this.#text}
+        @copied=${(event: CustomEvent<boolean>) => this.#tell('asked', event.detail)}
+        @show=${(event: CustomEvent<ShownAnswer>) => {
+          this.#text = event.detail.text;
+          this.#tell('answers', event.detail);
+        }}></sectile-ask>`;
+  }
+
+  /** Copies a prompt an extension wrote. */
   async #copy(text: string): Promise<void> {
     let copied = true;
     try {
@@ -196,24 +224,10 @@ export class SectileStructure extends LitElement {
     this.dispatchEvent(new CustomEvent(name, { detail }));
   }
 
-  #paste(facts: PdfFacts): TemplateResult {
-    return html`
-      <label class="stacked" for="pasted">Paste the answer</label>
-      <textarea id="pasted" data-testid="sections-text" rows="5" spellcheck="false" .value=${this.#text}
-        placeholder=${'sectile: 1\nfile: …\npages: …\n1 First chapter\n  2 First section'}
-        @input=${(event: Event) => { this.#text = (event.target as HTMLTextAreaElement).value; }}></textarea>
-      <div class="actions">
-        <button class="primary" data-testid="sections-show" @click=${() => this.#show(facts)}>Show sections</button>
-        <span class="quiet">or add a sections file together with the PDF</span>
-      </div>
-      ${this.problems.length === 0 ? nothing : html`
-        <ul class="problems" data-testid="sections-problems" role="alert">${this.problems.map((problem) => html`<li>${problem}</li>`)}</ul>`}`;
-  }
-
-  #show(facts: PdfFacts): void {
-    const read = readPasted(this.#text, this.name, facts);
-    this.problems = 'problems' in read ? read.problems : [];
-    if ('items' in read) this.#tell('outline', { ...read, pages: facts.pages } satisfies PastedOutline);
+  #show(facts: PdfFacts, { text, fits: [fit] }: ShownAnswer): void {
+    this.#text = text;
+    this.changing = false;
+    if (fit) this.#tell('outline', { items: fit.items, note: fit.note, pages: facts.pages, text } satisfies PastedOutline);
   }
 
   /** What the given outline holds, what looks wrong in it, and the ways on from it. */
@@ -228,7 +242,7 @@ export class SectileStructure extends LitElement {
         that file next time, together with the PDF.</p>
       <div class="actions">
         <button class="primary" data-testid="sections-save" @click=${() => this.#save()}>Save as file</button>
-        <button data-testid="sections-remove" @click=${() => this.#tell('remove', null)}>Remove</button>
+        <button data-testid="sections-remove" @click=${() => this.#tell('remove', null)}>Remove sections</button>
       </div>`;
   }
 
@@ -261,12 +275,12 @@ export class SectileStructure extends LitElement {
       <ul class="warnings" data-testid="sections-warnings">${warnings.map((warning) => html`<li>${warning}</li>`)}</ul>`;
   }
 
-  /** The other things the PDF cannot give, closed at first where there is more to read above. */
-  #others(facts: PdfFacts, open: boolean): TemplateResult | typeof nothing {
+  /** The other things the PDF cannot give: it is information about the PDF. */
+  #others(facts: PdfFacts): TemplateResult | typeof nothing {
     const needs = missingNeeds(facts).filter((need) => need !== 'sections');
     if (needs.length === 0 && this.rows.length === 0) return nothing;
     return html`
-      <details data-testid="structure-others" ?open=${open}>
+      <details data-testid="structure-others">
         <summary>What else a PDF can carry</summary>
         <ul>${needs.map((need) => html`
           <li><strong>${NEEDS[need].name}</strong>: ${NEEDS[need].gives}. ${NEEDS[need].holds}</li>`)}

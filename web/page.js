@@ -1,11 +1,11 @@
 // The web page: shows the PDFs the visitor gives it, without sending them anywhere. It uses the
 // viewer through its public interface only, and keeps nothing: what it knows of the PDFs is in
 // memory and ends with the page.
+import { drawOffer } from './ask.js';
 import { addFiles, removeEntries } from './collect.js';
 import { $, byTest } from './dom.js';
 import './drop.js';
-import { drawRefused, onlyPdf } from './list.js';
-import { copyPrompt } from './sections.js';
+import { drawRefused, drawShelves, onlyPdf } from './list.js';
 import { state } from './state.js';
 import { openEntry, openLecture, toList } from './views.js';
 import { allButton, deckAdd, select } from './viewer.js';
@@ -22,7 +22,8 @@ $('#shelves').addEventListener('click', (event) => {
   if (button?.matches('.card')) openEntry(id, true);
   else if (button?.matches('.remove')) removeEntries([id]);
 });
-byTest('sections-prompt').addEventListener('click', () => void copyPrompt());
+// What can be gained is told anew with every drawing of the list.
+drawShelves.after = drawOffer;
 byTest('remove-all').addEventListener('click', () => removeEntries(state.entries.map((entry) => entry.id)));
 byTest('refused-dismiss').addEventListener('click', () => {
   state.refused = [];

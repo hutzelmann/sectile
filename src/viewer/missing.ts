@@ -3,24 +3,27 @@
  * for that, and the buttons in the toolbar that stand in for what is missing.
  */
 import { html, nothing, type ReactiveController, type TemplateResult } from 'lit';
-import { missingNeeds, pdfFacts, type PdfFacts } from '../core/features.js';
+import { pdfFacts, type PdfFacts } from '../core/features.js';
 import type { DocumentModel, RawOutlineItem } from '../core/model.js';
 import { judgeOutline, shiftPages, titleFit, type Judgement, type TitleFit } from '../core/sectionscheck.js';
-import type { OutlineCheckDetail } from './details.js';
+import { headingsWords, type AskedPdf } from '../core/sections.js';
+import type { OutlineCheckDetail, SectionsAnswerDetail } from './details.js';
 import type { Deck } from './extension.js';
 import type { ExtensionHost } from './host.js';
 import { icons } from './icons.js';
 import { deckPages } from './pages.js';
 import { drawn, type ViewerParts } from './parts.js';
 import { fileNameOf } from './util.js';
+import type { ShownAnswer } from './ask.js';
+import type { SourceInput } from './details.js';
 import type { PastedOutline } from './structure.js';
 import './structure.js';
 
 /** What opened the panel: a button that stands for what is missing, or "About this PDF". */
-export type Opener = 'toc' | 'fold' | 'info';
+export type Opener = 'toc' | 'fold' | 'add';
 
 /** The button that gets the focus back when the panel closes. */
-const OPENERS: Record<Opener, string> = { toc: 'toc-toggle', fold: 'collapse-all', info: 'info-toggle' };
+const OPENERS: Record<Opener, string> = { toc: 'toc-toggle', fold: 'collapse-all', add: 'sections-add' };
 
 const BUTTONS = {
   toc: { testId: 'toc-toggle', name: 'Table of contents', icon: icons.toc },
@@ -67,6 +70,15 @@ export class Missing implements ReactiveController {
 
   #rows: { deck: Deck; revision: number; rows: ReturnType<ExtensionHost['missing']> } | null = null;
 
+  /** Several PDFs: those the prompt names, as they were when the dialog was opened. */
+  #asking: AskedPdf[] | null = null;
+  /** A prompt was copied and no answer has been shown since. */
+  #copied = false;
+  /** Takes back the answer shown last; null once that is done or another PDF is shown. */
+  #undo: { label: string; run(): void } | null = null;
+  /** The PDFs are read anew with the sections of an answer: what is known of the dialog stays. */
+  #stay = false;
+
   constructor(parts: ViewerParts) {
     this.#parts = parts;
     this.state = drawn(parts, { open: null as Opener | null });
@@ -79,6 +91,7 @@ export class Missing implements ReactiveController {
 
   /** Once all text is read: whether the titles of a given outline stand on their pages. */
   hostUpdated(): void {
+    this.#syncDialog();
     const { host, document: { model }, search, text } = this.#parts;
     const { outline } = host;
     if (!outline || !model || search.progress < 1 || this.#fit?.outline === outline) return;
@@ -89,7 +102,8 @@ export class Missing implements ReactiveController {
     host.dispatchEvent(new CustomEvent<OutlineCheckDetail>('outlinecheck', {
       detail: { share: fit.share, off: fit.off, shift: fit.better?.shift ?? null }, bubbles: true, composed: true,
     }));
-    if (this.#fit.misfit) this.#parts.panels.say(this.#fit.misfit.sentence);
+    // Said in the place of the note about the answer: its "Undo" stays within reach.
+    if (this.#fit.misfit) this.#parts.panels.say(this.#fit.misfit.sentence, this.#undo);
     // The panel and "About this PDF" say it too.
     host.requestUpdate();
   }
@@ -157,17 +171,39 @@ export class Missing implements ReactiveController {
       aria-expanded=${this.state.open === of ? 'true' : 'false'} @click=${() => this.toggle(of)}>${icon}</button>`;
   }
 
-  /** The words of the line in "About this PDF" that opens the panel; null without one. */
-  get line(): string | null {
+  /**
+   * The button with words that leads to sections: `ask` while there are none, `paste` while a
+   * copied prompt waits for its answer, `have` (quiet) where sections can be changed or removed.
+   */
+  get #entry(): 'ask' | 'paste' | 'have' | null {
     const { document, host } = this.#parts;
+    const { model } = document;
+    if (host.missingFeatures === 'hide' || document.status !== 'ready' || document.structure < 1 || !model) return null;
+    const lacking = model.sources.length > 1 ? !model.headings.some((heading) => heading.rank > 1) : model.headings.length === 0;
+    if (lacking) return this.#copied ? 'paste' : 'ask';
+    return this.given || this.#odd || this.misfit ? 'have' : null;
+  }
+
+  /** The button of its own, with icon and words, beside the contents. */
+  addButton(): TemplateResult | typeof nothing {
+    const entry = this.#entry;
+    if (entry === null) return nothing;
+    const words = { ask: 'Add sections', paste: 'Paste the answer', have: 'Sections' }[entry];
+    // Where nothing is missing a narrow viewer has room for the icon only.
+    if (entry === 'have' && this.#parts.view.state.narrow) {
+      return html`<button class="tool" data-testid="sections-add" aria-haspopup="dialog" aria-label=${words} title=${words}
+        aria-expanded=${this.state.open === 'add' ? 'true' : 'false'} @click=${() => this.toggle('add')}>${icons.sections}</button>`;
+    }
+    return html`<button class="tool worded ${entry === 'have' ? '' : 'call'}" data-testid="sections-add" aria-haspopup="dialog"
+      aria-expanded=${this.state.open === 'add' ? 'true' : 'false'} @click=${() => this.toggle('add')}>${icons.sections}<span>${words}</span></button>`;
+  }
+
+  /** What else the PDF could carry, for "About this PDF". */
+  others(): TemplateResult | typeof nothing {
     const { facts } = this;
-    if (host.missingFeatures === 'hide' || document.structure < 1 || !facts) return null;
-    if (this.misfit) return 'Sections may not fit this PDF';
-    if (this.given) return 'Sections from a text: save or remove';
-    if (this.#odd) return 'Sections look odd';
-    const needs = missingNeeds(facts);
-    if (needs.includes('sections')) return 'No sections: how to add them';
-    return needs.length > 0 || this.rows.length > 0 ? 'More this PDF could show' : null;
+    if (!facts || this.#parts.host.missingFeatures === 'hide' || this.#parts.document.structure < 1) return nothing;
+    return html`<sectile-structure class="info-others" .only=${'others'} .facts=${facts} .rows=${this.rows}
+      @say=${(event: CustomEvent<string>) => this.#parts.panels.say(event.detail)}></sectile-structure>`;
   }
 
   toggle(by: Opener): void {
@@ -176,15 +212,15 @@ export class Missing implements ReactiveController {
   }
 
   #open(by: Opener): void {
-    const { host, panels, tags } = this.#parts;
+    const { panels, tags } = this.#parts;
     // One thing to read at a time.
     panels.state.info = false;
     panels.state.options = false;
     tags.state.open = false;
     this.#used = true;
+    if (this.#several && !this.#asking) this.#asking = this.#several;
     this.#opener = by;
     this.state.open = by;
-    void host.updateComplete.then(() => this.#find('structure')?.focus({ preventScroll: true }));
   }
 
   /** Closes the panel; false when it is closed. With `back` the focus returns to what opened it. */
@@ -205,15 +241,72 @@ export class Missing implements ReactiveController {
     return fileName ?? fileNameOf(src);
   }
 
+  /** The PDFs shown, where they are several: what the prompt names of them. */
+  get #several(): AskedPdf[] | null {
+    const { model, files } = this.#parts.document;
+    if (!model || model.sources.length < 2) return null;
+    return model.sources.map((source, i) => ({ name: files[i].name, pages: source.numPages }));
+  }
+
+  /** Opens and closes the dialog as `state.open` says; the browser keeps the focus within it. */
+  #syncDialog(): void {
+    const dialog = this.#parts.host.renderRoot.querySelector<HTMLDialogElement>('dialog.sections-dialog');
+    if (!dialog) return;
+    if (this.state.open !== null && !dialog.open) {
+      dialog.showModal();
+      // The browser does not look for what to focus inside the elements of the dialog.
+      void dialog.querySelector('sectile-structure')?.focusStep();
+    }
+    else if (this.state.open === null && dialog.open) dialog.close();
+  }
+
+  /** The dialog with the steps: it stays in the page while closed, and keeps what was pasted. */
   panel(): TemplateResult | typeof nothing {
-    const facts = this.#used ? this.facts : null;
-    if (!facts) return nothing;
-    return html`<sectile-structure class="popover structure-panel" data-testid="structure" role="group"
-      aria-label="Sections for this PDF" tabindex="-1" ?hidden=${this.state.open === null} .facts=${facts}
-      .name=${this.#name} .model=${this.#parts.document.model} .texts=${this.#parts.search.progress === 1 ? this.#parts.text.texts : null}
-      .titles=${this.#parts.text.titles} .coming=${this.#titlesMayCome} .given=${this.given} .outline=${this.#parts.host.outline} .judged=${this.judged} .note=${this.given === 'pasted' ? this.#pasted!.note : null} .misfit=${this.misfit} .rows=${this.rows} @shift=${this.#shift}
-      @say=${(event: CustomEvent<string>) => this.#parts.panels.say(event.detail)}
-      @outline=${this.#onOutline} @remove=${this.#remove}></sectile-structure>`;
+    const asked = this.#used ? this.#asking : null;
+    const facts = this.#used && !asked ? this.facts : null;
+    if (!asked && !facts) return nothing;
+    const title = asked || !this.given ? 'Add sections' : 'Sections';
+    const copied = (event: CustomEvent<boolean>) => { this.#copied = event.detail; this.#parts.host.requestUpdate(); };
+    return html`<dialog class="sections-dialog" data-testid="structure" aria-labelledby="sections-title"
+      @close=${() => { this.close(); }}
+      @click=${(event: Event) => { if (event.target === event.currentTarget) this.close(); }}>
+      <h2 id="sections-title">${title}</h2>
+      ${asked ? html`<sectile-structure .pdfs=${asked} @asked=${copied} @answers=${this.#onAnswers}></sectile-structure>`
+        : html`<sectile-structure .facts=${facts}
+          .name=${this.#name} .model=${this.#parts.document.model} .texts=${this.#parts.search.progress === 1 ? this.#parts.text.texts : null}
+          .titles=${this.#parts.text.titles} .coming=${this.#titlesMayCome} .given=${this.given} .outline=${this.#parts.host.outline} .judged=${this.judged} .note=${this.given === 'pasted' ? this.#pasted!.note : null} .misfit=${this.misfit} @shift=${this.#shift}
+          @asked=${copied} @outline=${this.#onOutline} @remove=${this.#remove}></sectile-structure>`}
+      <button class="dialog-close" data-testid="structure-close" aria-label="Close" title="Close" @click=${() => { this.close(); }}>${icons.close}</button>
+    </dialog>`;
+  }
+
+  /** Tells the page around the viewer what was pasted: it may keep what is for other PDFs. */
+  #answered(text: string, names: string[], undone = false): void {
+    this.#parts.host.dispatchEvent(new CustomEvent<SectionsAnswerDetail>('sectionsanswer', { detail: { text, names, undone }, bubbles: true, composed: true }));
+  }
+
+  /** An answer for several PDFs: those it fits are read anew with their sections, and one press takes that back. */
+  #onAnswers = (event: CustomEvent<ShownAnswer>): void => {
+    const { host } = this.#parts;
+    const asked = this.#asking;
+    const { text, fits } = event.detail;
+    if (!asked || !host.sources || fits.length === 0) return;
+    const before = host.sources;
+    const given = new Map(fits.map(({ name, items }) => [name, items]));
+    this.#copied = false;
+    this.#read(before.map((source, i) => ({ ...source, outline: given.get(asked[i]?.name) ?? source.outline })));
+    this.#answered(text, fits.map(({ name }) => name));
+    this.close(false);
+    this.#undo = { label: 'Undo', run: () => { this.#undo = null; this.#read(before); this.#answered(text, [], true); } };
+    this.#added(`${headingsWords(fits.map((fit) => fit.items))} added to ${fits.length} ${fits.length === 1 ? 'PDF' : 'PDFs'}.`);
+  };
+
+  /** Reads the PDFs anew as this list gives them; the dialog keeps what it holds. */
+  #read(sources: SourceInput[]): void {
+    const { host, document } = this.#parts;
+    this.#stay = true;
+    host.sources = sources;
+    void host.updateComplete.then(() => document.load());
   }
 
   /** Whether titles read from the slides are to be expected: of a deck in landscape, unless switched off. */
@@ -222,9 +315,33 @@ export class Missing implements ReactiveController {
   }
 
   #onOutline = (event: CustomEvent<PastedOutline>): void => {
+    const { host } = this.#parts;
+    const before = { pasted: this.#pasted, outline: host.outline };
     this.#pasted = event.detail;
-    this.#give(event.detail.items);
+    this.#copied = false;
+    host.outline = event.detail.items;
+    this.#answered(event.detail.text, [this.#name]);
+    // The sections are there to be seen: the dialog goes, and one press takes them back.
+    this.close(false);
+    this.#undo = {
+      label: 'Undo',
+      run: () => {
+        this.#undo = null;
+        this.#pasted = before.pasted;
+        host.outline = before.outline;
+        this.#answered(event.detail.text, [], true);
+      },
+    };
+    this.#added(`${headingsWords([event.detail.items])} added. sectile does not keep them: save them as a file under "Sections".`);
   };
+
+  /** Sections were added: they are said with the way back, and the table of contents shows them. */
+  #added(note: string): void {
+    const { panels, view } = this.#parts;
+    panels.say(note, this.#undo);
+    // In a narrow viewer the contents would lie over the headings that have just come.
+    if (!view.state.narrow && !panels.state.contents) panels.state.contents = true;
+  }
 
   #remove = (): void => {
     this.#give(null);
@@ -254,6 +371,13 @@ export class Missing implements ReactiveController {
 
   /** Forgets what was open, for another PDF. */
   reset(): void {
+    if (this.#stay) {
+      this.#stay = false;
+      return;
+    }
+    this.#asking = null;
+    this.#undo = null;
+    this.#copied = false;
     this.#used = false;
     this.state.open = null;
   }

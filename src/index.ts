@@ -8,7 +8,7 @@ export { PdfThumbnailSource, type Thumbnail, type ThumbnailSource } from './pdf/
 export { SectileViewer } from './viewer/viewer.js';
 export {
   type BarToggleDetail, type FilterDetail, type Place,
-  type OutlineCheckDetail, type OutlineDetail, type ReadyDetail, type LargeViewDetail, type SelectDetail, type SelectionDetail,
+  type OutlineCheckDetail, type OutlineDetail, type SectionsAnswerDetail, type ReadyDetail, type LargeViewDetail, type SelectDetail, type SelectionDetail,
   type SourceInput,
 } from './viewer/details.js';
 export { SectileLightbox, type LightboxPosition } from './viewer/lightbox/lightbox.js';

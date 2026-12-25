@@ -145,30 +145,41 @@ test.describe('the panel about what is missing', () => {
 
   test('says what a PDF with flat bookmarks lacks (scenarios: Pressed, Flat bookmarks)', async ({ page }) => {
     await open(page, 'flat-deck.pdf');
+    // The button with words says what one gets; the dashed ones lead to the same place.
+    await expect(page.getByTestId('sections-add')).toHaveText('Add sections');
     await page.getByTestId('toc-toggle').click();
-    await expect(panel(page)).toBeFocused();
-    await expect(panel(page)).toHaveAccessibleName('Sections for this PDF');
+    await expect(panel(page)).toHaveAccessibleName('Add sections');
+    await expect(panel(page)).toHaveJSProperty('open', true);
+    await expect(page.getByTestId('prompt-copy')).toBeFocused();
     await expect(panel(page)).toContainText('This PDF has no sections. It has a bookmark for every slide, all on one level.');
-    await expect(panel(page)).toContainText('a table of contents, a colour for each chapter, sections that fold, and numbers per chapter');
+    await expect(panel(page)).toContainText('a table of contents, a colour for each chapter, and sections you can collapse');
     await expect(page.getByTestId('toc')).toHaveCount(0);
-    await expect(page.getByTestId('structure-others')).not.toHaveAttribute('open');
+    // The step to do stands out, and the box for the answer is in view without scrolling.
+    await expect(page.getByTestId('step-1')).toHaveAttribute('aria-current', 'step');
+    await expect(page.getByTestId('sections-text')).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Escape');
+    await page.getByTestId('sections-add').click();
+    await expect(panel(page)).toHaveJSProperty('open', true);
   });
 
   test('closes with Escape and returns the focus (scenario: Escape)', async ({ page }) => {
     await open(page, 'flat-deck.pdf');
     await page.getByTestId('collapse-all').click();
-    await expect(panel(page)).toBeFocused();
+    await expect(page.getByTestId('prompt-copy')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(panel(page)).toBeHidden();
     await expect(page.getByTestId('collapse-all')).toBeFocused();
   });
 
-  test('closes with a press in the grid', async ({ page }) => {
+  test('closes with a press beside it, and keeps what was typed', async ({ page }) => {
     await open(page, 'flat-deck.pdf');
     await page.getByTestId('toc-toggle').click();
     await expect(panel(page)).toBeVisible();
+    await page.getByTestId('sections-text').fill('1 Half an answer');
     await page.mouse.click(20, 700);
     await expect(panel(page)).toBeHidden();
+    await page.getByTestId('sections-add').click();
+    await expect(page.getByTestId('sections-text')).toHaveValue('1 Half an answer');
   });
 
   test('is not open and nothing is said by itself (scenario: Opening a PDF without anything)', async ({ page }) => {
@@ -181,17 +192,24 @@ test.describe('the panel about what is missing', () => {
     await expect(panel(page)).toContainText('It has no bookmarks.');
   });
 
-  test('is reached from "About this PDF", also when only other things are missing (scenario: Only tags are missing)', async ({ page }) => {
+  test('leaves what else a PDF can carry to "About this PDF", which says nothing of sections (scenario: Only tags are missing)', async ({ page }) => {
     await open(page, 'marp.pdf');
+    // Nothing about sections is missing: no button for them.
+    await expect(page.getByTestId('sections-add')).toHaveCount(0);
     await page.getByTestId('info-toggle').click();
-    const line = page.getByTestId('structure-line');
-    await expect(line).toHaveText('More this PDF could show');
-    await line.click();
-    await expect(page.getByTestId('info')).toHaveCount(0);
-    await expect(panel(page)).toContainText('Tags');
-    await expect(panel(page)).not.toContainText('no sections');
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('info-toggle')).toBeFocused();
+    const others = page.getByTestId('structure-others');
+    await expect(others).not.toHaveAttribute('open');
+    await others.locator('summary').click();
+    await expect(others).toContainText('Tags');
+    await expect(page.getByTestId('info')).not.toContainText(/no sections/i);
+  });
+
+  test('says nothing of sections in "About this PDF" where they are missing', async ({ page }) => {
+    await open(page, 'flat-deck.pdf');
+    await page.getByTestId('info-toggle').click();
+    await expect(page.getByTestId('info')).toBeVisible();
+    await expect(page.getByTestId('info')).not.toContainText(/sections: how|prompt/i);
+    await expect(page.getByTestId('structure-line')).toHaveCount(0);
   });
 
   test('has no line with missing-features="hide"', async ({ page }) => {
@@ -199,7 +217,8 @@ test.describe('the panel about what is missing', () => {
     await page.evaluate(() => document.querySelector('sectile-viewer')!.setAttribute('missing-features', 'hide'));
     await page.getByTestId('info-toggle').click();
     await expect(page.getByTestId('info')).toBeVisible();
-    await expect(page.getByTestId('structure-line')).toHaveCount(0);
+    await expect(page.getByTestId('structure-others')).toHaveCount(0);
+    await expect(page.getByTestId('sections-add')).toHaveCount(0);
   });
 });
 
@@ -210,6 +229,8 @@ test.describe('the prompt in the panel', () => {
   async function panelOf(page: Page, file: string): Promise<void> {
     await open(page, file);
     await page.getByTestId('toc-toggle').click();
+    // The prompt can be read before it is copied.
+    await page.getByTestId('structure').getByText('Read the prompt').click();
     await expect(prompt(page)).toBeVisible();
   }
 
@@ -218,6 +239,7 @@ test.describe('the prompt in the panel', () => {
   test('names the PDF and holds no text of its slides at first (scenarios: Generated, At first)', async ({ page }) => {
     await panelOf(page, 'flat-deck.pdf');
     await expect(page.getByTestId('carry-none')).toBeChecked();
+    await expect(page.getByTestId('structure').locator('label', { has: page.getByTestId('carry-none') })).toContainText('Attach the PDF yourself Recommended');
     await expect(carries(page)).toHaveText('The prompt contains the file name and no text of the slides.');
     const text = await prompt(page).inputValue();
     expect(text).toContain('file: flat-deck.pdf\npages: 36');
@@ -233,7 +255,13 @@ test.describe('the prompt in the panel', () => {
     const requests: string[] = [];
     page.on('request', (request) => requests.push(request.url()));
     await page.getByTestId('prompt-copy').click();
-    await expect(page.getByTestId('note')).toHaveText('Copied');
+    // Confirmed on the button; the next step stands out, and the button in the toolbar leads back.
+    await expect(page.getByTestId('prompt-copy')).toHaveText('Copied');
+    await expect(page.getByTestId('step-2')).toHaveAttribute('aria-current', 'step');
+    await expect(page.getByTestId('step-attach')).toContainText('It then leaves your device through you, not through sectile.');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('sections-add')).toHaveText('Paste the answer');
+    await page.getByTestId('sections-add').click();
     if (browserName === 'chromium') {
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await prompt(page).inputValue());
     }
@@ -245,6 +273,7 @@ test.describe('the prompt in the panel', () => {
     await page.getByTestId('carry-titles').check();
     await expect(carries(page)).toContainText('the titles of 36 slides');
     await expect(prompt(page)).toHaveValue(/You do not get the PDF/);
+    await expect(page.getByTestId('step-attach')).toContainText('Do not attach the PDF');
     await page.getByTestId('carry-text').check();
     await expect(carries(page)).toContainText('the first words of 36 slides');
   });
@@ -264,20 +293,74 @@ test.describe('sections from a pasted text', () => {
   const panel = (page: Page) => page.getByTestId('structure');
   const box = (page: Page) => page.getByTestId('sections-text');
 
-  async function paste(page: Page, text: string, file = 'flat-deck.pdf'): Promise<void> {
+  /** Pastes a text; what fits is shown, and the dialog is opened again to look at what it says of it. */
+  async function paste(page: Page, text: string, file = 'flat-deck.pdf', again = true): Promise<void> {
     await open(page, file);
     await page.getByTestId('toc-toggle').click();
     await box(page).fill(text);
+    // Checked as it is pasted: only a text that fits can be shown.
+    if (await page.getByTestId('sections-show').count() === 0) return;
     await page.getByTestId('sections-show').click();
+    await expect(panel(page)).toBeHidden();
+    if (again) await page.getByTestId('sections-add').click();
   }
 
-  test('are shown at once (scenario: Shown at once)', async ({ page }) => {
-    await paste(page, sectionsText('flat-deck'));
+  test('are checked as they are pasted and shown with one press (scenario: Shown at once)', async ({ page }) => {
+    await open(page, 'flat-deck.pdf');
+    await page.getByTestId('toc-toggle').click();
+    await box(page).fill(sectionsText('flat-deck'));
+    await expect(page.getByTestId('answer-found')).toContainText('4 chapters, 4 sections for 36 pages');
+    await expect(page.getByTestId('step-3')).toHaveAttribute('aria-current', 'step');
+    await page.getByTestId('sections-show').click();
+    // The dialog goes, the sections are there, and the button steps back.
+    await expect(panel(page)).toBeHidden();
+    await expect(page.getByTestId('note')).toContainText('4 chapters, 4 sections added.');
+    await expect(page.getByTestId('toc-toggle')).not.toHaveAttribute('data-missing');
+    await expect(page.getByTestId('sections-add')).toHaveText('Sections');
+    await page.getByTestId('sections-add').click();
     await expect(page.getByTestId('sections-result')).toHaveText('4 chapters, 4 sections, 32 of 36 slides with a title.');
     await expect(panel(page)).toContainText('These sections come from the text you pasted.');
     await expect(page.getByTestId('sections-warnings')).toHaveCount(0);
-    await page.getByTestId('toc-toggle').click();
+    await page.keyboard.press('Escape');
+    // The table of contents has opened by itself: it is what was asked for.
     await expect(page.getByTestId('toc').locator('.toc-entry.rank-1')).toHaveCount(4);
+  });
+
+  test('say where many names repeat, with a request for better ones to copy (scenario: Names that repeat)', async ({ page, context, browserName }) => {
+    if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await open(page, 'repeats-deck.pdf');
+    await page.getByTestId('toc-toggle').click();
+    // What the assistant can do for the names is said with the choice made.
+    await expect(page.getByTestId('names-from')).toContainText('The assistant sees every page');
+    const lines = ['1 Dough', '  1 Dough', '  2 Ingredients', '5 Kneading', '  5 Kneading', '  6 Kneading', '  7 Kneading', '10 Resting', '  10 Resting', '  11 Resting', '15 The oven', '  15 The oven', '  16 The oven', '  29 Questions'];
+    await box(page).fill(`sectile: 1\nfile: repeats-deck.pdf\npages: 29\n${lines.join('\n')}\n`);
+    await expect(page.getByTestId('answer-names')).toContainText('4 of 4 headings are named exactly like the first slide below');
+    await page.getByTestId('names-copy').click();
+    await expect(page.getByTestId('names-copy')).toHaveText('Copied');
+    if (browserName === 'chromium') expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Many names in your answer repeat.');
+    // It does not stop them.
+    await expect(page.getByTestId('sections-show')).toBeVisible();
+  });
+
+  test('warn of an answer that seems cut off, and show what there is', async ({ page }) => {
+    await open(page, 'flat-deck.pdf');
+    await page.getByTestId('toc-toggle').click();
+    await box(page).fill('```\nsectile: 1\nfile: flat-deck.pdf\npages: 36\n1 Start\n  1 First\n3 Next\n  3 Third\n  11 Exerc');
+    await expect(page.getByTestId('answer-warnings')).toContainText('The last entry is page 11 of 36. The answer may be cut off.');
+    await expect(page.getByTestId('sections-show')).toHaveText('Add these sections');
+  });
+
+  test('take a few entries on one level as headings, and refuse one per page', async ({ page }) => {
+    await open(page, 'flat-deck.pdf');
+    await page.getByTestId('toc-toggle').click();
+    await box(page).fill('sectile: 1\nfile: flat-deck.pdf\npages: 36\n1 Task 1\n9 Task 2\n20 Task 3\n');
+    await expect(page.getByTestId('answer-found')).toContainText('3 chapters for 36 pages');
+    await box(page).fill(`sectile: 1\nfile: flat-deck.pdf\npages: 36\n${Array.from({ length: 36 }, (_, i) => `${i + 1} Page ${i + 1}`).join('\n')}\n`);
+    await expect(page.getByTestId('sections-problems')).toContainText('This text has no headings');
+    await expect(page.getByTestId('answer-unread')).toBeVisible();
+    await page.getByTestId('sections-text').fill('sectile: 1\nfile: flat-deck.pdf\npages: 36\n1 Task 1\n9 Task 2\n20 Task 3\n');
+    await page.getByTestId('sections-show').click();
+    await expect(page.getByTestId('toc').locator('.toc-entry.rank-1')).toHaveText([/Task 1/, /Task 2/, /Task 3/]);
   });
 
   test('are saved as a file of the sections format (scenario: Saved)', async ({ page }) => {
@@ -290,18 +373,30 @@ test.describe('sections from a pasted text', () => {
     expect(saved.files[0].lines.map(({ page: at, title }) => [at, title])).toEqual(pasted.files[0].lines.map(({ page: at, title }) => [at, title]));
   });
 
-  test('keep the focus in the panel, so that Escape closes it', async ({ page }) => {
-    await paste(page, sectionsText('flat-deck'));
-    await expect(panel(page)).toBeFocused();
-    await page.keyboard.press('Escape');
-    await expect(panel(page)).toBeHidden();
+  test('are taken back with one press (scenario: Undo)', async ({ page }) => {
+    await paste(page, sectionsText('flat-deck'), 'flat-deck.pdf', false);
+    await expect(page.getByTestId('toc-toggle')).not.toHaveAttribute('data-missing');
+    await page.getByTestId('note-action').click();
+    await expect(page.getByTestId('toc-toggle')).toHaveAttribute('data-missing');
+    await expect(page.getByTestId('sections-add')).toHaveText('Add sections');
+    // The text is still there to be shown again.
+    await page.getByTestId('sections-add').click();
+    await expect(box(page)).toHaveValue(sectionsText('flat-deck'));
   });
 
-  test('give way to "About this PDF"', async ({ page }) => {
-    await paste(page, sectionsText('flat-deck'));
-    await page.getByTestId('info-toggle').click();
-    await expect(panel(page)).toBeHidden();
-    await expect(page.getByTestId('info')).toBeVisible();
+  test('say how to mend a text that does not fit, to send to the assistant (scenario: Mend)', async ({ page, context, browserName }) => {
+    if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await paste(page, sectionsText('flat-deck').replace('pages: 36', 'pages: 30'));
+    await expect(page.getByTestId('sections-show')).toHaveCount(0);
+    await expect(page.getByTestId('sections-problems')).toContainText('These sections were made for 30 pages; this PDF has 36.');
+    await expect(page.getByTestId('mend-text')).toContainText('Please send the complete answer again, corrected, in the same format.');
+    await page.getByTestId('mend-copy').click();
+    await expect(page.getByTestId('mend-copy')).toHaveText('Copied');
+    if (browserName === 'chromium') expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('made for 30 pages');
+    // Corrected in the box, it fits at once.
+    await box(page).fill(sectionsText('flat-deck'));
+    await expect(page.getByTestId('sections-problems')).toHaveCount(0);
+    await expect(page.getByTestId('sections-show')).toBeVisible();
   });
 
   test('change nothing with a page that does not exist, and the text stays', async ({ page }) => {
@@ -325,7 +420,9 @@ test.describe('sections from a pasted text', () => {
     await expect(page.getByTestId('toc-toggle')).toHaveAttribute('data-missing');
     await expect(box(page)).toHaveValue(sectionsText('flat-deck'));
     await page.getByTestId('sections-show').click();
+    await page.getByTestId('sections-add').click();
     await expect(page.getByTestId('sections-result')).toBeVisible();
+    await page.keyboard.press('Escape');
     await page.evaluate(() => { document.querySelector('sectile-viewer')!.setAttribute('src', 'bare-deck.pdf'); });
     await expect(page.getByTestId('toc-toggle')).toHaveAttribute('data-missing');
     await page.getByTestId('toc-toggle').click();
@@ -348,7 +445,7 @@ test.describe('sections from a pasted text', () => {
     await page.getByTestId('toc-toggle').click();
     await box(page).fill(sectionsText('flat-deck'));
     await page.getByTestId('sections-show').click();
-    await expect(page.getByTestId('sections-result')).toBeVisible();
+    await expect(page.getByTestId('toc-toggle')).not.toHaveAttribute('data-missing');
     expect(await page.evaluate(() => (document.querySelector('sectile-viewer') as unknown as { selection: string }).selection)).toBe('5-7');
   });
 });
@@ -363,14 +460,16 @@ test.describe('sections that no longer fit', () => {
     await page.getByTestId('sections-text').fill(text);
     await page.getByTestId('sections-show').click();
   }
+  /** The dialog again, where it says what it found of the sections shown. */
+  const again = (page: Page) => page.getByTestId('sections-add').click();
 
   test('offers the shift where the numbers are printed ones (scenario: Printed numbers)', async ({ page }) => {
     await paste(page, 'flat-deck.pdf', printed);
     await expect(page.getByTestId('note')).toContainText('the titles stand 1 page further on');
+    // Said in the place of the note about the answer: taking it back stays one press.
+    await expect(page.getByTestId('note-action')).toHaveText('Undo');
+    await again(page);
     await expect(page.getByTestId('sections-misfit')).toBeVisible();
-    await page.getByTestId('info-toggle').click();
-    await expect(page.getByTestId('structure-line')).toHaveText('Sections may not fit this PDF');
-    await page.getByTestId('structure-line').click();
     await page.getByTestId('sections-shift').click();
     await expect(page.getByTestId('sections-misfit')).toHaveCount(0);
     await expect(page.getByTestId('sections-result')).toBeVisible();
@@ -378,41 +477,46 @@ test.describe('sections that no longer fit', () => {
 
   test('names the pages where a page was moved (scenario: A page was moved)', async ({ page }) => {
     await paste(page, 'flat-deck-moved.pdf', sectionsText('flat-deck').replace('flat-deck.pdf', 'flat-deck-moved.pdf'));
+    await again(page);
     await expect(page.getByTestId('sections-misfit')).toContainText('slide titles are not on their pages (first: page 1');
     await expect(page.getByTestId('sections-shift')).toHaveCount(0);
   });
 
   test('speaks of one title in the singular', async ({ page }) => {
     await paste(page, 'flat-deck.pdf', 'sectile: 1\nfile: flat-deck.pdf\n2 A heading that stands nowhere\n');
+    await again(page);
     await expect(page.getByTestId('sections-misfit')).toContainText('1 slide title is not on its page (first: page 2)');
   });
 
   test('says nothing of sections that fit (scenario: Fitting sections)', async ({ page }) => {
     await paste(page, 'flat-deck.pdf', sectionsText('flat-deck'));
+    // Once all text is read, the note still says only what was added.
+    await expect(page.getByTestId('search-status')).toHaveText('');
+    await expect(page.getByTestId('note')).toHaveText(/^4 chapters, 4 sections added\. sectile does not keep them: save them as a file under "Sections"\.\s*Undo$/);
+    await again(page);
     await expect(page.getByTestId('sections-result')).toBeVisible();
     await expect(page.getByTestId('sections-misfit')).toHaveCount(0);
-    await expect(page.getByTestId('note')).toBeHidden();
   });
 });
 
 test.describe('sections of the PDF that look wrong', () => {
-  test('are said in "About this PDF" and can be replaced (scenario: A wrapper in the file)', async ({ page }) => {
+  test('are said behind a quiet button and can be replaced (scenario: A wrapper in the file)', async ({ page }) => {
     await open(page, 'wrapped-deck.pdf');
     await expect(page.getByTestId('toc-toggle')).not.toHaveAttribute('data-missing');
-    await page.getByTestId('info-toggle').click();
-    await expect(page.getByTestId('structure-line')).toHaveText('Sections look odd');
-    await page.getByTestId('structure-line').click();
+    await expect(page.getByTestId('sections-add')).toHaveText('Sections');
+    await page.getByTestId('sections-add').click();
     await expect(page.getByTestId('sections-warnings')).toContainText('One chapter holds nearly every slide.');
-    await expect(page.getByTestId('prompt')).toBeVisible();
+    await expect(page.getByTestId('prompt-copy')).toBeVisible();
     await page.getByTestId('sections-text').fill(sectionsText('flat-deck').replace('flat-deck.pdf', 'wrapped-deck.pdf'));
     await page.getByTestId('sections-show').click();
+    await page.getByTestId('sections-add').click();
     await expect(page.getByTestId('sections-result')).toContainText('4 chapters');
   });
 
   test('are not suspected where they are in order', async ({ page }) => {
     await open(page, 'marp.pdf');
-    await page.getByTestId('info-toggle').click();
-    await expect(page.getByTestId('structure-line')).not.toHaveText('Sections look odd');
+    await expect(page.getByTestId('toc-toggle')).toBeVisible();
+    await expect(page.getByTestId('sections-add')).toHaveCount(0);
   });
 
   test('are missed by the search switch where there are none', async ({ page }) => {
@@ -426,8 +530,7 @@ test.describe('a sections file beside the PDF', () => {
   test('is shown with its sections, to be removed (scenario: Packed with sections)', async ({ page }) => {
     await open(page, 'flat-deck.pdf', true);
     await expect(page.getByTestId('toc-toggle')).not.toHaveAttribute('data-missing');
-    await page.getByTestId('info-toggle').click();
-    await page.getByTestId('structure-line').click();
+    await page.getByTestId('sections-add').click();
     await expect(page.getByTestId('sections-result')).toContainText('4 chapters');
     await page.getByTestId('sections-remove').click();
     await expect(page.getByTestId('toc-toggle')).toHaveAttribute('data-missing');

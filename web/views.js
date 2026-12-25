@@ -1,9 +1,11 @@
 // Which view the page shows: nothing yet, the list, or one PDF in the viewer.
+import { stowAsk } from './ask.js';
 import { workerSrc } from './covers.js';
 import { $ } from './dom.js';
 import { drawRefused, drawShelves } from './list.js';
-import { applySections, sectionsOfPart } from './sections.js';
+import { answerInViewer, applySections, sectionsOfPart } from './sections.js';
 import { blocks, canOpen, entryById, lectureByKey, state, urlOf } from './state.js';
+import { hush } from './status.js';
 import { allButton, closeViewer, deckAdd, fillSelect, places, select } from './viewer.js';
 
 /** Draws the view the state names. */
@@ -18,6 +20,9 @@ export function render() {
   $('footer').hidden = view === 'deck';
   document.body.classList.toggle('deck', view === 'deck');
   if (view === 'deck') {
+    stowAsk();
+    // What was said about the list is not said over the pages.
+    hush();
     fillSelect();
     $('#shelves').replaceChildren();
     $('#deck-title').textContent = entryById(state.open)?.name ?? lectureByKey(state.open.slice('lecture:'.length))?.name ?? '';
@@ -97,6 +102,7 @@ function newViewer(place) {
     viewer.dataset.large = event.detail.open ? 'open' : '';
     largeView(event.detail.open);
   });
+  viewer.addEventListener('sectionsanswer', (event) => answerInViewer(viewer, event.detail));
   viewer.append(allButton, select, deckAdd);
   return viewer;
 }

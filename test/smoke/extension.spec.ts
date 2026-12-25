@@ -174,13 +174,13 @@ test.describe('what an extension says the PDF lacks', () => {
   async function panel(page: Page, lacks: unknown[]): Promise<void> {
     await page.addInitScript((given) => { (window as unknown as { __lacks: unknown }).__lacks = given; }, lacks);
     await open(page);
+    // What an extension misses is information about the PDF: it stands in "About this PDF".
     await page.getByTestId('info-toggle').click();
-    await page.getByTestId('structure-line').click();
   }
 
   test('is listed under its id in the panel (scenario: Listed)', async ({ page }) => {
     await panel(page, [lack]);
-    const row = page.getByTestId('structure').locator('li[data-ext="demo"]');
+    const row = page.getByTestId('info').locator('li[data-ext="demo"]');
     await expect(row).toContainText('demo: filters by kind of slide. The PDF holds no record of kinds.');
   });
 
@@ -197,8 +197,7 @@ test.describe('what an extension says the PDF lacks', () => {
   test('is nothing where it has nothing to say (scenario: Data from the host)', async ({ page }) => {
     await open(page);
     await page.getByTestId('info-toggle').click();
-    const line = page.getByTestId('structure-line');
-    if (await line.count() > 0) await line.click();
+    await expect(page.getByTestId('info')).toBeVisible();
     await expect(page.locator('li[data-ext]')).toHaveCount(0);
   });
 });

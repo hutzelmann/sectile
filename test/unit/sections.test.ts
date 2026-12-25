@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { RawOutlineItem } from '../../src/core/model.js';
-import { blockFor, formatSections, outlineOf, parseSections, versionProblem } from '../../src/core/sections.js';
+import { buildModel, type RawOutlineItem } from '../../src/core/model.js';
+import { blockFor, formatSections, outlineOf, parseSections, versionProblem, answerSummary, countSections, mendSentence, readAnswer } from '../../src/core/sections.js';
 import { rawFixture } from './helpers.js';
 
 const fixture = (name: string) => readFileSync(new URL(`../fixtures/static/${name}`, import.meta.url), 'utf8');
@@ -109,8 +109,30 @@ describe('the outline of a block', () => {
   });
 
   it('refuses one level with as many lines as half the slides', () => {
-    expect(messages('1 A\n2 B\n', { pages: 4, slides: 4 })).toEqual(['This text has no sections: every line is on the same level.']);
+    expect(messages('1 A\n2 B\n', { pages: 4, slides: 4 })).toEqual(['This text has no headings: every line is on the same level, one for nearly every page. A heading stands on a level of its own, with its pages indented below it.']);
     expect(messages('1 A\n2 B\n', { pages: 5, slides: 5 })).toEqual([]);
+  });
+
+  it('takes a few entries on one level as headings over their pages, as the tasks of an exam', () => {
+    const read = readAnswer('sectile: 1\nfile: exam.pdf\npages: 12\n1 Task 1\n4 Task 2\n9 Task 3\n', [{ name: 'exam.pdf', pages: 12 }]);
+    expect(read.problems).toEqual([]);
+    expect(read.fits[0].items.map(({ title, branch, children }) => [title, branch, children.length])).toEqual([['Task 1', true, 0], ['Task 2', true, 0], ['Task 3', true, 0]]);
+    expect(answerSummary(read, [{ name: 'exam.pdf', pages: 12 }])).toBe('3 chapters for 12 pages');
+    const model = buildModel({ numPages: 12, labels: null, outline: read.fits[0].items, title: null });
+    expect(model.headings.map((heading) => [heading.title, heading.frameIndex])).toEqual([['Task 1', 0], ['Task 2', 3], ['Task 3', 8]]);
+    expect(model.frames).toHaveLength(12);
+  });
+
+  it('warns of an answer that seems cut off, and shows what there is', () => {
+    const pdf = [{ name: 'a.pdf', pages: 36 }];
+    const cut = readAnswer('```\nsectile: 1\nfile: a.pdf\npages: 36\n1 Start\n  1 First\n  2 Second\n3 Next\n  3 Third\n  11 Exerc', pdf);
+    expect(cut.fits).toHaveLength(1);
+    expect(cut.warnings).toEqual(['The answer ends inside its code block: it may be cut off.', 'The last entry is page 11 of 36. The answer may be cut off.']);
+    expect(readAnswer('sectile: 1\nfile: a.pdf\npages: 36\n1 Start\n  1 First\n20 End\n  20 Last\n', pdf).warnings).toEqual([]);
+  });
+
+  it('says of a text that fits nothing and has no first line that it may not be the format', () => {
+    expect(readAnswer('1. Introduction (slides 1-2)\n2. Middle\n3. End\n', [{ name: 'a.pdf', pages: 5 }]).problems.at(-1)).toBe('The text has no line "sectile: 1": the answer may not be in the format asked for.');
   });
 
   it('refuses a later version', () => {
@@ -202,5 +224,43 @@ describe('writing a sections file', () => {
   it('moves what lies below a heading without a title up a level', () => {
     const items = [{ title: '', page: 0, children: [{ title: 'B', page: 1, children: [] }] }];
     expect(formatSections({ files: [{ file: 'a.pdf', pages: 2, items }] })).toBe('sectile: 1\n\nfile: a.pdf\npages: 2\n2 B\n');
+  });
+});
+
+describe('readAnswer', () => {
+  const block = (name: string, pages: number) => `file: ${name}\npages: ${pages}\n1 Start\n  1 First\n  2 Second\n3 End\n  3 Third\n`;
+  const one = [{ name: 'a.pdf', pages: 5 }];
+  const two = [{ name: 'a.pdf', pages: 5 }, { name: 'b.pdf', pages: 9 }];
+
+  it('gives one PDF its sections, also from the only block of another name', () => {
+    const read = readAnswer(`sectile: 1\n${block('other.pdf', 5)}`, one);
+    expect(read.problems).toEqual([]);
+    expect(read.fits.map(({ name }) => name)).toEqual(['a.pdf']);
+    expect(countSections(read.fits[0].items)).toBe(2);
+    expect(answerSummary(read, one)).toBe('2 chapters for 5 pages');
+  });
+
+  it('names what does not fit one PDF as the checks say it', () => {
+    expect(readAnswer(`sectile: 1\n${block('a.pdf', 7)}`, one)).toEqual({ fits: [], problems: ['These sections were made for 7 pages; this PDF has 5. The PDF has changed since.'], warnings: [] });
+    expect(readAnswer('sectile: 1\nfile: a.pdf\n', one).problems).toEqual(['No line of this text is an entry. A line looks like: 12 Title of the slide']);
+    expect(readAnswer('sectile: 9\n1 A\n', one).fits).toEqual([]);
+    expect(answerSummary(readAnswer('nothing', one), one)).toBeNull();
+  });
+
+  it('gives each of several PDFs the block of its own name only, and names the rest', () => {
+    const all = readAnswer(`sectile: 1\n${block('a.pdf', 5)}\n${block('B.PDF', 9)}`, two);
+    expect(all.problems).toEqual([]);
+    expect(answerSummary(all, two)).toBe('4 chapters for all 2 PDFs');
+    const cut = readAnswer(`sectile: 1\n${block('a.pdf', 5)}`, two);
+    expect(cut.fits.map(({ name }) => name)).toEqual(['a.pdf']);
+    expect(cut.problems).toEqual(['b.pdf: the answer has no sections for it.']);
+    expect(answerSummary(cut, two)).toBe('2 chapters for 1 of 2 PDFs');
+    const wrong = readAnswer(`sectile: 1\n${block('a.pdf', 5)}\n${block('b.pdf', 3)}`, two);
+    expect(wrong.problems).toEqual(['b.pdf: These sections were made for 3 pages; this PDF has 9. The PDF has changed since.']);
+  });
+
+  it('writes a sentence to send back to the assistant', () => {
+    expect(mendSentence(['Line 9: page 40, but the PDF has 36 pages.']))
+      .toBe('Your answer does not fit yet. Line 9: page 40, but the PDF has 36 pages. Please send the complete answer again, corrected, in the same format.');
   });
 });

@@ -15,6 +15,8 @@ export const icons = typed({
   selection: icon(svg`<rect x="4" y="5" width="16" height="14" rx="1" stroke-dasharray="3 2.5"/><path d="M9 12l2.2 2.2L15 10"/>`),
   search: icon(svg`<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>`),
   toc: icon(svg`<path d="M4 6h16M4 12h16M4 18h10"/>`),
+  /** A heading over pages: sections. Three shapes, on whole pixels at the size shown. */
+  sections: icon(svg`<path d="M4 5.33h10.67"/><rect x="4" y="10.67" width="6.67" height="8" rx="1" fill="currentColor"/><rect x="13.33" y="10.67" width="6.67" height="8" rx="1" fill="currentColor"/>`),
   plus: icon(svg`<path d="M12 5v14M5 12h14"/>`),
   minus: icon(svg`<path d="M5 12h14"/>`),
   close: icon(svg`<path d="M6 6l12 12M18 6L6 18"/>`),

@@ -12,6 +12,8 @@ export const state = {
   lectureFile: null,
   // What the visitor separated (keys of lectures) and combined (keys of shelves).
   apart: new Set(), joined: new Set(),
+  // A prompt was copied and its answer has not come; what an answer brought, until kept or undone.
+  asked: false, proposal: null,
 };
 
 export const urlOf = (entry) => (entry.url ??= URL.createObjectURL(entry.file));

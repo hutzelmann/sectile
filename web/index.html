@@ -17,9 +17,7 @@
     <header>
       <span class="name"><img src="./icon.svg" alt="" width="20" height="20" draggable="false" /> sectile</span>
       <div class="actions" id="list-actions" hidden>
-        <button type="button" data-testid="add">Add PDFs</button>
-        <button type="button" data-testid="sections-prompt">Prompt for sections</button>
-        <button type="button" data-testid="remove-all">Remove all</button>
+        <button type="button" class="quiet" data-testid="remove-all">Remove all</button>
       </div>
     </header>
 
@@ -84,7 +82,22 @@
           <ul></ul>
           <button type="button" data-testid="refused-dismiss">Dismiss</button>
         </section>
+        <section id="proposal" data-testid="proposal" aria-label="From the assistant" hidden>
+          <p role="status"></p>
+          <button type="button" class="primary" data-testid="proposal-keep">Keep</button>
+          <button type="button" data-testid="proposal-undo">Undo</button>
+        </section>
+        <div id="gain" data-testid="gain" hidden>
+          <p>Chapters and sections for your PDFs: a table of contents, and sections you can collapse.</p>
+          <button type="button" data-testid="ask-open" aria-haspopup="dialog">Get sections with an AI assistant</button>
+        </div>
         <div id="shelves"></div>
+        <div class="more">
+          <div class="adding">
+            <button type="button" data-testid="add">Add PDFs</button>
+            <p>PDFs that belong together are grouped.</p>
+          </div>
+        </div>
       </section>
       <!-- Over the viewer for a screen reader: the PDF shown has a heading of the page. -->
       <h1 id="deck-title" class="unseen" hidden></h1>
@@ -101,6 +114,15 @@
 
     <input type="file" id="picker" class="unseen" data-testid="picker" multiple
       accept="application/pdf,.pdf,.txt,text/plain" tabindex="-1" aria-hidden="true" />
+    <dialog id="ask" data-testid="ask-dialog" aria-labelledby="ask-title">
+      <h2 id="ask-title">Add sections</h2>
+      <p>Chapters and sections for your PDFs: a table of contents, and sections you can collapse.</p>
+      <p class="quiet-text">An AI assistant writes them. sectile does not contact one itself: you copy a prompt, give it to a chat assistant you use, and bring its answer back. The PDFs are not changed.</p>
+      <sectile-ask></sectile-ask>
+      <button type="button" class="dialog-close" data-testid="ask-close" aria-label="Close" title="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </dialog>
     <p id="status" class="note" role="status" data-testid="status"></p>
     <div id="veil" data-testid="veil" aria-hidden="true" hidden><p>Drop to add PDFs</p></div>
   </body>

@@ -5,6 +5,7 @@ import { html, nothing, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import type { Cell, Row, TileSpec, TrayPart } from '../core/layout.js';
 import { pageAt, type Frame } from '../core/model.js';
+import { DITTO, captionName, nameBefore, nameParts } from '../core/names.js';
 import { icons } from './icons.js';
 import type { ViewerParts } from './parts.js';
 import { dataAttributes, decorated, groupTarget, type Decorated } from './pieces.js';
@@ -195,10 +196,16 @@ export class Grid {
     const linkTo = this.#parts.selection.relations.to.has(frame.index);
     const linkFrom = this.#parts.selection.relations.from.has(frame.index);
     const title = this.#parts.text.titleOf(frame) ?? '';
+    // What stands directly before a page: its title is not said as loudly again.
+    const matches = this.#parts.search.matches;
+    const before = nameBefore(this.#parts.document.model!, frame, (each) => this.#parts.text.titleOf(each), (each) => !matches || matches.has(each.index));
+    // Said again it stands quietly, so that what differs is seen first and no page looks nameless.
+    const caption = captionName(title, before);
+    const again = caption === DITTO;
     return html`
         <div class="caption" style="height:${height}px">
           <span class="label">${frame.label}</span>
-          <span class="title" title=${frame.parts.length > 1 ? frame.parts.join('\n') : title}>${title}</span>
+          <span class="title ${again ? 'again' : ''}" title=${frame.parts.length > 1 ? frame.parts.join('\n') : title}>${again ? nameParts(title).printed : caption}</span>
           ${deco.at('caption')}
           ${linkTo ? html`<span class="tag to" data-testid="tag-to" title="The selection links to this slide">${icons.arrowOut}</span>` : nothing}
           ${linkFrom ? html`<span class="tag from" data-testid="tag-from" title="This slide links to the selection">${icons.arrowIn}</span>` : nothing}

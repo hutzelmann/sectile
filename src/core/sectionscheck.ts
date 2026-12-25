@@ -3,6 +3,7 @@
  * titles stand on their pages.
  */
 import { framesUnder, type DocumentModel, type RawOutlineItem } from './model.js';
+import { nameParts } from './names.js';
 
 /** A chapter with a greater share of the slides holds nearly all of them. */
 const NEARLY_ALL = 0.8;
@@ -119,11 +120,14 @@ function onPage(title: readonly string[], page: ReadonlySet<string> | undefined)
   return title.filter((word) => page.has(word)).length * 2 > title.length;
 }
 
-/** The titles of slides: the entries with nothing below them. A heading may be worded as the agenda has it. */
+/**
+ * The titles of slides as printed: the entries with nothing below them, without the words added
+ * to tell them apart. A heading is worded freely and is not looked for.
+ */
 function slideTitles(items: readonly RawOutlineItem[]): { words: string[]; page: number }[] {
   return items.flatMap((item) => {
     if (item.children.length > 0) return slideTitles(item.children);
-    return item.page === null ? [] : [{ words: words(item.title), page: item.page }];
+    return item.page === null ? [] : [{ words: words(nameParts(item.title).printed), page: item.page }];
   });
 }
 

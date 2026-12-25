@@ -543,7 +543,7 @@ export class SectileViewer extends LitElement {
           ${renderPopovers(this.#parts, model)}
         </div>
 
-        <div class="note" role="status" data-testid="note" ?hidden=${this.#panels.state.note === ''}>${this.#panels.state.note}</div>
+        ${this.#panels.note()}
 
         ${this.#lightbox(model)}
       </div>

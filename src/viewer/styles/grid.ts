@@ -138,6 +138,11 @@ export const grid = css`
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* A title the page before has too: there, and quiet. */
+  .title.again {
+    color: var(--_muted);
+    font-weight: 400;
+  }
   .small .title {
     font-size: 11px;
   }

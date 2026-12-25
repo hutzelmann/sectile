@@ -1,8 +1,7 @@
 // Sections files added with the PDFs, and the prompt that asks for them.
-import { sectionsPrompt } from './sectile.js';
 import { keepSections, sectionsFor, sectionsNote, stemOf } from './collection.js';
 import { $ } from './dom.js';
-import { blocks, entryById, state } from './state.js';
+import { entryById, state } from './state.js';
 import { say } from './status.js';
 
 const viewerElement = () => $('main sectile-viewer');
@@ -43,22 +42,26 @@ export function applySections(viewer = viewerElement()) {
 /** The sections kept for one PDF of a lecture: `items`, or `why` they cannot be shown, or null. */
 export const sectionsOfPart = (entry) => (entry.pages ? sectionsFor(state.sections, { name: entry.name, pages: entry.pages, alone: false }) : null);
 
-/** The PDFs a prompt is asked for: those read so far that no sections file was added for. */
-function unsectioned() {
-  return blocks().flatMap((block) => block.entries).map(({ entry }) => entry)
-    .filter((entry) => entry.pages !== null && !state.sections.has(stemOf(entry.name)));
-}
-
-/** Copies one prompt for all of them: their names and page counts, and no text of them. */
-export async function copyPrompt() {
-  const pdfs = unsectioned().map(({ name, pages }) => ({ name, facts: { pages } }));
-  if (pdfs.length === 0) return say('There is no PDF to ask sections for.');
-  try {
-    await navigator.clipboard.writeText(sectionsPrompt(pdfs));
-  } catch {
-    return say('The browser did not allow the prompt to be copied.');
+/**
+ * An answer pasted in the viewer: what it holds for other PDFs is kept for them, and a lecture
+ * keeps all of it, so that it is there again when the lecture is opened anew. "Undo" there
+ * takes it back here too.
+ */
+let beforeAnswer = null;
+export function answerInViewer(viewer, { text, undone }) {
+  if (undone) {
+    if (beforeAnswer) Object.assign(state, beforeAnswer);
+    beforeAnswer = null;
+    return;
   }
-  const what = pdfs.length === 1 ? '1 PDF copied. It holds its file name' : `${pdfs.length} PDFs copied. It holds their file names`;
-  say(`Prompt for ${what} and no text of the slides. Give it to your assistant, then paste its answer here, ` +
-    'or save it as a text file and add that.');
+  beforeAnswer = { sections: state.sections, lectureFile: state.lectureFile };
+  const taken = keepSections(state.sections, text);
+  if (taken.problem) return;
+  const kept = new Map(taken.kept);
+  const entry = entryById(Number(viewer.dataset.entry));
+  // The PDF shown has its sections from the dialog: here they would be given a second time.
+  if (entry) for (const key of ['', stemOf(entry.name)]) if (!state.sections.has(key)) kept.delete(key);
+  state.sections = kept;
+  const others = taken.named.filter((name) => !entry || stemOf(name) !== stemOf(entry.name)).length;
+  if (entry && others > 0) say(`The answer holds sections for ${others === 1 ? '1 other PDF' : `${others} other PDFs`}: kept for ${others === 1 ? 'it' : 'them'}.`);
 }

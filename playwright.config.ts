@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const port = 4174;
+// Another port for a second run beside this one: SECTILE_TEST_PORT=4175 npx playwright test
+const port = Number(process.env.SECTILE_TEST_PORT ?? 4174);
 
 export default defineConfig({
   testDir: 'test/smoke',

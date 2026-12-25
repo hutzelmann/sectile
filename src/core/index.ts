@@ -22,3 +22,4 @@ export * from './sectionscheck.js';
 export * from './prompt.js';
 export * from './titles.js';
 export * from './lectures.js';
+export * from './names.js';

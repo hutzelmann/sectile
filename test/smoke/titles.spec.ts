@@ -126,7 +126,8 @@ test.describe('titles read from the slides', () => {
     await named(page);
     expect(await viewerDo(page, (viewer) => viewer.reload('headed-deck-v2.pdf'))).toBe(true);
     await named(page);
-    await expect(title(page, '6')).toHaveText('A rigging example');
+    // Slide 5 has the same title, so the caption of 6 does not say it again.
+    await expect(tile(page, '6').locator('.thumb')).toHaveAttribute('title', 'A rigging example');
     await expect(tile(page, '14')).toHaveCount(0);
   });
 
@@ -209,7 +210,7 @@ test('go into the sections prompt where bookmarks name no slide (scenario: A dec
   await expect(page.getByTestId('prompt-carries'))
     .toHaveText('The prompt contains the titles of 11 slides, read from the slides. Whoever gets the prompt gets that text.');
   const prompt = await page.getByTestId('prompt').inputValue();
-  const lines = prompt.slice(prompt.indexOf('\nThe slides\n') + '\nThe slides\n'.length).trimEnd().split('\n');
+  const lines = prompt.slice(prompt.indexOf('\nThe pages\n') + '\nThe pages\n'.length).trimEnd().split('\n');
   // One line for every slide; the three without a title hold their number alone.
   expect(lines).toHaveLength(14);
   expect(lines[3]).toBe('4 Addresses');

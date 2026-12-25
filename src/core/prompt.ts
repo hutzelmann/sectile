@@ -1,20 +1,20 @@
 /**
- * The prompt that asks an AI assistant for the sections of a PDF, as the text of a sections
- * file. The reader carries it there; sectile contacts no service. One function per block of
+ * The prompt that asks an AI assistant for the sections of a PDF, slides or a text document, as
+ * the text of a sections file. The reader carries it there; sectile contacts no service. One function per block of
  * the prompt.
  */
 import { calledBy } from './titles.js';
 import type { PdfFacts } from './features.js';
 import type { DocumentModel } from './model.js';
 
-/** What a prompt for an assistant that gets no PDF holds of every slide: its title, or its first words. */
+/** What a prompt for an assistant that gets no PDF holds of every page: its title, or its first words. */
 export type Carried = 'titles' | 'text';
 
 export interface PromptPdf {
   name: string;
   /** Of a PDF that was not opened only the page count is known. */
   facts: Pick<PdfFacts, 'pages'> & Partial<PdfFacts>;
-  /** For `has: 'text'`: one line per slide, from {@link carryLines}. */
+  /** For `has: 'text'`: one line per page, from {@link carryLines}. */
   lines?: readonly string[];
 }
 
@@ -31,9 +31,9 @@ interface Asked {
   steps: boolean;
   labels: boolean;
   bookmarks: boolean;
-  /** The PDFs of one lecture. */
+  /** PDFs that belong together. */
   several: boolean;
-  /** What the lines of the slides hold, for an assistant that gets no PDF; null when it gets the PDFs. */
+  /** What the lines of the pages hold, for an assistant that gets no PDF; null when it gets the PDFs. */
   lines: Carried | null;
 }
 
@@ -43,7 +43,7 @@ function bookmarksOf({ bookmarks, levels = 1, slides }: PromptPdf['facts']): str
   if (bookmarks === undefined) return '';
   if (bookmarks === 0) return '; no bookmarks';
   if (levels > 1) return `; ${count(bookmarks, 'bookmark')} on ${levels} levels`;
-  return `; ${count(bookmarks, 'bookmark')} on one level${bookmarks === slides ? ', one per slide' : ''}`;
+  return `; ${count(bookmarks, 'bookmark')} on one level${bookmarks === slides ? ', one per page' : ''}`;
 }
 
 const LABELS = {
@@ -59,29 +59,32 @@ function holds({ name, facts }: PromptPdf): string {
   return `${name}: ${unit}${bookmarksOf(facts)}${LABELS[labels]}`;
 }
 
+/** What a PDF can be; the assistant sees which. */
+const KINDS = 'slides or a text document (a thesis, a report, an exam: pages of running text)';
+
 function taskFromLines({ pdfs, several, lines }: Asked): string {
-  const what = several ? `the ${pdfs.length} PDFs of one lecture` : 'a slide deck';
+  const what = several ? `${pdfs.length} PDFs that belong together` : 'a PDF';
   const holding = lines === 'titles' ? 'its title where it has one' : 'the first words on it';
   return `Task
-This is about ${what}. You do not get the ${several ? 'PDFs' : 'PDF'}. At the end of this text is one line for every slide, with its page number and ${holding}. Group the slides ${several ? 'of each PDF ' : ''}into chapters and sections and answer with a short text in the format below.`;
+This is about ${what}. You do not get the ${several ? 'PDFs' : 'PDF'}. At the end of this text is one line for every page, with its page number and ${holding}. A PDF is ${KINDS}. Find the chapters and sections ${several ? 'of each PDF ' : ''}and answer with a short text in the format below.`;
 }
 
 function task(asked: Asked): string {
   if (asked.lines) return taskFromLines(asked);
   const { pdfs, several } = asked;
-  const what = several ? `the ${pdfs.length} PDFs of one lecture` : 'a slide deck as a PDF';
+  const what = several ? `${pdfs.length} PDFs that belong together` : 'a PDF';
   return `Task
-I give you ${what}: attached here, or in the folder you work in. Read ${several ? 'them' : 'it'} and group the slides ${several ? 'of each PDF ' : ''}into chapters and sections. Answer with a short text in the format below. That text is the whole result: do not create or change any PDF, and install nothing. If you cannot read the ${several ? 'PDFs' : 'PDF'}, say so and stop.`;
+I give you ${what}: attached here, or in the folder you work in. ${several ? 'Each' : 'It'} is ${KINDS}. Read ${several ? 'them' : 'it'} and find the chapters and sections${several ? ' of each PDF' : ''}. Answer with a short text in the format below. That text is the whole result: do not create or change any PDF, and install nothing. If you cannot read the ${several ? 'PDFs' : 'PDF'}, say so and stop.`;
 }
 
 const why = () => `Why
-I read the slides in sectile, a viewer that shows a PDF as a grid of slides. From your text it takes headings, a table of contents, a colour for each chapter and sections that fold.`;
+I read it in sectile, a viewer that shows all pages of a PDF in one grid. Your text gives it headings, a table of contents, a colour for each chapter and sections that fold.`;
 
 function pageNumbers({ pdfs, labels, several, lines }: Asked): string {
   const last = pdfs[pdfs.length - 1];
   const how = lines
-    ? 'The lines below give the number of every slide; use these numbers and no others.'
-    : `Do not take the number printed on a slide${labels ? ' and not the page label' : ''}: the two often differ (a title slide without a number, numbers that start again, slides that build up over several pages). If your tool counts pages from 0, add 1.`;
+    ? 'The lines below give the number of every page; use these numbers and no others.'
+    : `Do not take the number printed on a page${labels ? ' and not the page label' : ''}: the two often differ (a title page without a number, front pages numbered i, ii, numbers that start again, slides that build up over several pages). If your tool counts pages from 0, add 1.`;
   return `Page numbers
 A page number is the position of a page in its PDF file: the first page is 1, the last page of ${last.name} is ${last.facts.pages}. ${how}${several ? ' Every PDF starts again at 1.' : ''}`;
 }
@@ -91,8 +94,10 @@ function chapters({ several, lines }: Asked): string {
     ? 'Find them in the lines below: an agenda, titles that repeat or announce a topic, numbers such as "2.3".'
     : 'Find them on the slides: divider slides, an agenda slide that lists the topics, a header or footer line that names the current topic, numbers such as "2.3".';
   const shown = lines ? 'numbers' : 'a header line, numbers';
-  return `1. Chapters, level 1: the main topics of the ${several ? 'PDF' : 'deck'} in page order, usually 3 to 12. ${where} Use the wording of the slides, in their language. Do not translate and do not invent names.
-2. Sections, level 2: where the slides of a chapter show sub-topics: ${shown}, divider slides, a title that several slides in a row share or begin with. Where they show none, make sections of your own only in a chapter of more than about 12 slides, and name each by the first slide title in it. A section has at least 2 slides. A third level of headings only where the slides themselves show three levels; never more.`;
+  const whole = 'PDF';
+  return `1. Chapters, level 1: the main topics of the ${whole} in page order, usually 3 to 12. ${where} Do not wrap the whole ${whole} in one top entry, not even when its first slide reads "Chapter 3" (the topics within it are then the chapters), and make no chapter per slide.
+2. Sections, level 2: the sub-topics of a chapter, where the slides show them: ${shown}, divider slides, a title that several slides in a row share or begin with. Where they show none, make sections of your own only in a chapter of more than about 12 slides. A section has at least 2 slides; a single slide between two sections belongs to the one before it. A third level only where the slides themselves show three; never more.
+3. Names of chapters and sections: 2 to 6 words that say what the slides below are about, in the language of the slides; do not translate. Take the name the slides give the topic (agenda, divider, header line); else name what the slides below have in common, in words that stand on them. The title of the first slide is the name only if it covers them all. No whole sentence or question, not the name of the ${whole} or of the heading above, no two alike side by side. Numbers only as the slides print them ("2", "2.1"), then on every level${several ? ' and in every PDF, or in none' : ''}.`;
 }
 
 /** Where the title of a slide comes from, and when it has none. */
@@ -106,40 +111,41 @@ function titleSource({ bookmarks, lines }: Asked): string {
   return `${from}. A slide without a heading line, or where you are in doubt which line that is, ${bare}.`;
 }
 
+/** What to do with slides in a row that have one title. */
+function sameTitles({ lines }: Asked): string {
+  if (lines === 'titles') return 'Never make up a title. You see the titles alone, so slides in a row may have the same one: keep it as it is.';
+  const from = lines ? 'the line of that slide' : 'the slide itself (its text, a caption, the labels of a figure)';
+  return `Slides in a row with the same title that show different things keep the title and get, after " | ", two to five words from ${from} that say what this one shows and its neighbours do not: "Kneading | by hand". Nothing is added to a slide with a title of its own, or to the steps of a slide that builds up. Never write what a slide does not show; in doubt keep the title alone.`;
+}
+
 function titles(asked: Asked): string {
-  return `3. Slides, the lowest entries: every slide gets exactly one entry with nothing below it, under the heading it belongs to; the only slides without one are the dividers of point 4. ${titleSource(asked)} Never make up a title. Slides in a row may have the same title: keep it as it is.${asked.steps ? ' A slide of several pages gets one entry, at its first page.' : ''}`;
+  return `4. Slides, the lowest entries: every slide gets exactly one entry with nothing below it, under the heading it belongs to; the only slides without one are the dividers of point 5. ${titleSource(asked)} ${sameTitles(asked)}${asked.steps ? ' A slide of several pages gets one entry, at its first page.' : ''}`;
 }
 
 function headings({ lines }: Asked): string {
   const unclear = lines
     ? 'Where the words do not show which entry is set off, count: the first repeat opens the first entry. Where you cannot tell from its line whether a slide is a divider, give it an entry of its own.'
     : 'Where the text of the page does not show which entry is set off, look at the picture of the page, or count: the first repeat opens the first entry.';
-  return `4. A heading has the page where its chapter or section begins: the page of the first entry below it. One exception, the divider: a slide that only opens a topic and has no content of its own (a name, a date, a logo or a footer is no content) gets no entry of its own; the heading stands for it and has its page. A slide that repeats the agenda with one entry set off is such a divider, and that entry is the heading. ${unclear}
-5. Slides before the first chapter (title slide, agenda) and after the last one (questions, literature, thanks) have their entries on level 1, outside the chapters.`;
+  return `5. A heading has the page where its chapter or section begins: the page of the first entry below it. One exception, the divider: a slide that only opens a topic and has no content of its own (a name, a date, a logo or a footer is no content) gets no entry of its own; the heading stands for it and has its page. A slide that repeats the agenda with one entry set off is such a divider, and that entry is the heading. ${unclear}
+6. Slides before the first chapter (title slide, agenda) and after the last one (questions, literature, thanks) have their entries on level 1, outside the chapters.`;
 }
 
 const structure = (asked: Asked) => [
-  `The structure to make${asked.several ? ', for each PDF on its own' : ''}`, chapters(asked), titles(asked), headings(asked),
+  `The structure to make${asked.several ? ', for each PDF on its own' : ''}: for slides`, chapters(asked), titles(asked), headings(asked),
 ].join('\n');
 
-const textDocument = () => `If it is a text document
-Full pages of running text (a report, a script, a paper) are no slides. Then list the headings only: chapters and sections, at most three levels, each with the page where it begins, from the printed table of contents where there is one. List no pages of their own, so points 3 to 5 do not apply. Keep the number of entries below half the number of pages; leave out the lowest level if you must.`;
-
-const doNot = () => `Do not
-- wrap a whole PDF in one top entry, not even when its first slide reads "Chapter 3" (the topics within it are then the chapters); do not make a chapter per slide;
-- make a heading without slides;
-- put numbers in front of titles that the slides do not print; if the slides number their headings, keep the numbers on every level ("2", "2.1");
-- leave a single slide of a chapter between two of its sections: it belongs to the section before it.`;
+const textDocument = ({ lines }: Asked) => `The structure to make: for a text document
+List the headings only, at most three levels, each with the page where it begins, and no pages of their own: points 4 to 6 do not apply. Take them from the printed table of contents where there is one, in its words and with its numbers ("2.1"), else from the headings in the text; an abstract, a bibliography and an appendix are chapters too. In an exam the tasks are the chapters ("Task 3: Tides") and their parts (a, b) the sections, named by what they ask.${lines ? '' : ' A table of contents gives printed numbers: go to each heading and take the position of its page.'} In a document of more than 20 pages keep the entries below half the number of pages; leave out the lowest level if you must.`;
 
 function format({ pdfs, several }: Asked): string {
   const headers = pdfs.map(({ name, facts }) => `file: ${name}\npages: ${facts.pages}${several ? '\ntitle: …' : ''}`).join('\n\n');
-  const filled = ', except that you fill in "title:" with what this PDF is within the lecture, in the words of its first slide';
+  const filled = ', except that you fill in "title:" with what this PDF is among them, in the words of its first page';
   return `The format
 Answer with one code block and in it nothing but this:
-- first the line "sectile: 1"${several ? ', then a line "title:" with the name of the lecture' : ''};
+- first the line "sectile: 1"${several ? ', then a line "title:" with the name of the whole, such as the lecture' : ''};
 - for ${several ? 'each PDF' : 'the PDF'} the header lines below, copied exactly${several ? filled : ''}, then its entries;
 - an entry is one line: two spaces for every level below the first, the page number, then a space and the title;
-- a heading is an entry with entries below it and always has a title; a slide is an entry with nothing below it, and one without a title is the page number alone.
+- a heading always has a title; a slide is an entry with nothing below it, and one without a title is the page number alone.
 
 The header lines
 ${headers}`;
@@ -153,35 +159,37 @@ pages: 36
 1 Offshore Sailings in Practice
 2 Agenda
 3 Networks
-  4 Layers
+  4 Layers and addresses
     4 The layer model
     5 Frames and packets
     6
   7 Rigging
-    7 Static routes
+    7 Rigging tables | a static route
+    8 Rigging tables | learned from neighbours
 35 Questions`;
 
 function check({ steps, several, lines }: Asked): string {
   const numbers = lines
     ? 'Every page number is one of those given below, and an entry with nothing below it has the number of the line it is for.'
-    : `Take ${several ? 'in each PDF ' : ''}three titles of slides, among them the last, and go to their pages by position: each title stands on its page. If it stands some pages before or after, your numbers are printed numbers; correct all of them.`;
+    : `Take ${several ? 'in each PDF ' : ''}three entries, among them the last, and go to their pages by position: each title stands on its page. If it stands some pages before or after, your numbers are printed numbers; correct all of them.`;
   const every = steps ? 'slide' : 'page';
   return `Check before you answer
 1. Every page number lies between 1 and the pages of ${several ? 'its PDF, and within a PDF' : 'the PDF, and'} it never goes down from one line to the next.
 2. ${numbers}
-3. For slides: every ${every} has exactly one entry with nothing below it, except dividers, and every heading has a title and entries below it. For a text document: fewer entries than half the pages.
+3. For slides: every ${every} has exactly one entry with nothing below it, except dividers, and every heading has a title and slides below it. For a text document: at least two levels, and in one of more than 20 pages fewer entries than half the pages.
 4. No heading lies deeper than level 3, and ${several ? 'each PDF has' : 'there are'} at least 2 chapters.
+5. For slides: no heading repeats the heading above or beside it, or only the title of its first slide${lines === 'titles' ? '' : ', and what you added after " | " stands on its slide'}.
 Fix what fails and check again.`;
 }
 
 function after({ several, lines }: Asked): string {
-  const reading = 'After the code block, say in one or two sentences which headings stand on the slides and which are your own reading.';
+  const reading = `After the code block, say in one or two sentences which headings stand in the ${several ? 'PDFs' : 'PDF'} and which are your own reading.`;
   if (lines) return reading;
   return `${reading} If you work in a folder and can write files, also save the content of the block as "sections.txt" beside the ${several ? 'PDFs' : 'PDF'}. Write no other file.`;
 }
 
 const slides = ({ pdfs, several }: Asked) =>
-  `The slides\n${pdfs.map(({ name, lines = [] }) => [...(several ? [name] : []), ...lines].join('\n')).join('\n\n')}`;
+  `The pages\n${pdfs.map(({ name, lines = [] }) => [...(several ? [name] : []), ...lines].join('\n')).join('\n\n')}`;
 
 function askedOf(pdfs: readonly PromptPdf[], { has, carried = 'titles' }: PromptOptions): Asked {
   const lines = has === 'text' ? carried : null;
@@ -200,14 +208,13 @@ export function sectionsPrompt(pdfs: readonly PromptPdf[], options: PromptOption
   const asked = askedOf(pdfs, options);
   const { several } = asked;
   const blocks = [
-    `Group the slides of ${several ? 'a lecture' : 'a deck'} into chapters and sections`,
+    `Find the chapters and sections of ${several ? 'PDFs that belong together' : 'a PDF'}`,
     task(asked),
     why(),
     `The ${several ? 'PDFs' : 'PDF'}\n${pdfs.map(holds).join('\n')}`,
     pageNumbers(asked),
     structure(asked),
-    textDocument(),
-    doNot(),
+    textDocument(asked),
     format(asked),
     example(),
     check(asked),

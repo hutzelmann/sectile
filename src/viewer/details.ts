@@ -82,6 +82,16 @@ export interface OutlineCheckDetail {
   shift: number | null;
 }
 
+/** Detail of the `sectionsanswer` event: an assistant's answer pasted into the panel was taken. */
+export interface SectionsAnswerDetail {
+  /** All that was pasted: it may hold sections for PDFs that are not shown. */
+  text: string;
+  /** The PDFs shown that got sections from it, by file name. */
+  names: string[];
+  /** True when the reader took it back with "Undo". */
+  undone: boolean;
+}
+
 /** Detail of the `filter` event. */
 export interface FilterDetail {
   query: string;

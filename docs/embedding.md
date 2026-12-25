@@ -55,6 +55,7 @@ the element and uses your copies of `lit`, `pdfjs-dist` and `minisearch`. Name t
 | `ready` | `{ title, frames, pages, model }` | All headings are known. |
 | `outlinechange` | `{ given }` | The headings come from another outline; `given` is true for one that was set. |
 | `outlinecheck` | `{ share, off, shift }` | The titles of a set outline were looked for on their pages: the share found, the pages of those not found, and a shift of all page numbers that would fit better. |
+| `sectionsanswer` | `{ text, names, undone }` | The reader pasted an assistant's answer in the dialog "Add sections" and had it shown: all that was pasted (it may hold sections for PDFs that are not shown), and the file names of the PDFs shown that got sections. `undone` is true when the reader took it back. |
 | `select` | `{ frameIndex, step, pageIndex, pageLabel, title, readTitle }` | A slide was opened (double click, Enter, tap). Cancel it (`preventDefault()`) to keep the lightbox closed and do something else. |
 | `filter` | `{ query, count, total }` | The search result changed. |
 | `selectionchange` | `{ labels, text, frames }` | The set of selected slides changed. `text` is the range text. |

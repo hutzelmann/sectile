@@ -6,7 +6,6 @@ import { html, nothing, type ReactiveController, type TemplateResult } from 'lit
 import type { DocumentModel, Heading } from '../core/model.js';
 import type { Tag } from '../core/tags.js';
 import { countName, deckStatistics, formatSize, outsideName, type StatisticsCounts } from '../core/statistics.js';
-import { lectureHint } from './lecturehint.js';
 import { drawn, type ViewerParts } from './parts.js';
 import { chapterStrong, titleOf } from './util.js';
 
@@ -21,14 +20,11 @@ interface InfoPanel {
   read: readonly (string | null)[];
   /** Scrolls to a heading named in the table. */
   go(heading: Heading): void;
-  /** The line about what the PDF lacks, and what it opens; null without one. */
-  line: string | null;
-  open(): void;
-  /** What a lecture without sections is told. */
-  hint: TemplateResult | typeof nothing;
+  /** What else the PDF could carry. */
+  others: TemplateResult | typeof nothing;
 }
 
-function renderInfo({ model, name, bytes, structure, read, go, line, open, hint }: InfoPanel): TemplateResult {
+function renderInfo({ model, name, bytes, structure, read, go, others }: InfoPanel): TemplateResult {
   const named = model.frames.filter((frame) => titleOf(frame, read) !== frame.title).length;
   const stats = deckStatistics(model);
   const size = bytes === null ? '' : formatSize(bytes);
@@ -77,8 +73,7 @@ function renderInfo({ model, name, bytes, structure, read, go, line, open, hint 
         </table>`}
       ${named === 0 ? nothing : html`
         <p class="info-line" data-testid="info-read-titles">Titles read from the slides: ${named} of ${model.frames.length}</p>`}
-      ${hint}
-      ${line === null ? nothing : html`<button class="info-line-more" data-testid="structure-line" @click=${open}>${line}</button>`}
+      ${others}
     </div>`;
 }
 
@@ -183,12 +178,14 @@ export class Panels implements ReactiveController {
     downloads: boolean;
     /** The short note at the bottom; empty for none. */
     note: string;
+    /** What one press on the note does, such as taking back what it says. */
+    noteAction: { label: string; run(): void } | null;
   };
   #noteTimer = 0;
 
   constructor(parts: ViewerParts) {
     this.#parts = parts;
-    this.state = drawn(parts, { options: false, info: false, contents: false, downloads: false, note: '' as string });
+    this.state = drawn(parts, { options: false, info: false, contents: false, downloads: false, note: '' as string, noteAction: null as { label: string; run(): void } | null });
     parts.host.addController(this);
   }
 
@@ -274,18 +271,26 @@ export class Panels implements ReactiveController {
     });
   }
 
-  say(note: string): void {
+  say(note: string, action: { label: string; run(): void } | null = null): void {
     this.state.note = note;
+    this.state.noteAction = action;
     clearTimeout(this.#noteTimer);
-    this.#noteTimer = window.setTimeout(() => { this.state.note = ''; }, 5000);
+    // A note that offers something stays longer: it has to be read and reached.
+    this.#noteTimer = window.setTimeout(() => { this.state.note = ''; this.state.noteAction = null; }, action ? 12000 : 5000);
+  }
+
+  /** The note at the bottom, with its button where it offers one. */
+  note(): TemplateResult {
+    const { note, noteAction } = this.state;
+    return html`<div class="note" role="status" data-testid="note" ?hidden=${note === ''}>${note}${noteAction ? html`
+      <button data-testid="note-action" @click=${() => { noteAction.run(); this.say(''); }}>${noteAction.label}</button>` : nothing}</div>`;
   }
 
   info(model: DocumentModel): TemplateResult {
     return renderInfo({
       model, name: model.title ?? this.#parts.document.name, bytes: this.#parts.document.bytes, structure: this.#parts.document.structure,
       read: this.#parts.text.titles,
-      line: this.#parts.missing.line, open: () => this.#parts.missing.toggle('info'),
-      hint: lectureHint(model, this.#parts.document.files, this.#parts.host.renderRoot as ShadowRoot, (note) => this.say(note)),
+      others: this.#parts.missing.others(),
       go: (heading) => {
         if (this.#parts.view.state.narrow) this.state.info = false;
         this.#parts.navigate.scrollToHeading(heading);

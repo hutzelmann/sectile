@@ -22,7 +22,7 @@ describe('the prompt for one PDF', () => {
     const prompt = promptOf(facts);
     expect(prompt).toContain('file: talk.pdf\npages: 36');
     expect(prompt).toContain('the last page of talk.pdf is 36');
-    expect(prompt).toContain('talk.pdf: 36 pages; 36 bookmarks on one level, one per slide\n');
+    expect(prompt).toContain('talk.pdf: 36 pages; 36 bookmarks on one level, one per page\n');
     // The example of the form is invented, and happens to share titles with this deck.
     const [before, rest] = prompt.split('An example of the form');
     const own = before + rest.split('Check before you answer')[1];
@@ -32,8 +32,31 @@ describe('the prompt for one PDF', () => {
   it('asks no bookmark titles of a PDF without bookmarks', () => {
     const prompt = promptOf({ pages: 1, slides: 1, bookmarks: 0, labels: 'none' });
     expect(prompt).toContain('talk.pdf: 1 page; no bookmarks\n');
-    expect(prompt).toContain('Its title is the heading line of the slide. A slide without a heading line, or where you are in doubt which line that is, gets its page number alone. Never make up a title.');
+    expect(prompt).toContain('Its title is the heading line of the slide. A slide without a heading line, or where you are in doubt which line that is, gets its page number alone. Slides in a row with the same title');
     expect(prompt).not.toContain("slide's bookmark");
+  });
+
+  it('asks for names that say what the slides are about, and tells slides with one title apart', () => {
+    const prompt = promptOf({ pages: 30, slides: 30, bookmarks: 0, labels: 'none' });
+    expect(prompt).toContain('3. Names of chapters and sections: 2 to 6 words that say what the slides below are about');
+    expect(prompt).toContain('The title of the first slide is the name only if it covers them all.');
+    expect(prompt).toContain('get, after " | ", two to five words from the slide itself (its text, a caption, the labels of a figure)');
+    expect(prompt).toContain('Never write what a slide does not show; in doubt keep the title alone.');
+    expect(prompt).toContain('    7 Rigging tables | a static route\n');
+    expect(prompt).toContain('what you added after " | " stands on its slide.');
+    for (const words of ['Never make up a title', 'by the first slide title', 'keep it as it is']) expect(prompt).not.toContain(words);
+  });
+
+  it('serves a text document as well as slides', () => {
+    const prompt = promptOf({ pages: 80, slides: 80, bookmarks: 0, labels: 'none' });
+    expect(prompt.startsWith('Find the chapters and sections of a PDF\n')).toBe(true);
+    expect(prompt).toContain('It is slides or a text document (a thesis, a report, an exam: pages of running text).');
+    expect(prompt).toContain('The structure to make: for slides\n1. Chapters');
+    expect(prompt).toContain('The structure to make: for a text document\nList the headings only');
+    expect(prompt).toContain('from the printed table of contents where there is one');
+    expect(prompt).toContain('In an exam the tasks are the chapters');
+    expect(prompt).toContain('go to each heading and take the position of its page');
+    for (const words of ['deck', 'lecture']) expect(prompt).not.toContain(words);
   });
 
   it('speaks of slides where pages are steps', () => {
@@ -62,17 +85,17 @@ describe('the prompt for the PDFs of a lecture', () => {
   it('gives the header lines of each in order, and asks for the titles', () => {
     const prompt = sectionsPrompt(lecture);
     expect(prompt).toContain('The header lines\nfile: os-1-networks.pdf\npages: 36\ntitle: …\n\nfile: os-2-storage.pdf\npages: 52\ntitle: …\n\nfile: os-3-passages.pdf\npages: 41\ntitle: …\n\n');
-    expect(prompt).toContain('then a line "title:" with the name of the lecture');
+    expect(prompt).toContain('then a line "title:" with the name of the whole, such as the lecture');
     expect(prompt).toContain('except that you fill in "title:"');
     expect(prompt).toContain('Every PDF starts again at 1.');
-    expect(prompt).toContain('I give you the 3 PDFs of one lecture');
+    expect(prompt).toContain('I give you 3 PDFs that belong together');
     expect(prompt).toContain('the last page of os-3-passages.pdf is 41');
     expect(prompt).toContain('each PDF has at least 2 chapters');
   });
 
   it('says none of this about one PDF', () => {
     const prompt = sectionsPrompt([lecture[0]]);
-    for (const words of ['lecture', 'title: …', 'Every PDF', 'each PDF']) expect(prompt).not.toContain(words);
+    for (const words of ['lecture', 'belong together', 'title: …', 'Every PDF', 'each PDF']) expect(prompt).not.toContain(words);
   });
 
   it('knows only the page count of a PDF that was not opened', () => {
@@ -94,11 +117,20 @@ describe('the prompt that carries lines of the slides', () => {
     expect(lines).toHaveLength(36);
     expect(lines[3]).toBe('4 The layer model');
     const prompt = sectionsPrompt([{ name: 'talk.pdf', facts, lines }], { has: 'text', carried: 'titles' });
-    expect(prompt).toContain('You do not get the PDF. At the end of this text is one line for every slide, with its page number and its title where it has one.');
+    expect(prompt).toContain('You do not get the PDF. At the end of this text is one line for every page, with its page number and its title where it has one.');
     expect(prompt).toContain('use these numbers and no others');
     expect(prompt).toContain('Its title is the one on its line');
-    expect(prompt.endsWith(`\n\nThe slides\n${lines.join('\n')}\n`)).toBe(true);
+    expect(prompt.endsWith(`\n\nThe pages\n${lines.join('\n')}\n`)).toBe(true);
     for (const words of ['attached', 'picture of the page', 'sections.txt', 'printed numbers', 'bookmark. Where']) expect(prompt).not.toContain(words);
+  });
+
+  it('adds nothing to titles it cannot see behind, and may add from first words', async () => {
+    const { model, facts } = await deck();
+    const from = (carried: 'titles' | 'text') =>
+      sectionsPrompt([{ name: 'talk.pdf', facts, lines: carryLines(carried, model) }], { has: 'text', carried });
+    expect(from('titles')).toContain('Never make up a title. You see the titles alone, so slides in a row may have the same one: keep it as it is.');
+    expect(from('titles')).not.toContain('" | "');
+    expect(from('text')).toContain('two to five words from the line of that slide');
   });
 
   it('gives a slide without a title its number alone', async () => {
@@ -137,7 +169,7 @@ describe('the prompt that carries lines of the slides', () => {
 
   it('puts the name above the lines of each of several PDFs', () => {
     const pdf = (name: string) => ({ name, facts: { pages: 1 }, lines: ['1 A'] });
-    expect(sectionsPrompt([pdf('a.pdf'), pdf('b.pdf')], { has: 'text' })).toMatch(/The slides\na\.pdf\n1 A\n\nb\.pdf\n1 A\n$/);
+    expect(sectionsPrompt([pdf('a.pdf'), pdf('b.pdf')], { has: 'text' })).toMatch(/The pages\na\.pdf\n1 A\n\nb\.pdf\n1 A\n$/);
   });
 
   it('says what it contains, and how much', () => {

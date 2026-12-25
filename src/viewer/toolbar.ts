@@ -38,10 +38,13 @@ export class Toolbar {
     const hasOverlays = model?.frames.some((frame) => frame.pages.length > 1) ?? false;
     const hasHeadings = (model?.headings.length ?? 0) > 0;
     const tagged = (model?.tags.length ?? 0) > 0;
+    // In a narrow viewer the button with words stands last, where the second row has room for it.
+    const { narrow } = this.#parts.view.state;
     return html`
         <div class="bar" role="group" aria-label="Viewer controls">
           <slot name="toolbar-start"></slot>
           ${hasHeadings ? this.#contentsButton() : this.#parts.missing.button('toc')}
+          ${narrow ? nothing : this.#parts.missing.addButton()}
           ${this.#crumbs(model)}
           ${this.#searchBox(model, tagged)}
           ${tagged ? this.#parts.tags.button(model!) : nothing}
@@ -56,6 +59,7 @@ export class Toolbar {
             aria-label="About this PDF" title="About this PDF" ?disabled=${!layout || !model}
             @click=${() => this.#parts.panels.toggleInfo()}>${icons.info}</button>
           ${downloadControl(this.#parts)}
+          ${narrow ? this.#parts.missing.addButton() : nothing}
         </div>`;
   }
 

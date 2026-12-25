@@ -9,6 +9,8 @@ import { writePdf } from './pdfwriter.mjs';
 import { bareDeck, flatDeck, movedDeck, untitledDeck, wrappedDeck } from './sections.mjs';
 import { headedDeck, headedDeckOther, headedDeckSecond, titlebarDeck } from './titles.mjs';
 import { lectureFiles, sameTitleFiles } from './lecture.mjs';
+import { repeatsDeck } from './repeats.mjs';
+import { exam, thesis } from './documents.mjs';
 
 const out = join(dirname(fileURLToPath(import.meta.url)), 'out');
 mkdirSync(out, { recursive: true });
@@ -530,6 +532,9 @@ write('bare-deck.pdf', bareDeck());
 write('flat-deck-moved.pdf', movedDeck());
 write('wrapped-deck.pdf', wrappedDeck());
 write('untitled-deck.pdf', untitledDeck());
+write('repeats-deck.pdf', repeatsDeck());
+write('thesis.pdf', thesis());
+write('exam.pdf', exam());
 write('headed-deck.pdf', headedDeck());
 write('headed-deck-v2.pdf', headedDeckSecond());
 write('headed-deck-other.pdf', headedDeckOther());

@@ -18,6 +18,17 @@ export const note = css`
     box-shadow: var(--_shadow-panel);
     overflow-wrap: anywhere;
   }
+  .note button {
+    margin-left: 10px;
+    padding: 2px 10px;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+  }
   .note[hidden] {
     display: none;
   }

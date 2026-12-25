@@ -27,3 +27,8 @@ export function say(text, undo) {
   };
   if (!undo) noteTimer = setTimeout(fade, NOTE_MS);
 }
+
+/** Ends a note that only says something; one that offers to take something back stays. */
+export function hush() {
+  if (!status.querySelector('button')) say('');
+}
