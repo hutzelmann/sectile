@@ -1,7 +1,7 @@
 /* Sections files on the web page. */
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
-import { asFile, card, covered, fixture, open, status, test } from './web-helpers.js';
+import { asFile, card, covered, fixture, open, openOnly, status, test } from './web-helpers.js';
 
 const TEXT = readFileSync(new URL('../fixtures/static/talk.sections.txt', import.meta.url), 'utf8');
 const file = (text = TEXT, name = 'talk.sections.txt') => asFile(name, text, 'text/plain');
@@ -20,8 +20,7 @@ test.describe('a sections file on the web page', () => {
   test('gives each PDF it names its sections (scenario: Together)', async ({ page }) => {
     await page.getByTestId('picker').setInputFiles([pdf('talk_part1.pdf'), pdf('talk_part2.pdf'), file()]);
     await expect(status(page)).toContainText('2 PDFs added. Sections for 2 PDFs added.');
-    // The two are one lecture and open as it; each is also a card of its own.
-    await page.getByTestId('all-pdfs').click();
+    // The two are one lecture; each is also a card of its own.
     await expect(page.getByTestId('card')).toHaveCount(2);
     await expect(page.locator('#refused')).toBeHidden();
     await covered(page, 2);
@@ -36,6 +35,7 @@ test.describe('a sections file on the web page', () => {
     await page.getByTestId('picker').setInputFiles([file()]);
     await expect(status(page)).toContainText('those PDFs are not here yet');
     await page.getByTestId('picker').setInputFiles([pdf('talk_part1.pdf')]);
+    await openOnly(page);
     await expect.poll(() => headings(page)).toBeGreaterThan(1);
     await page.getByTestId('toc-toggle').click();
     await expect(page.getByTestId('toc').locator('.toc-entry.rank-1')).toHaveCount(2);
@@ -51,12 +51,14 @@ test.describe('a sections file on the web page', () => {
 
   test('is not used for another number of pages, and that is said', async ({ page }) => {
     await page.getByTestId('picker').setInputFiles([pdf('talk_part1.pdf'), file(TEXT.replace('pages: 12', 'pages: 11'))]);
+    await openOnly(page);
     await expect(page.locator('sectile-viewer').getByTestId('note')).toContainText('These sections were made for 11 pages; this PDF has 12.');
     await expect(page.getByTestId('toc-toggle')).toHaveAttribute('data-missing');
   });
 
   test('brings back what was saved from the panel (scenario: Saved and added again)', async ({ page }) => {
     await page.getByTestId('picker').setInputFiles([pdf('talk_part1.pdf')]);
+    await openOnly(page);
     await page.getByTestId('toc-toggle').click();
     await page.getByTestId('sections-text').fill(TEXT);
     await page.getByTestId('sections-show').click();
@@ -64,6 +66,7 @@ test.describe('a sections file on the web page', () => {
     const saved = readFileSync(await download.path(), 'utf8');
     await page.reload();
     await page.getByTestId('picker').setInputFiles([pdf('talk_part1.pdf'), file(saved, 'talk_part1.sections.txt')]);
+    await openOnly(page);
     await expect.poll(() => headings(page)).toBeGreaterThan(1);
   });
 });

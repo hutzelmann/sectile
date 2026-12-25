@@ -26,6 +26,17 @@ export async function pick(page: Page, ...names: string[]): Promise<void> {
   await page.getByTestId('picker').setInputFiles(names.map(fixture));
 }
 
+/** Opens the only PDF of the list with the button that stands for it. */
+export async function openOnly(page: Page): Promise<void> {
+  await page.getByTestId('open-only').click();
+}
+
+/** Gives one PDF to the empty page and opens it: adding alone opens nothing. */
+export async function pickOpen(page: Page, name: string): Promise<void> {
+  await pick(page, name);
+  await openOnly(page);
+}
+
 /** Waits until every card has its first page. */
 export async function covered(page: Page, count: number): Promise<void> {
   await expect(page.locator('[data-testid="card"] canvas')).toHaveCount(count, { timeout: 20000 });

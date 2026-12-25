@@ -11,8 +11,9 @@ Add the PDFs, together with whatever else lies in the folder.
 - **What is proposed as a lecture.** PDFs with landscape pages whose names differ in a running
   number: `networks-1-basics.pdf`, `networks-2-rigging.pdf`, or `01 Basics.pdf`,
   `02 Rigging.pdf`. They stand in one block at the top of the list, in the order of the numbers.
-  Exams, sheets and other portrait documents stay on their own shelves below. When the files you add are exactly one
-  lecture, it opens at once.
+  Exams, sheets and other portrait documents stay on their own shelves below. Adding opens
+  nothing by itself: the list says when all PDFs are read, and **Open as one overview** has the
+  focus then, so Enter opens the lecture.
 - **Separate** takes a lecture apart, **Combine** puts it together again. A shelf of landscape
   PDFs that was not proposed has the button too. Two yearly reports may be proposed by mistake;
   one press corrects it.

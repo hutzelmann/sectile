@@ -1,8 +1,8 @@
 // The list: one card per PDF, by shelf, and the files that were not added.
 import { formatSize } from './sectile.js';
-import { cardName, lectureNote, problemText } from './collection.js';
-import { $, element } from './dom.js';
-import { blocks, state } from './state.js';
+import { cardName, lectureNote, problemText, readyNote } from './collection.js';
+import { $, byTest, element } from './dom.js';
+import { blocks, canOpen, state } from './state.js';
 
 /** The date a file was last changed, where the names alone do not tell two PDFs apart. */
 function dateOf(entry) {
@@ -120,6 +120,27 @@ export function drawShelves(open = drawShelves.open) {
   drawShelves.open = open;
   const all = blocks();
   $('#shelves').replaceChildren(...all.map((block, at) => blockOf(block, at, all.length === 1, open)));
+  drawReady();
+}
+
+/** The one PDF that can be opened, where no lecture stands for it; else null. */
+export function onlyPdf() {
+  const open = state.entries.filter((entry) => entry.probed && canOpen(entry));
+  return state.entries.every((entry) => entry.probed) && open.length === 1 ? open[0] : null;
+}
+
+/** Says what is being read and when all is ready, and offers the one PDF there is to open. */
+export function drawReady() {
+  const total = state.entries.length;
+  const read = state.entries.filter((entry) => entry.probed).length;
+  const note = readyNote(total, read, state.entries.filter((entry) => entry.probed && entry.problem !== null).length);
+  // Written only when it changes: it is announced.
+  if ($('#ready').textContent !== note) $('#ready').textContent = note;
+  const bar = $('#reading');
+  bar.hidden = read === total;
+  bar.max = total;
+  bar.value = read;
+  byTest('open-only').hidden = onlyPdf() === null;
 }
 
 const REFUSALS = { 'not-pdf': 'not a PDF', duplicate: 'already open' };

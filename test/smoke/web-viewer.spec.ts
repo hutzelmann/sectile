@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 import { chooseAfter } from './chooser.js';
-import { fixture, asFile, TALK, card, cards, status, open, pick, covered, test, viewer, deckSelect, choose, shown } from './web-helpers.js';
+import { fixture, asFile, TALK, card, cards, status, open, pick, pickOpen, covered, test, viewer, deckSelect, choose, shown } from './web-helpers.js';
 
 /** Keeps the names of the slides and the sections of each PDF the viewer shows. */
 async function recordSlides(page: Page): Promise<void> {
@@ -26,15 +26,23 @@ test.describe('one PDF in the viewer', () => {
   });
 
   for (const name of ['talk_part1.pdf', 'crs-handout.pdf']) {
-    test(`opens the only PDF chosen at once: ${name} (scenario: One PDF)`, async ({ page }) => {
+    test(`shows the only PDF chosen in the list, and Enter opens it: ${name} (scenario: One PDF)`, async ({ page }) => {
       await pick(page, name);
+      await expect(page.getByTestId('ready')).toHaveText('1 PDF is ready.');
+      await expect(cards(page)).toHaveCount(1);
+      await expect(viewer(page)).toHaveCount(0);
+      await expect(page.getByTestId('open-only')).toBeFocused();
+      // It stays there: nothing opens by itself a moment later.
+      await page.waitForTimeout(500);
+      await expect(viewer(page)).toHaveCount(0);
+      await page.keyboard.press('Enter');
       await shown(page, name);
       await expect(cards(page)).toHaveCount(0);
     });
   }
 
   test('shows one bookmark per page as slides 1 to 12 (scenario: One bookmark per page, no page labels)', async ({ page }) => {
-    await pick(page, 'talk_part1.pdf');
+    await pickOpen(page, 'talk_part1.pdf');
     await shown(page, 'talk_part1.pdf');
     await expect.poll(() => slides(page)).toEqual(numbers(12));
     await page.getByTestId('all-pdfs').click();
@@ -42,7 +50,7 @@ test.describe('one PDF in the viewer', () => {
   });
 
   test('names a PDF without a title by its file (scenario: No bookmarks, no labels, no title)', async ({ page }) => {
-    await pick(page, 'plain.pdf');
+    await pickOpen(page, 'plain.pdf');
     await shown(page, 'plain.pdf');
     await expect.poll(() => slides(page)).toEqual(numbers(5));
     await page.getByTestId('info-toggle').click();
@@ -52,7 +60,6 @@ test.describe('one PDF in the viewer', () => {
 
   test('tells two files of one title apart by name (scenario: The same title in two files)', async ({ page }) => {
     await pick(page, 'talk_part1.pdf', 'talk_part2.pdf');
-    await page.getByTestId('all-pdfs').click();
     await card(page, 'talk_part2.pdf').click();
     await shown(page, 'talk_part2.pdf');
     await expect(deckSelect(page).locator('option')).toHaveText(['talk part: all 2 PDFs', 'Harbour Timetables', 'Fair-tide Defaults']);
@@ -60,7 +67,7 @@ test.describe('one PDF in the viewer', () => {
   });
 
   test('shows bookmarks of two levels as headings (scenario: More bookmarks than pages, in two levels)', async ({ page }) => {
-    await pick(page, 'talk_notes.pdf');
+    await pickOpen(page, 'talk_notes.pdf');
     await shown(page, 'talk_notes.pdf');
     await expect(page.getByRole('heading', { name: 'Part 1 of the notes' })).toBeVisible();
     await page.getByTestId('all-pdfs').click();
@@ -113,7 +120,7 @@ test.describe('one PDF in the viewer', () => {
 
   test('goes back from the only PDF to the list with its card (scenario: Back from the only PDF)', async ({ page }) => {
     const address = page.url();
-    await pick(page, 'talk_part1.pdf');
+    await pickOpen(page, 'talk_part1.pdf');
     await shown(page, 'talk_part1.pdf');
     await page.goBack();
     await expect(card(page, 'talk_part1.pdf')).toBeFocused();
@@ -199,7 +206,7 @@ test.describe('adding while a PDF is open', () => {
   test.beforeEach(({ page }) => open(page));
 
   test('keeps the PDF shown and offers the new one (scenario: Adding while a PDF is open)', async ({ page }) => {
-    await pick(page, 'talk_part1.pdf');
+    await pickOpen(page, 'talk_part1.pdf');
     await shown(page, 'talk_part1.pdf');
     await expect(deckSelect(page)).toBeHidden();
     // The page's own button style stays out of the toolbar: the icons are drawn.
@@ -232,7 +239,7 @@ test.describe('the history of the browser', () => {
       expect(page.url()).toBe(address);
     };
     await traces();
-    await pick(page, 'talk_part1.pdf');
+    await pickOpen(page, 'talk_part1.pdf');
     await shown(page, 'talk_part1.pdf');
     await traces();
     await page.getByTestId('all-pdfs').click();

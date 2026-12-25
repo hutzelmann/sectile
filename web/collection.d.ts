@@ -21,6 +21,7 @@ export function intake(known: readonly Known[], candidates: readonly Candidate[]
 export type Problem = 'password' | 'damaged' | 'unreadable';
 export function problemText(problem: Problem): string;
 export function intakeNote(added: number, refused: readonly Refusal[], ignored: number, unopened?: number): string;
+export function readyNote(total: number, read: number, unopened: number): string;
 export function sectionsNote(named: readonly string[], present: readonly string[]): string;
 export function cardName(label: string, pages: number | null, size: string): string;
 export interface Choice { name: string; label: string; shelf: string; tail?: boolean }

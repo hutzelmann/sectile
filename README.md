@@ -11,8 +11,8 @@ It works with any PDF and runs in the browser: your files are not uploaded anywh
 ## Try it
 
 **[Open the web page](https://hutzelmann.github.io/sectile/)** and drag your PDFs onto it, or
-pick them with the button. Several PDFs of a course are listed on shelves, as cards with their
-first page; one at a time is open, and the toolbar switches between them. The files stay on your
+pick them with the button. They are listed as cards with their first page, those of one lecture
+together; you open one PDF or a whole lecture from there, and the toolbar switches between them. The files stay on your
 device: a reload forgets them, so you add them again.
 
 ## What you get

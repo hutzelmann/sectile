@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { open, pick, shown, test } from './web-helpers.js';
+import { open, openOnly, pick, shown, test } from './web-helpers.js';
 
 // Adobe's character maps, for CJK text in a font that is not embedded (cjk.pdf). They are
 // served beside the page's scripts and fetched only when a PDF names one. On the web page, so
@@ -22,6 +22,7 @@ test.describe('character maps', () => {
     const requests = await watch(page);
     await open(page);
     await pick(page, 'cjk.pdf');
+    await openOnly(page);
     await shown(page, 'cjk.pdf');
     await page.getByRole('searchbox').fill(WORDS);
     await expect(page.getByTestId('search-status')).toHaveText('1 of 1');
@@ -33,6 +34,7 @@ test.describe('character maps', () => {
     const requests = await watch(page);
     await open(page);
     await pick(page, 'plain.pdf');
+    await openOnly(page);
     await shown(page, 'plain.pdf');
     await expect(page.locator('sectile-viewer canvas.preview[data-ready]').first()).toBeVisible();
     await page.getByRole('searchbox').fill('page');

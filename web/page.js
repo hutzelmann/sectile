@@ -4,7 +4,7 @@
 import { addFiles, removeEntries } from './collect.js';
 import { $, byTest } from './dom.js';
 import './drop.js';
-import { drawRefused } from './list.js';
+import { drawRefused, onlyPdf } from './list.js';
 import { copyPrompt } from './sections.js';
 import { state } from './state.js';
 import { openEntry, openLecture, toList } from './views.js';
@@ -34,8 +34,13 @@ deckAdd.addEventListener('click', () => picker.click());
 select.addEventListener('change', () => (select.value.startsWith('lecture:')
   ? openLecture(select.value.slice('lecture:'.length), false) : openEntry(Number(select.value), false)));
 
-byTest('choose').addEventListener('click', () => picker.click());
+// The whole area chooses, and its button with it.
+byTest('drop').addEventListener('click', () => picker.click());
 byTest('add').addEventListener('click', () => picker.click());
+byTest('open-only').addEventListener('click', () => {
+  const only = onlyPdf();
+  if (only) openEntry(only.id, true);
+});
 picker.addEventListener('change', () => {
   const files = [...picker.files];
   // Cleared, so that the same file can be chosen again.

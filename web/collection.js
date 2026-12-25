@@ -102,6 +102,20 @@ export function intakeNote(added, refused, ignored, unopened = 0) {
   return sentences.join(' ');
 }
 
+/**
+ * What the list says of reading its PDFs: `read` of `total` have their first page read, of which
+ * `unopened` cannot be opened. Nothing is uploaded, so it never says so.
+ */
+export function readyNote(total, read, unopened) {
+  if (total === 0) return '';
+  if (read < total) return total === 1 ? 'Reading 1 PDF…' : `Reading ${total} PDFs…`;
+  const open = total - unopened;
+  if (unopened === 0) return total === 1 ? '1 PDF is ready.' : `All ${total} PDFs are ready.`;
+  const cannot = unopened === 1 ? '1 cannot be opened: see its card.' : `${unopened} cannot be opened: see their cards.`;
+  return open === 0 ? (total === 1 ? 'This PDF cannot be opened: see its card.' : `None of the ${total} PDFs can be opened: see their cards.`)
+    : `${open} of ${total} PDFs ${open === 1 ? 'is' : 'are'} ready. ${cannot}`;
+}
+
 const listed = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
 /** The name a sections file and its PDF are matched by: without `.pdf` and case. */

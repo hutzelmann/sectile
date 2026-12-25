@@ -12,6 +12,12 @@ test.describe('the page under /sectile/', () => {
     await page.keyboard.press('Tab');
     await expect(page.getByTestId('choose')).toBeFocused();
     await expect(page.getByText('Nothing is uploaded.')).toBeVisible();
+    // Said once, not again below the page.
+    expect((await page.locator('body').innerText()).match(/uploaded|sends nothing/g)).toEqual(['uploaded']);
+    await expect(page.getByTestId('drop')).toContainText('Add several at once: the PDFs of one lecture become one overview.');
+    // The drawing says the same again: a reader of the screen hears the sentence only.
+    await expect(page.locator('#empty svg')).toHaveAttribute('aria-hidden', 'true');
+    await expect(page.locator('#empty li, #empty kbd')).toHaveCount(0);
     await page.waitForLoadState('networkidle');
     expect(paths.filter((path) => !path.startsWith('/sectile/'))).toEqual([]);
     expect(paths).toContain('/sectile/sectile.js');
@@ -54,7 +60,6 @@ test.describe('keyboard, names and focus', () => {
 
   test('names cards and buttons by what they act on (scenario: Names)', async ({ page }) => {
     await pick(page, 'talk_part1.pdf', 'talk_part2.pdf');
-    await page.getByTestId('all-pdfs').click();
     await covered(page, 2);
     await expect(page.getByRole('button', { name: /^Harbour Timetables, 12 pages, \d+\skB$/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Remove talk_part1.pdf' })).toBeVisible();
@@ -82,7 +87,19 @@ test.describe('phone', () => {
     await open(page);
     await expect(page.getByTestId('choose')).toBeVisible();
     await expect(page.getByTestId('drag-hint')).toBeHidden();
+    // At the narrowest width the area and its button are whole.
+    await page.setViewportSize({ width: 320, height: 640 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    const area = (await page.getByTestId('drop').boundingBox())!;
+    const button = (await page.getByTestId('choose').boundingBox())!;
+    expect(button.x).toBeGreaterThanOrEqual(area.x);
+    expect(button.x + button.width).toBeLessThanOrEqual(area.x + area.width);
+    expect(button.height).toBeGreaterThanOrEqual(44);
+    await page.setViewportSize({ width: 390, height: 844 });
     await pick(page, 'talk_part1.pdf');
+    // Adding opens nothing: the list says it is ready and offers to open it.
+    await expect(page.getByTestId('ready')).toHaveText('1 PDF is ready.');
+    await page.getByTestId('open-only').tap();
     await shown(page, 'talk_part1.pdf');
     // The back gesture of a phone: the list, and nothing is lost.
     await page.goBack();

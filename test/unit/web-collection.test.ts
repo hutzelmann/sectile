@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  HASH_LIMIT, cardName, intake, intakeNote, looksLikePdf, looksLikeSections, problemText, sectionsNote, uniqueName, choiceTexts, type Candidate } from '../../web/collection.js';
+  HASH_LIMIT, cardName, intake, intakeNote, looksLikePdf, looksLikeSections, problemText, sectionsNote, uniqueName, choiceTexts, type Candidate, readyNote } from '../../web/collection.js';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 const at = (offset: number) => bytes(`${' '.repeat(offset)}%PDF-1.7`);
@@ -131,5 +131,22 @@ describe('choiceTexts', () => {
     const labels = ['Spring report one.pdf', 'Spring report two.pdf', 'Autumn report one.pdf', 'Autumn report two.pdf'];
     const all = choices('Other PDFs', ...labels);
     expect(choiceTexts(all)).toEqual(all.map(({ name }) => name));
+  });
+});
+
+describe('readyNote', () => {
+  it('says what is being read, then that all is ready, and never "upload"', () => {
+    expect(readyNote(0, 0, 0)).toBe('');
+    expect(readyNote(1, 0, 0)).toBe('Reading 1 PDF…');
+    expect(readyNote(9, 3, 0)).toBe('Reading 9 PDFs…');
+    expect(readyNote(1, 1, 0)).toBe('1 PDF is ready.');
+    expect(readyNote(40, 40, 0)).toBe('All 40 PDFs are ready.');
+  });
+
+  it('counts apart what cannot be opened', () => {
+    expect(readyNote(2, 2, 1)).toBe('1 of 2 PDFs is ready. 1 cannot be opened: see its card.');
+    expect(readyNote(9, 9, 2)).toBe('7 of 9 PDFs are ready. 2 cannot be opened: see their cards.');
+    expect(readyNote(1, 1, 1)).toBe('This PDF cannot be opened: see its card.');
+    expect(readyNote(3, 3, 3)).toBe('None of the 3 PDFs can be opened: see their cards.');
   });
 });

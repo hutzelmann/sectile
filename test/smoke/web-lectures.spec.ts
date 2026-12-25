@@ -1,6 +1,6 @@
 /* Several PDFs of one lecture on the web page. */
 import { expect, type Page } from '@playwright/test';
-import { card, choose, covered, deckSelect, fixture, open, pick, test, viewer } from './web-helpers.js';
+import { card, choose, covered, deckSelect, fixture, open, pick, pickOpen, test, viewer } from './web-helpers.js';
 
 const CHAPTERS = ['1-Networks', '2-Storage', '3-Passages', '4-Backups'].map((part) => `Offshore-Sailings-${part}.pdf`);
 const EXAMS = ['Exam-2025-Winter.pdf', 'Exam-2026-Summer.pdf'];
@@ -67,8 +67,15 @@ test.describe('lectures in the list', () => {
 test.describe('files that are one lecture', () => {
   test.beforeEach(async ({ page }) => { await open(page); });
 
-  test('open as it at once', async ({ page }) => {
+  test('stay in the list as one lecture, and Enter opens it', async ({ page }) => {
     await pick(page, ...CHAPTERS);
+    await expect(page.getByTestId('ready')).toHaveText('All 4 PDFs are ready.');
+    await expect(lecture(page)).toHaveCount(1);
+    await expect(page.getByTestId('lecture-open')).toBeFocused();
+    // It stays there: nothing opens by itself a moment later.
+    await page.waitForTimeout(500);
+    await expect(viewer(page)).toHaveCount(0);
+    await page.keyboard.press('Enter');
     await expect.poll(() => slides(page)).toBe(50);
     await page.getByTestId('all-pdfs').click();
     await expect(lecture(page)).toHaveCount(1);
@@ -131,6 +138,7 @@ test.describe('Back and the large view', () => {
   test('closes the large view and keeps the place, then leads to the list', async ({ page }) => {
     await open(page);
     await pick(page, ...CHAPTERS);
+    await page.getByTestId('lecture-open').click();
     await expect.poll(() => slides(page)).toBe(50);
     const own = await stepOf(page);
     expect(own).not.toMatch(/[A-Za-z]{2,}-|Offshore|names/);
@@ -149,7 +157,7 @@ test.describe('Back and the large view', () => {
 
   test('leaves no step behind when the large view is closed by a key', async ({ page }) => {
     await open(page);
-    await pick(page, 'talk_part1.pdf');
+    await pickOpen(page, 'talk_part1.pdf');
     await expect.poll(() => slides(page)).toBeGreaterThan(0);
     await page.locator('.tile[data-frame="0"]').dblclick();
     await expect(enlarged(page)).toBeVisible();

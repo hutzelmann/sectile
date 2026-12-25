@@ -37,10 +37,57 @@ footer p { margin: 0.25rem 0; }
 
 .column { max-width: 36rem; margin: 0 auto; padding: 2rem 1rem; }
 h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 1rem; text-wrap: balance; }
-.lead { font-size: 1.125rem; }
-.choose { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin: 1.5rem 0; }
-.tips { color: var(--muted); padding-left: 1.25rem; }
-kbd { font: inherit; border: 1px solid var(--border); border-radius: 4px; padding: 0 0.35em; }
+
+/* The start: one place to put PDFs, and little around it. */
+#empty { max-width: 40rem; padding-top: clamp(2rem, 9vh, 5.5rem); text-align: center; }
+#empty h1 { font-size: 2rem; margin-bottom: 0.5rem; }
+.lead { margin: 0 0 2rem; font-size: 1.125rem; color: var(--muted); text-wrap: balance; }
+.drop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 2.5rem 1.5rem 2rem;
+  border: 2px dashed light-dark(#aab2bd, #5a626c);
+  border-radius: 12px;
+  background: var(--card);
+  cursor: pointer;
+  transition: border-color 0.12s;
+}
+.drop:hover { border-color: var(--accent); }
+.art { flex: none; width: 15rem; max-width: 100%; height: auto; }
+.art .sheet, .art .whole { fill: var(--card); stroke: light-dark(#aab2bd, #5a626c); stroke-width: 1.5; }
+.art .whole { fill: color-mix(in srgb, var(--accent) 7%, var(--bg)); }
+.art .mark { fill: var(--accent); }
+.art .second { opacity: 0.6; }
+.art .third { opacity: 0.32; }
+.art .line, .art .tile { fill: light-dark(#d5dae1, #444a52); }
+.art .arrow { fill: none; stroke: var(--muted); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.choose { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; justify-content: center; margin: 0; }
+.choose button { min-width: 11rem; font-size: 1.0625rem; }
+.together { margin: 1rem 0 0; color: var(--muted); font-size: 0.9375rem; text-wrap: balance; }
+.private { margin: 1.25rem 0 0; color: var(--muted); font-size: 0.9375rem; }
+/* While files are dragged over the page, the area says what the veil says, and stands above it. */
+.drop-now {
+  position: absolute;
+  inset: auto 0 0;
+  display: none;
+  margin: 0;
+  padding: 0 1rem 2.5rem;
+  color: var(--accent);
+  font-size: 1.5rem;
+  font-weight: 650;
+}
+body:has(#veil:not([hidden])) .drop {
+  z-index: 31;
+  border-style: solid;
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, var(--card));
+}
+body:has(#veil:not([hidden])) .drop-body { visibility: hidden; }
+body:has(#veil:not([hidden])) .drop-now { display: block; }
+body:has(#empty:not([hidden])) #veil p { visibility: hidden; }
 
 /* Not the buttons in the viewer's toolbar (those with a slot): the viewer styles them. */
 :where(button:not([slot])) {
@@ -72,6 +119,12 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
 .shelves { max-width: 70rem; margin: 0 auto; padding: 1.5rem 1rem; }
+.shelves > h1 { margin-bottom: 0.25rem; }
+/* What is being read and when all is ready, with the one thing to open beside it. The row keeps
+   its height, so that nothing below moves when the button comes. */
+.ready { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; min-height: 2.75rem; margin-bottom: 0.75rem; }
+.ready p { margin: 0; color: var(--muted); }
+.ready progress { width: 8rem; height: 0.5rem; accent-color: var(--accent); }
 .block-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; margin: 1.5rem 0 0.75rem; }
 .block-head h2 { margin: 0; overflow-wrap: anywhere; }
 .block-head .meta { margin: 0; padding: 0; }

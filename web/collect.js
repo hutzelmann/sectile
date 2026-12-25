@@ -2,17 +2,18 @@
 import { HASH_LIMIT, intake, intakeNote, looksLikePdf, looksLikeSections } from './collection.js';
 import { probeNext } from './covers.js';
 import { byTest } from './dom.js';
-import { drawRefused, drawShelves, updateCard } from './list.js';
+import { drawReady, drawRefused, drawShelves, updateCard } from './list.js';
 import { takeSections } from './sections.js';
-import { blocks, canOpen, state } from './state.js';
+import { blocks, state } from './state.js';
 import { say } from './status.js';
-import { openEntry, openLecture, render, showList } from './views.js';
+import { openLecture, render, showList } from './views.js';
 import { fillSelect } from './viewer.js';
 
 /** A first page was read: the card or the choice it belongs to is drawn anew. */
 function probed(entry) {
   if (state.view === 'deck') return fillSelect();
   updateCard(entry);
+  drawReady();
   // With the last first page known, lectures can be told: the list is drawn anew, the focus kept.
   if (state.view !== 'list' || state.entries.some((other) => !other.probed)) return;
   if (!blocks().some((block) => block.kind === 'lecture' || block.canCombine)) return;
@@ -100,19 +101,26 @@ function showSections() {
   else if (state.view === 'deck' && String(state.open).startsWith('lecture:')) openLecture(state.open.slice('lecture:'.length), false);
 }
 
-/** Files that are one lecture and nothing else open as it, as one PDF opens at once. */
-async function openWhole(added) {
-  if (added.length < 2) return;
-  await Promise.all(added.map((entry) => entry.done));
-  const [block, ...others] = blocks();
-  if (state.view !== 'list' || others.length > 0 || block?.kind !== 'lecture') return;
-  if (block.combined && block.entries.length === state.entries.length) openLecture(block.key, true);
-}
-
 /** The list after adding: the focus on the first file added, the page at its top. */
 function listFromTop(id) {
   showList(id);
   window.scrollTo(0, 0);
+}
+
+/**
+ * Adding never opens a PDF: the visitor sees in the list what came of it. Once all first pages
+ * are read, the focus goes to what opens the result, so that Enter does it; not where the
+ * visitor has gone elsewhere meanwhile.
+ */
+async function toPrimary(added) {
+  const first = document.activeElement;
+  await Promise.all(state.entries.map((entry) => entry.done));
+  if (state.view !== 'list' || !state.entries.includes(added[0])) return;
+  const now = document.activeElement;
+  const moved = now !== first && now !== document.body && now?.closest('li')?.dataset.id !== String(added[0].id);
+  if (moved) return;
+  const primary = [byTest('open-only'), byTest('lecture-open')].find((button) => button && !button.hidden);
+  primary?.focus({ preventScroll: true });
 }
 
 /** Where the page goes after files were added. */
@@ -122,21 +130,11 @@ async function show(added) {
     if (state.view === 'list') drawRefused();
     return;
   }
-  if (state.view === 'empty') {
-    if (state.entries.length === 1) {
-      await added[0].done;
-      // Meanwhile it may have been removed, or more may have come.
-      if (state.view !== 'empty' || !state.entries.includes(added[0])) return;
-      // A step in the history here too: Back leads to the list, not away from the page.
-      if (canOpen(added[0])) return openEntry(added[0].id, true);
-    }
-    listFromTop(added[0].id);
-    await openWhole(added);
-  } else if (state.view === 'list') {
-    listFromTop(added[0].id);
-  } else {
-    fillSelect();
-  }
+  if (state.view === 'deck') return fillSelect();
+  const first = state.view === 'empty';
+  listFromTop(added[0].id);
+  // Added to a list, the focus stays on what came.
+  if (first) await toPrimary(added);
 }
 
 // ---------------------------------------------------------------- removing

@@ -2,7 +2,7 @@ import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { chooseAfter } from './chooser.js';
-import { fixture, asFile, TALK, card, cards, status, open, pick, covered, test, viewer, deckSelect, shown } from './web-helpers.js';
+import { fixture, asFile, TALK, card, cards, status, open, pick, covered, test, viewer, deckSelect, shown, pickOpen } from './web-helpers.js';
 
 test.describe('the list', () => {
   test.beforeEach(({ page }) => open(page));
@@ -37,11 +37,13 @@ test.describe('the list', () => {
 
   test('adds more with "Add PDFs" (scenario: Adding in the list with the picker)', async ({ page }) => {
     await pick(page, 'talk_part1.pdf', 'talk_part2.pdf');
-    // Just one lecture: it opens at once.
-    await page.getByTestId('all-pdfs').click();
     await expect(cards(page)).toHaveCount(2);
     await chooseAfter(page, () => page.getByTestId('add').click(), fixture('plain.pdf'));
     await expect(cards(page)).toHaveCount(3);
+    await expect(card(page, 'plain.pdf')).toBeFocused();
+    // Added later, nothing opens either, and the list says when the new one is read.
+    await expect(page.getByTestId('ready')).toHaveText('All 3 PDFs are ready.');
+    await expect(viewer(page)).toHaveCount(0);
     await expect(card(page, 'plain.pdf')).toBeFocused();
   });
 });
@@ -95,7 +97,10 @@ test.describe('PDFs that cannot be read', () => {
     await expect(problem(page).getByRole('button')).toHaveCount(0);
     await expect(card(page, 'locked.pdf')).toHaveCount(0);
     await expect(card(page, 'talk_part1.pdf')).toBeVisible();
-    await card(page, 'talk_part1.pdf').click();
+    // The one that can be opened is what "Open" stands for (scenario: One cannot be opened).
+    await expect(page.getByTestId('ready')).toHaveText('1 of 2 PDFs is ready. 1 cannot be opened: see its card.');
+    await expect(page.getByTestId('open-only')).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(deckSelect(page).locator('option')).toHaveText(['talk_part1.pdf']);
   });
 
@@ -108,6 +113,8 @@ test.describe('PDFs that cannot be read', () => {
     await pick(page, 'locked.pdf');
     await expect(problem(page)).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Your PDFs' })).toBeVisible();
+    await expect(page.getByTestId('ready')).toHaveText('This PDF cannot be opened: see its card.');
+    await expect(page.getByTestId('open-only')).toBeHidden();
     await expect(viewer(page)).toHaveCount(0);
   });
 });
@@ -118,8 +125,6 @@ test.describe('same name, same file', () => {
   test('keeps two versions with one name and tells them apart (scenario: Two versions with one name)', async ({ page }) => {
     const version = (name: string) => asFile('small.pdf', readFileSync(fixture(name)));
     await page.getByTestId('picker').setInputFiles(version('small.pdf'));
-    await shown(page, 'small.pdf');
-    await page.getByTestId('all-pdfs').click();
     await expect(card(page, 'small.pdf')).not.toContainText(/\d{4}/);
     await page.getByTestId('picker').setInputFiles(version('plain.pdf'));
     await expect(cards(page)).toHaveCount(2);
@@ -220,12 +225,38 @@ test.describe('dropping files', () => {
     await drag(page, ['dragenter'], ['plain.pdf']);
     await expect(page.getByTestId('veil')).toBeVisible();
     await expect(page.getByTestId('veil')).toHaveText('Drop to add PDFs');
+    // On the empty page the area the files go to says it, above the veil.
+    await expect(page.getByTestId('drop-now')).toBeVisible();
+    await expect(page.getByTestId('veil').locator('p')).toBeHidden();
+    await expect(page.getByTestId('choose')).toBeHidden();
+    expect(await page.getByTestId('drop').evaluate((area) => {
+      const box = area.getBoundingClientRect();
+      return area.contains(document.elementFromPoint(box.x + box.width / 2, box.y + 8));
+    })).toBe(true);
     await drag(page, ['dragleave'], ['plain.pdf']);
     await expect(page.getByTestId('veil')).toBeHidden();
+    await expect(page.getByTestId('drop-now')).toBeHidden();
+    await expect(page.getByTestId('choose')).toBeVisible();
+  });
+
+  test('says it on the veil itself where the list is shown', async ({ page }) => {
+    await pick(page, 'talk_part1.pdf', 'plain.pdf');
+    await expect(cards(page)).toHaveCount(2);
+    await drag(page, ['dragenter'], ['plain.pdf']);
+    await expect(page.getByTestId('veil').locator('p')).toBeVisible();
+    await expect(page.getByTestId('veil').locator('p')).toHaveText('Drop to add PDFs');
+  });
+
+  test('opens the picker from anywhere in the area, once', async ({ page }) => {
+    let opened = 0;
+    page.on('filechooser', () => { opened += 1; });
+    await page.getByTestId('drop').click({ position: { x: 12, y: 12 } });
+    await page.getByTestId('choose').click();
+    await expect.poll(() => opened).toBe(2);
   });
 
   test('takes a drop onto the slides (scenario: Drop over the open viewer)', async ({ page }) => {
-    await pick(page, 'talk_part1.pdf');
+    await pickOpen(page, 'talk_part1.pdf');
     await shown(page, 'talk_part1.pdf');
     const address = page.url();
     expect(await drag(page, DROP, ['plain.pdf'], 'sectile-viewer canvas.preview')).toEqual([true, true, true]);
