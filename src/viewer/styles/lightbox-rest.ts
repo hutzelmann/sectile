@@ -104,11 +104,15 @@ export const lightboxRest = css`
       cursor: default;
     }
     @media (hover: none) {
-      /* Touch readers swipe; the buttons stay for assistive technology. */
-      .nav:not(:focus-visible) {
-        opacity: 0;
-        pointer-events: none;
+      /* On touch a swipe turns the page, and so do the buttons: in the lower corners, where a
+         page in landscape leaves room on a screen held upright. */
+      .nav {
+        top: auto;
+        bottom: max(12px, env(safe-area-inset-bottom));
+        margin-top: 0;
       }
+      .nav.prev { left: 12px; }
+      .nav.next { right: 12px; }
     }
     /* The presentation: the slide alone, on black, to the edges of the screen. */
     .stage:fullscreen {

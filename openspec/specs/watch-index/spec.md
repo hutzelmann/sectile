@@ -159,3 +159,20 @@ whose first pages look alike, such as a presentation and its handout, SHALL keep
 - **WHEN** the folder's largest PDF is a presentation of 112 pages, and its shelf shows it with a
   handout of 67 pages and sheets of 4
 - **THEN** the piles are 14, 12 and 5 px thick, and all cards are as high as each other
+
+### Requirement: A whole name continued after a space
+Where the whole name of one PDF, without ".pdf", is continued in another's name after a space,
+that whole name SHALL be the shelf of both and SHALL NOT be cut further, ahead of the prefix
+rule of "Shelves from file names". Of several such names the shortest counts. The rest of the
+longer name, without a leading `-` or `_`, SHALL be its kind. A copy numbered like "name (2)"
+is not such a continuation.
+
+#### Scenario: A name continued after a space
+- **WHEN** the folder holds `20240101 Test XYZ_Lab-Work.pdf` and
+  `20240101 Test XYZ_Lab-Work with answers.pdf`
+- **THEN** both are on the shelf "20240101 Test XYZ_Lab-Work"; the second has the kind
+  "with answers"
+
+#### Scenario: A numbered copy
+- **WHEN** the folder holds `crs-handout.pdf`, `crs-handout (2).pdf` and `crs-sheets.pdf`
+- **THEN** all three are on the shelf "crs"

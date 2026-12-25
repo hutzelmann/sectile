@@ -30,7 +30,7 @@ test('the order within a group is changed by keyboard, and is the order of the c
   await move(page, OS[1]).focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('.move-menu [role="menuitem"]').first()).toBeFocused();
-  await expect(page.locator('.move-menu [role="menuitem"]')).toHaveText(['Move earlier', 'Move later', 'Take out of the group', 'Remove']);
+  await expect(page.locator('.move-menu [role="menuitem"]')).toHaveText(['Move towards the start', 'Move towards the end', 'Take out of the group', 'Remove']);
   await page.keyboard.press('Enter');
   expect(await names(group(page))).toEqual([OS[1], OS[0], OS[2], OS[3]]);
   // Said for those who do not see it, and the focus stays with the PDF.
@@ -84,7 +84,7 @@ test('a PDF is moved into a group, within it and out of it by dragging, and the 
   await item(page, 'Module_1.pdf').dragTo(page.getByTestId('shelf').locator('h2'));
   expect(await names(group(page))).toEqual(['Module_2.pdf', 'untitled-deck.pdf']);
   expect(await names(page.getByTestId('shelf'))).toContain('Module_1.pdf');
-  await expect(status(page)).toHaveText('Module_1.pdf is on its own.');
+  await expect(status(page)).toContainText('Module_1.pdf is on its own.');
 });
 
 test('the same by mouse through the menu: to another group, on its own, a new group', async ({ page }) => {
@@ -115,6 +115,30 @@ test('the same by mouse through the menu: to another group, on its own, a new gr
   expect(await names(made)).toEqual(['plain.pdf', 'talk_notes.pdf']);
   await made.getByTestId('lecture-open').click();
   await expect.poll(() => shown(page)).toEqual(['1 plain.pdf', '2 talk_notes.pdf']);
+});
+
+test('a PDF taken out and moved back is called as before, and a move is taken back with Undo', async ({ page }) => {
+  await pick(page, ...OS, 'plain.pdf');
+  await covered(page, 5);
+  const label = card(page, OS[3]).locator('.label');
+  const before = await label.textContent();
+  expect(before).not.toContain('.pdf');
+  await move(page, OS[3]).click();
+  await page.locator('[data-move="alone"]').click();
+  expect(await names(group(page))).toEqual(OS.slice(0, 3));
+  // Undo brings the arrangement back as it was, and the focus stays with the PDF.
+  await status(page).getByTestId('undo').click();
+  expect(await names(group(page))).toEqual(OS);
+  await expect(label).toHaveText(before!);
+  await expect(move(page, OS[3])).toBeFocused();
+  await expect(status(page)).toBeEmpty();
+  // Moved back by the menu it has its short name again, not its file name.
+  await move(page, OS[3]).click();
+  await page.locator('[data-move="alone"]').click();
+  await move(page, OS[3]).click();
+  await page.locator('.move-menu [role="menuitem"]', { hasText: /^Move to “Offshore/ }).click();
+  expect(await names(group(page))).toEqual(OS);
+  await expect(label).toHaveText(before!);
 });
 
 test('a group is called what the visitor types, in the list and in the viewer, until a reload', async ({ page }) => {
@@ -193,10 +217,19 @@ test.describe('with one, nine and forty PDFs', () => {
     const box = (await page.locator('.move-menu').boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(390);
-    for (const one of await page.locator('.move-menu [role="menuitem"]').all()) expect((await one.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    for (const one of await page.locator('.move-menu [role="menuitem"]').all()) expect(Math.round((await one.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
     await page.locator('.move-menu [role="menuitem"]', { hasText: 'Move to “Module”' }).click();
     expect(await names(page.locator('[data-testid="lecture"]', { has: card(page, 'Module_1.pdf') }))).toEqual(['Module_1.pdf', 'Module_2.pdf', 'talk_notes.pdf']);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    // The note is a strip at the lower edge; the PDF just moved, its menu and the menu opened next are clear of it.
+    const note = (await status(page).boundingBox())!;
+    expect(Math.round(note.x)).toBe(0);
+    expect(Math.round(note.y + note.height)).toBe(844);
+    const moved = (await item(page, 'talk_notes.pdf').boundingBox())!;
+    expect(moved.y + moved.height).toBeLessThanOrEqual(note.y + 1);
+    await move(page, 'plain.pdf').click();
+    const menu = (await page.locator('.move-menu').boundingBox())!;
+    expect(menu.y + menu.height).toBeLessThanOrEqual((await status(page).boundingBox())!.y + 1);
   });
 });
 

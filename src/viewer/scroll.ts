@@ -28,6 +28,8 @@ export class Scrolling implements ReactiveController {
   #hold: { place: Place; until: number } | null = null;
   /** Slide that gets focus with the next update. */
   #focusFrame: number | null = null;
+  /** The heading gone to and where the grid stood then. */
+  #aimed: { id: number; top: number } | null = null;
 
   constructor(parts: ViewerParts) {
     this.#parts = parts;
@@ -42,6 +44,15 @@ export class Scrolling implements ReactiveController {
 
   get top(): number {
     return this.state.top;
+  }
+
+  /**
+   * The heading that was gone to, as long as the grid stands where that put it. At the end of
+   * the grid a heading cannot come to the top: it is still the place the reader chose.
+   */
+  get aimed(): number | null {
+    if (this.#aimed && Math.abs(this.#aimed.top - this.state.top) > 1) this.#aimed = null;
+    return this.#aimed?.id ?? null;
   }
 
   /** Takes what to bring into view with the next layout. */
@@ -304,7 +315,13 @@ export class Scrolling implements ReactiveController {
       this.#pending = null;
     }
     const clamped = Math.min(max, Math.max(0, this.state.top));
-    if (clamped !== this.state.top) this.set(clamped);
+    if (clamped !== this.state.top) {
+      // The grid grew or shrank at its end: the heading gone to is still the one chosen.
+      const aimed = this.aimed;
+      this.set(clamped);
+      if (aimed !== null) this.#aimed = { id: aimed, top: this.state.top };
+    }
+    if (pending?.kind === 'heading' && pending.align === 'top') this.#aimed = { id: pending.id, top: this.state.top };
     // The fold into piles is in place: remember where, to tell later whether the reader moved.
     if (pending && this.#parts.view.state.viewHeight > 0) this.#parts.folds.applied(pending);
   }

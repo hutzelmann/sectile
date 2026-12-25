@@ -52,4 +52,11 @@ export const lightbox = css`
       opacity: 0.7;
       font-variant-numeric: tabular-nums;
     }
+    .place {
+      flex: none;
+      opacity: 0.7;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
 `;

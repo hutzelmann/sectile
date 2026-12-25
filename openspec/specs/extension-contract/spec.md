@@ -149,3 +149,40 @@ the contract's types. A test SHALL fail on the first import that breaks a rule a
 #### Scenario: A forbidden import
 - **WHEN** a file of the viewer imports a file of the marks extension
 - **THEN** `npm test` fails and names both files
+
+### Requirement: An extension says what the PDF lacks for it
+An installed extension SHALL be able to name features of its own that the PDF shown cannot
+give, each with what the reader would get, why the PDF does not give it, and optionally a
+prompt for an assistant that can supply it. The viewer SHALL list them in "About this PDF",
+among what else a PDF can carry, under the extension's id, after its own entries, and SHALL offer to
+copy such a prompt. The viewer SHALL ask again when the document changes. An extension SHALL
+NOT get a control in the toolbar for this. Nothing SHALL be shown for an extension that is not
+installed.
+
+#### Scenario: Listed
+- **WHEN** an installed extension names one feature that the PDF shown cannot give
+- **THEN** "About this PDF" lists the feature with its reason under the extension's id
+
+#### Scenario: With a prompt
+- **WHEN** the extension gives a prompt for that feature and the reader presses "Copy prompt"
+  beside it
+- **THEN** the clipboard holds the extension's text
+
+#### Scenario: Not installed
+- **WHEN** no extension is installed and the PDF has sections, steps, links and tags
+- **THEN** nothing is marked as missing and "About this PDF" lists nothing of the kind
+
+#### Scenario: Data from the host
+- **WHEN** an extension that gets its data from the host is installed and has no data
+- **THEN** it is not listed as missing
+
+### Requirement: A host page can offer the sections dialog itself
+The element SHALL say through a read-only property what its dialog for sections offers at the
+moment (to add sections, to paste a waited-for answer, to change them, or nothing), and SHALL
+open that dialog through a method. With the attribute `host-sections` the element SHALL NOT
+show its quiet "Sections" button; the button that says sections are missing SHALL stay.
+
+#### Scenario: Opened by the host
+- **WHEN** a PDF with pasted sections is shown with `host-sections` and the page calls
+  `openSections()`
+- **THEN** the toolbar has no "Sections" button, the dialog opens, and the method returns true

@@ -100,7 +100,8 @@ export class SectileAsk extends LitElement {
     const read = this.#read;
     // The step to do next: copy, then carry it over, then the answer.
     const now = read ? 3 : this.copied ? 2 : 1;
-    const step = (n: number) => (n === now ? 'now' : n < now ? 'done' : '');
+    // A tick says what was done: an answer pasted without the prompt copied here ticks nothing.
+    const step = (n: number) => (n === now ? 'now' : n < now && this.copied ? 'done' : '');
     return html`
       <ol>
         <li class=${step(1)} data-testid="step-1" aria-current=${now === 1 ? 'step' : nothing}>

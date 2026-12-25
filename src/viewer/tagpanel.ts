@@ -1,6 +1,6 @@
 /* The templates of the frame tags: the list under the search box and the panel of chips. */
 import { html, nothing, type TemplateResult } from 'lit';
-import type { DocumentModel } from '../core/model.js';
+import { cardWord, type DocumentModel } from '../core/model.js';
 import { tagState, type ParsedQuery } from '../core/query.js';
 import type { Tag } from '../core/tags.js';
 import { icons } from './icons.js';
@@ -70,7 +70,7 @@ export interface TagPanelView {
 /** The panel of tag chips behind the tag button: a group per axis. */
 export function renderTagPanel({ model, counts, totals, parsed, pins, chip, pin }: TagPanelView): TemplateResult {
   return html`
-    <div class="popover tags-panel" data-testid="tag-panel" role="group" aria-label="Tags of the slides">
+    <div class="popover tags-panel" data-testid="tag-panel" role="group" aria-label="Tags of the ${cardWord(model)}s">
       ${tagGroups(model).map((group) => html`
         <div class="facet-group" data-axis=${group.axis ?? nothing}>
           ${group.axis !== null ? html`<span class="facet-axis">${group.axis}</span>` : nothing}
@@ -89,14 +89,14 @@ export function renderTagPanel({ model, counts, totals, parsed, pins, chip, pin 
                     event.preventDefault();
                     chip(tag, event.altKey);
                   }}
-                  aria-label="${tag.label}: ${count} ${count === 1 ? 'slide' : 'slides'}${state === 'excluded' ? ', left out' : ''}"
+                  aria-label="${tag.label}: ${count} ${cardWord(model)}${count === 1 ? '' : 's'}${state === 'excluded' ? ', left out' : ''}"
                   title=${tag.description ?? tag.label}>
                   <i class="facet-dot" aria-hidden="true"></i><span class="facet-label">${tag.label}</span><span
                     class="facet-count" data-testid="tag-count">${count}</span>
                 </button>
                 <button class="facet-pin" data-testid="tag-pin" aria-pressed=${pins.has(tag.key) ? 'true' : 'false'}
-                  aria-label="Pin ${tag.label}: mark its slides with an edge"
-                  title=${pins.has(tag.key) ? `Unpin ${tag.label}` : `Pin ${tag.label}: an edge in its colour on its slides`}
+                  aria-label="Pin ${tag.label}: mark its ${cardWord(model)}s with an edge"
+                  title=${pins.has(tag.key) ? `Unpin ${tag.label}` : `Pin ${tag.label}: an edge in its colour on its ${cardWord(model)}s`}
                   @click=${() => pin(tag.key)}>${icons.pin}</button>
               </span>`;
           })}

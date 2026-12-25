@@ -14,23 +14,32 @@ function dateOf(entry) {
   return clashes ? new Date(entry.modified).toLocaleDateString() : null;
 }
 
-function fillCard(button, entry, label, read = false, kind = null) {
-  const size = formatSize(entry.size);
+/** The lines of a card below its title: the file where the title does not name it, what it is and how large, and what was added. */
+function cardLines(entry, { read, kind, sectioned }, size, date) {
   const pages = entry.pages === null ? '' : `${entry.pages} ${entry.pages === 1 ? 'page' : 'pages'} · `;
+  const changed = date === null ? '' : ` · ${date}`;
+  const what = kind ? `${kind} · ` : '';
+  return [
+    // A title read from the PDF does not tell which file it is: the file name stands below it.
+    ...(read ? [element('span', { class: 'file' }, entry.name)] : []),
+    element('span', { class: 'meta' }, `${what}${pages}${size}${changed}`),
+    // Sections that are not in the PDF: added here, and gone with a reload unless saved.
+    ...(sectioned ? [element('span', { class: 'added', 'data-testid': 'card-sections' }, 'Sections added')] : []),
+  ];
+}
+
+function fillCard(button, entry, label, said = {}) {
+  const { read = false, kind = null, sectioned = false } = said;
+  const size = formatSize(entry.size);
   // A page in portrait stands in the frame with room around it; one in landscape fills its width.
   const cover = element('span', { class: entry.cover && entry.cover.height > entry.cover.width ? 'cover tall' : 'cover' });
   if (entry.cover) cover.append(entry.cover);
   const date = dateOf(entry);
-  const changed = date === null ? '' : ` · ${date}`;
-  const what = kind ? `${kind} · ` : '';
-  // A title read from the PDF does not tell which file it is: the file name stands below it.
-  const file = read ? [element('span', { class: 'file' }, entry.name)] : [];
-  button.setAttribute('aria-label', cardName([label, ...(read ? [entry.name] : []), ...(kind ? [kind] : [])].join(', '), entry.pages, size) + (date === null ? '' : `, ${date}`));
+  const name = [label, ...(read ? [entry.name] : []), ...(kind ? [kind] : [])].join(', ');
+  button.setAttribute('aria-label', [cardName(name, entry.pages, size), ...(sectioned ? ['sections added'] : []), ...(date === null ? [] : [date])].join(', '));
   // A long name is cut on the card: the whole of it is the tooltip.
   button.title = entry.name;
-  button.replaceChildren(cover, element('span', { class: 'card-text' },
-    element('span', { class: 'label' }, label), ...file,
-    element('span', { class: 'meta' }, `${what}${pages}${size}${changed}`)));
+  button.replaceChildren(cover, element('span', { class: 'card-text' }, element('span', { class: 'label' }, label), ...cardLines(entry, { read, kind, sectioned }, size, date)));
 }
 
 /** A PDF that cannot be read: it says why, and is not a button. */
@@ -40,12 +49,12 @@ function problemCard(entry) {
     element('p', {}, element('strong', {}, entry.name), ` ${problemText(entry.problem)}`));
 }
 
-function cardOf({ entry, label, read, kind }) {
+function cardOf({ entry, label, ...said }) {
   const item = element('li', { 'data-id': String(entry.id), draggable: 'true' });
   if (entry.problem) item.append(problemCard(entry));
   else {
     const button = element('button', { type: 'button', class: 'card', 'data-testid': 'card', 'data-name': entry.name });
-    fillCard(button, entry, label, read, kind);
+    fillCard(button, entry, label, said);
     item.append(button);
   }
   // What can be done with the PDF belongs to its card: one small button in its corner.
@@ -57,10 +66,10 @@ function cardOf({ entry, label, read, kind }) {
 export function updateCard(entry) {
   const item = $(`#shelves li[data-id="${entry.id}"]`);
   if (!item) return;
-  const { label, read, kind } = blocks().flatMap((block) => block.entries).find((other) => other.entry === entry);
+  const { label, ...said } = blocks().flatMap((block) => block.entries).find((other) => other.entry === entry);
   const card = item.querySelector('.card');
   // The same button is filled anew, so that the focus stays on it.
-  if (!entry.problem) return fillCard(card, entry, label, read, kind);
+  if (!entry.problem) return fillCard(card, entry, label, said);
   const focused = item.contains(document.activeElement);
   card.replaceWith(problemCard(entry));
   // What cannot be read cannot be arranged: its button removes it.
@@ -76,9 +85,9 @@ function change(set, key, add, focus) {
   $(focus)?.focus();
 }
 
-function actionButton(testId, words, action, primary = false) {
+function actionButton(testId, words, action, primary = false, quiet = !primary) {
   // One strong button, to open; what else can be done with a group is as quiet as its "Rename".
-  const button = element('button', { type: 'button', 'data-testid': testId, class: primary ? 'primary' : 'quiet' }, words);
+  const button = element('button', { type: 'button', 'data-testid': testId, ...(primary ? { class: 'primary' } : quiet ? { class: 'quiet' } : {}) }, words);
   button.addEventListener('click', action);
   return button;
 }
@@ -94,14 +103,14 @@ function actionsOf(block, open) {
     if (!block.canCombine) return [];
     const count = block.entries.filter(({ entry }) => entry.cover && entry.cover.width > entry.cover.height).length;
     return [actionButton('lecture-combine', `Combine ${count} PDFs into one overview`,
-      () => change(state.joined, block.key, true, inBlock(at, 'lecture-open')))];
+      () => change(state.joined, block.key, true, inBlock(at, 'lecture-open')), false, false)];
   }
   // A group the visitor arranged keeps its arrangement while it is shown as separate PDFs.
   const own = block.lecture.by === 'own';
   const apart = (is, focus) => () => { setApart(block.key, is); drawShelves(); $(focus)?.focus(); };
   if (!block.combined) {
     return [actionButton('lecture-combine', `Combine ${block.entries.length} PDFs into one overview`,
-      own ? apart(false, inBlock(at, 'lecture-open')) : () => change(state.apart, block.key, false, inBlock(at, 'lecture-open')))];
+      own ? apart(false, inBlock(at, 'lecture-open')) : () => change(state.apart, block.key, false, inBlock(at, 'lecture-open')), false, false)];
   }
   // One combined by hand goes back to being its shelf; a proposed one is remembered as separated.
   const separate = own ? apart(true, inBlock(at, 'lecture-combine')) : () => (block.shelf
@@ -109,7 +118,7 @@ function actionsOf(block, open) {
     : change(state.apart, block.key, true, inBlock(at, 'lecture-combine')));
   return [
     actionButton('lecture-open', 'Open as one overview', () => open(block.key), true),
-    actionButton('lecture-separate', 'Separate', separate),
+    actionButton('lecture-separate', 'Show separately', separate),
   ];
 }
 

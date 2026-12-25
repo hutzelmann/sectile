@@ -94,7 +94,7 @@ describe('names that repeat in an outline', () => {
     ];
     const found = repeatedNames(outline);
     expect(found).toMatchObject({ headings: 3, ofHeadings: 5, slides: 10, ofSlides: 13 });
-    expect(found.finding).toBe('3 of 5 headings are named exactly like the first slide below, and 10 of 13 slides have the same title as the slide beside. The assistant can name them better.');
+    expect(found.finding).toBe('3 of 5 headings are named exactly like the first page below, and 10 of 13 slides have the same title as the page beside. The assistant can name them better.');
   });
 
   it('finds nothing where words were added, or the heading names more than its first slide', () => {
@@ -118,7 +118,7 @@ describe('names that repeat in an outline', () => {
 
   it('says one of the two alone', () => {
     const outline = [entry('Dough', 0, [...run('Kneading', 0, 3), entry('Ingredients', 3)]), entry('Baking', 4, [entry('The oven', 4)])];
-    expect(repeatedNames(outline).finding).toBe('3 of 5 slides have the same title as the slide beside. The assistant can name them better.');
+    expect(repeatedNames(outline).finding).toBe('3 of 5 slides have the same title as the page beside. The assistant can name them better.');
   });
 
   it('has a sentence for the assistant that keeps the form', () => {

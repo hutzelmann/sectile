@@ -176,7 +176,7 @@ test.describe('a deck with parts, all of it in view', () => {
   });
 
   test('folds slides into piles below chapters that stay open (scenarios: Folded into piles, Chapter whose sections hold no subsections)', async ({ page }) => {
-    await expect(fold(page)).toHaveAttribute('aria-label', 'Fold slides into piles');
+    await expect(fold(page)).toHaveAttribute('aria-label', 'Fold sections into piles');
     await fold(page).click();
     // The dividers and the chapters keep their rows; no section has one.
     expect(await headingRows(page)).toEqual(['0. Organization', PART_1, '1. Principles', '2. Methods', PART_2, '3. Tools', '4. Cases', '5. Wrap-Up']);
@@ -220,7 +220,7 @@ test.describe('a deck with parts, all of it in view', () => {
   });
 
   test('stops at the chapters with its fold control (scenario: Three steps in a deck with parts)', async ({ page }) => {
-    await expect(fold(page)).toHaveAttribute('aria-label', 'Fold slides into piles');
+    await expect(fold(page)).toHaveAttribute('aria-label', 'Fold sections into piles');
     await fold(page).click();
     await expect(fold(page)).toHaveAttribute('aria-label', 'Collapse all sections');
     await fold(page).click();
@@ -232,7 +232,7 @@ test.describe('a deck with parts, all of it in view', () => {
     for (const name of CHAPTERS) await expect(headingRow(page, name).getByRole('button')).toHaveAttribute('aria-expanded', 'false');
     for (const name of [PART_1, PART_2]) await expect(divider(page, name).getByRole('button')).toHaveAttribute('aria-expanded', 'true');
     await fold(page).click();
-    await expect(fold(page)).toHaveAttribute('aria-label', 'Fold slides into piles');
+    await expect(fold(page)).toHaveAttribute('aria-label', 'Fold sections into piles');
     await expect(page.locator('.tile')).toHaveCount(32);
     await expect(page.locator('.row.heading')).toHaveCount(18);
     await expect(page.locator('.group-name')).toHaveCount(2);
@@ -372,6 +372,21 @@ test.describe('going to a part', () => {
     await expect(tocEntry(page, PART_2)).toHaveAttribute('aria-current', 'location');
   });
 
+  test('marks the last chapter as the place when it was gone to, though it cannot reach the top (scenario: The last chapter)', async ({ page }) => {
+    await openDeck(page);
+    await columns(page, 5);
+    await page.getByTestId('toc-toggle').click();
+    await tocEntry(page, '5. Wrap-Up').click();
+    await expect(headingRow(page, '5. Wrap-Up')).toBeVisible();
+    // The grid ends before the heading comes to the top.
+    expect(await fromTop(page, headingRow(page, '5. Wrap-Up'))).toBeGreaterThan(30);
+    await expect(tocEntry(page, '5. Wrap-Up')).toHaveAttribute('aria-current', 'location');
+    await expect(page.getByTestId('crumbs')).toContainText('5. Wrap-Up');
+    // Once the reader scrolls, the place is what stands at the top again.
+    await page.locator('sectile-viewer .scroller').evaluate((scroller) => { scroller.scrollTop -= 200; });
+    await expect(tocEntry(page, '5. Wrap-Up')).not.toHaveAttribute('aria-current', 'location');
+  });
+
   test('opens a folded part for a heading in it (scenario: Jump into a folded part)', async ({ page }) => {
     await openDeck(page);
     await columns(page, 5);
@@ -409,7 +424,7 @@ test.describe('statistics of a deck with parts', () => {
     await page.getByTestId('info-toggle').click();
     await expect(page.getByTestId('info-table')).toBeVisible();
     expect(await infoTable(page)).toEqual([
-      ['Chapter', 'Sections', 'Subsec.', 'Slides'],
+      ['Chapter', 'Sections', 'Subsec.', 'Pages'],
       ['Before the first chapter', '–', '–', '2'],
       ['0. Organization', '2', '–', '5'],
       [PART_1, '4', '2', '14'],

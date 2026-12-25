@@ -60,6 +60,8 @@ Lectures, separated or not, SHALL stand above the other shelves; lectures among 
 shelves among themselves SHALL keep the order of the list.
 A card of a lecture SHALL say its number and title, or, where the viewer heads the PDF with other
 words, those words: never a number alone.
+A lecture SHALL never open by itself: files that are exactly one lecture stand in the list as
+it, and the control that opens it has the focus once all of them are read.
 
 #### Scenario: Chapters and exams added
 - **WHEN** the four chapter PDFs and the two exams are added
@@ -68,7 +70,8 @@ words, those words: never a number alone.
 
 #### Scenario: Exactly one lecture added to the empty page
 - **WHEN** only the four chapter PDFs are added to the empty page
-- **THEN** the lecture opens as one overview, and Back leads to the list
+- **THEN** the list shows the lecture and says that all 4 PDFs are ready, nothing opens by
+  itself, and Enter on the focused control opens the lecture as one overview
 
 ### Requirement: Separating and combining
 The visitor SHALL be able to separate a lecture with one action and to combine it again with
@@ -76,7 +79,7 @@ one action. A shelf of two or more landscape PDFs that was not proposed SHALL of
 them. The web page SHALL not store the choice.
 
 #### Scenario: Separate
-- **WHEN** "Separate" is chosen on a lecture
+- **WHEN** "Show separately" is chosen on a lecture
 - **THEN** its PDFs stand as a shelf above the other shelves under the same title, and the shelf
   offers to combine them
 
@@ -202,3 +205,99 @@ The comparison with an earlier version SHALL offer nothing in a deck of several 
 #### Scenario: A base is set
 - **WHEN** a lecture is open and a base version is set
 - **THEN** no changes bar and no flag is shown
+
+### Requirement: The visitor arranges the PDFs of the list
+The visitor SHALL be able to change the order of the PDFs within a group, to move a PDF into
+another group, to take it out of its group, and to begin a group with a PDF. Every one of these
+SHALL be possible from a menu on the card, with the keyboard and by touch, and equally by
+dragging the card: onto a card of a group it goes before that card, onto a group to its end,
+onto the other PDFs out of its group. Dragging a card SHALL NOT be taken for dragging a file
+into the page. What was done SHALL be said in the status line, and the focus SHALL stay with
+the PDF moved. The order of a group SHALL be the order of its chapters in the overview, with
+its PDFs numbered from 1 as they stand.
+
+A group left with one PDF SHALL be no group. What the visitor arranged SHALL stay when more
+PDFs are added and when the visitor comes back from the viewer; a PDF that the names put beside
+those of an arranged group SHALL join it at its end, and a PDF taken out SHALL NOT be put back
+by its name. Of the visitor's arrangement and a sections file that names several PDFs, the
+later one SHALL hold for those PDFs. A reload SHALL forget the arrangement, as it forgets the
+PDFs.
+
+#### Scenario: Reordered by keyboard
+- **WHEN** the visitor opens the menu of the second of four PDFs of a group with Enter and
+  chooses "Move towards the start"
+- **THEN** it stands first, the status line says that it is 1 of 4 in the group, its menu
+  button has the focus, and the overview opened afterwards numbers it 1
+
+#### Scenario: Dragged into a group
+- **WHEN** the visitor drags the card of a PDF that is in no group onto the first card of a group
+- **THEN** it is the first PDF of that group, and the page shows no veil for dropped files
+
+#### Scenario: Taken out
+- **WHEN** the visitor takes one of two PDFs out of a group
+- **THEN** both stand with the other PDFs and the group is gone
+
+#### Scenario: A move taken back
+- **WHEN** the visitor takes a PDF out of a group and chooses "Undo" in the status line
+- **THEN** the arrangement is as before, the PDF is called as before, and its menu button has
+  the focus
+
+#### Scenario: Moved back
+- **WHEN** the visitor takes a PDF out of its group and moves it back through its menu
+- **THEN** it is called in the group as it was called there before, not by its file name
+
+#### Scenario: More chapters later
+- **WHEN** the visitor has put the second chapter before the first and then adds the third
+- **THEN** the group holds the second, the first and the third, in this order
+
+### Requirement: The visitor names a group
+The name of a group SHALL be changeable in its place in the list, without the layout below it
+moving. The name typed SHALL be the title of the overview and SHALL hold until the page is
+loaded anew; it SHALL NOT be written into the address or the history.
+
+#### Scenario: Renamed
+- **WHEN** the visitor presses "Rename", types "Distributed Systems" and presses Enter
+- **THEN** the group is called "Distributed Systems" in the list and in the overview opened
+  from it, and the button "Rename" has the focus
+
+### Requirement: The toolbar names what is open and leads to everything else
+Where the web page holds two PDFs or more, the toolbar of the viewer SHALL hold a button whose
+text is the name of what is open, with an arrow. It SHALL open a list of everything there is: a
+group as a whole, with the count of its PDFs, above its PDFs, each with its number and the
+count of its sections; the PDFs of no group below. What is open SHALL be marked. At its foot it
+SHALL offer the sections of what is shown, where they can be added or changed, and the way
+to arrange the PDFs in the list. It SHALL work with the keyboard (Enter or the arrow down opens
+it, the arrows move, Escape closes it and returns the focus), SHALL close with a press beside
+it, and SHALL hold long names and its foot within a screen 320 px wide.
+
+#### Scenario: A PDF of a group is open
+- **WHEN** the second PDF of a group of four is open and the visitor presses the button
+- **THEN** the list shows the group with "4 PDFs", its four PDFs below it with the second
+  marked, and at the foot "Arrange in the list"
+
+### Requirement: A group is called by what its PDFs say
+A group SHALL be called, in this order of what there is: what the visitor typed; the title a
+sections file gives it; a title read from its PDFs; what their file names share; and failing
+all, the count of its PDFs ("7 PDFs"), never a made-up word. A title read from the PDFs SHALL
+be, in this order: a name in quotation marks after a word such as "Lecture" that the first
+pages share; the largest line that the first pages share; the first-page title of a PDF that
+opens the group (numbered 0, or called an introduction); a title in the metadata that all
+share and that no program wrote. A person, an institution, a date, a term, an address and a
+part such as "Chapter 1" SHALL NOT be a title. A word for a part at the end of what the file
+names share SHALL be left out. The same name SHALL stand in the list, in the toolbar and in
+the overview. The name SHALL be settled when the first pages are read, with the proposal of
+the group, so that nothing moves under the pointer afterwards.
+
+#### Scenario: A line all first pages share
+- **WHEN** three PDFs named `c1.pdf` to `c3.pdf` each show "Offshore Sailings in Practice" as
+  the largest shared line of their first page
+- **THEN** the group is called "Offshore Sailings in Practice"
+
+#### Scenario: Nothing says a title
+- **WHEN** two PDFs share nothing on their first pages, have program titles in their metadata
+  and names that share only a number
+- **THEN** the group is called "2 PDFs"
+
+#### Scenario: Typed wins
+- **WHEN** the visitor renames a group whose PDFs share a title
+- **THEN** the group keeps the typed name

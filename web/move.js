@@ -1,6 +1,6 @@
 // Arranging the PDFs of the list: a menu on every card, the same by dragging, and the name of
 // a group. Whatever is done is said in the status line, and the focus stays with the PDF.
-import { alone, begin, place, rename, shift } from './arrange.js';
+import { alone, begin, place, rename, shift, snapshot } from './arrange.js';
 import { $, element } from './dom.js';
 import { blocks, canOpen, entryById, state } from './state.js';
 import { say } from './status.js';
@@ -23,8 +23,8 @@ function choices(entry) {
   const inGroup = block?.kind === 'lecture';
   const at = block.entries.findIndex((item) => item.entry === entry);
   const list = [];
-  if (inGroup && at > 0) list.push({ id: 'earlier', words: 'Move earlier', run: () => shift(entry.id, -1) });
-  if (inGroup && at < block.entries.length - 1) list.push({ id: 'later', words: 'Move later', run: () => shift(entry.id, 1) });
+  if (inGroup && at > 0) list.push({ id: 'earlier', words: 'Move towards the start', run: () => shift(entry.id, -1) });
+  if (inGroup && at < block.entries.length - 1) list.push({ id: 'later', words: 'Move towards the end', run: () => shift(entry.id, 1) });
   for (const group of groups()) {
     if (!inGroup || group.key !== block.key) list.push({ id: `to:${group.key}`, words: `Move to “${group.name}”`, run: () => place(entry.id, group.key) });
   }
@@ -44,10 +44,20 @@ function placeOf(id) {
 
 /** Does it, draws the list, says where the PDF stands, and gives its button the focus again. */
 function done(id, run) {
+  const back = snapshot();
   run();
   redraw();
-  say(placeOf(id));
-  $(`#shelves li[data-id="${id}"] [data-testid="move"]`)?.focus();
+  // Taken back as a whole: the arrangement as it was before.
+  say(placeOf(id), () => {
+    back();
+    redraw();
+    say('');
+    $(`#shelves li[data-id="${id}"] [data-testid="move"]`)?.focus();
+  }, false);
+  const button = $(`#shelves li[data-id="${id}"] [data-testid="move"]`);
+  button?.focus();
+  // Clear of the note at the lower edge.
+  button?.closest('li').scrollIntoView({ block: 'nearest' });
 }
 
 let openMenu = null;
@@ -88,7 +98,9 @@ function showMenu(button, entry) {
   openMenu = { menu, button };
   // It opens towards the middle of the card; where that would leave the window, to the other side.
   if (menu.getBoundingClientRect().left < 8) menu.classList.add('from-start');
-  menu.firstElementChild.focus();
+  // All of it in view: on the last row of a phone its end would lie below the screen.
+  menu.scrollIntoView({ block: 'nearest' });
+  menu.firstElementChild.focus({ preventScroll: true });
 }
 
 document.addEventListener('pointerdown', (event) => {

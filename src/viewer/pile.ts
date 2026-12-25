@@ -13,6 +13,8 @@ export interface Pile {
   /** `own`: the heading's own slides, no name above. `folder`: a group in its section's folder,
    *  which has no name above it either. `group`: any other. */
   kind: 'own' | 'folder' | 'group';
+  /** What a card is called: `slide` where slides build up over pages. */
+  word: 'slide' | 'page';
   heading: Heading;
   /** The slide on top. */
   cover: Frame;
@@ -37,7 +39,7 @@ export function renderPile(pile: Pile): TemplateResult {
   const pins = html`${pile.pins}${deco.at('edge')}`;
   const frames = heading.frames;
   const pages = frames.length === 1 ? frames[0].label : `${frames[0].label}\u2013${frames[frames.length - 1].label}`;
-  const slides = `${frames.length} ${frames.length === 1 ? 'slide' : 'slides'}`;
+  const slides = `${frames.length} ${pile.word}${frames.length === 1 ? '' : 's'}`;
   const under = Array.from({ length: sheets }, (_, i) => {
     const at = (i + 1) * 2;
     return `${at}px ${at}px 0 0 var(--_card), ${at}px ${at}px 0 1px var(--_card-border)`;

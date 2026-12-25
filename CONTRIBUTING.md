@@ -49,6 +49,32 @@ When a change is built, its requirements move into `openspec/specs/` and its fol
 tool helps with these steps; the files can also be written by hand. A fix that only brings the
 code back to what a spec already says needs a test, not a change.
 
+## Words in the interface
+
+What the interface shows uses these words, and no others for the same thing. Names in the code,
+attributes, events and the specs keep theirs.
+
+| Word | For | Not |
+|---|---|---|
+| page | a page of a PDF, and a card in the grid | slide, where nothing is built up |
+| slide | a card that is built up over several pages, and what is presented | |
+| PDF | a file | deck, document, lecture |
+| group | PDFs that belong together and open as one overview | lecture, course |
+| overview | the grid of one PDF or of one group | |
+| chapter, section | the first and the second level of headings | bookmark, outline |
+| sections | the headings of a PDF as a whole, as in "Add sections" | structure |
+| table of contents | the panel that lists them | TOC |
+| pile | the pages of a section folded onto one card | stack |
+| sections file | the text file that holds names, groups and sections | |
+
+- Nobody is addressed as a lecturer or a student: the PDF may be a thesis, a handbook or exams.
+- The interface says "you", and never "I", "me" or "we". The one exception is what the visitor
+  copies to say it themselves: the prompt and the sentences for the assistant.
+- A button is a plain verb with its object: "Add PDFs", "Save as file", "Show separately".
+- A reload forgets everything: where something is lost by it, the interface says so there.
+
+`test/unit/web-wording.test.ts` holds the web page to some of this.
+
 ## Tests
 
 Tests use PDFs that `test/fixtures/` generates. Never add a PDF, slide text or a title from real

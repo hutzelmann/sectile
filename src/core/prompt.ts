@@ -114,7 +114,7 @@ function chapters({ several, lines }: Asked): string {
   const whole = 'PDF';
   return `1. Chapters, level 1: the main topics of the ${whole} in page order, usually 3 to 12. ${where} Do not wrap the whole ${whole} in one top entry, not even when its first slide reads "Chapter 3" (the topics within it are then the chapters), and make no chapter per slide.
 2. Sections, level 2: the sub-topics of a chapter, where the slides show them: ${shown}, divider slides, a title that several slides in a row share or begin with. Where they show none, make sections of your own only in a chapter of more than about 12 slides. A section has at least 2 slides; a single slide between two sections belongs to the one before it. A third level only where the slides themselves show three; never more.
-3. Names of chapters and sections: 2 to 6 words that say what the slides below are about, in the language of the slides; do not translate. Take the name the slides give the topic (agenda, divider, header line); else name what the slides below have in common, in words that stand on them. The title of the first slide is the name only if it covers them all. No whole sentence or question, not the name of the ${whole} or of the heading above, no two alike side by side. Numbers only as the slides print them ("2", "2.1"), then on every level${several ? ' and in every PDF, or in none' : ''}.`;
+3. Names of chapters and sections: 2 to 6 words that say what the slides below are about, in the language of the slides; do not translate. Take the name the slides give the topic (agenda, divider, header line); else name what the slides below have in common, in words that stand on them. The title of the first slide is the name only if it covers them all. No whole sentence or question, not the name of the ${whole} or of the heading above, no two alike side by side. Numbers only as the slides print them ("2", "2.1"), then on every level${several ? ' of that PDF, or on none' : ''}.`;
 }
 
 /** Where the title of a slide comes from, and when it has none. */
@@ -165,7 +165,7 @@ function format({ pdfs, several, open }: Asked): string {
     ? ' "group:" is the name of what the PDF belongs to (a course, a book, a series), in the same words for all PDFs that belong together; for a PDF that stands alone write "group: -".'
     : '';
   const whole = !several ? '' : open
-    ? ', then a line "title:" with the name of the whole only if all PDFs belong together'
+    ? ', then a line "title:" naming the whole; leave it out unless all PDFs belong together'
     : ', then a line "title:" with the name of the whole, such as the course or the book';
   const filled = `, except that you fill in the lines that end in "…":
 - "title:" is what this PDF is among the others, in the words of its first page.${group} "kind:" says what the PDF is in a word or two of your own, such as lecture, exercises, exam, thesis, report. Leave out "title:" or "kind:" where the PDF does not tell; a person, a date or an institution is no title`;
@@ -184,19 +184,19 @@ ${headers}`;
 const example = () => `An example of the form, with invented content and lines left out
 sectile: 1
 
-file: networks.pdf
-pages: 36
-1 Offshore Sailings in Practice
-2 Agenda
-3 Networks
-  4 Layers and addresses
-    4 The layer model
-    5 Frames and packets
+file: garden-year.pdf
+pages: 48
+1 A Garden through the Year
+2 Overview
+3 Soil
+  4 Texture and structure
+    4 Sand, silt and clay
+    5 Reading a soil sample
     6
-  7 Rigging
-    7 Rigging tables | a static route
-    8 Rigging tables | learned from neighbours
-35 Questions`;
+  7 Compost
+    7 Compost heaps | an open heap
+    8 Compost heaps | a closed bin
+47 Further reading`;
 
 function check({ pdfs, steps, several, lines }: Asked): string {
   const numbers = lines
@@ -289,13 +289,13 @@ const grouped = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, ' ');
 
 /** The sentence about what of the PDF the prompt contains, and how much. */
 export function carried(kind: 'none' | Carried, lines: readonly string[] = [], fromSlides = false): string {
-  if (kind === 'none') return 'The prompt contains the file name and no text of the slides.';
+  if (kind === 'none') return 'The prompt contains the file name and no text of the pages.';
   // A line of a page number alone holds nothing of the slide.
   const held = lines.filter((line) => line.includes(' '));
   if (kind === 'titles' && fromSlides) {
-    return `The prompt contains the titles of ${count(held.length, 'slide')}, read from the slides. Whoever gets the prompt gets that text.`;
+    return `The prompt contains the titles of ${count(held.length, 'page')}, read from the pages. Whoever gets the prompt gets that text.`;
   }
   const characters = held.reduce((sum, line) => sum + line.length - line.indexOf(' ') - 1, 0);
   const what = kind === 'titles' ? 'titles' : 'first words';
-  return `The prompt contains the ${what} of ${count(held.length, 'slide')} (${grouped(characters)} characters). Whoever gets the prompt gets that text.`;
+  return `The prompt contains the ${what} of ${count(held.length, 'page')} (${grouped(characters)} characters). Whoever gets the prompt gets that text.`;
 }

@@ -19,10 +19,10 @@ import type { ExtensionHost } from './host.js';
 import { structureStyles } from './styles/structure.js';
 
 /** What the PDF has instead of sections. */
-function bookmarkSentence({ bookmarks, levels, slides }: PdfFacts): string {
+function bookmarkSentence({ bookmarks, levels, slides, pages }: PdfFacts): string {
   if (bookmarks === 0) return 'It has no bookmarks.';
   if (levels > 1) return 'Its bookmarks form no sections.';
-  if (bookmarks === slides) return 'It has a bookmark for every slide, all on one level.';
+  if (bookmarks === slides) return `It has a bookmark for every ${slides === pages ? 'page' : 'slide'}, all on one level.`;
   return `It has ${bookmarks} ${bookmarks === 1 ? 'bookmark' : 'bookmarks'}, all on one level.`;
 }
 
@@ -62,8 +62,11 @@ export class SectileStructure extends LitElement {
     pdfs: { attribute: false },
     only: { attribute: false },
     changing: { state: true },
+    saved: { state: true },
   };
 
+  /** The name of the file the sections were saved as, once they were. */
+  declare saved: string | null;
   declare facts: PdfFacts | null;
   /** The file name of the PDF, which the prompt and the answer name. */
   declare name: string;
@@ -106,6 +109,7 @@ export class SectileStructure extends LitElement {
     this.titles = [];
     this.coming = false;
     this.carry = 'none';
+    this.saved = null;
     this.given = null;
     this.judged = null;
     this.note = null;
@@ -232,7 +236,7 @@ export class SectileStructure extends LitElement {
 
   /** What the given outline holds, what looks wrong in it, and the ways on from it. */
   #result(): TemplateResult {
-    const from = this.given === 'pasted' ? 'from the text you pasted' : 'with the PDF, from outside it';
+    const from = this.given === 'pasted' ? 'from the text you pasted' : 'from a sections file';
     return html`
       <p data-testid="sections-result" role="status">${this.judged?.summary}</p>
       ${this.note === null ? nothing : html`<p data-testid="sections-note">${this.note}</p>`}
@@ -243,7 +247,8 @@ export class SectileStructure extends LitElement {
       <div class="actions">
         <button class="primary" data-testid="sections-save" @click=${() => this.#save()}>Save as file</button>
         <button data-testid="sections-remove" @click=${() => this.#tell('remove', null)}>Remove sections</button>
-      </div>`;
+      </div>
+      <p class="quiet" role="status" data-testid="sections-saved">${this.saved ? `Saved as “${this.saved}”. Add it next time together with the PDF.` : ''}</p>`;
   }
 
   /** Downloads the outline shown as a sections file, named after the PDF. */
@@ -253,6 +258,7 @@ export class SectileStructure extends LitElement {
     link.href = URL.createObjectURL(new Blob([file], { type: 'text/plain' }));
     link.download = `${this.name.replace(/\.pdf$/i, '')}.sections.txt`;
     link.click();
+    this.saved = link.download;
     // The download may still be reading the address.
     setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
   }

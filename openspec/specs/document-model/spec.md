@@ -273,3 +273,128 @@ document with few bookmarks and labels that restart.
 #### Scenario: A text document
 - **WHEN** a PDF of 14 pages has 5 bookmarks on 3 levels
 - **THEN** all 5 are headings and every page is a slide
+
+### Requirement: An outline given from outside
+The host SHALL be able to give an outline (titles, pages, nesting) that takes the place of the
+PDF's bookmarks. The model SHALL then be the one that a PDF with exactly these bookmarks would
+give: the same rules decide which entries are headings and which are titles. Taking the given
+outline away SHALL give the PDF's own back. The viewer SHALL say with an event that the
+outline changed and whether it is a given one.
+
+#### Scenario: Given
+- **WHEN** a PDF of 12 pages with 12 bookmarks on one level is shown and the host gives an
+  outline of 3 entries with 10 entries below them
+- **THEN** the model holds 3 headings of rank 1 and 12 slides, as for a PDF with those
+  bookmarks
+
+#### Scenario: Taken away
+- **WHEN** the host sets the outline back to none
+- **THEN** the model holds no heading and every slide is titled by its own bookmark
+
+#### Scenario: Another PDF
+- **WHEN** sections the reader pasted are shown and another PDF is opened
+- **THEN** the other PDF shows its own bookmarks
+
+### Requirement: The sections file
+The pure logic SHALL read and write a sections file: a text with the line `sectile: 1`, and
+for each PDF a line `file:` with its file name, a line `pages:` with its page count, an
+optional line `title:`, and one line per entry (two spaces for every level below the first, a
+page number counted from 1 as the position of the page in the file, and, after a space, a
+title). An entry with nothing below it MAY be the page number alone: a slide without a title,
+which is shown with its number only. An entry with entries below it SHALL have a title. A list
+of headings only SHALL be read as sections whose slides have no title. A
+`title:` before the first `file:` SHALL name the whole. A block MAY hold a line `group:` and a
+line `kind:`: blocks with the same words after `group:`, compared without case and spacing,
+SHALL belong together under those words as the first of them writes them, `group: -` SHALL be a
+PDF that stands alone, and where no block has the line all PDFs of the file SHALL be one group;
+`kind:` says what the PDF is in any words. A block MAY hold header lines alone. These lines
+SHALL be part of version 1: a reader that does not know them skips them. A key line it does not know SHALL be
+skipped, and so SHALL any other line. Where the text holds code fences, only what stands
+inside them SHALL be read. Writing and reading again SHALL give the same entries.
+
+#### Scenario: Read
+- **WHEN** a block holds "3 Networks", "  4 Layers", "    4 The layer model"
+- **THEN** its outline is one entry at the third page with one entry below it at the fourth
+  page, which has one entry below it at the fourth page
+
+#### Scenario: Groups
+- **WHEN** a file has blocks for five PDFs, two with "group: Harbours", one with
+  "group: harbours", one with "group: -" and one with "group: Exams"
+- **THEN** the first three are one group called "Harbours", and the other two stand alone
+
+#### Scenario: Two groups claim a PDF
+- **WHEN** a PDF has a block in two groups
+- **THEN** it is in the first
+
+#### Scenario: A slide without a title
+- **WHEN** a heading holds the lines "  4 The layer model" and "  5"
+- **THEN** the fifth page's slide lies under the heading and has no title
+
+#### Scenario: A heading without a title
+- **WHEN** a line that is a page number alone has a line indented below it
+- **THEN** the text has a problem that names that line
+
+#### Scenario: Headings only
+- **WHEN** a block lists chapters and sections and fewer such lines than half the slides
+- **THEN** every entry is a heading and no slide has a title from it
+
+#### Scenario: Two PDFs
+- **WHEN** the text holds two `file:` lines, each followed by entries
+- **THEN** it gives two blocks, each with its name, its page count and its entries, in order
+
+#### Scenario: An answer with words around it
+- **WHEN** the text is a sentence, a fenced block with the file, and another sentence that
+  begins with a number
+- **THEN** the entries are those of the block
+
+#### Scenario: Four spaces
+- **WHEN** every level of a block is indented by four spaces
+- **THEN** the outline is the same as with two
+
+#### Scenario: A key of a later version
+- **WHEN** a block holds the line "tag exam: 12, 15-17"
+- **THEN** the line is skipped and the entries are read
+
+#### Scenario: Round trip
+- **WHEN** an outline of three levels is written as a sections file and read again
+- **THEN** titles, pages and nesting are the same
+
+### Requirement: The block of a PDF
+Given a sections file and the name and page count of a PDF, the pure logic SHALL name the
+block that belongs to the PDF, or the reason why none does. A block with the PDF's file name
+(case and `.pdf` ignored) SHALL be taken when its page count is the PDF's, and SHALL be
+refused with both numbers when it is not. Without a block of that name, the only block of the
+file SHALL be taken when its page count fits or is not given.
+
+#### Scenario: By name
+- **WHEN** the file has blocks for `a.pdf` (36 pages) and `b.pdf` (36 pages) and the PDF is
+  `B.PDF` with 36 pages
+- **THEN** the block of `b.pdf` is named
+
+#### Scenario: Renamed
+- **WHEN** the file has one block for `talk.pdf` with 36 pages and the PDF is `talk-final.pdf`
+  with 36 pages
+- **THEN** that block is named, and the answer says that it was written for `talk.pdf`
+
+#### Scenario: Another page count
+- **WHEN** the block for `talk.pdf` says 36 pages and `talk.pdf` has 35
+- **THEN** no block is named and the reason holds both numbers
+
+#### Scenario: None
+- **WHEN** the file has blocks for `a.pdf` and `b.pdf` with other page counts than `c.pdf`
+- **THEN** no block is named and the reason names `a.pdf`, `b.pdf` and `c.pdf`
+
+### Requirement: Words added to a printed title
+In the title of a slide, what follows ` | ` (a bar with a space on each side) SHALL be read as
+words added to the printed title, to tell slides with one printed title apart; a title that
+begins with `| ` has added words alone. The pure logic SHALL give both parts. The title of the
+slide in the model, in the tooltip, in the search and in a written sections file SHALL stay
+the whole text. A bar without spaces around it SHALL be part of the printed title.
+
+#### Scenario: Added words
+- **WHEN** an entry reads "7 Kneading | the window test"
+- **THEN** the printed title is "Kneading" and the added words are "the window test"
+
+#### Scenario: No added words
+- **WHEN** an entry reads "7 Read|write locks"
+- **THEN** the printed title is "Read|write locks" and nothing is added

@@ -23,7 +23,7 @@
       "src/viewer/minimap.ts::draw": 89
     },
     "complexity": {
-      "bin/sectile.mjs::pack": 30,
+      "bin/sectile.mjs::pack": 29,
       "bin/watch.mjs::(anonymous)": [
         66
       ],

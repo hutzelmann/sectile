@@ -4,7 +4,7 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import type { Cell, Row, TileSpec, TrayPart } from '../core/layout.js';
-import { pageAt, type Frame } from '../core/model.js';
+import { cardWord, pageAt, type Frame } from '../core/model.js';
 import { DITTO, captionName, nameBefore, nameParts } from '../core/names.js';
 import { icons } from './icons.js';
 import type { ViewerParts } from './parts.js';
@@ -141,14 +141,16 @@ export class Grid {
       pins: this.#parts.tags.pinEdge(this.#parts.tags.pileTags(heading)),
       deco: decorated(this.#parts.extensions.decorate(groupTarget(heading, 'pile', true))),
       kind: section ? 'folder' : cell.own ? 'own' : 'group',
+      word: cardWord(this.#parts.document.model),
       open: section ? () => this.#parts.folds.openFolder(section, heading) : cell.own ? () => this.#parts.folds.openPile(heading) : () => this.#parts.folds.toggle(heading),
     });
   }
 
-  /** "Slide 7"; among several PDFs with the PDF's name before it: two slides 7 are told apart. */
+  /** "Page 7", or "Slide 7" where slides build up over pages; among several PDFs with the PDF's name before it: two pages 7 are told apart. */
   #slideWords({ label, source }: Frame): string {
-    const sources = this.#parts.document.model!.sources;
-    return sources.length > 1 ? `${sources[source].title}, slide ${label}` : `Slide ${label}`;
+    const model = this.#parts.document.model!;
+    const word = cardWord(model);
+    return model.sources.length > 1 ? `${model.sources[source].title}, ${word} ${label}` : `${word === 'slide' ? 'Slide' : 'Page'} ${label}`;
   }
 
   #tile(tile: TileSpec): TemplateResult {
@@ -181,7 +183,7 @@ export class Grid {
           <canvas class="preview" data-page=${page}></canvas>
         </button>
         ${this.#parts.host.deepLinks ? html`
-          <button class="copy" data-fk="c${key}" aria-label="Copy link to slide ${frame.label}" title="Copy link to this slide"
+          <button class="copy" data-fk="c${key}" aria-label="Copy link to ${cardWord(this.#parts.document.model)} ${frame.label}" title="Copy link to this ${cardWord(this.#parts.document.model)}"
             @click=${() => this.#parts.address.copyLink(frame.index)}>${icons.link}</button>` : nothing}
         ${this.#caption(tile, deco, caption)}
         ${this.#parts.tags.pinEdge(frame.tags)}
@@ -207,8 +209,8 @@ export class Grid {
           <span class="label">${frame.label}</span>
           <span class="title ${again ? 'again' : ''}" title=${frame.parts.length > 1 ? frame.parts.join('\n') : title}>${again ? nameParts(title).printed : caption}</span>
           ${deco.at('caption')}
-          ${linkTo ? html`<span class="tag to" data-testid="tag-to" title="The selection links to this slide">${icons.arrowOut}</span>` : nothing}
-          ${linkFrom ? html`<span class="tag from" data-testid="tag-from" title="This slide links to the selection">${icons.arrowIn}</span>` : nothing}
+          ${linkTo ? html`<span class="tag to" data-testid="tag-to" title="The selection links to this ${cardWord(this.#parts.document.model)}">${icons.arrowOut}</span>` : nothing}
+          ${linkFrom ? html`<span class="tag from" data-testid="tag-from" title="This ${cardWord(this.#parts.document.model)} links to the selection">${icons.arrowIn}</span>` : nothing}
           ${steps > 1 ? html`
             <button class="badge" data-fk="b${key}" data-testid="steps-badge"
               aria-label=${whole ? `Show the ${steps} steps of slide ${frame.label}` : `Hide the steps of slide ${frame.label}`}

@@ -29,7 +29,7 @@ test.describe('search', () => {
   test('says when nothing matches', async ({ page }) => {
     await openDeck(page);
     await page.getByTestId('search').fill('zzzzqqqq');
-    await expect(page.getByTestId('empty')).toContainText('No slide matches');
+    await expect(page.getByTestId('empty')).toContainText('No page matches');
     await expect(page.locator('.tile')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(tile(page, '0:02')).toBeVisible();
@@ -90,7 +90,7 @@ test.describe('search syntax and options', () => {
     await page.getByTestId('search-options').click();
     const panel = page.getByTestId('search-panel');
     await expect(panel).toContainText('rye OR wheat');
-    await expect(panel).toContainText('leave out slides with this word');
+    await expect(panel).toContainText('leave out pages with this word');
     await page.keyboard.press('Escape');
     await expect(panel).toHaveCount(0);
     await page.getByTestId('search-options').click();

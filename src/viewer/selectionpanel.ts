@@ -4,6 +4,8 @@ import type { Relations } from '../core/links.js';
 import { icons } from './icons.js';
 
 export interface SelectionPanel {
+  /** What a card is called: `slide` where slides build up over pages. */
+  word: 'slide' | 'page';
   /** Number of selected slides. */
   size: number;
   text: string;
@@ -16,11 +18,11 @@ export interface SelectionPanel {
   toggleRelated(): void;
 }
 
-export function renderSelectionPanel({ size, text, relations, relatedOnly, hide, clear, copy, follow, toggleRelated }: SelectionPanel): TemplateResult {
+export function renderSelectionPanel({ word, size, text, relations, relatedOnly, hide, clear, copy, follow, toggleRelated }: SelectionPanel): TemplateResult {
   return html`
-    <div class="popover selection" data-testid="selection" role="group" aria-label="Selected slides">
+    <div class="popover selection" data-testid="selection" role="group" aria-label="Selected ${word}s">
       <div class="selection-head">
-        <span class="selection-count">${size} ${size === 1 ? 'slide' : 'slides'} selected</span>
+        <span class="selection-count">${size} ${word}${size === 1 ? '' : 's'} selected</span>
         <button class="selection-clear" data-testid="selection-hide" aria-label="Hide the selection panel"
           title="Hide this panel; the button in the toolbar brings it back"
           @click=${hide}>${icons.minus}</button>
@@ -35,16 +37,16 @@ export function renderSelectionPanel({ size, text, relations, relatedOnly, hide,
         <div class="selection-links">
           ${relations.to.size > 0 ? html`
             <button class="relation to" data-testid="links-to"
-              title="The selection links to ${relations.to.size} other ${relations.to.size === 1 ? 'slide' : 'slides'}. Click to go through them, Shift+click to select them."
+              title="The selection links to ${relations.to.size} other ${word}${relations.to.size === 1 ? '' : 's'}. Click to go through them, Shift+click to select them."
               @click=${(event: MouseEvent) => follow('to', event.shiftKey)}>
               ${icons.arrowOut}<span>links to ${relations.to.size}</span></button>` : nothing}
           ${relations.from.size > 0 ? html`
             <button class="relation from" data-testid="linked-from"
-              title="${relations.from.size} other ${relations.from.size === 1 ? 'slide links' : 'slides link'} to the selection. Click to go through them, Shift+click to select them."
+              title="${relations.from.size} other ${relations.from.size === 1 ? `${word} links` : `${word}s link`} to the selection. Click to go through them, Shift+click to select them."
               @click=${(event: MouseEvent) => follow('from', event.shiftKey)}>
               ${icons.arrowIn}<span>linked from ${relations.from.size}</span></button>` : nothing}
           <button class="selection-toggle" data-testid="related-only" aria-pressed=${relatedOnly ? 'true' : 'false'}
-            title="Show only the selected slides and the slides they are linked with"
+            title="Show only the selected ${word}s and the ${word}s they are linked with"
             @click=${toggleRelated}>${icons.focus}<span>Only these</span></button>
         </div>` : nothing}
     </div>`;

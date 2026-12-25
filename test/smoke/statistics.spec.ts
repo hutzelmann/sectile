@@ -162,7 +162,7 @@ test.describe('about this PDF', () => {
     expect(table.map((row) => row[0])).toEqual([
       'Section', 'Before the first section', '1.1 Docking Principles', '1.2 Case Studies', '1.3 Summary', '3 sections',
     ]);
-    expect(table[0]).toEqual(['Section', 'Subsec.', 'Slides']);
+    expect(table[0]).toEqual(['Section', 'Subsec.', 'Pages']);
     expect(table.at(-1)).toEqual(['3 sections', '6', '32']);
     expect(table[1]).toEqual(['Before the first section', '–', '1']);
   });
@@ -170,7 +170,7 @@ test.describe('about this PDF', () => {
   test('leaves out Pages for a handout (scenario: Handout)', async ({ page }) => {
     await openDeck(page, './?file=crs-handout.pdf');
     await page.getByTestId('info-toggle').click();
-    expect((await infoTable(page))[0]).toEqual(['Chapter', 'Sections', 'Subsec.', 'Slides']);
+    expect((await infoTable(page))[0]).toEqual(['Chapter', 'Sections', 'Subsec.', 'Pages']);
   });
 
   test('leaves out Subsections without groups (scenario: No subsections)', async ({ page }) => {
@@ -182,7 +182,7 @@ test.describe('about this PDF', () => {
   test('gives one line for a PDF without headings (scenario: Plain PDF)', async ({ page }) => {
     await openDeck(page, './?file=plain.pdf');
     await page.getByTestId('info-toggle').click();
-    await expect(page.getByTestId('info-line')).toHaveText('5 slides');
+    await expect(page.getByTestId('info-line')).toHaveText('5 pages');
     await expect(page.getByTestId('info-table')).toHaveCount(0);
     await expect(page.getByTestId('info-name')).toHaveText('plain.pdf');
   });

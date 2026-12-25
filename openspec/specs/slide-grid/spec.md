@@ -1260,3 +1260,31 @@ SHALL NOT move the selection.
 - **WHEN** `0:03` is selected, the focus is on an entry of the table of contents and the reader
   presses the right arrow
 - **THEN** `0:03` stays selected
+
+### Requirement: A title is said once
+The caption of a slide SHALL NOT say as loudly again what stands directly before it in the
+grid: the title of the slide before it under the same heading, or the name of the heading that
+begins with this slide. Such a title SHALL be shown quietly (lighter and muted), so that no
+slide looks nameless and what differs is seen first. Where words were
+added to the printed title (see capability document-model), the caption SHALL show them first
+and the printed title after them, and the added words alone where the printed title was just
+said. The tooltip and the accessible name SHALL keep the whole title, and every slide SHALL
+keep its card. Where the slide before is not in the grid, as under a search, the title SHALL
+be shown.
+
+#### Scenario: A run of one title
+- **WHEN** four slides in a row are titled "Kneading"
+- **THEN** the first card shows "Kneading", the next three show it quietly, and the tooltip of
+  each says "Kneading"
+
+#### Scenario: A heading and its first slide
+- **WHEN** the section "Kneading" begins with a slide titled "Kneading"
+- **THEN** the card of that slide shows its title quietly
+
+#### Scenario: Added words
+- **WHEN** two slides in a row are titled "The oven | heat" and "The oven | steam"
+- **THEN** the cards show "heat – The oven" and "steam"
+
+#### Scenario: Under a search
+- **WHEN** a search leaves only the third of four slides titled "Kneading"
+- **THEN** its card shows "Kneading"

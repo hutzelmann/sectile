@@ -63,7 +63,7 @@ async function reach(page: Page, target: Locator): Promise<void> {
 
 /** Folds the slides into piles: the first step of the toolbar's fold button. */
 async function fold(page: Page): Promise<void> {
-  await expect(button(page)).toHaveAttribute('aria-label', 'Fold slides into piles');
+  await expect(button(page)).toHaveAttribute('aria-label', 'Fold sections into piles');
   await button(page).click();
   await expect(button(page)).toHaveAttribute('aria-label', 'Collapse all sections');
 }
@@ -250,7 +250,7 @@ test.describe('piles of groups in a folder', () => {
     await expect(pile.locator('.caption .title')).toHaveText('Open decks');
     await expect(pile.locator('.caption .label')).toHaveCount(0);
     await expect(pile.locator('.stub-count')).toHaveText('2');
-    await expect(pile).toHaveAttribute('title', 'Open decks: 1:10–1:11, 2 slides');
+    await expect(pile).toHaveAttribute('title', 'Open decks: 1:10–1:11, 2 pages');
     const row = rowWith(page, pile);
     await expect(row.locator('.tray')).toHaveCount(0);
     await expect(row.locator('.group-name')).toHaveCount(0);
@@ -260,8 +260,8 @@ test.describe('piles of groups in a folder', () => {
   test('can be reached by keyboard (scenario: Piles by keyboard)', async ({ page }) => {
     await tab(page, '1.1 Docking Principles').locator('button').focus();
     const names = [
-      '1.1 Docking Principles: show the 4 slides', 'Economy of movements: show the 2 slides',
-      'Lengthy group name / one that has to wrap twice: show the 2 slides', 'Open decks: show the 2 slides',
+      '1.1 Docking Principles: show the 4 pages', 'Economy of movements: show the 2 pages',
+      'Lengthy group name / one that has to wrap twice: show the 2 pages', 'Open decks: show the 2 pages',
     ];
     for (const name of names) {
       await page.keyboard.press('Tab');

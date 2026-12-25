@@ -1,0 +1,416 @@
+# missing-structure Specification
+
+## Purpose
+
+Says what a PDF lacks, such as sections, and lets a reader add it: with a prompt for an AI
+assistant and a text pasted back, or from a sections file.
+
+## Requirements
+
+### Requirement: What a PDF gives and what it lacks
+The viewer SHALL know, for the PDF shown, which of four things the PDF holds: sections
+(bookmarks that form headings), steps (neighbouring pages with one page label), links between
+its pages, and tags (the record `SectileTags`). Sections SHALL count as missing when the
+outline is read to its end and gives no heading; that includes a PDF without bookmarks and a
+PDF with one bookmark per page on one level. This knowledge SHALL be available without a user
+interface.
+
+#### Scenario: One bookmark per page
+- **WHEN** a PDF of 12 pages has 12 bookmarks on one level and no page labels
+- **THEN** sections, steps and tags are missing
+
+#### Scenario: Bookmarks on two levels
+- **WHEN** a PDF has 3 bookmarks with 10 bookmarks below them
+- **THEN** sections are not missing
+
+#### Scenario: Few bookmarks on one level
+- **WHEN** a PDF of 14 pages has 5 bookmarks and they are read as headings
+- **THEN** sections are not missing
+
+### Requirement: A missing feature stands in its place and explains itself
+Where sections are missing, the controls for the table of contents and for folding SHALL stand
+in their usual places in the toolbar, drawn as not available. Each SHALL be reachable with the
+keyboard, SHALL have an accessible name that says what it is and that the PDF does not offer
+it, and SHALL open the dialog with the steps when it is pressed. Beside the contents control a
+button with an icon and the words "Add sections" SHALL say what the reader gets, and SHALL open
+the same dialog; there SHALL be no other way to it with other words. While a copied prompt
+waits for its answer the button SHALL say "Paste the answer". Where sections can be changed or
+removed (given from outside the PDF, or looking wrong) it SHALL step back to a quiet "Sections";
+where nothing is missing it SHALL not be shown. The controls SHALL appear once the outline is
+read to its end. A feature that needs nothing from the PDF SHALL never be drawn as not available.
+
+#### Scenario: A PDF without sections
+- **WHEN** a PDF with one bookmark per page on one level is shown
+- **THEN** the contents control and the fold control are in the toolbar, marked as missing, the
+  button "Add sections" stands beside them, and the Tab key reaches all three
+
+#### Scenario: Pressed
+- **WHEN** the reader presses the contents control of such a PDF, or focuses it and presses Enter
+- **THEN** the dialog "Add sections" opens, the focus is on its first step, and no table of
+  contents opens
+
+#### Scenario: A PDF with sections
+- **WHEN** a PDF with headings is shown
+- **THEN** both controls work as before, nothing is marked as missing and there is no button
+  "Add sections"
+
+#### Scenario: Nothing else is dimmed
+- **WHEN** a PDF without sections, steps and tags is shown
+- **THEN** search, zoom, the map, "About this PDF" and download look and work as for any PDF,
+  and the toolbar holds no control for steps or tags
+
+### Requirement: One dialog leads to sections
+One dialog SHALL say, in plain words, what the PDF lacks and what the reader gets with
+sections, and SHALL hold the steps to them. It SHALL name the bookmarks the PDF has ("a
+bookmark for every slide, all on one level", or none). It SHALL be a dialog over the viewer,
+as high as the screen on a phone. Escape, its close button and a press beside it SHALL close it
+and return the focus to the control that opened it; what was typed SHALL stay. "About this PDF"
+SHALL say nothing about sections. Other things a PDF can carry (steps, links, tags) are
+information about the PDF: "About this PDF" SHALL list them once, in a part that is closed at
+first.
+
+#### Scenario: Flat bookmarks
+- **WHEN** the dialog is open for a PDF with one bookmark per page on one level
+- **THEN** it says that the PDF has no sections and has a bookmark for every slide on one
+  level, and names the table of contents, colours per chapter and folding; the box for the
+  answer is in view without scrolling
+
+#### Scenario: Escape
+- **WHEN** the dialog was opened from the fold control and the reader presses Escape
+- **THEN** the dialog is gone and the fold control has the focus
+
+#### Scenario: Only tags are missing
+- **WHEN** a PDF has sections and steps but no tags
+- **THEN** no control in the toolbar is marked as missing, there is no button "Add sections",
+  and "About this PDF" names tags among what else a PDF can carry
+
+### Requirement: Calm
+The viewer SHALL NOT open the panel by itself and SHALL NOT show a count or a badge for what
+is missing. It SHALL draw at most the two controls of the toolbar as missing, whatever the PDF
+lacks; in a narrow viewer only the contents control. A host SHALL be able to switch all of it
+off with `missing-features="hide"`.
+
+#### Scenario: Opening a PDF without anything
+- **WHEN** a PDF without bookmarks, labels, links and tags is opened
+- **THEN** no panel is open, no note is shown, and two controls are marked as missing
+
+#### Scenario: Switched off
+- **WHEN** the host sets `missing-features="hide"` and the PDF has no sections
+- **THEN** the toolbar holds no contents control and no fold control, and "About this PDF" has
+  no line about sections
+
+### Requirement: Three steps, the next one standing out
+The dialog SHALL lead in three numbered steps: copy the prompt, paste it into the assistant
+the reader uses, paste the answer here. The step to do next SHALL stand out and steps done SHALL
+be ticked off. Copying SHALL be confirmed on its button and SHALL move the emphasis on. The
+second step SHALL say plainly whether the PDF goes to the assistant, and that it then leaves
+the device through the reader and not through sectile. On coming back to the window with the
+dialog open, the box for the answer SHALL have the focus. The same steps SHALL serve one PDF,
+several PDFs shown as one, and the PDFs in the list of the web page.
+
+The prompt SHALL be generated for the PDFs asked about. It SHALL name each file, its page count
+and its bookmarks, say that a page number is the position of a page in the file and not a
+printed number, describe the structure wanted and the form of the answer, give the header
+lines to copy, and end with a check. It SHALL tell the assistant to change no PDF and to
+install nothing. It SHALL be readable before it is copied. The viewer SHALL NOT contact any
+service: the one action SHALL copy the prompt to the clipboard.
+
+#### Scenario: Generated
+- **WHEN** the dialog is open for `talk.pdf` with 12 pages and 12 bookmarks on one level
+- **THEN** the prompt holds the lines `file: talk.pdf` and `pages: 12`, says "12 bookmarks on
+  one level", and says that the last page of `talk.pdf` is 12
+
+#### Scenario: Copied
+- **WHEN** the reader presses "Copy prompt"
+- **THEN** the clipboard holds exactly the prompt, the page made no request, the button says
+  "Copied", the second step stands out, and after closing the dialog the button in the toolbar
+  says "Paste the answer"
+
+### Requirement: The reader decides what the prompt carries
+At first the prompt SHALL hold no text of the pages: the reader gives the PDF to the
+assistant. The reader SHALL be able to choose instead that the prompt carries the titles of
+the slides, where the PDF has them or they are read from the slides (a slide without one by
+its number alone), or the first words of every slide. Neither SHALL be chosen
+in advance: giving the PDF SHALL stand first, be chosen, and be marked as recommended with its
+reason. The whole prompt SHALL be shown as it will be copied, with a sentence that says
+what of the PDF it contains and how much.
+
+#### Scenario: At first
+- **WHEN** the panel opens
+- **THEN** the prompt holds the file name and no title or text of a slide, and the sentence
+  above it says so
+
+#### Scenario: Titles added
+- **WHEN** the reader chooses "Only the page titles" on a PDF of 12 slides with a bookmark each
+- **THEN** the prompt ends with 12 lines of page number and title and says that the assistant
+  does not get the PDF, and the sentence says that it contains the titles of 12 slides
+
+#### Scenario: No titles to add
+- **WHEN** the PDF has no bookmarks, and titles are read from fewer than half of its slides or
+  reading them is switched off
+- **THEN** "Only the page titles" is not offered
+
+### Requirement: Sections from a pasted text
+The reader SHALL be able to paste the answer and have its sections shown in place of the PDF's
+bookmarks. What is pasted SHALL be checked at once, without a further press: the dialog SHALL
+say what was found ("4 chapters, 4 sections for 36 pages") and offer "Add these sections", which
+closes the dialog with the sections in view and the table of contents open. A few entries on
+one level SHALL be taken as headings, each over its pages up to the next; one entry for nearly
+every page SHALL be refused, and in a PDF of fewer than 8 pages that the answer names, only one
+entry for every page. An answer that seems cut off (it ends inside its code block, or
+its last entry lies in the first half of a long PDF) SHALL be said and SHALL NOT stop it. The PDF SHALL NOT be changed. A text with a problem (no entry, a page the
+PDF does not have, a page number that goes down, no section at all, a later version) SHALL
+change nothing and SHALL be kept; each problem SHALL be named with its line beside the box,
+with a sentence to send back to the assistant and a button that copies it. Of an answer for
+several PDFs, what fits SHALL be offered and what does not SHALL be named by PDF. One press
+SHALL take back what was shown. What looks wrong in the result (one chapter that holds nearly
+everything, a chapter per slide, a heading without slides, many slides missing from the list)
+SHALL be said and SHALL NOT stop it.
+
+#### Scenario: Shown at once
+- **WHEN** the reader pastes a text with 4 chapters for a PDF with flat bookmarks
+- **THEN** the dialog says "4 chapters, 4 sections for 36 pages" and offers "Add these
+  sections"; pressed, the dialog closes, the table of contents is open and lists 4 chapters,
+  and the grid shows their headings
+
+#### Scenario: Tasks on one level
+- **WHEN** the pasted text for a PDF of 36 pages holds three entries, all on one level
+- **THEN** they are three headings, each over its pages up to the next
+
+#### Scenario: Cut off
+- **WHEN** the last entry of the pasted text for a PDF of 36 pages is page 11
+- **THEN** the dialog says that the answer may be cut off, and still offers what there is
+
+#### Scenario: A page that does not exist
+- **WHEN** line 9 of the pasted text names page 40 and the PDF has 36 pages
+- **THEN** nothing can be shown, the dialog says "Line 9: page 40, but the PDF has 36 pages.",
+  and the text is still in the box
+
+#### Scenario: Mend
+- **WHEN** the pasted text was made for another number of pages
+- **THEN** the dialog says so, shows a sentence for the assistant and copies it on a press
+
+#### Scenario: Undo
+- **WHEN** the reader presses "Undo" in the note that says what was added
+- **THEN** the PDF is as before, and the dialog still holds the text
+
+#### Scenario: A wrapper
+- **WHEN** the pasted text has one top entry that holds all others
+- **THEN** it is shown, and the dialog says that one chapter holds nearly every slide
+
+### Requirement: Back to the PDF as it is, and nothing kept
+With sections from a text shown, one action SHALL bring the PDF's own bookmarks back. The
+pasted text SHALL stay in the box until the PDF is closed. Nothing SHALL be kept after the PDF
+is closed or the page is reloaded.
+
+#### Scenario: Removed
+- **WHEN** the reader presses "Remove" in the dialog behind the button "Sections"
+- **THEN** the grid is flat again, the two controls are marked as missing, and the box still
+  holds the text
+
+#### Scenario: Reload
+- **WHEN** the page is reloaded and the same PDF is opened
+- **THEN** it has no sections and the box is empty
+
+### Requirement: Saving the sections as a file
+With sections from a text shown, the reader SHALL be able to save them as a sections file
+named after the PDF, `<name>.sections.txt`, with the PDF's file name and page count in it.
+
+#### Scenario: Saved and added again
+- **WHEN** the reader saves the sections of `talk.pdf`, reloads the web page, and adds
+  `talk.pdf` and `talk.sections.txt` together
+- **THEN** `talk.pdf` is shown with the same sections, and nothing was pasted
+
+### Requirement: Sections that no longer fit are not shown in silence
+The viewer SHALL NOT use sections made for a PDF with another number of pages, and SHALL say
+so with both numbers. With sections shown and the text of the slides read, it SHALL check
+whether the titles of the slides stand on their pages; a slide without a title SHALL be left
+out of that. Of a title with added words (see capability document-model) only the printed
+part SHALL be looked for, and a heading SHALL NOT be looked for at all: a name that words the
+slides anew is no wrong page. Where clearly fewer do than with all
+page numbers shifted by one to three pages, it SHALL say that the numbers look like printed
+slide numbers and offer to shift them. Where several titles do not stand on their pages, it
+SHALL say how many and where the first is. A PDF without text SHALL NOT be reported.
+
+#### Scenario: A page was removed
+- **WHEN** sections made for 36 pages are given for a PDF of that name with 35 pages
+- **THEN** the PDF is shown without sections and the viewer says "These sections were made for
+  36 pages; this PDF has 35."
+
+#### Scenario: Printed numbers
+- **WHEN** every page number of the pasted text is one too low
+- **THEN** the sections are shown, the viewer says that the titles stand 1 page further on, and
+  after "Shift by 1" the first title entry points at the page that holds its title
+
+#### Scenario: Printed numbers under added words
+- **WHEN** every slide title has words added after ` | ` that are not on the slides, and every
+  page number is one too low
+- **THEN** the viewer still offers "Shift by 1", and after it reports no title as off its page
+
+#### Scenario: A page was moved
+- **WHEN** one page of the PDF was moved ten pages back after the sections were made
+- **THEN** the sections are shown and the viewer says how many slide titles are not on their
+  pages
+
+#### Scenario: Fitting sections
+- **WHEN** the sections fit the PDF
+- **THEN** no such note is shown
+
+### Requirement: A sections file on the web page
+The web page SHALL take a sections file chosen or dropped together with PDFs, or later, in
+every view. It SHALL NOT show it as a PDF or as a refused file. It SHALL give each PDF the
+block that names it, also a PDF that is added after the file, and SHALL say for how many PDFs
+it added sections and which named PDFs are not there. The picker SHALL be a full equivalent of
+dropping.
+
+#### Scenario: Together
+- **WHEN** the visitor chooses two PDFs without sections and a sections file that names both
+- **THEN** each PDF, when opened, shows its sections, and the page says "Sections for 2 PDFs
+  added."
+
+#### Scenario: The PDF comes later
+- **WHEN** the sections file is added first and the PDF it names afterwards
+- **THEN** the PDF shows its sections
+
+#### Scenario: Another chapter
+- **WHEN** the file names `part1.pdf` and `part2.pdf`, and the visitor opens `notes.pdf`
+- **THEN** `notes.pdf` is shown without sections
+
+### Requirement: The same steps for the PDFs of the list
+Below the PDFs of the list the web page SHALL say in one line what sections give, with one
+button in plain words that opens the dialog with the same steps, offered while a PDF of the
+list has no sections. The header of the list SHALL hold no button for a prompt. The prompt SHALL
+hold the file name and page count of each PDF and no text of the pages, and SHALL ask for one
+answer with a block per PDF. For several PDFs it SHALL also ask for the title of each PDF and
+of the whole and for what each PDF is, in the assistant's own words; it SHALL say that the PDFs
+belong together only where the list shows all of them as one group, and SHALL otherwise ask
+which belong together. A PDF that has its sections SHALL be asked about for these header lines
+only: no answer for it is no problem, and entries for it SHALL NOT be taken. An answer of
+header lines alone SHALL be valid, and so SHALL a block without entries for a PDF of fewer than
+8 pages. What the answer calls a PDF SHALL stand on its card, with its file name and its kind;
+a name the visitor typed for a group SHALL stay. Once a prompt was copied and no answer has come, the button SHALL
+say "Paste the answer", and the dialog SHALL be as it was left. What an answer brought SHALL be
+said in the list itself, with a way to take it back as a whole and the word that a reload
+forgets it. While the list knows names, groups or sections that the PDFs do not hold, it SHALL
+offer "Save as file": one sections file with all of it, which, added again with the PDFs,
+SHALL bring it back. An answer pasted in the viewer SHALL be kept for the PDF shown, for when
+it is opened again, and for the other PDFs it holds sections for.
+
+#### Scenario: Three PDFs
+- **WHEN** the list holds two PDFs without sections and one with, and the visitor copies the
+  prompt
+- **THEN** the clipboard holds three blocks of header lines with the right numbers, and says of
+  the third PDF that only its header lines are asked
+
+#### Scenario: Titles, groups and kinds
+- **WHEN** the answer gives two of three PDFs the same group, the third "group: -", and each a
+  title and a kind
+- **THEN** the list shows the two as one group of that name and the third alone under its title,
+  each card with its kind
+
+#### Scenario: Saved and brought back
+- **WHEN** the visitor saves the file, reloads, and adds the PDFs with that file
+- **THEN** the list shows the same groups, titles, kinds and sections
+
+#### Scenario: Kept or undone
+- **WHEN** an answer for two PDFs is shown
+- **THEN** the list says "From the assistant: sections for 2 PDFs." and that a reload forgets
+  it, with "OK", "Save as file" and "Undo"
+
+#### Scenario: Cut off
+- **WHEN** the answer holds a block for one of two PDFs
+- **THEN** the dialog offers the sections of that one and says that the other has none in it
+
+### Requirement: A sections file beside the PDF
+The standalone page SHALL look, for the PDF it shows, for `<name>.sections.txt` and then
+`sections.txt` in the PDF's folder, and SHALL show the PDF with the block that names it. A
+missing file SHALL say nothing. `sectile pack` SHALL copy such files into the packed folder.
+
+#### Scenario: Packed with sections
+- **WHEN** a folder is packed with `deck.pdf` and `deck.sections.txt` and the page is opened
+- **THEN** the deck is shown with the sections of the file, and "Sections for this PDF" offers
+  "Remove"
+
+#### Scenario: No file
+- **WHEN** no sections file lies beside the PDF
+- **THEN** the PDF is shown as before and no note is shown
+
+### Requirement: Sections that look wrong in a PDF
+For a PDF whose own bookmarks give headings that look wrong (one chapter that holds nearly
+everything, a chapter per slide), the toolbar SHALL hold the quiet button "Sections", whose
+dialog SHALL say what looks wrong and offer the steps.
+
+#### Scenario: A wrapper in the file
+- **WHEN** a PDF has one top bookmark with every other bookmark below it
+- **THEN** the toolbar has the button "Sections", and the dialog names the reason
+
+### Requirement: The prompt asks for names that say what the slides are about
+The prompt SHALL ask for names of chapters and sections that say what the slides below them
+are about: 2 to 6 words in the language of the slides, the name the slides give the topic and
+else words that stand on the slides below. It SHALL say that the title of the first slide is
+the name only where it covers all of them, and that a name is no whole sentence, not the name
+of the PDF or of the heading above, and not the same as a heading beside it. Numbers SHALL be
+asked for only as the slides print them, for the PDFs of a lecture in all of them or in none.
+
+For slides in a row that have one title and show different things, a prompt for an assistant
+that sees the slides or their first words SHALL ask to keep the title and to add, after
+` | `, two to five words from that slide which say what it shows; nothing SHALL be added to a
+slide with a title of its own or to steps of one slide. It SHALL say that nothing may be
+written that a slide does not show, and that in doubt the title stays alone. A prompt that
+carries the titles only SHALL NOT ask for added words and SHALL say that such titles stay.
+
+#### Scenario: The PDF is given
+- **WHEN** the prompt is made for an assistant that gets the PDF
+- **THEN** it asks for names of 2 to 6 words, and for words after ` | ` taken from the slide
+  itself: its text, a caption, the labels of a figure
+
+#### Scenario: Only titles are given
+- **WHEN** the prompt carries the slide titles
+- **THEN** it does not mention ` | ` and says that slides in a row may keep the same title
+
+### Requirement: The prompt serves slides and text documents
+The prompt SHALL name what is given as PDFs and pages, not as a lecture or a deck, and SHALL
+let the assistant see for each PDF whether it is slides or a text document. For a text
+document it SHALL ask for the headings only, at most three levels, each with the page where it
+begins: from the printed table of contents where there is one, in its words and with its
+numbers, with the position of each page in the place of the printed number; for an exam its
+tasks as chapters and their parts as sections.
+
+#### Scenario: A thesis
+- **WHEN** an assistant gets the prompt and a thesis of 80 pages whose contents print page
+  numbers that are 4 less than the positions
+- **THEN** its answer lists the chapters and sections of the contents, each with the position
+  of its page, and sectile takes it without a note about pages
+
+#### Scenario: An exam
+- **WHEN** an assistant gets the prompt and an exam of four tasks on six pages
+- **THEN** its answer lists the tasks with their parts below them, and sectile shows four chapters
+
+### Requirement: What the assistant can do with what it gets
+Where the reader chooses what the assistant gets, the viewer SHALL say for each choice what
+that allows for the names and what leaves the device: with the PDF the assistant sees every
+slide and gets the whole PDF, and this SHALL be marked as recommended; with the first words it
+gets these alone and can often tell slides with one title apart; with the titles it gets these
+alone and cannot.
+
+#### Scenario: Titles chosen
+- **WHEN** the reader chooses "Only the slide titles"
+- **THEN** the panel says that slides with the same title stay the same
+
+### Requirement: Many repeated names are noticed
+With sections shown from a pasted text, the viewer SHALL count the headings that are named
+exactly like the first slide below them and the slides that have the title of the slide before
+or after them. Where at least three headings and a third of all are such, or at least three
+slides and a fifth of all with a title, it SHALL say so with the numbers and offer to copy one
+sentence for the assistant that asks for better names and for nothing else to change. A
+heading over slides that carry added words SHALL NOT count.
+
+#### Scenario: A copied answer
+- **WHEN** 3 of 5 headings are named like their first slide and 10 of 13 slides like a neighbour
+- **THEN** the panel says "3 of 5 headings are named exactly like the first slide below, and
+  10 of 13 slides have the same title as the slide beside. The assistant can name them better."
+
+#### Scenario: Names that differ
+- **WHEN** the slides of a run read "Kneading | by hand" and "Kneading | with a machine" under
+  the heading "Kneading"
+- **THEN** nothing is said

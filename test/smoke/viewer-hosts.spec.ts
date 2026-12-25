@@ -220,6 +220,27 @@ test.describe('phone', () => {
     await expect(page.getByRole('button', { name: 'Copy link to this slide' })).toBeVisible();
     await expect(page.getByTestId('note')).not.toHaveText(/copied/);
   });
+
+  test('turns the enlarged page with buttons that are seen and large enough to touch (scenario: Previous and Next on touch)', async ({ page }) => {
+    await openDeck(page);
+    await tile(page, '0:02').locator('.thumb').tap();
+    await expect(lightboxLabel(page)).toContainText('0:02');
+    const next = page.locator('sectile-lightbox .nav.next');
+    const previous = page.locator('sectile-lightbox .nav.prev');
+    for (const button of [next, previous]) {
+      await expect(button).toBeVisible();
+      expect(await button.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+      const box = (await button.boundingBox())!;
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      // In the lower corners, below a page in landscape on a screen held upright.
+      const slide = (await page.locator('sectile-lightbox .slide').boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(slide.y + slide.height);
+    }
+    await next.tap();
+    await expect(lightboxLabel(page)).not.toContainText('0:02');
+    await previous.tap();
+    await expect(lightboxLabel(page)).toContainText('0:02');
+  });
 });
 
 test.describe('embedded in a host page', () => {

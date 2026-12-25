@@ -76,6 +76,6 @@ describe('what a PDF lacks', () => {
       gives: 'a table of contents, a colour for each chapter, sections that fold, numbers per chapter',
       holds: 'Sections are bookmarks in the PDF that have bookmarks below them.',
     });
-    expect(Object.values(NEEDS).map((need) => need.name)).toEqual(['Sections', 'Steps', 'Links between slides', 'Tags']);
+    expect(Object.values(NEEDS).map((need) => need.name)).toEqual(['Sections', 'Steps', 'Links between pages', 'Tags']);
   });
 });

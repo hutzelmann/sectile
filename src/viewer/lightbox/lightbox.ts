@@ -1,7 +1,7 @@
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import type { Pages } from '../../pdf/joined.js';
 import { pageIfAny } from '../pages.js';
-import { headingPath, type DocumentModel, type Frame } from '../../core/model.js';
+import { cardWord, headingPath, type DocumentModel, type Frame } from '../../core/model.js';
 import { titleOf } from '../util.js';
 import { isField } from '../lightboxkeys.js';
 import type { ThumbnailSource } from '../../pdf/thumbs.js';
@@ -388,6 +388,21 @@ export class SectileLightbox extends LitElement {
     this.#pressOnSlide = event.target instanceof Element && event.target.closest('.slide') !== null;
   }
 
+  /** What is shown is called a slide while presenting, and where slides build up over pages; else a page. */
+  get #words(): { word: 'slide' | 'page'; Word: string } {
+    const word = this.#presentation.state.presenting ? 'slide' : cardWord(this.model);
+    return { word, Word: word === 'slide' ? 'Slide' : 'Page' };
+  }
+
+  /** Where one is: "3 of 62", counted in slides and within the PDF of the one shown. Not while presenting. */
+  get #place(): TemplateResult | typeof nothing {
+    const frame = this.#frame;
+    if (!frame || !this.model || this.#presentation.state.presenting) return nothing;
+    const own = this.model.frames.filter((other) => other.source === frame.source);
+    if (own.length < 2) return nothing;
+    return html`<span class="place" data-testid="lightbox-place">${own.indexOf(frame) + 1} of ${own.length}</span>`;
+  }
+
   protected render(): TemplateResult {
     const frame = this.#frame;
     const position = this.position;
@@ -398,12 +413,14 @@ export class SectileLightbox extends LitElement {
       && this.#neighbour(frame.index, 1) === null;
     const { presenting, awake, blank, typed, message } = this.#presentation.state;
     const title = frame ? titleOf(frame, this.read) : null;
-    const name = frame ? `Slide ${frame.label}${title ? `: ${title}` : ''}` : 'Slide';
-    const note = typed !== '' ? `Go to slide ${typed}` : message || (presenting ? '' : this.note);
+    // A slide while presenting, and where slides build up over pages; else a page.
+    const { word, Word } = this.#words;
+    const name = frame ? `${Word} ${frame.label}${title ? `: ${title}` : ''}` : Word;
+    const note = typed !== '' ? `Go to ${word} ${typed}` : message || (presenting ? '' : this.note);
     return html`
       <dialog
         tabindex="-1"
-        aria-label=${frame ? `Slide ${frame.label}` : 'Slide'}
+        aria-label=${frame ? `${Word} ${frame.label}` : Word}
         @cancel=${this.#onCancel}
         @click=${this.#onDialogClick}
         @pointerdown=${this.#onPress}
@@ -413,13 +430,14 @@ export class SectileLightbox extends LitElement {
             <span class="label" data-testid="lightbox-label">${frame?.label ?? ''}</span>
             ${steps > 1 && position ? html`<span class="steps">${position.step + 1} / ${steps}</span>` : nothing}
             ${steps > 1 && position ? partElements(this.parts, 'steps') : nothing}
+            ${this.#place}
             <span class="path" data-testid="lightbox-path">
               ${[...path, ...(title ? [title] : [])].join(' › ')}
             </span>
           </div>
           ${partElements(this.parts, 'header')}
           ${this.copyLinks && frame ? html`
-            <button class="tool" title="Copy link to this slide" aria-label="Copy link to this slide"
+            <button class="tool" title="Copy link to this ${word}" aria-label="Copy link to this ${word}"
               @click=${() => this.dispatchEvent(new CustomEvent('copy-link', { detail: frame.index }))}>
               ${icons.link}
             </button>` : nothing}
@@ -443,7 +461,7 @@ export class SectileLightbox extends LitElement {
               return link.url
                 ? html`<a class="pdf-link" style=${style} href=${link.url} target="_blank"
                     rel="noopener noreferrer" title=${link.url}></a>`
-                : html`<a class="pdf-link" style=${style} href="#" title="Go to linked slide"
+                : html`<a class="pdf-link" style=${style} href="#" title="Go to linked ${word}"
                     @click=${(event: Event) => this.#slidePicture.follow(event, link.dest)}></a>`;
             })}
           </div>

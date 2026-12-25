@@ -219,6 +219,9 @@ export class GridView implements ReactiveController {
   crumbs(): Heading[] {
     const layout = this.#layout;
     if (!layout || layout.rows.length === 0) return [];
+    const aimed = this.#parts.scroll.aimed;
+    const chosen = aimed === null ? null : this.#parts.document.model?.headings[aimed];
+    if (chosen && layout.rowOfHeading[chosen.id] >= 0) return headingPath(chosen);
     const row = contentRow(layout.rows, rowAt(layout.rows, this.#parts.scroll.top - this.padding + 12));
     if (!row) return [];
     return headingPath(rowOwner(row));

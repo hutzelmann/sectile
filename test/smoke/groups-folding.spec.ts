@@ -85,7 +85,7 @@ test.describe('folding all groups at once', () => {
 
   test('folds the slides into piles, then everything, then opens all (scenarios: Three steps in a deck with groups, Name says the next step)', async ({ page }) => {
     await openDeck(page);
-    await expect(button(page)).toHaveAttribute('aria-label', 'Fold slides into piles');
+    await expect(button(page)).toHaveAttribute('aria-label', 'Fold sections into piles');
     await show(page, '1:09');
     await button(page).click();
     await expect(button(page)).toHaveAttribute('aria-label', 'Collapse all sections');
@@ -115,7 +115,7 @@ test.describe('folding all groups at once', () => {
     await expect(page.locator('.tile')).toHaveCount(2); // the slides before the first chapter
 
     await button(page).click();
-    await expect(button(page)).toHaveAttribute('aria-label', 'Fold slides into piles');
+    await expect(button(page)).toHaveAttribute('aria-label', 'Fold sections into piles');
     await show(page, '1:10');
     await expect(stubs(page)).toHaveCount(0);
     await expect(page.locator('.stub.own')).toHaveCount(0);
@@ -128,7 +128,7 @@ test.describe('folding all groups at once', () => {
     // Small enough that all four sections are drawn at once.
     await columns(page, 8);
     await expect(page.locator('h3')).toHaveCount(0);
-    await expect(button(page)).toHaveAttribute('aria-label', 'Fold slides into piles');
+    await expect(button(page)).toHaveAttribute('aria-label', 'Fold sections into piles');
     await button(page).click();
     await expect(page.locator('.stub.own')).toHaveCount(4);
     await expect(page.locator('h2')).toHaveCount(4);
@@ -168,7 +168,7 @@ test.describe('folding all groups at once', () => {
     await show(page, '1:10');
     await heading(page, 'Topic 1').locator('button').click();
     await expect(stubs(page)).toHaveCount(1);
-    await expect(button(page)).toHaveAttribute('aria-label', 'Fold slides into piles');
+    await expect(button(page)).toHaveAttribute('aria-label', 'Fold sections into piles');
 
     await button(page).click();
     await expect(stubs(page)).toHaveCount(2);
@@ -194,7 +194,7 @@ test.describe('folding all groups at once', () => {
     await button(page).click();
     await pileOf(page, '2. Organization part 2').click();
     await expect(tile(page, '0:06')).toBeVisible();
-    await expect(button(page)).toHaveAttribute('aria-label', 'Fold slides into piles');
+    await expect(button(page)).toHaveAttribute('aria-label', 'Fold sections into piles');
     await button(page).click();
     await expect(tile(page, '0:06')).toHaveCount(0);
     await expect(pileOf(page, '2. Organization part 2')).toBeVisible();

@@ -1,7 +1,7 @@
 {
   "name": "sectile",
   "version": "0.2.0",
-  "description": "Shows a large PDF as a zoomable grid of previews with its sections as headings",
+  "description": "Shows every page of a PDF at once: a zoomable grid of previews under its chapter and section headings",
   "license": "MIT",
   "author": "Thomas Hutzelmann",
   "repository": {

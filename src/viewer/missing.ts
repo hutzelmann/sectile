@@ -48,8 +48,8 @@ function misfitOf({ asked, off, better }: TitleFit): Misfit | null {
   if (!better && (off.length === 0 || (off.length < MANY_OFF && off.length <= asked * MANY_OFF_SHARE))) return null;
   const by = Math.abs(better?.shift ?? 0);
   const sentence = better
-    ? `The page numbers look like the numbers printed on the slides: the titles stand ${by} ${by === 1 ? 'page' : 'pages'} ${better.shift > 0 ? 'further on' : 'earlier'}.`
-    : `${off.length === 1 ? '1 slide title is not on its page' : `${off.length} slide titles are not on their pages`} (first: page ${off[0]}). The PDF may have changed since these sections were made.`;
+    ? `The page numbers look like the numbers printed on the pages: the titles stand ${by} ${by === 1 ? 'page' : 'pages'} ${better.shift > 0 ? 'further on' : 'earlier'}.`
+    : `${off.length === 1 ? '1 title is not on its page' : `${off.length} titles are not on their pages`} (first: page ${off[0]}). The page numbers of these sections may be wrong, or the PDF has changed since they were made.`;
   return { sentence, pages: off.slice(0, PAGES_NAMED), shift: better?.shift ?? null };
 }
 
@@ -347,7 +347,7 @@ export class Missing implements ReactiveController {
         this.#answered(event.detail.text, [], true);
       },
     };
-    this.#added(`${headingsWords([event.detail.items])} added. sectile does not keep them: save them as a file under "Sections".`);
+    this.#added(`${headingsWords([event.detail.items])} added. A reload forgets them unless you save them as a file.`);
   };
 
   /** Sections were added: they are said with the way back, and the table of contents shows them. */

@@ -53,7 +53,7 @@ export function blocks() {
   const kept = (entry) => state.sections.get(stemOf(entry.name));
   const titles = new Map(state.entries.flatMap((entry) => (kept(entry)?.title ? [[entry.name, kept(entry).title]] : [])));
   // What a PDF is, where a sections file says so: shown on its card.
-  const kinds = (block) => ({ ...block, entries: block.entries.map((item) => ({ ...item, kind: kept(item.entry)?.kind ?? null })) });
+  const kinds = (block) => ({ ...block, entries: block.entries.map((item) => ({ ...item, kind: kept(item.entry)?.kind ?? null, sectioned: (kept(item.entry)?.lines.length ?? 0) > 0 })) });
   return lecturesOf(state.entries, { apart: state.apart, joined: state.joined, sections: state.lectureFile, pinned: state.pinned, alone: state.alone, titles }).map((block) => kinds(block.kind === 'lecture'
     ? { ...headed(block, state.sections), key: block.lecture.key, name: nameOf(block) }
     : block));

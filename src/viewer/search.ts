@@ -180,8 +180,8 @@ export class Search implements ReactiveController {
     if (query === '') {
       if (this.#emptyNote !== null) return this.#emptyNote;
     }
-    return html`No slide matches “${query}”.
-      ${this.state.progress < 1 ? ' Slide text is still being read.' : ''}`;
+    return html`No page matches “${query}”.
+      ${this.state.progress < 1 ? ' The text is still being read.' : ''}`;
   }
 
   status(): string {

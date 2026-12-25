@@ -47,6 +47,42 @@ test.describe('keys of the lightbox', () => {
     await expect(page.locator('sectile-lightbox .nav.next')).toHaveAttribute('aria-disabled', 'true');
   });
 
+  test('keeps a selection of several slides when pages are turned and the lightbox closes (scenario: Several selected)', async ({ page }) => {
+    await open(page, '0:02');
+    await page.keyboard.press('Escape');
+    await page.locator('.tile[data-label="0:02"] .thumb').click();
+    await page.locator('.tile[data-label="0:04"] .thumb').click({ modifiers: ['ControlOrMeta'] });
+    await expect(page.getByTestId('selection-toggle').locator('.count')).toHaveText('2');
+    await page.locator('.tile[data-label="0:05"] .thumb').dblclick();
+    await expect(dialog(page)).toHaveAttribute('open', '');
+    await page.keyboard.press('Shift+ArrowRight');
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).not.toHaveAttribute('open', '');
+    await expect(page.getByTestId('selection-toggle').locator('.count')).toHaveText('2');
+    for (const label of ['0:02', '0:04']) await expect(page.locator(`.tile[data-label="${label}"]`)).toHaveClass(/selected/);
+  });
+
+  test('says where one is, counted in slides and not in their steps (scenario: 3 of 62)', async ({ page }) => {
+    await open(page, '0:03');
+    const place = page.getByTestId('lightbox-place');
+    const total = await page.evaluate(() => document.querySelector<HTMLElement & { model: { frames: unknown[] } }>('sectile-viewer')!.model.frames.length);
+    const index = await page.evaluate(() => {
+      const { frames } = document.querySelector<HTMLElement & { model: { frames: { label: string }[] } }>('sectile-viewer')!.model;
+      return frames.findIndex((frame) => frame.label === '0:03');
+    });
+    await expect(place).toHaveText(`${index + 1} of ${total}`);
+    // A step of the same slide does not count on.
+    await page.keyboard.press('Space');
+    await at(page, '0:03 2/3');
+    await expect(place).toHaveText(`${index + 1} of ${total}`);
+    await page.keyboard.press('End');
+    await expect(place).toHaveText(`${total} of ${total}`);
+    // Not in the presentation.
+    await page.keyboard.press('f');
+    await expect(page.getByTestId('present-leave')).toBeAttached();
+    await expect(place).toHaveCount(0);
+  });
+
   test('go by a whole slide with Shift and any arrow (scenario: By whole slides)', async ({ page }) => {
     await open(page, '0:03');
     await walk(page, [

@@ -1,34 +1,47 @@
 # sectile
 
-See a whole lecture at once. sectile shows a large PDF as a zoomable grid of page previews, with
-the PDF's bookmarks as headings between them, so that you find the slide you mean without
-scrolling through hundreds of pages.
+See every page of a PDF at once. sectile shows a PDF as a zoomable grid of page previews under
+its chapter and section headings, so that you find the page you mean without scrolling through
+hundreds of them.
 
 ![The pages of a PDF as a grid of previews under chapter and section headings](docs/images/overview.jpg)
 
 It works with any PDF and runs in the browser: your files are not uploaded anywhere.
 
+## What it is for
+
+- **Lecture slides.** The PDFs of all chapters become one overview of the whole course. A slide
+  built up over several pages is one card, and you present straight from the overview.
+- **A thesis or another long document.** Its chapters and sections stand as headings between
+  the pages; you search the text and jump to the place.
+- **A set of exams,** or of other short PDFs: they are listed side by side with their first
+  pages. Put them into a group, and they open as one overview with one search through all.
+- **A report or handbook without bookmarks.** An AI assistant works out its sections; sectile
+  checks them, shows them and saves them as a file beside the PDF.
+
 ## Try it
 
 **[Open the web page](https://hutzelmann.github.io/sectile/)** and drag your PDFs onto it, or
-pick them with the button. They are listed as cards with their first page, those of one lecture
-together; you open one PDF or a whole lecture from there, and the toolbar switches between them. The files stay on your
-device: a reload forgets them, so you add them again.
+pick them with the button. They are listed as cards with their first page, those that belong
+together as a group; you open one PDF or a whole group from there, and the toolbar switches
+between them. The files stay on your device: a reload forgets them, so you add them again.
 
 ## What you get
 
-- **Overview.** Zoom from the whole deck to one slide per row. Chapters have their own colour, in
+- **Overview.** Zoom from the whole PDF to one page per row. Chapters have their own colour, in
   the grid, the table of contents and a map at the right edge. A slide built up over several
   pages is one card.
-- **Folding.** Fold slides into piles, then sections and chapters, and open them again.
-- **Search** in titles and slide text, tolerant of typos, with `OR`, `-word` and `"phrases"`.
-- **Enlarge and present.** Double-click a slide; `F` presents it on the full screen with the
+- **Folding.** Fold sections into piles, then sections and chapters, and open them again.
+- **Search** in titles and text, tolerant of typos, with `OR`, `-word` and `"phrases"`.
+- **Enlarge and present.** Double-click a page; `F` presents it on the full screen with the
   keys you know from PowerPoint.
-- **Select slides** as you select files, and copy them as a page range such as `0:02-0:05`.
-- **Links** to single slides in packed and embedded decks (the web page addresses nothing on
-  purpose: your files are only in your browser), and the links between slides made visible.
-- **For Moodle:** pack a deck into a zip that students open in the course.
-- **While you write:** `sectile watch` follows your builds and flags the slides a build changed.
+- **Select pages** as you select files, and copy them as a page range such as `0:02-0:05`.
+- **Links** to single pages in packed and embedded PDFs (the web page addresses nothing on
+  purpose: your files are only in your browser), and the links between pages made visible.
+- **Sections for a PDF that has none:** an AI assistant of your choice writes them from a
+  prompt you copy; nothing is sent by sectile.
+- **For Moodle:** pack a PDF into a zip that opens in the course.
+- **While you write:** `sectile watch` follows your builds and flags the pages a build changed.
 - **For your own pages:** an element `<sectile-viewer>` with [marks](docs/marks.md) and
   [extensions](docs/extensions.md).
 
@@ -90,11 +103,6 @@ Put these two lines into a page there, your PDF beside it, and serve the site ov
 | [Lay marks over a deck](docs/marks.md) | review items and ideas on slides |
 | [Write an extension](docs/extensions.md) | |
 | [Frame tags](docs/tags.md) | `#exam` finds the slides of past exams, where the PDF says so |
-
-## Status
-
-A first version, tested in Chromium and Firefox. Safari and real phones are not tested; see
-[what is untested](docs/viewer.md#what-is-untested).
 
 To help, see [CONTRIBUTING](https://github.com/hutzelmann/sectile/blob/main/CONTRIBUTING.md).
 

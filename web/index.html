@@ -8,6 +8,7 @@
          mistake in a later change. 'unsafe-inline' styles are the viewer's style attributes,
          'wasm-unsafe-eval' PDF.js's image decoders. -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; connect-src 'self' blob:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'" />
+    <meta name="description" content="Shows every page of a PDF at once: a zoomable grid of previews under its chapter and section headings. Your files stay on your device." />
     <title>sectile</title>
     <link rel="icon" href="./icon.svg" />
     <link rel="stylesheet" href="./page.css" />
@@ -25,7 +26,7 @@
       <noscript><p class="column">This page needs JavaScript: it reads your PDFs in the browser.</p></noscript>
       <section id="empty" class="column">
         <h1>Large PDFs at a glance</h1>
-        <p class="lead">Every slide of a lecture on one page, to zoom, search and present.</p>
+        <p class="lead">Every page at once, under its headings: to zoom, search and present.</p>
         <div class="drop" data-testid="drop">
           <!-- Three PDFs become one overview with a row for each. -->
           <svg class="art" viewBox="0 0 232 76" width="232" height="76" aria-hidden="true" focusable="false">
@@ -63,7 +64,7 @@
               <button type="button" class="primary" data-testid="choose">Choose PDFs</button>
               <span class="drag-hint" data-testid="drag-hint">or drag them here</span>
             </p>
-            <p class="together">Add several at once: the PDFs of one lecture become one overview.</p>
+            <p class="together">Add several at once: PDFs that belong together become one overview.</p>
           </div>
           <!-- The words of the veil, in the place the files are dragged to. -->
           <p class="drop-now" data-testid="drop-now" aria-hidden="true">Drop to add PDFs</p>
@@ -96,11 +97,11 @@
         <div class="more">
           <div class="adding">
             <button type="button" data-testid="add">Add PDFs</button>
-            <p>PDFs that belong together are grouped.</p>
+            <p>PDFs named alike are grouped. Move one with its “…” menu or by dragging. sectile keeps nothing: after a reload you add them again.</p>
           </div>
           <div id="keep" data-testid="keep" hidden>
             <button type="button" data-testid="save-all">Save as file</button>
-            <p>Names, groups and added sections in one file. Reloading the page forgets them; add the file again with the PDFs to have them back.</p>
+            <p>A reload forgets names, groups, order and added sections. Save them as one file and add it next time together with the PDFs, with “Add PDFs”.</p>
           </div>
         </div>
       </section>
@@ -120,6 +121,7 @@
     <dialog id="ask" data-testid="ask-dialog" aria-labelledby="ask-title">
       <h2 id="ask-title">Add sections</h2>
       <p>Your PDFs get chapters, a table of contents, and sections you can collapse.</p>
+      <p class="quiet-text" id="ask-several" hidden>For several PDFs the assistant also says what each is called, what it is, and which belong together. A PDF that has its sections keeps them.</p>
       <p class="quiet-text">An AI assistant writes them. sectile does not contact one itself: you copy a prompt, give it to a chat assistant you use, and bring its answer back. The PDFs are not changed.</p>
       <sectile-ask></sectile-ask>
       <button type="button" class="dialog-close" data-testid="ask-close" aria-label="Close" title="Close">

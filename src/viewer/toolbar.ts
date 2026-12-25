@@ -2,7 +2,7 @@
  * The toolbar with the search box, and the bar below it with what extensions put there.
  */
 import { html, nothing, type TemplateResult } from 'lit';
-import type { DocumentModel } from '../core/model.js';
+import { cardWord, type DocumentModel } from '../core/model.js';
 import type { BarToggleDetail } from './details.js';
 import { downloadControl } from './download.js';
 import { icons } from './icons.js';
@@ -78,7 +78,7 @@ export class Toolbar {
     return html`
           <nav class="crumbs" data-testid="crumbs" aria-label="Current section">
             ${crumbs.length === 0
-              ? html`<span class="doc-title">${model?.title ?? ''}</span>`
+              ? html`<span class="doc-title" part="doc-title">${model?.title ?? ''}</span>`
               : crumbs.map((heading, i) => html`
                   ${i > 0 ? html`<span class="sep" aria-hidden="true">›</span>` : nothing}
                   <button class="crumb" @click=${() => this.#parts.navigate.scrollToHeading(heading)}>${heading.title}</button>`)}
@@ -92,7 +92,7 @@ export class Toolbar {
     return html`
           <div class="search ${this.#parts.search.status() === '' ? '' : 'has-status'} ${this.#parts.search.query === '' ? '' : 'filled'}">
             <span class="search-icon" aria-hidden="true">${icons.search}</span>
-            <input type="search" placeholder="Search slides" aria-label="Search slides" data-testid="search"
+            <input type="search" placeholder="Search ${cardWord(model)}s" aria-label="Search ${cardWord(model)}s" data-testid="search"
               .value=${this.#parts.search.query} @input=${this.#parts.search.onInput} ?disabled=${!model}
               role=${tagged ? 'combobox' : nothing} aria-autocomplete=${tagged ? 'list' : nothing}
               aria-expanded=${tagged ? (this.#parts.tags.state.list ? 'true' : 'false') : nothing}
@@ -120,7 +120,7 @@ export class Toolbar {
 
   #foldButton(): TemplateResult {
     const foldStep = this.#parts.folds.step;
-    const foldName = foldStep === 'open' ? 'Expand all sections' : foldStep === 'piles' ? 'Fold slides into piles' : 'Collapse all sections';
+    const foldName = foldStep === 'open' ? 'Expand all sections' : foldStep === 'piles' ? 'Fold sections into piles' : 'Collapse all sections';
     return html`
             <button class="tool" data-testid="collapse-all" data-step=${foldStep} aria-label=${foldName} title=${foldName}
               @click=${() => this.#parts.folds.fold(foldStep)}>

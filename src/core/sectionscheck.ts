@@ -2,7 +2,7 @@
  * What can be seen to be wrong with an outline: in the model it gives, and in whether its
  * titles stand on their pages.
  */
-import { framesUnder, type DocumentModel, type RawOutlineItem } from './model.js';
+import { cardWord, framesUnder, type DocumentModel, type RawOutlineItem } from './model.js';
 import { nameParts } from './names.js';
 
 /** A chapter with a greater share of the slides holds nearly all of them. */
@@ -17,27 +17,29 @@ const DENSE = 0.8;
 const NAMED_EMPTY = 3;
 
 export interface Judgement {
-  /** "4 chapters, 4 sections, 32 of 36 slides with a title." */
+  /** "4 chapters, 4 sections; they name 32 of 36 pages." */
   summary: string;
   warnings: string[];
 }
 
 const many = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-function chapterWarnings({ chapters, frames }: DocumentModel): string[] {
+function chapterWarnings(model: DocumentModel): string[] {
+  const { chapters, frames } = model;
+  const word = cardWord(model);
   const warnings: string[] = [];
   if (chapters.some((chapter) => framesUnder(chapter).length > frames.length * NEARLY_ALL)) {
-    warnings.push('One chapter holds nearly every slide. A level may be missing or one too many.');
+    warnings.push(`One chapter holds nearly every ${word}. A level may be missing or one too many.`);
   }
   if (chapters.length > frames.length * TOO_MANY_CHAPTERS) {
-    warnings.push(`There are ${many(chapters.length, 'chapter')} for ${many(frames.length, 'slide')}.`);
+    warnings.push(`There are ${many(chapters.length, 'chapter')} for ${many(frames.length, word)}.`);
   }
   return warnings;
 }
 
 function emptyHeadings({ headings }: DocumentModel): string[] {
   const empty = headings.filter((heading) => framesUnder(heading).length === 0);
-  const named = empty.slice(0, NAMED_EMPTY).map((heading) => `'${heading.title}' has no slides.`);
+  const named = empty.slice(0, NAMED_EMPTY).map((heading) => `'${heading.title}' has no pages.`);
   return empty.length > NAMED_EMPTY ? [...named, `and ${empty.length - NAMED_EMPTY} more`] : named;
 }
 
@@ -76,11 +78,11 @@ function listWarnings({ frames, frameOfPage, headings, leafBookmarks }: Document
   if (cut) return [cut];
   if (leafBookmarks === 'heading') {
     if (!hasBare(outline) || !headings.some((heading) => heading.children.length > 0)) return [];
-    return ['Too few slides are on the list, so every line with a title became a heading. Ask for a line for every slide, or for headings only.'];
+    return ['Too few pages are on the list, so every line with a title became a heading. Ask for a line for every page, or for headings only.'];
   }
   const missing = frames.length - listed(outline, frameOfPage).size;
   if (missing <= frames.length * MISSING) return [];
-  return [`${many(missing, 'slide')} ${missing === 1 ? 'is' : 'are'} missing from the list.`];
+  return [`${many(missing, cardWord({ frames }))} ${missing === 1 ? 'is' : 'are'} missing from the list.`];
 }
 
 /** What looks wrong in the model an outline gave. */
@@ -89,7 +91,8 @@ export function judgeOutline(model: DocumentModel, outline: readonly RawOutlineI
   const sections = headings.filter((heading) => heading.rank === 2).length;
   const titled = frames.filter((frame) => frame.title !== null).length;
   const warnings = [...chapterWarnings(model), ...emptyHeadings(model), ...listWarnings(model, outline)];
-  const summary = `${many(chapters.length, 'chapter')}, ${many(sections, 'section')}, ${titled} of ${many(frames.length, 'slide')} with a title.`;
+  // The titles these sections give: fewer than those the pages show themselves.
+  const summary = `${many(chapters.length, 'chapter')}, ${many(sections, 'section')}; they name ${titled} of ${many(frames.length, cardWord(model))}.`;
   return { summary, warnings };
 }
 

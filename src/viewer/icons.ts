@@ -11,7 +11,8 @@ export const icons = typed({
   arrowOut: icon(svg`<path d="M5 12h13M13 6l6 6-6 6"/>`),
   arrowIn: icon(svg`<path d="M19 12H6M11 6l-6 6 6 6"/>`),
   focus: icon(svg`<path d="M4 6h16M7 12h10M10 18h4"/>`),
-  changes: icon(svg`<path d="M12 4v16M4 12h16" transform="translate(-4 -4) scale(0.75)"/><path d="M13 17h7"/><path d="M5 20L20 5" stroke-width="1.2"/>`),
+  /** Added and removed: a plus over a minus, in the stroke of the others. */
+  changes: icon(svg`<path d="M12 4.5v8M8 8.5h8"/><path d="M8 18h8"/>`),
   selection: icon(svg`<rect x="4" y="5" width="16" height="14" rx="1" stroke-dasharray="3 2.5"/><path d="M9 12l2.2 2.2L15 10"/>`),
   search: icon(svg`<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>`),
   toc: icon(svg`<path d="M4 6h16M4 12h16M4 18h10"/>`),
@@ -29,7 +30,8 @@ export const icons = typed({
   prev: icon(svg`<path d="M15 5l-7 7 7 7"/>`),
   next: icon(svg`<path d="M9 5l7 7-7 7"/>`),
   layers: icon(svg`<path d="M12 4l9 5-9 5-9-5 9-5z"/><path d="M3 14l9 5 9-5"/>`),
-  map: icon(svg`<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M8 7h8M8 11h5M8 15h8"/>`),
+  /** The map at the right edge, with the part in view: no page of lines, which the contents and the sections are. */
+  map: icon(svg`<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M15 4v16"/><rect x="15" y="8" width="6" height="4" fill="currentColor" stroke="none"/>`),
   /** Tags of the deck: a label with a hole. */
   tag: icon(svg`<path d="M4 4h7l9 9-7 7-9-9V4z"/><circle cx="8.5" cy="8.5" r="1.3"/>`),
   /** Pinning a tag: its slides get an edge in its colour. */

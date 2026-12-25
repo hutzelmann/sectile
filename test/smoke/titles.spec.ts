@@ -50,7 +50,7 @@ test.describe('titles read from the slides', () => {
   test('name the cards (scenario: A deck without bookmarks)', async ({ page }) => {
     await open(page);
     await named(page);
-    await expect(tile(page, '4').locator('.thumb')).toHaveAttribute('aria-label', 'Slide 4: Addresses');
+    await expect(tile(page, '4').locator('.thumb')).toHaveAttribute('aria-label', 'Page 4: Addresses');
     await expect(tile(page, '4').locator('.thumb')).toHaveAttribute('title', 'Addresses');
     await expect(title(page, '3')).toHaveText('Frames, packets and addresses');
     for (const label of ['11', '12', '13']) await expect(title(page, label)).toHaveText('');
@@ -147,7 +147,7 @@ test.describe('titles read from the slides', () => {
     await expect(tile(page, '3')).toBeVisible();
     await viewerDo(page, (viewer) => viewer.search(''));
     await page.getByTestId('info-toggle').click();
-    await expect(page.getByTestId('info-read-titles')).toHaveText('Titles read from the slides: 11 of 14');
+    await expect(page.getByTestId('info-read-titles')).toHaveText('Titles read from the pages: 11 of 14');
   });
 });
 
@@ -171,7 +171,7 @@ async function compared(page: Page) {
 /** The link the button on the card of slide 4 copies. */
 async function linkOf4(page: Page): Promise<string> {
   await tile(page, '4').hover();
-  await tile(page, '4').getByRole('button', { name: 'Copy link to slide 4' }).click();
+  await tile(page, '4').getByRole('button', { name: 'Copy link to page 4' }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as Flags).__copied)).toBeTruthy();
   return page.evaluate(() => (window as unknown as Flags).__copied!);
 }
@@ -208,7 +208,7 @@ test('go into the sections prompt where bookmarks name no slide (scenario: A dec
   await page.getByTestId('toc-toggle').click();
   await page.getByTestId('carry-titles').check();
   await expect(page.getByTestId('prompt-carries'))
-    .toHaveText('The prompt contains the titles of 11 slides, read from the slides. Whoever gets the prompt gets that text.');
+    .toHaveText('The prompt contains the titles of 11 pages, read from the pages. Whoever gets the prompt gets that text.');
   const prompt = await page.getByTestId('prompt').inputValue();
   const lines = prompt.slice(prompt.indexOf('\nThe pages\n') + '\nThe pages\n'.length).trimEnd().split('\n');
   // One line for every slide; the three without a title hold their number alone.

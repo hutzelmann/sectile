@@ -61,7 +61,7 @@ test.describe('in the list', () => {
     // A wrong answer: for other page counts. Nothing can be shown, and it says how to mend it.
     await box(page).fill(answer(block('plain.pdf', 7), block('untitled-deck.pdf', 30)));
     await expect(page.getByTestId('sections-show')).toHaveCount(0);
-    await expect(page.getByTestId('sections-problems')).toContainText('plain.pdf: These sections were made for 7 pages; this PDF has 5.');
+    await expect(page.getByTestId('sections-problems')).toContainText('plain.pdf: The answer counts 7 pages; this PDF has 5.');
     await expect(page.getByTestId('mend-text')).toContainText('Please send the complete answer again');
     // A cut-off answer: what is whole can be shown, what is missing is named.
     await box(page).fill(answer(block('plain.pdf', 5)));
@@ -125,7 +125,7 @@ test.describe('in the list', () => {
     await expect(page.getByTestId('sections-problems')).toHaveCount(0);
     await expect(page.getByTestId('sections-show')).toHaveText('Add these sections');
     await page.getByTestId('sections-show').click();
-    await expect(page.getByTestId('proposal')).toContainText('From the assistant: sections for 1 PDF, titles for 3 PDFs. Open it to see the table of contents.');
+    await expect(page.getByTestId('proposal')).toContainText('From the assistant: sections for 1 PDF, titles for 3 PDFs, 1 group. Open it to see the table of contents.');
     await namedAsSaid(page);
     // Taken back as a whole: no group, no titles, no kinds.
     await page.getByTestId('proposal-undo').click();
@@ -137,9 +137,13 @@ test.describe('in the list', () => {
     await page.getByTestId('proposal-keep').click();
 
     // All of it as one file.
-    await expect(page.getByTestId('keep')).toContainText('Reloading the page forgets them');
+    await expect(page.getByTestId('keep')).toContainText('A reload forgets names, groups, order and added sections.');
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('save-all').click()]);
     expect(download.suggestedFilename()).toBe('sectile.sections.txt');
+    await expect(page.getByTestId('status')).toHaveText('Saved as “sectile.sections.txt”. Add it next time together with the PDFs.');
+    // The card says which PDF has sections that are not in it.
+    await expect(card(page, 'untitled-deck.pdf').getByTestId('card-sections')).toHaveText('Sections added');
+    await expect(card(page, 'plain.pdf').getByTestId('card-sections')).toHaveCount(0);
     const saved = readFileSync(await download.path(), 'utf8');
     expect(saved).toContain('file: plain.pdf\npages: 5\ntitle: Plain Notes\ngroup: -\nkind: handout\n');
     expect(saved).toContain('file: untitled-deck.pdf\npages: 36\ntitle: Tides\ngroup: Harbours\nkind: lecture\n1 Start\n  1 First');
@@ -159,6 +163,19 @@ test.describe('in the list', () => {
     await card(page, 'untitled-deck.pdf').click();
     await expect.poll(() => sections(page)).toBeGreaterThan(1);
   });
+});
+
+test('offers sections for PDFs that form no group, once their first pages are read', async ({ page }) => {
+  await open(page);
+  await pick(page, 'thesis.pdf', 'untitled-deck.pdf');
+  await covered(page, 2);
+  await expect(page.getByTestId('lecture')).toHaveCount(0);
+  await expect(page.getByTestId('ask-open')).toBeVisible();
+  // PDFs that bring their sections have nothing to gain.
+  await page.getByTestId('remove-all').click();
+  await pick(page, 'sections.pdf', 'groups.pdf');
+  await covered(page, 2);
+  await expect(page.getByTestId('ask-open')).toBeHidden();
 });
 
 test('leads by keyboard through a lecture opened from the list', async ({ page }) => {

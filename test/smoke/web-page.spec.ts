@@ -14,7 +14,7 @@ test.describe('the page under /sectile/', () => {
     await expect(page.getByText('Nothing is uploaded.')).toBeVisible();
     // Said once, not again below the page.
     expect((await page.locator('body').innerText()).match(/uploaded|sends nothing/g)).toEqual(['uploaded']);
-    await expect(page.getByTestId('drop')).toContainText('Add several at once: the PDFs of one lecture become one overview.');
+    await expect(page.getByTestId('drop')).toContainText('Add several at once: PDFs that belong together become one overview.');
     // The drawing says the same again: a reader of the screen hears the sentence only.
     await expect(page.locator('#empty svg')).toHaveAttribute('aria-hidden', 'true');
     await expect(page.locator('#empty li, #empty kbd')).toHaveCount(0);
@@ -113,6 +113,8 @@ test.describe('phone', () => {
     await expect(page.getByTestId('ready')).toHaveText('1 PDF is ready.');
     await page.getByTestId('open-only').tap();
     await shown(page, 'talk_part1.pdf');
+    // The menu says what is open: the title the PDF gives itself does not stand beside it.
+    await expect(page.locator('sectile-viewer .doc-title')).toBeHidden();
     // The back gesture of a phone: the list, and nothing is lost.
     await page.goBack();
     await expect(card(page, 'talk_part1.pdf')).toBeVisible();

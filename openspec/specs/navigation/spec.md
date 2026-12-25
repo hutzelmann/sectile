@@ -238,14 +238,14 @@ name SHALL say what the next use does.
 
 #### Scenario: Name says the next step
 - **WHEN** the reader uses the control three times on the fixture deck
-- **THEN** it is named "Fold slides into piles" before the first use, "Collapse all sections"
-  before the second, "Expand all sections" before the third, and "Fold slides into piles" again
+- **THEN** it is named "Fold sections into piles" before the first use, "Collapse all sections"
+  before the second, "Expand all sections" before the third, and "Fold sections into piles" again
   after it
 
 #### Scenario: Deck without groups
 - **WHEN** the reader uses the control three times on a deck with chapters and sections and no
   groups
-- **THEN** it is named "Fold slides into piles" at first, the first use puts the slides of each
+- **THEN** it is named "Fold sections into piles" at first, the first use puts the slides of each
   section into one pile in its folder, with the folders of a chapter side by side, the second
   leaves only the top-level headings, and the third opens everything
 
@@ -271,7 +271,7 @@ name SHALL say what the next use does.
 
 #### Scenario: Three steps in a deck with parts
 - **WHEN** the reader uses the control three times on the fixture of parts
-- **THEN** it is named "Fold slides into piles", "Collapse all sections" and "Expand all
+- **THEN** it is named "Fold sections into piles", "Collapse all sections" and "Expand all
   sections" in turn
 - **AND** after the second use the grid shows the leading slides, the folded heading rows of
   the six chapters and the two dividers, "Part I · Basics" above "1. Principles" and
@@ -526,3 +526,23 @@ to say. Links to a slide SHALL hold the host's part as it stands.
   copies the link of `0:04`
 - **THEN** the clipboard holds an address that ends in `#deck/deck.pdf/0:01?p=0:04`, and
   opening it shows `0:04`
+
+### Requirement: The heading gone to is the current place
+A heading the reader goes to from the table of contents or the path SHALL be the current
+place, in the contents and in the path, until the reader scrolls, also where the grid ends
+before the heading reaches the top.
+
+#### Scenario: The last chapter
+- **WHEN** the reader chooses the last chapter in the contents and the grid ends before its
+  heading reaches the top
+- **THEN** that chapter is marked as the current place in the contents and stands in the path
+- **AND WHEN** the reader scrolls
+- **THEN** the current place is again the heading of what stands at the top
+
+### Requirement: The note has a place of its own
+The viewer's note SHALL stand in a strip of its own below the grid, so that it lies over no
+slide and no control, and SHALL go after a while.
+
+#### Scenario: A note is shown
+- **WHEN** the viewer says something in its note
+- **THEN** the note stands below the grid and the grid ends above it

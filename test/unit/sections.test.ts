@@ -91,7 +91,7 @@ describe('the outline of a block', () => {
   });
 
   it('wants an entry', () => {
-    expect(messages('nothing here')).toEqual(['No line of this text is an entry. A line looks like: 12 Title of the slide']);
+    expect(messages('nothing here')).toEqual(['No line of this text is an entry. A line looks like: 12 Title of the page']);
   });
 
   it('refuses a page the PDF does not have, and judges the order without it', () => {
@@ -111,6 +111,15 @@ describe('the outline of a block', () => {
   it('refuses one level with as many lines as half the slides', () => {
     expect(messages('1 A\n2 B\n', { pages: 4, slides: 4 })).toEqual(['This text has no headings: every line is on the same level, one for nearly every page. A heading stands on a level of its own, with its pages indented below it.']);
     expect(messages('1 A\n2 B\n', { pages: 5, slides: 5 })).toEqual([]);
+  });
+
+  it('takes one level in a short PDF as headings, unless it has a line for every page', () => {
+    const read = (lines: string, pages: number) => readAnswer(`sectile: 1\nfile: exam.pdf\npages: ${pages}\n${lines}`, [{ name: 'exam.pdf', pages }]);
+    expect(read('1 Task 1\n3 Task 2\n5 Task 3\n', 6).problems).toEqual([]);
+    expect(read('1 Task 1\n3 Task 2\n5 Task 3\n', 6).fits[0].items.every((item) => item.branch)).toBe(true);
+    expect(read('1 A\n2 B\n3 C\n4 D\n', 4).problems[0]).toContain('This text has no headings');
+    // A list that names no PDF is no answer in the format: it stays refused.
+    expect(messages('1 A\n2 B\n', { pages: 4, slides: 4 })[0]).toContain('This text has no headings');
   });
 
   it('takes a few entries on one level as headings over their pages, as the tasks of an exam', () => {
@@ -251,8 +260,8 @@ describe('readAnswer', () => {
   });
 
   it('names what does not fit one PDF as the checks say it', () => {
-    expect(readAnswer(`sectile: 1\n${block('a.pdf', 7)}`, one)).toEqual({ fits: [], problems: ['These sections were made for 7 pages; this PDF has 5. The PDF has changed since.'], warnings: [], named: { title: null, pdfs: [] } });
-    expect(readAnswer('sectile: 1\nfile: a.pdf\n', [{ name: 'a.pdf', pages: 9 }]).problems).toEqual(['No line of this text is an entry. A line looks like: 12 Title of the slide']);
+    expect(readAnswer(`sectile: 1\n${block('a.pdf', 7)}`, one)).toEqual({ fits: [], problems: ['The answer counts 7 pages; this PDF has 5.'], warnings: [], named: { title: null, pdfs: [] } });
+    expect(readAnswer('sectile: 1\nfile: a.pdf\n', [{ name: 'a.pdf', pages: 9 }]).problems).toEqual(['No line of this text is an entry. A line looks like: 12 Title of the page']);
     // A short PDF may have no chapters: its header lines alone are an answer, with nothing to add.
     const short = readAnswer('sectile: 1\nfile: a.pdf\npages: 5\n', one);
     expect([short.problems, short.fits]).toEqual([[], []]);
@@ -270,7 +279,7 @@ describe('readAnswer', () => {
     expect(cut.problems).toEqual(['b.pdf: the answer has no sections for it.']);
     expect(answerSummary(cut, two)).toBe('2 chapters for 1 of 2 PDFs');
     const wrong = readAnswer(`sectile: 1\n${block('a.pdf', 5)}\n${block('b.pdf', 3)}`, two);
-    expect(wrong.problems).toEqual(['b.pdf: These sections were made for 3 pages; this PDF has 9. The PDF has changed since.']);
+    expect(wrong.problems).toEqual(['b.pdf: The answer counts 3 pages; this PDF has 9.']);
   });
 
   it('takes an answer of titles alone, and says what it calls the PDFs', () => {
@@ -295,7 +304,8 @@ describe('readAnswer', () => {
     // Nothing for it is no problem.
     const without = readAnswer(`sectile: 1\n${block('a.pdf', 5)}`, asked);
     expect(without.problems).toEqual([]);
-    expect(answerSummary(without, asked)).toBe('2 chapters for all 1 PDFs');
+    expect(answerSummary(without, asked)).toBe('2 chapters for 1 PDF');
+    expect(answerSummary(readAnswer(`sectile: 1\n${block('a.pdf', 5)}`, [...asked, { name: 'c.pdf', pages: 9 }]), [...asked, { name: 'c.pdf', pages: 9 }])).toBe('2 chapters for 1 of 2 PDFs without sections');
     // Entries for it are not taken; what it is called is.
     const withEntries = readAnswer(`sectile: 1\n${block('a.pdf', 5)}\nfile: b.pdf\npages: 9\ntitle: Berths\n1 A\n  2 B\n`, asked);
     expect(withEntries.fits.map(({ name }) => name)).toEqual(['a.pdf']);

@@ -163,8 +163,9 @@ export function outlineOf(block: SectionsBlock, pdf: { pages: number; slides: nu
   const items = treeOf(lines);
   const problems = [...pageProblems(lines, pdf.pages), ...untitledHeadings(lines)].sort((a, b) => a.line - b.line);
   if (lines.length === 0) {
-    problems.push({ line: 0, message: 'No line of this text is an entry. A line looks like: 12 Title of the slide' });
-  } else if (items.length === lines.length && lines.length * 2 >= pdf.slides) {
+    problems.push({ line: 0, message: 'No line of this text is an entry. A line looks like: 12 Title of the page' });
+  } else if (items.length === lines.length && lines.length * 2 >= pdf.slides && (block.file === null || pdf.pages >= SHORT_PDF || lines.length >= pdf.slides)) {
+    // In a short PDF that the block names, as an exam of three tasks on six pages, such a list is refused only when it has a line for every page.
     problems.push({ line: 0, message: 'This text has no headings: every line is on the same level, one for nearly every page. A heading stands on a level of its own, with its pages indented below it.' });
   } else if (items.length === lines.length) {
     // A few entries on one level, as the tasks of an exam: each is a heading over its pages up to the next.
@@ -280,7 +281,9 @@ function readFor(file: SectionsFile, { name, pages, slides = pages, sectioned = 
   }
   const chosen = blockFor(file, { name, pages });
   if (!chosen.block) {
-    answer.problems.push(of(chosen.why));
+    // In an answer a wrong page count is the assistant's count, not a change of the PDF.
+    const counted = file.files.find((block) => block.file !== null && stem(block.file) === stem(name) && block.pages !== null && block.pages !== pages);
+    answer.problems.push(of(counted ? `The answer counts ${counted.pages} pages; this PDF has ${pages}.` : chosen.why));
     return;
   }
   // Entries for a PDF that has its sections are not taken: it was not asked for them.
@@ -337,7 +340,8 @@ export function answerSummary({ fits, named }: Answer, pdfs: readonly AskedPdf[]
   if (pdfs.length === 1) return `${counted} for ${pdfs[0].pages} ${pdfs[0].pages === 1 ? 'page' : 'pages'}`;
   // Those that have their sections were not asked for any.
   const asked = pdfs.filter((pdf) => !pdf.sectioned).length;
-  return `${counted} for ${fits.length === asked ? `all ${asked}` : `${fits.length} of ${asked}`} PDFs`;
+  if (asked === 1) return `${counted} for 1 PDF`;
+  return `${counted} for ${fits.length === asked ? `all ${asked}` : `${fits.length} of ${asked}`} PDFs${asked < pdfs.length ? ' without sections' : ''}`;
 }
 
 /** A sentence to send back to the assistant about an answer that does not fit. */

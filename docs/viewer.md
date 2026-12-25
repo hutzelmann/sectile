@@ -100,3 +100,7 @@ What else to read: [keys and search](keys.md), [any PDF](any-pdf.md), [frame tag
 - Moodle versions other than 5.0, and a Moodle behind a proxy that strips range requests. The
   viewer then still works but waits for the whole PDF.
 - The web page on real phones and tablets, and dragging into it from a real file manager.
+- The buttons for the previous and the next page on a touch screen, and the note at the lower
+  edge above a phone's own bars: tried in a phone-sized viewport with touch, not on a device.
+- The prompt for sections with assistants other than the ones tried by hand: what an assistant
+  answers is checked when it is pasted, not foreseen.

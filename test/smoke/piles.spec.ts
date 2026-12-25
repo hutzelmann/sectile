@@ -53,7 +53,7 @@ async function columns(page: Page, count: number): Promise<void> {
 
 /** Folds the slides into piles: the first step of the toolbar's fold button. */
 async function fold(page: Page): Promise<void> {
-  await expect(button(page)).toHaveAttribute('aria-label', 'Fold slides into piles');
+  await expect(button(page)).toHaveAttribute('aria-label', 'Fold sections into piles');
   await button(page).click();
   await expect(button(page)).toHaveAttribute('aria-label', 'Collapse all sections');
 }
@@ -237,7 +237,7 @@ test.describe('opening a pile without a name', () => {
     await page.keyboard.press('Tab');
     const pile = pileOf(page, '1.3 Summary');
     await expect(pile).toBeFocused();
-    await expect(pile).toHaveAccessibleName('1.3 Summary: show the 6 slides');
+    await expect(pile).toHaveAccessibleName('1.3 Summary: show the 6 pages');
     await expect(pile).toHaveAttribute('aria-expanded', 'false');
     await page.keyboard.press('Enter');
     await expect(tile(page, '1:32')).toHaveCount(1);
@@ -344,7 +344,7 @@ test.describe('the slide on a pile', () => {
   });
 
   test('passes over an overview without a bookmark, from the first picture on (scenario: Overview first)', async ({ page }) => {
-    await expect(button(page)).toHaveAttribute('aria-label', 'Fold slides into piles');
+    await expect(button(page)).toHaveAttribute('aria-label', 'Fold sections into piles');
     // The first drawing after the fold, before the pictures of the slides are read.
     const first = await page.evaluate(async () => {
       const viewer = document.querySelector('sectile-viewer') as unknown as Viewer & { shadowRoot: ShadowRoot };

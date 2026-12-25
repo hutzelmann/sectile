@@ -1,0 +1,325 @@
+# web-page Specification
+
+## Purpose
+
+A static web page that opens the visitor's own PDFs in the viewer: a list to arrange them, and
+nothing uploaded.
+
+## Requirements
+
+### Requirement: A page that opens the visitor's PDFs
+The web page SHALL be a static page without any PDF of its own. It SHALL show PDFs the visitor
+gives it from their device in the viewer. It SHALL need no server-side code.
+
+#### Scenario: One PDF
+- **WHEN** the visitor chooses one readable PDF on the empty page
+- **THEN** the list shows its card and says that it is ready, nothing opens by itself, and
+  "Open" has the focus, so that Enter shows its slides in the viewer
+
+#### Scenario: Several PDFs
+- **WHEN** the visitor chooses three readable PDFs on the empty page
+- **THEN** a list shows a card for each with its first page, its page count and its size, and
+  opening a card shows that PDF in the viewer
+
+### Requirement: Adding opens nothing by itself
+Adding files SHALL never open the viewer by itself: not for one PDF, not for files that are one
+lecture, not for files added later. The visitor SHALL stay on the list, which SHALL say that
+files are being read and when all are ready, in view and as a message for a screen reader, and
+never with the word "upload". Where the list holds one PDF, one button "Open" SHALL stand for
+it; a lecture has its own. After files were added to the empty page and all are read, the focus
+SHALL be on the first of these buttons, unless the visitor has moved it meanwhile.
+
+#### Scenario: Ready
+- **WHEN** four PDFs are added to the empty page
+- **THEN** the list says "Reading 4 PDFs…" and then "All 4 PDFs are ready."
+
+#### Scenario: One cannot be opened
+- **WHEN** two PDFs are added and one of them needs a password
+- **THEN** the list says that 1 of 2 PDFs is ready and that 1 cannot be opened
+
+#### Scenario: Added later
+- **WHEN** a PDF is added to a list that holds others
+- **THEN** the list stays, with the focus on the card of the PDF added
+
+### Requirement: The empty page says what to do
+The empty page SHALL be one composition around one area to put PDFs in: a heading, one line on
+what the page does, and the area with a button that opens the file picker. A click anywhere in
+the area SHALL open the picker too. In one sentence at the area it SHALL say that several PDFs
+can be added at once and that those of one lecture become one overview; a drawing MAY show the
+same and SHALL be hidden from a screen reader. That files stay on the device SHALL be said
+once on the page. It SHALL use plain words for lecturers and students and give no list of tips.
+A hint to drag files SHALL show only where a pointer that can drag is present.
+
+#### Scenario: First visit
+- **WHEN** the page is opened
+- **THEN** a heading, the area with a button "Choose PDFs" and the sentence that nothing is
+  uploaded, once, are shown, and the button has the focus order's first place in the main part
+
+#### Scenario: Phone
+- **WHEN** the page is opened in a phone-sized browser with touch and no hover
+- **THEN** the button is shown, the hint to drag is not, and a PDF chosen with the picker
+  stands in the list, where "Open" shows its slides; at a width of 320 px nothing reaches beyond the screen
+
+### Requirement: The picker is a full equivalent of dropping
+Everything the page does with dropped files SHALL be possible with the file picker alone, in
+every view: the first PDFs, more PDFs later, several at once.
+
+#### Scenario: Adding in the list with the picker
+- **WHEN** the list shows two PDFs and the visitor chooses a third with "Add PDFs"
+- **THEN** the list shows three cards
+
+#### Scenario: Adding while a PDF is open
+- **WHEN** a PDF is open in the viewer and the visitor chooses another with "Add PDFs" in the
+  toolbar
+- **THEN** the open PDF stays shown, a note says "1 PDF added", and the toolbar's list of PDFs
+  holds both
+
+### Requirement: Dropping files
+The page SHALL accept PDFs dropped anywhere on it, in every view. While files are dragged over
+the page it SHALL show that dropping adds them. A drop of files SHALL never make the browser
+leave the page. Dropped folders SHALL be searched for PDFs.
+
+#### Scenario: Drop on the empty page
+- **WHEN** two PDFs are dropped on the empty page
+- **THEN** the list shows two cards
+
+#### Scenario: Feedback while dragging
+- **WHEN** files are dragged over the page
+- **THEN** a frame covers the page and "Drop to add PDFs" is shown, on the empty page in the
+  area the PDFs go to, which stands out above the frame, and elsewhere in the middle of the
+  frame; both go when the drag leaves
+
+#### Scenario: Drop over the open viewer
+- **WHEN** a PDF is open and another is dropped onto the slides
+- **THEN** the page address is unchanged, the open PDF stays shown and the dropped one is added
+
+#### Scenario: Dragging text
+- **WHEN** selected text is dragged over the page
+- **THEN** no frame is shown
+
+### Requirement: Shelves and names
+The list SHALL group the PDFs on shelves by the prefix their file names share, as the watch list
+does, and name each card by the rest of its name. In the viewer the toolbar SHALL name the open
+PDF and offer the other PDFs in a native list, each shelf as a group. A PDF SHALL be called
+there by what differs: its card's label, without a long beginning it shares with other labels,
+and with the shelf's name where two would read the same. On a narrow screen the list SHALL take
+a row of its own.
+
+#### Scenario: Files of one course
+- **WHEN** `talk_part1.pdf`, `talk_part2.pdf` and `plain.pdf` are chosen
+- **THEN** a shelf "talk" holds "Part1" and "Part2", and "plain.pdf" lies on "Other PDFs"
+
+#### Scenario: Switching in the toolbar
+- **WHEN** `talk_part1.pdf` is open and the visitor picks `talk_part2.pdf` in the toolbar's list
+- **THEN** the slides of `talk_part2.pdf` are shown
+
+#### Scenario: Names that differ late
+- **WHEN** two exams of different dates, each with a second file "… with answers.pdf", are
+  chosen and one with answers is opened
+- **THEN** the closed list reads "With answers" and that exam's name
+
+#### Scenario: Names that differ late on a phone
+- **WHEN** the same is done in a window 390 px wide
+- **THEN** the closed list shows that text whole
+
+#### Scenario: Back to a PDF
+- **WHEN** the visitor scrolls far down in one PDF, opens another and returns to the first
+- **THEN** the first is shown at the slide where it was left
+
+### Requirement: Any PDF, whatever wrote it
+The page SHALL work the same for a PDF with sections and page labels, for a PDF with one
+bookmark per page on one level, and for a PDF without bookmarks, page labels or title. It SHALL
+tell PDFs apart by their file names, never by their titles. Its wording SHALL name no authoring
+tool.
+
+#### Scenario: One bookmark per page, no page labels
+- **WHEN** `talk_part1.pdf` (12 pages, one bookmark per page on one level, no page labels) is
+  chosen on the empty page
+- **THEN** twelve slides are shown, named 1 to 12, and its card says "12 pages"
+
+#### Scenario: No bookmarks, no labels, no title
+- **WHEN** `plain.pdf` is chosen on the empty page
+- **THEN** its slides are shown, and "About this PDF" names it `plain.pdf`
+
+#### Scenario: The same title in two files
+- **WHEN** `talk_part1.pdf` and `talk_part2.pdf`, both titled "Presentation", are chosen and one
+  is opened
+- **THEN** the toolbar's list names them "Part1" and "Part2" under "talk"
+
+#### Scenario: More bookmarks than pages, in two levels
+- **WHEN** `talk_notes.pdf` is chosen on the empty page
+- **THEN** its slides are shown under headings, and its card gives its page count
+
+### Requirement: Files that are not readable PDFs
+The page SHALL decide by a file's content whether it is a PDF. A file that is not a PDF SHALL
+not be added, and a note SHALL name it and say so. A PDF that needs a password and a PDF that
+is damaged SHALL each get a card that says which it is, cannot be opened, and can be removed.
+Readable PDFs given together with such files SHALL be added all the same.
+
+#### Scenario: A text file
+- **WHEN** `notes.txt` is chosen together with a readable PDF
+- **THEN** the PDF is added, and a note says `notes.txt` is not a PDF
+
+#### Scenario: A text file named .pdf
+- **WHEN** a text file named `fake.pdf` is chosen
+- **THEN** it is not added, and a note says it is not a PDF
+
+#### Scenario: A protected PDF
+- **WHEN** a PDF that needs a password is chosen
+- **THEN** its card says it needs a password and has no way to open it
+
+#### Scenario: A damaged PDF
+- **WHEN** a PDF cut off in the middle is chosen
+- **THEN** its card says it is damaged or incomplete
+
+#### Scenario: Only one file, and it is unreadable
+- **WHEN** the only file chosen on the empty page is a protected PDF
+- **THEN** the list is shown with its card, not an empty viewer
+
+### Requirement: Same name, same file
+Two different PDFs with the same file name SHALL both be kept and SHALL be told apart by name.
+The same file given again SHALL not be added a second time, and a note SHALL say it is already
+open.
+
+#### Scenario: Two versions with one name
+- **WHEN** two different PDFs, both named `small.pdf`, are chosen one after the other
+- **THEN** the list holds `small.pdf` and `small (2).pdf`
+
+#### Scenario: The same file twice
+- **WHEN** a PDF that is already in the list is chosen again
+- **THEN** the list is unchanged, and a note says it is already open
+
+### Requirement: Removing
+The visitor SHALL be able to remove one PDF or all PDFs. Removing SHALL act at once and SHALL
+offer to undo it until the collection changes again. Removing all SHALL lead to the empty page.
+
+#### Scenario: Remove one
+- **WHEN** the visitor removes one of three PDFs
+- **THEN** two cards remain and a note offers "Undo"
+
+#### Scenario: Undo
+- **WHEN** the visitor then activates "Undo"
+- **THEN** three cards are shown, in the same order as before
+
+#### Scenario: Remove all
+- **WHEN** the visitor removes all PDFs
+- **THEN** the empty page is shown
+
+### Requirement: Files stay in the browser
+The page SHALL send no file, no part of a file and no file name anywhere. It SHALL request
+nothing from any address other than its own folder. A policy carried by the page SHALL forbid
+the browser such requests.
+
+#### Scenario: Requests while using the page
+- **WHEN** PDFs are added, opened, searched and removed
+- **THEN** every network request of the page goes to the page's own folder, none carries a body,
+  and none goes to another host
+
+#### Scenario: Policy
+- **WHEN** a script of the page tries to fetch an address on another host
+- **THEN** the browser refuses the request
+
+#### Scenario: Policy in the worker
+- **WHEN** code in the worker that reads the PDFs tries to fetch an address on another host
+- **THEN** the browser refuses the request, and PDFs that need image decoders and font data are
+  shown all the same
+
+### Requirement: Served under any path
+The page SHALL work when its folder is served under a sub-path of a site, such as `/sectile/`.
+
+#### Scenario: Under /sectile/
+- **WHEN** the folder is served under `/sectile/` only and a PDF is opened
+- **THEN** the slides are shown, and every request starts with `/sectile/`
+
+### Requirement: Nothing is kept
+A reload SHALL start the page empty, and the files SHALL have to be added again. The page SHALL
+keep nothing of a PDF in the browser beyond its own lifetime: no file, no preview, no text and
+no file name, in no storage of the browser. Settings of the reader that name no PDF, such as
+the zoom, may be kept.
+
+#### Scenario: Reload with two PDFs
+- **WHEN** two PDFs are in the list and the page is reloaded
+- **THEN** the empty page is shown and names neither file
+
+#### Scenario: Storage after a PDF was open
+- **WHEN** a PDF was opened and searched, and the page is reloaded
+- **THEN** local storage, session storage, the databases and the caches of the browser hold no
+  file name and nothing of the PDF
+
+### Requirement: The tab says what is open; address and history state name nothing
+The title of the tab SHALL say what the page shows, with what differs first and `sectile`
+last: the empty page plain `sectile`; the list the name of its one group, else how many groups
+and PDFs it holds; an overview what is open and how large it is ("Networks - 16 pages -
+sectile", "Offshore Sailings - 4 PDFs - sectile"), unchanged by scrolling; a page shown
+enlarged or presented its number as on its card and its title before the name of what is open
+("12 The layer model - Networks - sectile"), or "Page 12" where it has no title. The steps of
+one slide SHALL be one title, and closing the page SHALL bring back the title of the overview.
+A part of a title longer than 48 characters SHALL be cut at a word, with an ellipsis. The title
+SHALL be `sectile` again when the page is left. The page sets the title from the viewer's
+`pagechange` event; a viewer embedded elsewhere never changes its host's title. The address and
+the state the page puts into the browser's history SHALL name no PDF. A browser keeps the
+titles of the pages it showed in its history, so these names stay there.
+
+#### Scenario: The list
+- **WHEN** four PDFs of one group are in the list, and then a fifth that stands alone
+- **THEN** the tab reads "Offshore Sailings - sectile", then "1 group, 5 PDFs - sectile"
+
+#### Scenario: A page enlarged
+- **WHEN** a page is shown enlarged, the reader moves to the next, and closes it
+- **THEN** the tab names the first page, then the second, then the overview again
+
+#### Scenario: No name in the address or the state
+- **WHEN** PDFs are added, opened, switched and removed
+- **THEN** the address does not change, and the history state holds no file name
+
+### Requirement: The browser's Back
+Opening a PDF from the list SHALL add a step to the browser's
+history, so Back, or the back gesture of a phone, leads to the list and loses no PDF. The page
+address SHALL not change.
+
+#### Scenario: Back from a PDF
+- **WHEN** the visitor opens a card and goes back
+- **THEN** the list is shown, with the focus on that card
+
+#### Scenario: Back from the only PDF
+- **WHEN** the visitor chooses one PDF on the empty page, opens it from the list and goes back
+- **THEN** the list is shown with its card, and the PDF can be opened again
+
+### Requirement: Keyboard and screen readers
+Every action of the page SHALL be possible with the keyboard alone. Buttons and cards SHALL
+have names that say what they act on. What was added, refused or removed SHALL be announced in
+one status line. After each action the focus SHALL be on what the visitor acts on next.
+
+#### Scenario: Keyboard only
+- **WHEN** the visitor uses Tab, Enter and Space only
+- **THEN** they can open the picker, open a card, switch PDFs, return to the list, remove a PDF
+  and undo that
+
+#### Scenario: Names
+- **WHEN** the list shows `talk_part1.pdf` beside `talk_part2.pdf`
+- **THEN** its card is a button whose name holds "Part1", "12 pages" and its size, and its
+  remove button is named "Remove talk_part1.pdf"
+
+#### Scenario: Announcement
+- **WHEN** two PDFs and a text file are added
+- **THEN** the status line says that 2 PDFs were added and names the file that was not
+
+#### Scenario: Focus after opening
+- **WHEN** a card is opened
+- **THEN** the focus is in the viewer, so its keys work without a click
+
+### Requirement: Many PDFs
+The page SHALL hold one PDF open in a viewer at a time and SHALL read the first pages for the
+cards one after the other.
+
+#### Scenario: Seven PDFs
+- **WHEN** seven PDFs are added and each is opened in turn
+- **THEN** the page holds one viewer at every moment
+
+### Requirement: Tested and deployed by a workflow
+A workflow SHALL run the unit tests and the smoke tests on every push and pull request, and
+SHALL publish the page's folder from the main branch only when they pass.
+
+#### Scenario: Failing test
+- **WHEN** a test fails on the main branch
+- **THEN** nothing is published

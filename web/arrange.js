@@ -6,12 +6,34 @@ import { blocks, entryById, state } from './state.js';
 
 let made = 0;
 
+/** What each PDF was called in a group it was in, by its id: it is called so again when it comes back. */
+const called = new Map();
+
+/**
+ * What a PDF is called in a group it is moved into: what it was called in a group before, else
+ * its file name without what it shares with the names beside it and without a number in front.
+ */
+function titleAmong(id, names) {
+  const name = memberTitle(entryById(id).name);
+  if (called.has(id)) return called.get(id);
+  const shared = Math.min(name.length, ...names.map(memberTitle).map((other) => {
+    let at = 0;
+    while (at < other.length && other[at].toLowerCase() === name[at]?.toLowerCase()) at++;
+    return at;
+  }));
+  // Back to the start of the word in which the names part.
+  const cut = name.slice(0, shared).search(/[^\s_.-]*$/);
+  const rest = name.slice(cut).replace(/^[\s_.-]*\d+[\s_.-]*/, '').replace(/[_-]+/g, ' ').trim();
+  return names.length > 0 && cut > 0 && rest ? rest : name;
+}
+
 const blockOf = (id) => blocks().find((block) => block.entries.some(({ entry }) => entry.id === id));
 const grouped = (block) => block?.kind === 'lecture';
 
 /** The block as a group of the visitor's: made now, from what the block holds, or brought up to it. */
 function pin(block) {
   const members = block.entries.map(({ entry }, i) => ({ id: entry.id, title: block.lecture.sources[i].title }));
+  for (const { id, title } of members) if (title) called.set(id, title);
   let group = state.pinned.find((one) => one.key === block.key);
   if (!group) {
     // What a sections file called it stays its name; what the names share is only where a title is looked for.
@@ -54,7 +76,8 @@ export function place(id, key, before = null) {
   else leave(id);
   state.alone.delete(id);
   const at = before === null ? -1 : group.members.findIndex((member) => member.id === before);
-  group.members.splice(at < 0 ? group.members.length : at, 0, { id, title: memberTitle(entryById(id).name) });
+  const beside = group.members.map((member) => entryById(member.id)?.name).filter(Boolean);
+  group.members.splice(at < 0 ? group.members.length : at, 0, { id, title: titleAmong(id, beside) });
   if (!state.pinned.includes(group)) state.pinned.push(group);
 }
 
@@ -96,4 +119,13 @@ export function yieldTo(names) {
   const named = (id) => said.has((entryById(id)?.name ?? '').replace(/\.pdf$/i, '').toLowerCase());
   state.pinned = state.pinned.filter((group) => group.typed || !group.members.some(({ id }) => named(id)));
   for (const id of state.alone) if (named(id)) state.alone.delete(id);
+}
+
+/** The arrangement as it stands; calling what is returned brings it back. */
+export function snapshot() {
+  const before = {
+    pinned: state.pinned.map((group) => ({ ...group, members: group.members.map((member) => ({ ...member })) })),
+    alone: new Set(state.alone), apart: new Set(state.apart), joined: new Set(state.joined),
+  };
+  return () => Object.assign(state, before);
 }

@@ -124,7 +124,7 @@ test.describe('sectile pack', () => {
     const html = readFileSync(join(site, 'index.html'), 'utf8');
     // "<" in the configuration cannot close its script element.
     expect(html).not.toContain('<b>');
-    expect(html).toContain('The slides are in the file small.pdf beside this page.');
+    expect(html).toContain('The PDF is the file small.pdf beside this page.');
 
     // The same viewer gives the same viewer hash, whatever PDF is packed.
     const other = JSON.parse(execFileSync('node', [join(repo, 'bin/sectile.mjs'), 'pack',

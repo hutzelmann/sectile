@@ -196,3 +196,81 @@ keep working.
 #### Scenario: Presenting
 - **WHEN** the reader presents a slide and clicks on its text
 - **THEN** the next step is shown and nothing is selected
+
+### Requirement: The host is told which page is shown
+The viewer SHALL fire a `pagechange` event whenever another page is shown enlarged or presented:
+on opening, on every move, on a step within a slide, on a switch between enlarged and presented,
+and with no detail (`null`) when none is shown any more. The detail SHALL give the frame index,
+step, page index, page label, the number on the page's card, title, read title, the PDF the page
+is in, the headings above it and the mode. The event SHALL bubble, cross shadow roots and not be
+cancelable. The viewer SHALL offer the same as the read-only property `current`, and to
+extensions.
+
+#### Scenario: A move
+- **WHEN** a page is shown enlarged and the reader presses the right arrow key
+- **THEN** `pagechange` fires once with the next step or page, and `current` equals its detail
+
+#### Scenario: A redraw
+- **WHEN** the window is resized or the grid is drawn again while a page is shown
+- **THEN** no `pagechange` fires
+
+#### Scenario: Closing
+- **WHEN** the large view is closed
+- **THEN** `pagechange` fires once with `null`
+
+#### Scenario: The overview
+- **WHEN** the reader scrolls the grid
+- **THEN** no `pagechange` fires
+
+### Requirement: What arrives later is told
+Where the title read from the page or the headings above it become known only after the page was
+shown, the viewer SHALL fire `pagechange` again.
+
+#### Scenario: Opened before the text is read
+- **WHEN** a page is opened before the text of the PDF is read
+- **THEN** `pagechange` fires again once its title is read
+
+### Requirement: A reload tells only of a change
+After the PDF is reloaded, the viewer SHALL fire `pagechange` only if something a reader sees of
+the page shown changed.
+
+#### Scenario: Only the index changed
+- **WHEN** a new version has a page more before the page shown
+- **THEN** no `pagechange` fires, and `current` has the new index
+
+#### Scenario: The number changed
+- **WHEN** the page shown has another number in the new version
+- **THEN** `pagechange` fires once
+
+### Requirement: Turning pages on a touch screen
+On a screen without hover the lightbox SHALL show its controls for the previous and the next
+slide, each at least 44 px wide and high, in the lower corners of the stage. A swipe SHALL turn
+the page as before.
+
+#### Scenario: Previous and Next on touch
+- **WHEN** a slide is opened by a tap on a phone held upright
+- **THEN** "Previous" and "Next" are seen below the slide, each at least 44 px, and a tap on
+  "Next" shows the next slide
+
+### Requirement: The place in the PDF
+Outside the presentation the lightbox SHALL say where the slide shown stands as "3 of 62": the
+position among the slides of its PDF and their count, also where several PDFs are one overview.
+A slide of several pages SHALL count once. A PDF of one slide SHALL show no place.
+
+#### Scenario: 3 of 62
+- **WHEN** the third slide of a PDF of 62 slides is open and the reader goes to its second step
+- **THEN** the place reads "3 of 62" before and after
+
+#### Scenario: Not in the presentation
+- **WHEN** the presentation starts
+- **THEN** no place is shown
+
+### Requirement: Looking keeps a selection of several
+Opening a slide by a double click SHALL leave a selection of several slides as it was before
+the double click. A single selected slide SHALL follow the reader to the slide the lightbox is
+closed on, as before.
+
+#### Scenario: Several selected
+- **WHEN** two slides are selected, a third is opened by a double click, the reader goes on and
+  closes the lightbox
+- **THEN** the two slides are selected

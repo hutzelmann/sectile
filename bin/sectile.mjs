@@ -105,7 +105,7 @@ export function configureIndex(html, config) {
   if (!html.includes(marker)) throw new Error('index.html of the standalone folder has no page.js script');
   const name = config.file.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   return html
-    .replace('The slides are in the file deck.pdf beside this page.', `The slides are in the file ${name} beside this page.`)
+    .replace('The PDF is the file deck.pdf beside this page.', `The PDF is the file ${name} beside this page.`)
     .replace(marker, `${packConfigScript(config)}\n    ${marker}`);
 }
 

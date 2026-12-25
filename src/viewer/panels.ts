@@ -3,7 +3,7 @@
  * its parts, the options of the search and the short note at the bottom; which of them is open.
  */
 import { html, nothing, type ReactiveController, type TemplateResult } from 'lit';
-import type { DocumentModel, Heading } from '../core/model.js';
+import { cardWord, type DocumentModel, type Heading } from '../core/model.js';
 import type { Tag } from '../core/tags.js';
 import { countName, deckStatistics, formatSize, outsideName, type StatisticsCounts } from '../core/statistics.js';
 import { drawn, type ViewerParts } from './parts.js';
@@ -44,7 +44,7 @@ function renderInfo({ model, name, bytes, structure, read, go, others }: InfoPan
         <span class="info-size" data-testid="info-size">${[size, reading].filter(Boolean).join(' · ')}</span>
       </div>
       ${stats.rows.length === 0 ? html`
-        <p class="info-line" data-testid="info-line">${plural(stats.total.slides, 'slide')}${columns.pages
+        <p class="info-line" data-testid="info-line">${plural(stats.total.slides, columns.pages ? 'slide' : 'page')}${columns.pages
           ? ` · ${plural(stats.total.pages, 'page')}` : ''}</p>` : html`
         <table class="info-table" data-testid="info-table">
           <thead>
@@ -52,7 +52,7 @@ function renderInfo({ model, name, bytes, structure, read, go, others }: InfoPan
               <th scope="col">${stats.kind[0].toUpperCase()}${stats.kind.slice(1)}</th>
               ${columns.sections ? html`<th scope="col">Sections</th>` : nothing}
               ${columns.subsections ? html`<th scope="col" title="Subsections" aria-label="Subsections">Subsec.</th>` : nothing}
-              <th scope="col">Slides</th>
+              <th scope="col">${columns.pages ? 'Slides' : 'Pages'}</th>
               ${columns.pages ? html`<th scope="col">Pages</th>` : nothing}
             </tr>
           </thead>
@@ -72,7 +72,7 @@ function renderInfo({ model, name, bytes, structure, read, go, others }: InfoPan
           </tfoot>
         </table>`}
       ${named === 0 ? nothing : html`
-        <p class="info-line" data-testid="info-read-titles">Titles read from the slides: ${named} of ${model.frames.length}</p>`}
+        <p class="info-line" data-testid="info-read-titles">Titles read from the pages: ${named} of ${model.frames.length}</p>`}
       ${others}
     </div>`;
 }
@@ -86,19 +86,19 @@ function renderOptions(
       <label class="switch">
         <input type="checkbox" data-testid="keep-empty" .checked=${keepEmpty}
           @change=${(event: Event) => onKeepEmpty((event.target as HTMLInputElement).checked)} />
-        <span>Keep sections without a match, with a placeholder slide${lacking ? ' (this PDF has no sections)' : ''}</span>
+        <span>Keep sections without a match, with a placeholder${lacking ? ' (this PDF has no sections)' : ''}</span>
       </label>
       <table class="syntax">
         <caption>How to search</caption>
         <tr><th><code>rye bread</code></th><td>both words, in any order; small typos are fine</td></tr>
         <tr><th><code>rye OR wheat</code></th><td>one of them; <code>|</code> works too</td></tr>
-        <tr><th><code>-exam</code></th><td>leave out slides with this word</td></tr>
+        <tr><th><code>-exam</code></th><td>leave out pages with this word</td></tr>
         <tr><th><code>"rye bread"</code></th><td>exactly these words, side by side</td></tr>
         <tr><th><code>rye OR wheat -"old version"</code></th><td>all of it together</td></tr>
         ${tag ? html`
-          <tr data-testid="syntax-tag"><th><code>#${tag.key}</code></th><td>slides tagged “${tag.label}”; type <code>#</code> for the list of tags</td></tr>
-          <tr data-testid="syntax-tag-out"><th><code>-#${tag.key}</code></th><td>leave out slides tagged “${tag.label}”</td></tr>
-          <tr><th><code>"#include"</code></th><td>a word with <code>#</code> on the slides, in quotes</td></tr>` : nothing}
+          <tr data-testid="syntax-tag"><th><code>#${tag.key}</code></th><td>pages tagged “${tag.label}”; type <code>#</code> for the list of tags</td></tr>
+          <tr data-testid="syntax-tag-out"><th><code>-#${tag.key}</code></th><td>leave out pages tagged “${tag.label}”</td></tr>
+          <tr><th><code>"#include"</code></th><td>a word with <code>#</code> on the pages, in quotes</td></tr>` : nothing}
       </table>
     </div>`;
 }
@@ -121,7 +121,7 @@ interface Contents {
 function renderToc({ model, current, shown, matches, counts, pages, go, goPart }: Contents): TemplateResult {
   // What the number beside a heading is: the tooltip, which is also the accessible description
   // beside the name. A count is of slides only where a slide is built up over several pages.
-  const unit = model.frames.some((frame) => frame.pages.length > 1) ? 'slide' : 'page';
+  const unit = cardWord(model);
   const said = (heading: Heading) => {
     if (pages) return `page ${model.frames[heading.frameIndex]?.label ?? ''}`.trim();
     const count = counts.get(heading.id) ?? 0;

@@ -76,13 +76,13 @@ export const NEEDS: Readonly<Record<Need, { name: string; gives: string; holds: 
     holds: 'The PDF marks such pages with one page label. The program that wrote the slides sets it.',
   },
   links: {
-    name: 'Links between slides',
-    gives: 'for a selected slide, the slides it links to and the slides that link to it',
+    name: 'Links between pages',
+    gives: 'for a selected page, the pages it links to and the pages that link to it',
     holds: 'These are links inside the PDF from one page to another.',
   },
   tags: {
     name: 'Tags',
-    gives: 'filters by kind of slide, such as exercises',
+    gives: 'filters by kind of page, such as exercises',
     holds: 'A tool writes them into the PDF as the record `SectileTags`; sectile’s documentation describes it.',
   },
 };

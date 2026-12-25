@@ -10,6 +10,7 @@ const viewerElement = () => $('main sectile-viewer');
 /** Keeps the blocks of the sections files given; returns what is said of them. */
 export async function takeSections(files) {
   const named = [];
+  const bare = [];
   const problems = [];
   let added = false;
   for (const file of files) {
@@ -21,13 +22,14 @@ export async function takeSections(files) {
       yieldTo(taken.named);
     }
     named.push(...taken.named);
+    bare.push(...(taken.bare ?? []));
     if (taken.problem) problems.push(taken.problem);
     else added = true;
   }
   if (!added) return problems.join(' ');
   applySections();
   const present = state.entries.map((entry) => entry.name);
-  return [...problems, sectionsNote(named, present) || 'Sections added.'].join(' ');
+  return [...problems, sectionsNote(named, present, bare) || 'Sections added.'].join(' ');
 }
 
 /** Gives the viewer the sections kept for its PDF, once their page count is known. */

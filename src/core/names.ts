@@ -93,9 +93,9 @@ export function repeatedNames(items: readonly RawOutlineItem[]): RepeatedNames {
   const alike = slides.filter((title, i) => title !== '' && (title === slides[i - 1] || title === slides[i + 1])).length;
   const said = [
     ...(headings >= AT_LEAST && headings >= ofHeadings * MANY_HEADINGS
-      ? [`${are(headings, ofHeadings, 'heading', 'headings')} ${headings === 1 ? 'is' : 'are'} named exactly like the first slide below`] : []),
+      ? [`${are(headings, ofHeadings, 'heading', 'headings')} ${headings === 1 ? 'is' : 'are'} named exactly like the first page below`] : []),
     ...(alike >= AT_LEAST && alike >= titled.length * MANY_SLIDES
-      ? [`${are(alike, titled.length, 'slide', 'slides')} ${alike === 1 ? 'has' : 'have'} the same title as the slide beside`] : []),
+      ? [`${are(alike, titled.length, 'slide', 'slides')} ${alike === 1 ? 'has' : 'have'} the same title as the page beside`] : []),
   ];
   const finding = said.length > 0 ? `${said.join(', and ')}. The assistant can name them better.` : null;
   return { headings, ofHeadings, slides: alike, ofSlides: titled.length, finding };

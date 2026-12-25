@@ -5,7 +5,7 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import type { TileSpec } from '../core/layout.js';
 import { LinkGraph, NO_RELATIONS, type Relations } from '../core/links.js';
-import { chapterOf, findFrame, type Heading } from '../core/model.js';
+import { cardWord, chapterOf, findFrame, type Heading } from '../core/model.js';
 import { clickSelection, formatRanges, moveTarget, parseRanges, type SelectionGround, type SelectionMove } from '../core/selection.js';
 import { legacyCopy } from './clipboard.js';
 import type { SelectionDetail } from './details.js';
@@ -117,7 +117,11 @@ export class SlideSelection {
   }
 
   doubleClick(tile: TileSpec): void {
-    if (this.#pointer !== 'touch') this.#parts.opening.activate(tile);
+    if (this.#pointer === 'touch') return;
+    // Its first click selected this slide alone: looking at a slide does not undo a selection of several.
+    if (this.#before) this.set(this.#before.selected, this.#before.anchor);
+    this.#before = null;
+    this.#parts.opening.activate(tile);
   }
 
   /**
@@ -169,8 +173,8 @@ export class SlideSelection {
     const { size } = this.state.selected;
     return size > 0 ? html`
             <button class="tool counted" data-testid="selection-toggle" aria-expanded=${this.state.panelOpen ? 'true' : 'false'}
-              aria-label="Selection: ${size} ${size === 1 ? 'slide' : 'slides'}"
-              title="${size} ${size === 1 ? 'slide' : 'slides'} selected: show or hide the panel"
+              aria-label="Selection: ${size} ${cardWord(this.#parts.host.model)}${size === 1 ? '' : 's'}"
+              title="${size} ${cardWord(this.#parts.host.model)}${size === 1 ? '' : 's'} selected: show or hide the panel"
               @click=${() => this.#togglePanel()}>${icons.selection}<span class="count">${size}</span></button>` : nothing;
   }
 
@@ -191,6 +195,8 @@ export class SlideSelection {
     }
     // The second click of a double click changes nothing more; the slide then opens.
     if (event.detail > 1 && !event.ctrlKey && !event.metaKey && !event.shiftKey) return;
+    const plain = !event.ctrlKey && !event.metaKey && !event.shiftKey;
+    this.#before = plain && this.state.selected.size > 1 ? { selected: new Set(this.state.selected), anchor: this.#anchor } : null;
     this.#clickSelect(tile.frame.index, event.ctrlKey || event.metaKey, event.shiftKey);
   }
 
@@ -205,6 +211,9 @@ export class SlideSelection {
       this.#clickSelect(tile.frame.index, !event.shiftKey, event.shiftKey);
     }
   }
+
+  /** A selection of several slides as it was before a plain click, which may be the first of a double click. */
+  #before: { selected: Set<number>; anchor: number | null } | null = null;
 
   #clickSelect(frameIndex: number, toggle: boolean, extend: boolean): void {
     const next = clickSelection(this.state.selected, this.#anchor, frameIndex, { toggle, extend }, this.#parts.search.order());
@@ -359,7 +368,7 @@ export class SlideSelection {
 
   panel(): TemplateResult {
     return renderSelectionPanel({
-      size: this.state.selected.size, text: this.text, relations: this.#relations, relatedOnly: this.#parts.host.relatedOnly,
+      word: cardWord(this.#parts.host.model), size: this.state.selected.size, text: this.text, relations: this.#relations, relatedOnly: this.#parts.host.relatedOnly,
       hide: () => this.#togglePanel(), clear: () => this.set(new Set(), null), copy: () => void this.#copy(),
       follow: (kind, select) => this.#follow(kind, select), toggleRelated: () => this.#toggleRelated(),
     });

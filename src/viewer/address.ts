@@ -2,6 +2,7 @@
  * The page's address, with deep links on: the slide shown and the selection are read from its
  * fragment and written back, and a link to a slide is copied.
  */
+import { cardWord } from '../core/model.js';
 import type { ReactiveController } from 'lit';
 import { readFragment, writeFragment, type LinkFragment } from '../core/fileparam.js';
 import { parseRanges } from '../core/selection.js';
@@ -37,7 +38,7 @@ export class Address implements ReactiveController {
     // From the address, not from a click: no need to write it back.
     const changed = this.#parts.selection.replace(selected);
     if (slide !== null) {
-      if (!host.goTo(slide)) this.#parts.panels.say(`Slide ${slide} was not found.`);
+      if (!host.goTo(slide)) this.#parts.panels.say(`${cardWord(model) === 'slide' ? 'Slide' : 'Page'} ${slide} was not found.`);
     } else if (selected.size > 0 && changed) {
       this.#parts.navigate.reveal(Math.min(...selected));
     }
@@ -80,6 +81,6 @@ export class Address implements ReactiveController {
         : null;
       copied = legacyCopy(link, dialog ?? document.body);
     }
-    this.#parts.panels.say(copied ? `Link to slide ${frame.label} copied.` : link);
+    this.#parts.panels.say(copied ? `Link to ${cardWord(this.#parts.document.model)} ${frame.label} copied.` : link);
   }
 }

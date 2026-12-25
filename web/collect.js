@@ -14,6 +14,8 @@ function probed(entry) {
   if (state.view === 'deck') return fillWhere();
   updateCard(entry);
   drawReady();
+  // What can be gained shows once the PDFs are read, also where nothing is drawn anew.
+  if (state.view === 'list') drawShelves.after?.();
   // With the last first page known, lectures can be told: the list is drawn anew, the focus kept.
   if (state.view !== 'list' || state.entries.some((other) => !other.probed)) return;
   if (!blocks().some((block) => block.kind === 'lecture' || block.canCombine)) return;

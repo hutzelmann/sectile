@@ -45,7 +45,8 @@ export function stowAsk() {
  */
 function askedPdfs() {
   const lack = new Set(lacking());
-  const all = state.entries.filter((entry) => entry.probed && canOpen(entry) && entry.pages);
+  // One that has its sections and was named by an answer before has nothing left to ask.
+  const all = state.entries.filter((entry) => entry.probed && canOpen(entry) && entry.pages && (lack.has(entry) || !state.sections.has(stemOf(entry.name))));
   return all.map(({ name, pages }, at) => ({ name, pages, ...(lack.has(all[at]) ? {} : { sectioned: true }) }));
 }
 
@@ -53,7 +54,9 @@ const counted = (count) => (count === 1 ? '1 PDF' : `${count} PDFs`);
 
 /** What an answer brought, in a sentence, and that a reload forgets it. */
 function saidOf({ fits, named }) {
-  const parts = [...(fits.length > 0 ? [`sections for ${counted(fits.length)}`] : []), ...(named.pdfs.length > 0 ? [`titles for ${counted(named.pdfs.length)}`] : [])];
+  const groups = new Set(named.pdfs.flatMap(({ group }) => (group ? [group.replace(/\s+/g, ' ').trim().toLowerCase()] : []))).size;
+  const parts = [...(fits.length > 0 ? [`sections for ${counted(fits.length)}`] : []), ...(named.pdfs.length > 0 ? [`titles for ${counted(named.pdfs.length)}`] : []),
+    ...(groups > 0 ? [groups === 1 ? '1 group' : `${groups} groups`] : [])];
   const see = fits.length === 0 ? '' : ` Open ${fits.length === 1 ? 'it' : 'them'} to see the table of contents.`;
   return `From the assistant: ${parts.join(', ')}.${see} Reloading the page forgets this; “Save as file” keeps it.`;
 }
@@ -66,6 +69,7 @@ function open() {
   if (!state.asked) {
     const pdfs = askedPdfs();
     ask.pdfs = pdfs;
+    $('#ask-several').hidden = pdfs.length < 2;
     // Known to belong together only where the list shows all of them as one group.
     const names = new Set(pdfs.map(({ name }) => name));
     const one = blocks().some((block) => block.kind === 'lecture' && block.entries.filter(({ entry }) => names.has(entry.name)).length === names.size);

@@ -4,6 +4,7 @@
 import { formatSections } from './sectile.js';
 import { sectionsFor, stemOf } from './collection.js';
 import { byTest } from './dom.js';
+import { say } from './status.js';
 import { blocks, canOpen, state } from './state.js';
 
 /** A group called by its count has no name to write down. */
@@ -50,6 +51,7 @@ function save() {
   link.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
   link.download = `${(title ?? 'sectile').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'sectile'}.sections.txt`;
   link.click();
+  say(`Saved as “${link.download}”. Add it next time together with the PDFs.`);
   // The download may still be reading the address.
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }

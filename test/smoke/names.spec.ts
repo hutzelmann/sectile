@@ -26,7 +26,7 @@ test.describe('names that repeat', () => {
       await expect(title(page, label)).toHaveText('Kneading');
       await expect(title(page, label)).toHaveClass(/again/);
       await expect(tile(page, label).locator('.thumb')).toHaveAttribute('title', 'Kneading');
-      await expect(tile(page, label).locator('.thumb')).toHaveAttribute('aria-label', `Slide ${label}: Kneading`);
+      await expect(tile(page, label).locator('.thumb')).toHaveAttribute('aria-label', `Page ${label}: Kneading`);
     }
     await expect(title(page, '9')).toHaveText('Why does the dough rise and what does the yeast need for it?');
   });

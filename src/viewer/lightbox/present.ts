@@ -2,7 +2,7 @@
  * The presentation: the stage on the full screen, with its keys, the label typed there, the
  * blank screen, the screen kept on and the exit button that shows for a moment.
  */
-import { findTyped } from '../../core/model.js';
+import { cardWord, findTyped } from '../../core/model.js';
 import type { Blank, PresentAction } from '../../core/present.js';
 import { moveAction } from '../lightboxkeys.js';
 import { drawn } from '../parts.js';
@@ -155,7 +155,7 @@ export class Presentation {
       case 'goto': {
         const frame = this.#view.model ? findTyped(this.#view.model, action.label, this.#view.frame) : null;
         if (frame) this.#view.go({ frame: frame.index, step: 0 });
-        else this.#tell(`Slide ${action.label} was not found.`);
+        else this.#tell(`${this.state.presenting || cardWord(this.#view.model) === 'slide' ? 'Slide' : 'Page'} ${action.label} was not found.`);
       }
     }
   }

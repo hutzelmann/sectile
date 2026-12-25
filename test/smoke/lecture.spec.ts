@@ -97,7 +97,7 @@ test.describe('across the PDFs of a lecture', () => {
   });
 
   test('a card says which PDF it is of', async ({ page }) => {
-    await expect(page.getByRole('button', { name: 'Networks, slide 1: Networks' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Networks, page 1: Networks' })).toBeVisible();
   });
 });
 

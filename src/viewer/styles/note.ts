@@ -1,26 +1,26 @@
 import { css } from 'lit';
 
-/** The short note at the bottom. */
+/** The short note: a strip of its own below the grid, so that it lies over nothing. */
 export const note = css`
   /* ---------------------------------------------------------------- note */
   .note {
-    position: absolute;
-    z-index: 5;
-    left: 50%;
-    bottom: 20px;
-    transform: translateX(-50%);
-    max-width: 90%;
-    padding: 9px 16px;
-    border-radius: 999px;
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px 10px;
+    padding: 8px 16px;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
     background: var(--_fg);
     color: var(--_bar-bg);
     font-weight: 500;
-    box-shadow: var(--_shadow-panel);
     overflow-wrap: anywhere;
   }
   .note button {
-    margin-left: 10px;
-    padding: 2px 10px;
+    flex: none;
+    min-height: 32px;
+    padding: 2px 14px;
     border: 1px solid currentColor;
     border-radius: 999px;
     background: transparent;

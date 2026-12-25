@@ -42,7 +42,7 @@ describe('the prompt for one PDF', () => {
     expect(prompt).toContain('The title of the first slide is the name only if it covers them all.');
     expect(prompt).toContain('get, after " | ", two to five words from the slide itself (its text, a caption, the labels of a figure)');
     expect(prompt).toContain('Never write what a slide does not show; in doubt keep the title alone.');
-    expect(prompt).toContain('    7 Rigging tables | a static route\n');
+    expect(prompt).toContain('    7 Compost heaps | an open heap\n');
     expect(prompt).toContain('what you added after " | " stands on its slide.');
     for (const words of ['Never make up a title', 'by the first slide title', 'keep it as it is']) expect(prompt).not.toContain(words);
   });
@@ -106,7 +106,9 @@ describe('the prompt for the PDFs of a lecture', () => {
     expect(prompt).not.toContain('3 PDFs that belong together');
     expect(prompt).toContain('file: os-1-networks.pdf\npages: 36\ntitle: …\ngroup: …\nkind: …');
     expect(prompt).toContain('in the same words for all PDFs that belong together; for a PDF that stands alone write "group: -"');
-    expect(prompt).toContain('a line "title:" with the name of the whole only if all PDFs belong together');
+    expect(prompt).toContain('a line "title:" naming the whole; leave it out unless all PDFs belong together');
+    // Numbers are kept or left out for each PDF on its own: a numbered thesis beside a deck without numbers.
+    expect(prompt).toContain('then on every level of that PDF, or on none.');
   });
 
   it('asks a PDF that has its sections for its header lines only', () => {
@@ -163,7 +165,7 @@ describe('the prompt that carries lines of the slides', () => {
     expect(lines[4]).toBe('5');
     const prompt = sectionsPrompt([{ name: 'talk.pdf', facts, lines }], { has: 'text' });
     expect(prompt).toContain('A slide whose line holds the number alone, or a placeholder, gets its page number alone.');
-    expect(carried('titles', lines)).toContain('the titles of 35 slides');
+    expect(carried('titles', lines)).toContain('the titles of 35 pages');
   });
 
   it('takes a title read from the slide where a slide has none, and says so', async () => {
@@ -173,7 +175,7 @@ describe('the prompt that carries lines of the slides', () => {
     const lines = carryLines('titles', model, [], read);
     expect(lines[4]).toBe('5 Read from the slide');
     expect(lines[3]).toBe('4 The layer model');
-    expect(carried('titles', lines, true)).toBe('The prompt contains the titles of 36 slides, read from the slides. Whoever gets the prompt gets that text.');
+    expect(carried('titles', lines, true)).toBe('The prompt contains the titles of 36 pages, read from the pages. Whoever gets the prompt gets that text.');
   });
 
   it('takes the first 160 characters, cut at a word', async () => {
@@ -195,9 +197,9 @@ describe('the prompt that carries lines of the slides', () => {
   });
 
   it('says what it contains, and how much', () => {
-    expect(carried('none')).toBe('The prompt contains the file name and no text of the slides.');
+    expect(carried('none')).toBe('The prompt contains the file name and no text of the pages.');
     expect(carried('titles', Array.from({ length: 62 }, (_, i) => `${i + 1} ${'t'.repeat(30)}`)))
-      .toBe('The prompt contains the titles of 62 slides (1 860 characters). Whoever gets the prompt gets that text.');
-    expect(carried('text', ['1 abc'])).toBe('The prompt contains the first words of 1 slide (3 characters). Whoever gets the prompt gets that text.');
+      .toBe('The prompt contains the titles of 62 pages (1 860 characters). Whoever gets the prompt gets that text.');
+    expect(carried('text', ['1 abc'])).toBe('The prompt contains the first words of 1 page (3 characters). Whoever gets the prompt gets that text.');
   });
 });

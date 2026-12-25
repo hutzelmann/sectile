@@ -1,6 +1,6 @@
 # Working on sectile
 
-sectile shows a large PDF as a zoomable grid of previews with its sections as headings.
+sectile shows every page of a PDF at once: a zoomable grid of previews under its chapter and section headings.
 This file is for people and coding agents alike.
 
 ## Layout

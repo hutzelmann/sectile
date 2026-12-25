@@ -135,3 +135,66 @@ show the link out.
 #### Scenario: Address refused
 - **WHEN** `sectile pack` is given a link out that is not an http or https address
 - **THEN** the command fails and writes no zip
+
+### Requirement: A command that embeds the viewer into a web site
+The command line SHALL write, into a folder of a web site that is given to it, one folder
+`sectile` with everything the element and its extensions load at run time and the licences, and
+SHALL print the two lines that show a PDF in a page of that site. It SHALL offer the same report
+as one line of JSON.
+
+#### Scenario: A page with the printed lines
+- **WHEN** a page holds the printed lines and a PDF lies beside it
+- **THEN** the slides are shown, and the viewer's files are fetched from the folder
+
+### Requirement: Only its own folder is replaced
+Run again, the command SHALL replace the files it wrote before and SHALL keep others. A folder
+`sectile` that holds something and was not written by it SHALL stay unchanged, and the command
+SHALL fail and say so.
+
+#### Scenario: A folder of somebody else
+- **WHEN** the site has a folder `sectile` with a file of its own and no mark of the command
+- **THEN** the command fails, says that the folder is left as it is, and changes nothing
+
+### Requirement: All licences in one file
+The web page, the standalone folder, a packed deck, an embedded viewer and the package SHALL
+hold one file, `LICENSES.txt`, with the licence of sectile and of everything shipped with it.
+The bundled script SHALL name that file at its top.
+
+#### Scenario: A packed deck
+- **WHEN** a deck is packed
+- **THEN** the zip holds `LICENSES.txt`, and it names PDF.js, Lit, MiniSearch and the decoders
+
+### Requirement: A file name given by the host
+The element SHALL accept a file name for its PDF from the host page. Where it would name the PDF
+by the last part of its address (a PDF without a title), it SHALL use that name instead, and a
+download SHALL be saved under it. Without a given name the element SHALL behave as before.
+
+#### Scenario: PDF without a title from an address without a name
+- **WHEN** a host shows a PDF without a metadata title from an address that ends in no file
+  name, and gives the file name `notes.pdf`
+- **THEN** "About this PDF" names the PDF `notes.pdf`
+
+#### Scenario: Download under the given name
+- **WHEN** the same host leaves the download button on and the reader activates it
+- **THEN** the browser saves the file as `notes.pdf`
+
+#### Scenario: No name given
+- **WHEN** a host gives no file name
+- **THEN** the PDF is named and downloaded as before
+
+### Requirement: Why a PDF has no cover
+The library SHALL offer a host page the first page of a PDF together with the reason when there
+is none: the PDF needs a password, the PDF is damaged, or it cannot be read for another reason.
+The existing cover function SHALL keep its result.
+
+#### Scenario: Readable PDF
+- **WHEN** a host asks for the cover of a readable PDF
+- **THEN** it gets the picture and the page count, and no reason
+
+#### Scenario: Protected PDF
+- **WHEN** a host asks for the cover of a PDF that needs a password
+- **THEN** it gets no picture and the reason "password"
+
+#### Scenario: Damaged PDF
+- **WHEN** a host asks for the cover of a PDF cut off in the middle
+- **THEN** it gets no picture and the reason "damaged"

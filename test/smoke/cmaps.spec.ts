@@ -3,7 +3,7 @@ import { open, openOnly, pick, shown, test } from './web-helpers.js';
 
 // Adobe's character maps, for CJK text in a font that is not embedded (cjk.pdf). They are
 // served beside the page's scripts and fetched only when a PDF names one. On the web page, so
-// that they pass its policy (openspec/changes/web-page, task 8.1).
+// that they pass its policy (openspec/changes/archive/2026-12-25-web-page, task 8.1).
 
 const WORDS = '日本語の講義';
 

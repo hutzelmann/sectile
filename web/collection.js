@@ -123,7 +123,10 @@ export const stemOf = (name) => name.replace(/\.pdf$/i, '').toLowerCase();
 const stem = stemOf;
 
 /** The sentences about sections just given: `named` are the PDFs they name, `present` the PDFs here. */
-export function sectionsNote(named, present) {
+export function sectionsNote(named, present, bare = []) {
+  // A block of header lines alone names its PDF: it brings no sections.
+  const only = new Set(bare.map(stem));
+  named = named.filter((name) => !only.has(stem(name)));
   const here = new Set(present.map(stem));
   const missing = named.filter((name) => !here.has(stem(name)));
   const found = named.length - missing.length;
@@ -133,6 +136,7 @@ export function sectionsNote(named, present) {
     const they = missing.length === 1 ? 'that PDF is' : 'those PDFs are';
     sentences.push(`Sections for ${listed(missing)} added; ${they} not here yet.`);
   }
+  if (bare.length > 0) sentences.push(`Names for ${bare.length === 1 ? '1 PDF' : `${bare.length} PDFs`} added.`);
   return sentences.join(' ');
 }
 
@@ -305,7 +309,10 @@ export function keepSections(kept, text) {
   const next = new Map(kept);
   for (const block of file.files) next.set(block.file === null ? '' : stem(block.file), block);
   // With entries for two PDFs or more, the file says which are a lecture, and in which order.
-  return { kept: next, named: file.files.flatMap((block) => block.file ?? []), problem: null, lecture: file.files.length > 1 ? file : null };
+  return {
+    kept: next, named: file.files.flatMap((block) => block.file ?? []), problem: null, lecture: file.files.length > 1 ? file : null,
+    bare: file.files.flatMap((block) => (block.file !== null && block.lines.length === 0 ? [block.file] : [])),
+  };
 }
 
 /**

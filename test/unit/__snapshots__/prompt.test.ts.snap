@@ -40,19 +40,19 @@ pages: 36
 An example of the form, with invented content and lines left out
 sectile: 1
 
-file: networks.pdf
-pages: 36
-1 Offshore Sailings in Practice
-2 Agenda
-3 Networks
-  4 Layers and addresses
-    4 The layer model
-    5 Frames and packets
+file: garden-year.pdf
+pages: 48
+1 A Garden through the Year
+2 Overview
+3 Soil
+  4 Texture and structure
+    4 Sand, silt and clay
+    5 Reading a soil sample
     6
-  7 Rigging
-    7 Rigging tables | a static route
-    8 Rigging tables | learned from neighbours
-35 Questions
+  7 Compost
+    7 Compost heaps | an open heap
+    8 Compost heaps | a closed bin
+47 Further reading
 
 Check before you answer
 1. Every page number lies between 1 and the pages of the PDF, and it never goes down from one line to the next.
