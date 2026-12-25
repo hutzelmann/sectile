@@ -7,7 +7,7 @@ nothing that yours cannot. It is a plain object, needs no UI library and no buil
 installed with `use`:
 
 ```js
-import './sectile.js';
+import './sectile/sectile.js'; // the folder that `sectile embed` writes
 
 const odd = (frame) => frame.index % 2 === 1;
 let context;

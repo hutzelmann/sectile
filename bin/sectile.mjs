@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // sectile command line. `sectile pack <pdf>` writes the zip to upload to Moodle;
-// `sectile watch <folder>` shows a build folder and follows its rebuilds (see watch.mjs).
-import { existsSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+// `sectile watch <folder>` shows a build folder and follows its rebuilds (see watch.mjs);
+// `sectile embed <site>` puts the viewer into a web site (see embed.mjs).
+import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { crc32, deflateRawSync } from 'node:zlib';
+import { EXTENSION_FILES, PAGE_FILES, VIEWER_FILES, sectileVersion, sha256, viewerEntries, viewerHash } from './viewer-files.mjs';
 
 const USAGE = `Usage: sectile pack <deck.pdf> [more.pdf ...] [-o <out.zip>] [--keep-name]
                    [--back <url>] [--back-label <text>]
@@ -31,23 +31,19 @@ Previews and texts are kept in the reader's browser under each PDF's SHA-256.
        sectile watch <folder-or-pdf> [--port N] [--base <folder>] [--keep N] [--quiet <ms>] [--merge <s>] [--done <file>] [--busy <file>] [--spotlight <program>] [--kinds <list>] [--title <name>] [--open]
 
 Shows the PDFs of a build folder in the viewer on a local address, updates the page when
-a PDF is rebuilt and flags what changed. See "sectile watch --help".`;
+a PDF is rebuilt and flags what changed. See "sectile watch --help".
+
+       sectile embed <site> [--json]
+
+Writes the folder <site>/sectile with all the viewer needs, licences included, and prints the
+lines to put into a page. Run again it updates that folder; a folder of that name that it did
+not write it leaves alone.
+  --json              print one line of JSON: folder, files, bytes, updated, sectile, viewer, html`;
 
 const fail = (message) => {
   console.error(`sectile: ${message}`);
   process.exit(1);
 };
-
-/** All files below a folder, as paths relative to it, sorted. */
-function listFiles(root, sub = '') {
-  const out = [];
-  for (const name of readdirSync(join(root, sub)).sort()) {
-    const rel = sub ? `${sub}/${name}` : name;
-    if (statSync(join(root, rel)).isDirectory()) out.push(...listFiles(root, rel));
-    else out.push(rel);
-  }
-  return out;
-}
 
 /** Builds a zip archive from named byte arrays. */
 export function zip(entries) {
@@ -91,21 +87,6 @@ export function zip(entries) {
   end.writeUInt32LE(directory.length, 12);
   end.writeUInt32LE(offset, 16);
   return Buffer.concat([...chunks, directory, end]);
-}
-
-const sha256 = (data) => createHash('sha256').update(data).digest('hex');
-
-/** The version of this sectile: package version and, in a git checkout, the commit (dirty when changed). */
-function sectileVersion(root) {
-  const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-  try {
-    const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-    const commit = git('rev-parse', '--short', 'HEAD').trim();
-    const dirty = git('status', '--porcelain', '--untracked-files=no', '--', 'src', 'standalone', 'bin').trim() !== '';
-    return `${version}+${commit}${dirty ? '.dirty' : ''}`;
-  } catch {
-    return version;
-  }
 }
 
 /**
@@ -172,15 +153,9 @@ function pack(args) {
   if (outside !== null && !/^https?:\/\/[^\s]+$/i.test(outside)) fail(`--outside needs an http or https address: ${outside}`);
   if (!outsideLabel.trim()) fail('--outside-label needs a text');
 
-  const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-  const standalone = join(root, 'dist/standalone');
-  if (!existsSync(join(standalone, 'index.html'))) {
-    fail(`the viewer is not built: ${standalone} is missing. Run "npm run build" first.`);
-  }
-
-  const entries = listFiles(standalone).map((name) => ({ name, data: readFileSync(join(standalone, name)) }));
+  const entries = viewerEntries([...PAGE_FILES, ...VIEWER_FILES, ...EXTENSION_FILES], fail);
   // The viewer without any PDF or configuration: what changes when sectile changes.
-  const viewer = sha256(entries.map((entry) => `${entry.name}\0${sha256(entry.data)}\n`).join(''));
+  const viewer = viewerHash(entries);
   const taken = new Set(entries.map((entry) => entry.name.toLowerCase()));
   const keys = {};
   const packed = [];
@@ -222,7 +197,7 @@ function pack(args) {
   if (json) {
     console.log(JSON.stringify({
       zip: target, bytes: bytes.length, files: entries.length, sha256: sha256(bytes),
-      pdf: packed[0], pdfs: packed, sectile: sectileVersion(root), viewer,
+      pdf: packed[0], pdfs: packed, sectile: sectileVersion(), viewer,
     }));
   } else {
     console.log(`${target}  (${entries.length} files, ${(bytes.length / 1e6).toFixed(1)} MB)`);
@@ -234,6 +209,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   const [command, ...rest] = process.argv.slice(2);
   if (command === 'pack') pack(rest);
   else if (command === 'watch') await (await import('./watch.mjs')).watchCommand(rest, fail);
+  else if (command === 'embed') (await import('./embed.mjs')).embedCommand(rest, fail, USAGE);
   else if (command === undefined || command === '-h' || command === '--help' || command === 'help') console.log(USAGE);
   else fail(`unknown command ${command}\n\n${USAGE}`);
 }

@@ -91,6 +91,11 @@ window.addEventListener('popstate', (event) => {
 
 const viewerShown = () => $('main sectile-viewer');
 
+/** The viewer takes the focus once its PDF is read, unless the reader is in the list of what there is by then. */
+function focusViewer(viewer) {
+  if (!where.contains(document.activeElement)) viewer.focus({ preventScroll: true });
+}
+
 /** A viewer of the page: nothing of its PDFs is kept in the browser, and the visitor has the files. */
 function newViewer(place) {
   const viewer = document.createElement('sectile-viewer');
@@ -132,7 +137,7 @@ export function openLecture(key, push) {
     return { url: urlOf(entry), name: entry.name, key: own, title, outline: found?.items ?? null };
   });
   viewer.addEventListener('loaded', () => {
-    viewer.focus({ preventScroll: true });
+    focusViewer(viewer);
     if (why.length > 0) viewer.notify(why.join(' '));
   });
   state.open = `lecture:${key}`;
@@ -147,7 +152,7 @@ export function openEntry(id, push) {
   viewer.dataset.entry = String(id);
   viewer.fileName = entry.name;
   viewer.addEventListener('loaded', () => {
-    viewer.focus({ preventScroll: true });
+    focusViewer(viewer);
     applySections(viewer);
   });
   state.open = id;

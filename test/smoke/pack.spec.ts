@@ -48,7 +48,7 @@ test.describe('sectile pack', () => {
     expect(readFileSync(source).equals(before)).toBe(true);
 
     const names = unzip(readFileSync(join(work, 'out.zip')), join(work, 'site'));
-    expect(names).toEqual(expect.arrayContaining(['index.html', 'page.js', 'sectile.js', 'pdf.worker.js', 'deck.pdf', 'sheet.pdf']));
+    expect(names).toEqual(expect.arrayContaining(['index.html', 'page.js', 'sectile.js', 'pdf.worker.js', 'LICENSES.txt', 'deck.pdf', 'sheet.pdf']));
     expect(readFileSync(join(work, 'site/deck.pdf')).equals(before)).toBe(true);
     // Hosts such as Moodle serve ".mjs" as text; the folder must not need one.
     expect(names.filter((name) => name.endsWith('.mjs'))).toEqual([]);

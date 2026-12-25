@@ -1,22 +1,30 @@
 # Embed the element
 
+```sh
+node bin/sectile.mjs embed path/to/site
+```
+
+This writes the folder `path/to/site/sectile` with all the viewer needs, licences included
+(`LICENSES.txt`), and prints the two lines for a page of the site:
+
 ```html
-<script type="module" src="sectile.js"></script>
+<script type="module" src="sectile/sectile.js"></script>
 <sectile-viewer src="deck.pdf" deep-links style="height: 80vh"></sectile-viewer>
 ```
 
-Copy `sectile.js`, `pdf.worker.js` and the folders `wasm`, `standard_fonts`, `iccs` and `cmaps`
-from `dist/standalone/` beside your page. The element needs a height. `cmaps` (169 files,
-1.2 MB) is read only for a PDF with Chinese, Japanese or Korean text in a font that names one of
-these character maps and does not bring its own; without such PDFs you may leave it out.
+The element needs a height. Run the command again after an update of sectile: it replaces the
+files it wrote and keeps any others in the folder. A folder `sectile` that it did not write (it
+has no `sectile-embed.json`) it leaves alone, and says so. `--json` prints one line with
+`folder`, `files`, `bytes`, `updated`, `sectile` (its version), `viewer` (a hash of the files) and
+`html` (the two lines).
 
-They need not lie beside the page: the element finds the worker and the folders beside
-`sectile.js`, wherever that lies on the site, and reads `src` relative to the page. A page at
-`/board/` can load `/deck/sectile.js` with `src="/files/slides.pdf"`. Serve them from the same
-origin as the page, `sectile.js` and `pdf.worker.js` as JavaScript (browsers refuse module
-scripts of another type) and `.wasm` as `application/wasm` (PDF.js falls back to scripts if
-not). `index.html` and `page.js` are the standalone page's and are not needed; `marks.js` only for
-[marks](marks.md) and `watch.js` only to [compare versions](watch.md#compare-with-an-earlier-version).
+The page may lie anywhere: the element finds its worker, decoders, fonts and character maps
+beside `sectile.js`, and reads `src` relative to the page. A page at `/board/` can load
+`/sectile/sectile.js` with `src="/files/slides.pdf"`. Serve the folder from the same origin as
+the page, `.js` files as JavaScript (browsers refuse module scripts of another type) and `.wasm`
+as `application/wasm` (PDF.js falls back to scripts if not). `marks.js`, for [marks](marks.md),
+and `watch.js`, to [compare versions](watch.md#compare-with-an-earlier-version), are in the
+folder too.
 A static server such as Python's `http.server` does: it answers no range requests, so the
 viewer waits for the whole PDF (fine on the same machine), and it sends no `Cache-Control`, so
 after a rebuild the browser may keep the old PDF. Call `reload()` with an address that names the
@@ -58,10 +66,45 @@ the element and uses your copies of `lit`, `pdfjs-dist` and `minisearch`. Name t
 | `outlinecheck` | `{ share, off, shift }` | The titles of a set outline were looked for on their pages: the share found, the pages of those not found, and a shift of all page numbers that would fit better. |
 | `sectionsanswer` | `{ text, names, undone }` | The reader pasted an assistant's answer in the dialog "Add sections" and had it shown: all that was pasted (it may hold sections for PDFs that are not shown), and the file names of the PDFs shown that got sections. `undone` is true when the reader took it back. |
 | `select` | `{ frameIndex, step, pageIndex, pageLabel, title, readTitle }` | A slide was opened (double click, Enter, tap). Cancel it (`preventDefault()`) to keep the lightbox closed and do something else. |
+| `pagechange` | [the page shown](#the-page-shown), or `null` | Another page is shown enlarged or presented, or none any more. |
 | `filter` | `{ query, count, total }` | The search result changed. |
 | `selectionchange` | `{ labels, text, frames }` | The set of selected slides changed. `text` is the range text. |
 | `largeview` | `{ open }` | The large view opened or closed. The viewer never touches the history of your page; to have Back close the large view, push a step when it opens and call `close()` on `popstate`. |
 | `bartoggle` | `{ open }` | The reader opened or closed the bar under the toolbar with its button. Not fired when the host writes `barOpen`. |
+
+### The page shown
+
+`pagechange` says which page the reader has before them, and the property `current` (read only)
+gives the same at any time. Both are `null` while only the overview is shown: scrolling there
+tells nothing. To keep the title of your page in step:
+
+```js
+viewer.addEventListener('pagechange', ({ detail }) => {
+  document.title = detail ? `${detail.title ?? detail.readTitle ?? `Page ${detail.number}`} · Handout` : 'Handout';
+});
+```
+
+A card prefers `readTitle` to a `title` that is only a placeholder, such as "Slide 3";
+`calledBy(title, readTitle)` of `sectile/core` names a page as its card does.
+
+| Field | Meaning |
+|---|---|
+| `frameIndex`, `step`, `pageIndex`, `pageLabel`, `title`, `readTitle` | As in `select`. `pageIndex` counts through all PDFs shown. |
+| `number` | The number the page's card shows. |
+| `source` | The PDF the page is in: `{ index, name, title, page }`, with its place among `sources`, its file name, its title and the page within it, from 0. |
+| `headings` | The titles of the headings above the page, the outermost first. |
+| `mode` | `large` (enlarged in your page) or `presentation` (on the full screen). |
+
+It fires when a page is opened, on every move (keys, click, a swipe, a typed number, a link on
+the page, `open()`), on a step within a slide, on a switch between `large` and `presentation`,
+and with `null` when the page is closed, also by `close()` when your page goes back in its
+history. It does not fire on a resize, a zoom or a redraw. It fires again for the same page when
+something in the detail arrives later: the title read from the page, or headings that are still
+being read. After `reload()` it fires only if something a reader sees of the page changed, such
+as its number, title or headings; a page that merely stands at another index does not, while
+`current` has the new index. A change of the picture alone is not noticed. Loading another PDF
+closes the page and fires `null`. An element you remove from your page fires `null` on itself,
+which no longer reaches `document`. The event cannot be cancelled; it bubbles and is composed.
 
 Methods: `use(extension)` and `unuse(extension)` (see [extensions](extensions.md)), `goTo(pageLabel)`, `setZoom(width | { columns })`, `open(pageLabel, step?)`, `close()`,
 `search(query)`, `focus()`. Property `model` (read only): the slides and headings shown, or `null`. Property `selection`: the selected slides as range text, readable and

@@ -1,5 +1,5 @@
 /* What one extension may ask of the viewer, made of what the element hands over. */
-import type { Deck, Extension, OpenedDeck, Position, ViewerContext } from './extension.js';
+import type { Deck, Extension, OpenedDeck, Position, ShownPage, ViewerContext } from './extension.js';
 
 /** What the element gives its extensions, as functions: its members stay private. */
 export interface ContextSource {
@@ -12,6 +12,7 @@ export interface ContextSource {
   reveal(frame: number, options?: { mark?: boolean; centre?: boolean }): void;
   open(frame: number, step?: number): void;
   lightbox(): Position | null;
+  current(): ShownPage | null;
   refresh(keepPlace: boolean, show?: number): void;
   icon(name: string): string;
   say(note: string): void;
@@ -40,6 +41,9 @@ export function createContext(parts: ContextSource, extension: Extension, kept: 
     open: (frame, step) => parts.open(frame, step),
     get lightbox() {
       return parts.lightbox();
+    },
+    get current() {
+      return parts.current();
     },
     refresh: (options) => parts.refresh(options?.keepPlace === true, options?.show),
     icon: (name) => parts.icon(name),

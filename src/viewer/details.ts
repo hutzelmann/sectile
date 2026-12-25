@@ -1,5 +1,9 @@
 /* The details of the events of `<sectile-viewer>`, and the values of its properties that are objects. */
 import type { DocumentModel, RawOutlineItem } from '../core/model.js';
+import type { ShownPage } from './extension.js';
+
+/** Detail of the `pagechange` event: the page shown now; null once none is shown. */
+export type PageChangeDetail = ShownPage | null;
 
 /** One PDF of several, see `SectileViewer.sources`. */
 export interface SourceInput {
@@ -32,7 +36,7 @@ export interface SelectDetail {
   frameIndex: number;
   /** Overlay step, 0-based. */
   step: number;
-  /** 0-based page index in the PDF. */
+  /** 0-based page index, counted through all PDFs shown. */
   pageIndex: number;
   /** PDF page label of the slide. */
   pageLabel: string;

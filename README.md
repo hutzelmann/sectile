@@ -60,12 +60,18 @@ node bin/sectile.mjs watch path/to/slides.pdf
 node bin/sectile.mjs pack path/to/slides.pdf
 ```
 
-**Put the viewer on a web page.** Copy `sectile.js`, `pdf.worker.js` and the folders `wasm`,
-`standard_fonts`, `iccs` and `cmaps` from `dist/standalone/` beside your page, and serve them over HTTP
+**Put the viewer on a web page.** This writes the folder `sectile` into your site, with all
+the viewer needs; run it again to update it:
+
+```sh
+node bin/sectile.mjs embed path/to/site
+```
+
+Put these two lines into a page there, your PDF beside it, and serve the site over HTTP
 ([details](docs/embedding.md)):
 
 ```html
-<script type="module" src="sectile.js"></script>
+<script type="module" src="sectile/sectile.js"></script>
 <sectile-viewer src="deck.pdf" deep-links style="height: 80vh"></sectile-viewer>
 ```
 
@@ -94,5 +100,6 @@ To help, see [CONTRIBUTING](https://github.com/hutzelmann/sectile/blob/main/CONT
 
 ## Licence
 
-MIT, see `LICENSE`. The built viewer includes PDF.js (Apache-2.0), Lit (BSD-3-Clause) and
-MiniSearch (MIT).
+MIT, see `LICENSE`. The built viewer includes PDF.js (Apache-2.0), Lit (BSD-3-Clause),
+MiniSearch (MIT) and PDF.js's decoders, fonts and character maps. `LICENSES.txt`, which goes
+wherever the built viewer goes, has all their licences.

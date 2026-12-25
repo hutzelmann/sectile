@@ -133,6 +133,39 @@ export interface BarSection {
 
 export interface Position { frame: number; step: number }
 
+/** The page shown enlarged or presented, see the `pagechange` event and `SectileViewer.current`. */
+export interface ShownPage {
+  /** Index of the frame in the document model. */
+  frameIndex: number;
+  /** Overlay step, 0-based. */
+  step: number;
+  /** 0-based page index, counted through all PDFs shown, as in `select`. */
+  pageIndex: number;
+  /** PDF page label. */
+  pageLabel: string;
+  /** The number the page's card shows. */
+  number: string;
+  /** From a bookmark or a sections list. */
+  title: string | null;
+  /** Read from the page itself; null where none was, or not yet. */
+  readTitle: string | null;
+  /** The PDF the page is in. */
+  source: {
+    /** Its place in `model.sources`, from 0. */
+    index: number;
+    /** Its file name. */
+    name: string;
+    /** Its title, as in `model.sources`. */
+    title: string | null;
+    /** 0-based page index within it. */
+    page: number;
+  };
+  /** The headings above the page, the outermost first. */
+  headings: string[];
+  /** Enlarged in the page, or presented on the full screen. */
+  mode: 'large' | 'presentation';
+}
+
 export interface LightboxPart {
   /** Drawn beside the count of steps, for a slide that has several. */
   steps?(host: HTMLElement, at: Position): void;
@@ -187,6 +220,9 @@ export interface ViewerContext {
   /** Opens a slide in the lightbox. */
   open(frame: number, step?: number): void;
   readonly lightbox: Position | null;
+  /** The page shown enlarged or presented, as the element's `current`; its `pagechange` event
+   *  tells when it is another. */
+  readonly current: ShownPage | null;
   /** The extension's data changed: ask it again and draw. With `keepPlace` what is in view
    *  stays where it is while the grid changes around it; with `show` the grid, once drawn,
    *  scrolls so that this slide is in view, opening nothing. */

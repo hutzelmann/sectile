@@ -1,6 +1,7 @@
 import { cpSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
+import { banner, checkBundled, writeLicences } from './scripts/licences.ts';
 
 const root = import.meta.dirname;
 const out = resolve(root, 'dist/standalone');
@@ -27,8 +28,7 @@ function copyStandaloneFiles(): Plugin {
       cpSync(resolve(pdfjs, 'iccs'), resolve(out, 'iccs'), { recursive: true });
       // For CJK text in fonts that are not embedded; fetched only when a PDF names such a map.
       cpSync(resolve(pdfjs, 'cmaps'), resolve(out, 'cmaps'), { recursive: true });
-      cpSync(resolve(pdfjs, 'LICENSE'), resolve(out, 'LICENSE-pdfjs.txt'));
-      cpSync(resolve(root, 'LICENSE'), resolve(out, 'LICENSE-sectile.txt'));
+      writeLicences(root, out);
     },
   };
 }
@@ -37,7 +37,7 @@ function copyStandaloneFiles(): Plugin {
 // that uses it. Everything is relative and no file name is hashed. sectile.js alone, with
 // pdf.worker.js beside it, is also what another page loads to embed the element.
 export default defineConfig({
-  plugins: [copyStandaloneFiles()],
+  plugins: [checkBundled(), copyStandaloneFiles()],
   build: {
     outDir: out,
     emptyOutDir: true,
@@ -48,7 +48,7 @@ export default defineConfig({
       fileName: () => 'sectile.js',
     },
     rolldownOptions: {
-      output: { codeSplitting: false },
+      output: { codeSplitting: false, banner },
     },
   },
 });

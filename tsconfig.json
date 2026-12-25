@@ -12,7 +12,9 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "types": ["node"],
-    "noEmit": true
+    "noEmit": true,
+    // The build configuration names the file it imports, as Node would read it.
+    "allowImportingTsExtensions": true
   },
   "include": ["src", "test", "standalone", "*.ts"]
 }

@@ -13,7 +13,7 @@ import { Panels } from './panels.js';
 import { renderPopovers } from './popovers.js';
 import { iconMarkup } from './pieces.js';
 import { createContext, type ContextSource } from './context.js';
-import type { Extension } from './extension.js';
+import type { Extension, ShownPage } from './extension.js';
 import { ExtensionHost, adoptSheets } from './host.js';
 import { Surfaces } from './surfaces.js';
 import { Address } from './address.js';
@@ -50,6 +50,8 @@ import { isTextField } from './util.js';
  * @fires outlinechange - The headings come from another outline. Detail: {@link OutlineDetail}.
  * @fires outlinecheck - The titles of a given outline were looked for on their pages. Detail: {@link OutlineCheckDetail}.
  * @fires largeview - The large view of a slide opened or closed. Detail: {@link LargeViewDetail}.
+ * @fires pagechange - Another page is shown enlarged or presented, or none any more.
+ *   Detail: {@link PageChangeDetail}.
  * @fires select - A slide was opened (double click, Enter); cancel it to keep the lightbox closed.
  *   Detail: {@link SelectDetail}.
  * @fires selectionchange - The set of selected slides changed. Detail: {@link SelectionDetail}.
@@ -180,6 +182,7 @@ export class SectileViewer extends LitElement {
     reveal: (frame, options) => this.#navigate.reveal(frame, options),
     open: (frame, step) => { this.#opening.open(frame, step); },
     lightbox: () => this.#opening.state.position,
+    current: () => this.#opening.current,
     refresh: (keepPlace, show) => this.#refresh(keepPlace, show),
     icon: iconMarkup,
     say: (note) => this.#panels.say(note),
@@ -283,6 +286,11 @@ export class SectileViewer extends LitElement {
   /** The document model, once `ready` has fired. */
   get model(): DocumentModel | null {
     return this.#document.model;
+  }
+
+  /** The page shown enlarged or presented, as `pagechange` tells it; null while none is. */
+  get current(): ShownPage | null {
+    return this.#opening.current;
   }
 
   /** Share of the outline that is read. Tests set it to see what a slow line leaves. */
@@ -410,14 +418,10 @@ export class SectileViewer extends LitElement {
   }
 
   /** What the dialog for sections offers now: to add them, to paste a waited-for answer, to change them; null when nothing. */
-  get sectionsOffer(): 'add' | 'answer' | 'change' | null {
-    return this.#missing.offer;
-  }
+  get sectionsOffer(): 'add' | 'answer' | 'change' | null { return this.#missing.offer; }
 
   /** Opens the dialog for sections; false where it has nothing to offer. */
-  openSections(): boolean {
-    return this.#missing.open();
-  }
+  openSections(): boolean { return this.#missing.open(); }
 
   /** Shows a short note at the bottom of the viewer for a few seconds. */
   notify(note: string): void {
@@ -578,6 +582,7 @@ export class SectileViewer extends LitElement {
           .pictureOf=${this.#document.pictureOf}
           .revision=${this._extRevision} .parts=${this.#extensions.lightboxParts()} .extensionStyles=${this.#extensions.styleSheets()} @ext-key=${this.#opening.onExtensionKey}
           @navigate=${this.#opening.onNavigate}
+          @presenting=${() => this.#opening.announce()}
           @close=${this.#opening.close}
           @copy-link=${(event: CustomEvent<number>) => this.#address.copyLink(event.detail)}
         ></sectile-lightbox>`;

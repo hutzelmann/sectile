@@ -2,10 +2,10 @@
 // Serves dist/standalone, and fixture PDFs from test/fixtures/out as if they lay beside it.
 // Supports HTTP range requests.
 // Usage: node test/serve.mjs [port] [--no-range] [--only] [dir ...]
-// With --only, just the given folders are served.
+// With --only, just the given folders are served, under every path.
 // The same files are also served under /sub/deck/, as a site serves a library under a path of
 // its own (the smoke test of embedding).
-// Under /sectile/ only dist/site is served, the web page as GitHub Pages would serve it.
+// Else under /sectile/ only dist/site is served, the web page as GitHub Pages would serve it.
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
@@ -29,8 +29,8 @@ const TYPES = {
 /** A prefix under which the same files are served too. */
 const SUB_PATH = '/sub/deck/';
 
-/** Where the web page is served, from its own folder alone. */
-const SITE_PATH = '/sectile/';
+/** Where the web page is served, from its own folder alone; with --only nowhere (no path holds NUL). */
+const SITE_PATH = args.includes('--only') ? '\0' : '/sectile/';
 const site = resolve(here, '../dist/site');
 
 const find = (path, folders) => {
@@ -78,4 +78,7 @@ createServer((req, res) => {
   res.writeHead(200, { ...headers, 'Content-Length': hit.size });
   if (req.method === 'HEAD') res.end();
   else createReadStream(hit.file).pipe(res);
-}).listen(port, '127.0.0.1', () => console.log(`sectile test server on http://127.0.0.1:${port}/`));
+}).listen(port, '127.0.0.1', function () {
+  // With port 0 the system chooses one; the line names it.
+  console.log(`sectile test server on http://127.0.0.1:${this.address().port}/`);
+});

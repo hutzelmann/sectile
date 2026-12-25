@@ -131,11 +131,12 @@ touch .building && ./build.sh; rm .building
 
 ## Compare with an earlier version
 
-The comparison is an extension of the viewer, in `watch.js` beside `sectile.js`:
+The comparison is an extension of the viewer, in `watch.js` beside `sectile.js`, where
+[`sectile embed`](embedding.md) puts both:
 
 ```js
-import './sectile.js';
-import { changes } from './watch.js';
+import './sectile/sectile.js'; // the paths from a page beside the folder "sectile"
+import { changes } from './sectile/watch.js';
 
 const viewer = document.querySelector('sectile-viewer');
 const compare = viewer.use(changes());

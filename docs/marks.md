@@ -1,12 +1,12 @@
 # Lay marks over a deck
 
 A host page that knows something about slides, such as review items or ideas, lays it over the
-deck as marks. Marks are an extension of the viewer, in `marks.js` beside `sectile.js` (in a
-project with a build: `sectile/marks`):
+deck as marks. Marks are an extension of the viewer, in `marks.js` beside `sectile.js`, where
+[`sectile embed`](embedding.md) puts both (in a project with a build: `sectile/marks`):
 
 ```js
-import './sectile.js';
-import { marks } from './marks.js';
+import './sectile/sectile.js'; // the paths from a page beside the folder "sectile"
+import { marks } from './sectile/marks.js';
 
 const viewer = document.querySelector('sectile-viewer');
 const m = viewer.use(marks());

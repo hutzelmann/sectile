@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { VIEWER_FILES } from '../bin/viewer-files.mjs';
 
 const web = fileURLToPath(new URL('.', import.meta.url));
 const root = join(web, '..');
@@ -16,7 +17,7 @@ if (!existsSync(join(standalone, 'sectile.js'))) {
 }
 rmSync(site, { recursive: true, force: true });
 mkdirSync(site, { recursive: true });
-for (const name of ['sectile.js', 'pdf.worker.js', 'wasm', 'standard_fonts', 'iccs', 'cmaps', 'LICENSE-pdfjs.txt', 'LICENSE-sectile.txt']) {
+for (const name of VIEWER_FILES) {
   cpSync(join(standalone, name), join(site, name), { recursive: true });
 }
 for (const name of readdirSync(web)) {

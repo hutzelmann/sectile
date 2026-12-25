@@ -7,12 +7,12 @@ export { PICTURE_WIDTH, renderPictureSignature } from './pdf/picture.js';
 export { PdfThumbnailSource, type Thumbnail, type ThumbnailSource } from './pdf/thumbs.js';
 export { SectileViewer } from './viewer/viewer.js';
 export {
-  type BarToggleDetail, type FilterDetail, type Place,
+  type BarToggleDetail, type FilterDetail, type PageChangeDetail, type Place,
   type OutlineCheckDetail, type OutlineDetail, type SectionsAnswerDetail, type ReadyDetail, type LargeViewDetail, type SelectDetail, type SelectionDetail,
   type SourceInput,
 } from './viewer/details.js';
 export { SectileLightbox, type LightboxPosition } from './viewer/lightbox/lightbox.js';
 export {
   type BarSection, type Deck, type Decoration, type Extension, type Filter, type LightboxPart, type MissingFeature, type OpenedDeck, type Piece,
-  type Position, type Surface, type Target, type ViewerContext,
+  type Position, type ShownPage, type Surface, type Target, type ViewerContext,
 } from './viewer/extension.js';

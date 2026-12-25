@@ -245,6 +245,8 @@ export class SectileLightbox extends LitElement {
       if (this.presenting) this.#presentation.leave();
     }
     if (changed.has('presenting')) {
+      // The viewer tells its host of the page shown, and in which way.
+      this.dispatchEvent(new CustomEvent('presenting'));
       // The button that started it is off the screen; afterwards it has the focus again.
       if (this.presenting) this.#stage?.focus({ preventScroll: true });
       else if (changed.get('presenting') === true && this.position) {

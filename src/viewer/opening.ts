@@ -3,9 +3,12 @@
  */
 import type { TileSpec } from '../core/layout.js';
 import { pageAt, type DocumentModel } from '../core/model.js';
-import type { LargeViewDetail, SelectDetail } from './details.js';
+import type { LargeViewDetail, PageChangeDetail, SelectDetail } from './details.js';
+import type { ShownPage } from './extension.js';
 import type { LightboxPosition } from './lightbox/lightbox.js';
 import { drawn, type ViewerParts } from './parts.js';
+import { samePage, shownPage } from './shown.js';
+import { fileNameOf } from './util.js';
 
 export class Opening {
   readonly #parts: ViewerParts;
@@ -20,13 +23,38 @@ export class Opening {
   }
 
   #large = false;
+  /** The page last told of, and the model it was of. */
+  #told: ShownPage | null = null;
+  #toldModel: DocumentModel | null = null;
 
-  /** Tells the host that the large view opened or closed, however it did. */
+  /** The page shown enlarged or presented; null while none is. */
+  get current(): ShownPage | null {
+    const { position } = this.state;
+    const { host, document, text } = this.#parts;
+    if (!position || !document.model) return null;
+    const source = document.model.frames[position.frame]?.source ?? 0;
+    const file = document.files[source];
+    return shownPage(document.model, position, {
+      readTitle: text.titles[position.frame] ?? null,
+      name: file ? file.name || fileNameOf(file.url) : '',
+      mode: host.renderRoot.querySelector('sectile-lightbox')?.presenting ? 'presentation' : 'large',
+    });
+  }
+
+  /** Tells the host that the large view opened or closed, and that another page is shown, however it came. */
   announce(): void {
+    const { host, document } = this.#parts;
     const open = this.state.position !== null;
-    if (open === this.#large) return;
-    this.#large = open;
-    this.#parts.host.dispatchEvent(new CustomEvent<LargeViewDetail>('largeview', { detail: { open }, bubbles: true, composed: true }));
+    if (open !== this.#large) {
+      this.#large = open;
+      host.dispatchEvent(new CustomEvent<LargeViewDetail>('largeview', { detail: { open }, bubbles: true, composed: true }));
+    }
+    const shown = this.current;
+    const same = samePage(this.#told, shown, document.model !== this.#toldModel);
+    // Kept also when nothing is told: the next move is compared with where the page stands now.
+    this.#told = shown;
+    this.#toldModel = document.model;
+    if (!same) host.dispatchEvent(new CustomEvent<PageChangeDetail>('pagechange', { detail: shown, bubbles: true, composed: true }));
   }
 
   /**

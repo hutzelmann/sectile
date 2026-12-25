@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- A host page can follow the page shown: the element fires `pagechange` whenever another page is
+  shown enlarged or presented, or none any more, and has the same as the property `current`;
+  extensions read `viewer.current` ([embedding](docs/embedding.md#the-page-shown)).
+
 ## 0.2.0
 
 The first public version.
@@ -20,12 +26,15 @@ The first public version.
   title read from the page.
 - Chinese, Japanese and Korean text in fonts that are not embedded is shown and found: PDF.js's
   character maps are shipped, in the folder `cmaps` beside `sectile.js`, and read only for a PDF
-  that needs them. **Copy that folder too** where you copy the others.
+  that needs them.
+- The licences of sectile and of everything shipped with it are in one file, `LICENSES.txt`,
+  which goes with the web page, a packed deck, an embedded viewer and the npm package.
 
 **Ways to use it**
 
 - A web page that shows your PDFs on shelves. The files are not uploaded.
 - A zip for a Moodle course (`sectile pack`).
+- A folder with the viewer for your own web site (`sectile embed`).
 - `sectile watch`, which follows your builds, flags the slides a build changed and compares two
   versions of a deck.
 - The element `<sectile-viewer>` for your own pages, with marks on slides and an interface for
