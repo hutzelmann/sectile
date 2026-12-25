@@ -6,7 +6,7 @@ import { drawRefused, drawShelves } from './list.js';
 import { answerInViewer, applySections, sectionsOfPart } from './sections.js';
 import { blocks, canOpen, entryById, lectureByKey, state, urlOf } from './state.js';
 import { hush } from './status.js';
-import { allButton, closeViewer, deckAdd, fillSelect, places, select } from './viewer.js';
+import { allButton, closeViewer, deckAdd, fillWhere, places, where } from './viewer.js';
 
 /** Draws the view the state names. */
 export function render() {
@@ -23,7 +23,6 @@ export function render() {
     stowAsk();
     // What was said about the list is not said over the pages.
     hush();
-    fillSelect();
     $('#shelves').replaceChildren();
     $('#deck-title').textContent = entryById(state.open)?.name ?? lectureByKey(state.open.slice('lecture:'.length))?.name ?? '';
   } else if (view === 'list') {
@@ -103,7 +102,7 @@ function newViewer(place) {
     largeView(event.detail.open);
   });
   viewer.addEventListener('sectionsanswer', (event) => answerInViewer(viewer, event.detail));
-  viewer.append(allButton, select, deckAdd);
+  viewer.append(allButton, where, deckAdd);
   return viewer;
 }
 
@@ -112,6 +111,7 @@ function showViewer(viewer, push, step) {
   state.view = 'deck';
   render();
   $('main').append(viewer);
+  fillWhere();
   if (push) history.pushState(step, '');
   else if (history.state?.deck !== undefined || history.state?.lecture !== undefined) history.replaceState(step, '');
 }

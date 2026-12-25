@@ -1,0 +1,95 @@
+// The arrangement the visitor made of the PDFs: their order in a group, which group a PDF is
+// in, what a group is called. In memory only; the latest thing the visitor did wins over what
+// the names or a sections file propose.
+import { memberTitle } from './collection.js';
+import { blocks, entryById, state } from './state.js';
+
+let made = 0;
+
+const blockOf = (id) => blocks().find((block) => block.entries.some(({ entry }) => entry.id === id));
+const grouped = (block) => block?.kind === 'lecture';
+
+/** The block as a group of the visitor's: made now, from what the block holds, or brought up to it. */
+function pin(block) {
+  const members = block.entries.map(({ entry }, i) => ({ id: entry.id, title: block.lecture.sources[i].title }));
+  let group = state.pinned.find((one) => one.key === block.key);
+  if (!group) {
+    group = { key: `own:${++made}`, title: block.lecture.title ?? block.shelf?.name ?? null, typed: false, apart: !block.combined, members };
+    state.pinned.push(group);
+  }
+  group.members = members;
+  return group;
+}
+
+/** Takes a PDF out of the group it is in; a group left with one PDF is none. */
+function leave(id) {
+  const block = blockOf(id);
+  if (!grouped(block)) return;
+  const group = pin(block);
+  group.members = group.members.filter((member) => member.id !== id);
+  if (group.members.length > 1) return;
+  for (const member of group.members) state.alone.add(member.id);
+  state.pinned = state.pinned.filter((one) => one !== group);
+}
+
+/** Moves a PDF by one place within its group. */
+export function shift(id, by) {
+  const block = blockOf(id);
+  if (!grouped(block)) return;
+  const { members } = pin(block);
+  const from = members.findIndex((member) => member.id === id);
+  const to = from + by;
+  if (to < 0 || to >= members.length) return;
+  members.splice(to, 0, ...members.splice(from, 1));
+}
+
+/** Puts a PDF into the group of this key, before the PDF `before` or at its end. */
+export function place(id, key, before = null) {
+  const target = blocks().find((block) => grouped(block) && block.key === key);
+  if (!target || id === before) return;
+  // The group moved into is the visitor's from now on; found first, as leaving renames the one left.
+  const group = pin(target);
+  if (group.members.some((member) => member.id === id)) group.members = group.members.filter((member) => member.id !== id);
+  else leave(id);
+  state.alone.delete(id);
+  const at = before === null ? -1 : group.members.findIndex((member) => member.id === before);
+  group.members.splice(at < 0 ? group.members.length : at, 0, { id, title: memberTitle(entryById(id).name) });
+  if (!state.pinned.includes(group)) state.pinned.push(group);
+}
+
+/** Takes a PDF out of every group: it stands on its own. */
+export function alone(id) {
+  leave(id);
+  state.alone.add(id);
+}
+
+/** Begins a group with this PDF, to move others into. */
+export function begin(id) {
+  leave(id);
+  state.alone.delete(id);
+  state.pinned.push({ key: `own:${++made}`, title: null, typed: false, apart: false, members: [{ id, title: memberTitle(entryById(id).name) }] });
+}
+
+/** Calls a group what the visitor typed; nothing typed gives it back what it was called. */
+export function rename(key, title) {
+  const block = blocks().find((one) => grouped(one) && one.key === key);
+  if (!block) return null;
+  const group = pin(block);
+  const typed = title.replace(/\s+/g, ' ').trim();
+  if (typed) Object.assign(group, { title: typed, typed: true });
+  return group.key;
+}
+
+/** A group of the visitor's shown as one, or as separate PDFs. */
+export function setApart(key, apart) {
+  const group = state.pinned.find((one) => one.key === key);
+  if (group) group.apart = apart;
+}
+
+/** A sections file that names several PDFs came after: for those PDFs it is the latest word. */
+export function yieldTo(names) {
+  const said = new Set(names.map((name) => name.replace(/\.pdf$/i, '').toLowerCase()));
+  const named = (id) => said.has((entryById(id)?.name ?? '').replace(/\.pdf$/i, '').toLowerCase());
+  state.pinned = state.pinned.filter((group) => !group.members.some(({ id }) => named(id)));
+  for (const id of state.alone) if (named(id)) state.alone.delete(id);
+}

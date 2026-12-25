@@ -7,11 +7,11 @@ import { takeSections } from './sections.js';
 import { blocks, state } from './state.js';
 import { say } from './status.js';
 import { openLecture, render, showList } from './views.js';
-import { fillSelect } from './viewer.js';
+import { fillWhere } from './viewer.js';
 
 /** A first page was read: the card or the choice it belongs to is drawn anew. */
 function probed(entry) {
-  if (state.view === 'deck') return fillSelect();
+  if (state.view === 'deck') return fillWhere();
   updateCard(entry);
   drawReady();
   // With the last first page known, lectures can be told: the list is drawn anew, the focus kept.
@@ -130,7 +130,7 @@ async function show(added) {
     if (state.view === 'list') drawRefused();
     return;
   }
-  if (state.view === 'deck') return fillSelect();
+  if (state.view === 'deck') return fillWhere();
   const first = state.view === 'empty';
   listFromTop(added[0].id);
   // Added to a list, the focus stays on what came.

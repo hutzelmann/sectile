@@ -6,9 +6,10 @@ import { addFiles, removeEntries } from './collect.js';
 import { $, byTest } from './dom.js';
 import './drop.js';
 import { drawRefused, drawShelves, onlyPdf } from './list.js';
+import { armMoves } from './move.js';
 import { state } from './state.js';
 import { openEntry, openLecture, toList } from './views.js';
-import { allButton, deckAdd, select } from './viewer.js';
+import { allButton, armWhere, deckAdd } from './viewer.js';
 
 const picker = byTest('picker');
 
@@ -24,6 +25,7 @@ $('#shelves').addEventListener('click', (event) => {
 });
 // What can be gained is told anew with every drawing of the list.
 drawShelves.after = drawOffer;
+armMoves(() => drawShelves());
 byTest('remove-all').addEventListener('click', () => removeEntries(state.entries.map((entry) => entry.id)));
 byTest('refused-dismiss').addEventListener('click', () => {
   state.refused = [];
@@ -32,8 +34,11 @@ byTest('refused-dismiss').addEventListener('click', () => {
 });
 allButton.addEventListener('click', toList);
 deckAdd.addEventListener('click', () => picker.click());
-select.addEventListener('change', () => (select.value.startsWith('lecture:')
-  ? openLecture(select.value.slice('lecture:'.length), false) : openEntry(Number(select.value), false)));
+armWhere({
+  open: (value) => (value.startsWith('lecture:') ? openLecture(value.slice('lecture:'.length), false) : openEntry(Number(value), false)),
+  sections: () => document.querySelector('main sectile-viewer')?.openSections(),
+  arrange: toList,
+});
 
 // The whole area chooses, and its button with it.
 byTest('drop').addEventListener('click', () => picker.click());

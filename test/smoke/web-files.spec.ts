@@ -2,7 +2,7 @@ import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { chooseAfter } from './chooser.js';
-import { fixture, asFile, TALK, card, cards, status, open, pick, covered, test, viewer, deckSelect, shown, pickOpen } from './web-helpers.js';
+import { fixture, asFile, TALK, card, cards, status, open, pick, covered, test, viewer, shown, pickOpen, treePdfs } from './web-helpers.js';
 
 test.describe('the list', () => {
   test.beforeEach(({ page }) => open(page));
@@ -101,7 +101,7 @@ test.describe('PDFs that cannot be read', () => {
     await expect(page.getByTestId('ready')).toHaveText('1 of 2 PDFs is ready. 1 cannot be opened: see its card.');
     await expect(page.getByTestId('open-only')).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(deckSelect(page).locator('option')).toHaveText(['talk_part1.pdf']);
+    await expect(treePdfs(page)).toHaveText(['talk_part1.pdf']);
   });
 
   test('says that a PDF is damaged (scenario: A damaged PDF)', async ({ page }) => {
@@ -260,7 +260,7 @@ test.describe('dropping files', () => {
     await shown(page, 'talk_part1.pdf');
     const address = page.url();
     expect(await drag(page, DROP, ['plain.pdf'], 'sectile-viewer canvas.preview')).toEqual([true, true, true]);
-    await expect(deckSelect(page).locator('option')).toHaveText(['plain.pdf', 'talk_part1.pdf']);
+    await expect(treePdfs(page)).toHaveText(['plain.pdf', 'talk_part1.pdf']);
     await shown(page, 'talk_part1.pdf');
     expect(page.url()).toBe(address);
   });

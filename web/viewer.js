@@ -1,5 +1,6 @@
 // The page's controls in the viewer's toolbar, and taking the viewer away.
-import { choiceTexts } from './collection.js';
+import { buildModel, countSections } from './sectile.js';
+import { choiceTexts, sectionsFor } from './collection.js';
 import { $, element } from './dom.js';
 import { blocks, canOpen, entryById, state } from './state.js';
 
@@ -15,16 +16,78 @@ function toolButton(testId, label, icon) {
 
 /** The page's controls in the viewer's toolbar; they move to the viewer of the PDF shown. */
 export const allButton = toolButton('all-pdfs', 'All PDFs', ALL_PDFS);
-export const select = element('select', { slot: 'toolbar-start', 'data-testid': 'deck-select', 'aria-label': 'PDF' });
 export const deckAdd = toolButton('deck-add', 'Add PDFs', PLUS);
+
+const whereName = element('span', { class: 'where-name' });
+const whereButton = element('button', { type: 'button', 'data-testid': 'deck-select', 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-controls': 'where-panel' }, whereName);
+whereButton.insertAdjacentHTML('beforeend', '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>');
+const panel = element('div', { class: 'where-panel', id: 'where-panel', 'data-testid': 'deck-tree', hidden: '' });
+/**
+ * What is open, by name, and behind it everything there is: each group with its PDFs below
+ * it, the other PDFs, and at the foot what can be done with what is shown.
+ */
+export const where = element('div', { class: 'where', slot: 'toolbar-start' }, whereButton, panel);
 
 const viewerElement = () => $('main sectile-viewer');
 
 /** Where the reader was in each lecture, by its key. */
 export const places = new Map();
 
-/** The readable PDFs by shelf or lecture, each called by what tells it apart, the open one chosen. */
-export function fillSelect() {
+const counted = new WeakMap();
+/** How many sections a PDF has: those added for it, else its own, as its first reading tells. */
+function sectionsOf(entry) {
+  // Of the PDF shown the viewer knows best: sections may have been pasted there.
+  const viewer = viewerElement();
+  if (viewer?.model && viewer.dataset.entry === String(entry.id)) return viewer.model.headings.length;
+  const added = sectionsFor(state.sections, { name: entry.name, pages: entry.pages, alone: false });
+  if (added?.items) return countSections(added.items);
+  if (!entry.heading) return null;
+  if (!counted.has(entry)) counted.set(entry, buildModel(entry.heading.raw).headings.length);
+  return counted.get(entry);
+}
+
+const quiet = (text) => element('small', {}, text);
+const pdfs = (count) => (count === 1 ? '1 PDF' : `${count} PDFs`);
+
+/** What the page does when something is chosen: set by the page. */
+const act = { open: () => {}, sections: () => {}, arrange: () => {} };
+export function armWhere(actions) {
+  Object.assign(act, actions);
+}
+
+function setOpen(open, focus = false) {
+  panel.hidden = !open;
+  whereButton.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (open) (panel.querySelector('[aria-current="true"]') ?? panel.querySelector('button'))?.focus();
+  else if (focus) whereButton.focus();
+}
+
+function choice(value, attributes, ...children) {
+  const button = element('button', { type: 'button', 'data-open': value, ...(value === String(state.open) ? { 'aria-current': 'true' } : {}), ...attributes }, ...children);
+  button.addEventListener('click', () => {
+    setOpen(false);
+    if (value !== String(state.open)) act.open(value);
+  });
+  return button;
+}
+
+/** The foot: sections of what is shown, where they can be added or changed, and the way to the list. */
+function foot() {
+  const offer = viewerElement()?.sectionsOffer ?? null;
+  const words = { add: 'Add sections', answer: 'Paste the answer', change: 'Change or remove sections' }[offer];
+  const buttons = [];
+  if (words) {
+    const sections = element('button', { type: 'button', 'data-testid': 'tree-sections' }, words);
+    sections.addEventListener('click', () => { setOpen(false); act.sections(); });
+    buttons.push(sections);
+  }
+  const arrange = element('button', { type: 'button', 'data-testid': 'tree-arrange' }, 'Arrange in the list');
+  arrange.addEventListener('click', () => { setOpen(false); act.arrange(); });
+  return element('div', { class: 'where-foot' }, ...buttons, arrange);
+}
+
+/** The readable PDFs by group, each called by what tells it apart; the button says what is open. */
+export function fillWhere() {
   const groups = blocks().map((block) => ({ ...block, entries: block.entries.filter(({ entry }) => canOpen(entry)) }))
     .filter((group) => group.entries.length > 0);
   const texts = choiceTexts(groups.flatMap((group) =>
@@ -33,18 +96,62 @@ export function fillSelect() {
       name: entry.name, label, shelf: group.name, tail: group.kind === 'shelf' && group.key !== null && label !== entry.name,
     }))));
   let next = 0;
-  const optionsOf = (group) => [
-    // The lecture itself stands before its PDFs.
-    ...(group.kind === 'lecture' && group.combined
-      ? [element('option', { value: `lecture:${group.key}` }, `${group.name}: all ${group.entries.length} PDFs`)] : []),
-    ...group.entries.map(({ entry }) => element('option', { value: String(entry.id), 'data-name': entry.name }, texts[next++])),
-  ];
-  select.replaceChildren(...groups.map((group) => element('optgroup', { label: group.name }, ...optionsOf(group))));
-  select.value = String(state.open);
+  let shown = '';
+  const itemOf = ({ entry }) => {
+    const text = texts[next++];
+    if (String(entry.id) === String(state.open)) shown = text;
+    const count = sectionsOf(entry);
+    return element('li', {}, choice(String(entry.id), { 'data-name': entry.name, title: entry.name },
+      element('span', { class: 'where-text' }, text), ...(count === null ? [] : [quiet(count === 0 ? 'no sections' : count === 1 ? '1 section' : `${count} sections`)])));
+  };
+  const groupOf = (group) => {
+    const whole = group.kind === 'lecture' && group.combined;
+    if (whole && `lecture:${group.key}` === state.open) shown = group.name;
+    // The group itself stands above its PDFs, and opens them as one.
+    const head = whole
+      ? choice(`lecture:${group.key}`, { class: 'where-whole' }, element('span', { class: 'where-text' }, group.name), quiet(pdfs(group.entries.length)))
+      : element('span', { class: 'where-label' }, group.name);
+    return element('li', { class: 'where-group', 'data-group': group.name }, head, element('ul', {}, ...group.entries.map(itemOf)));
+  };
+  panel.replaceChildren(element('ul', {}, ...groups.map(groupOf)), foot());
+  whereName.textContent = shown;
   // The whole name, for a pointer that rests on it.
-  select.title = entryById(state.open)?.name ?? select.selectedOptions[0]?.textContent ?? '';
-  select.hidden = state.entries.length < 2;
+  whereButton.title = entryById(state.open)?.name ?? shown;
+  whereButton.setAttribute('aria-label', `${shown}: choose another PDF`);
+  where.hidden = state.entries.length < 2;
+  // The page offers the sections of what is shown in this list; the viewer then keeps its quiet button back.
+  const viewer = viewerElement();
+  if (viewer) viewer.hostSections = !where.hidden;
 }
+
+whereButton.addEventListener('click', () => {
+  // Filled anew: what the viewer offers for sections may have changed.
+  if (panel.hidden) fillWhere();
+  setOpen(panel.hidden);
+});
+where.addEventListener('keydown', (event) => {
+  // The arrow down opens it, as it opens a list of choices.
+  if (panel.hidden && event.key === 'ArrowDown' && event.target === whereButton) {
+    event.preventDefault();
+    whereButton.click();
+    return;
+  }
+  if (panel.hidden) return;
+  const items = [...panel.querySelectorAll('button')];
+  const at = items.indexOf(document.activeElement);
+  const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 }[event.key];
+  if (event.key === 'Escape') setOpen(false, true);
+  else if (to !== undefined && at >= 0) items[(to + items.length) % items.length].focus();
+  else return;
+  event.preventDefault();
+  event.stopPropagation();
+});
+document.addEventListener('pointerdown', (event) => {
+  if (!panel.hidden && !where.contains(event.target)) setOpen(false);
+});
+where.addEventListener('focusout', (event) => {
+  if (!panel.hidden && event.relatedTarget && !where.contains(event.relatedTarget)) setOpen(false);
+});
 
 /** Takes the viewer away, keeping the place in its PDF. */
 export function closeViewer() {

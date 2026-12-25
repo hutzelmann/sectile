@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 import { chooseAfter } from './chooser.js';
-import { fixture, asFile, TALK, card, cards, status, open, pick, pickOpen, covered, test, viewer, deckSelect, choose, shown } from './web-helpers.js';
+import { fixture, asFile, TALK, card, cards, status, open, pick, pickOpen, covered, test, viewer, deckSelect, choose, shown, treeAll, treeChosen, treePdfs, treeGroups } from './web-helpers.js';
 
 /** Keeps the names of the slides and the sections of each PDF the viewer shows. */
 async function recordSlides(page: Page): Promise<void> {
@@ -62,8 +62,8 @@ test.describe('one PDF in the viewer', () => {
     await pick(page, 'talk_part1.pdf', 'talk_part2.pdf');
     await card(page, 'talk_part2.pdf').click();
     await shown(page, 'talk_part2.pdf');
-    await expect(deckSelect(page).locator('option')).toHaveText(['talk part: all 2 PDFs', 'Harbour Timetables', 'Fair-tide Defaults']);
-    await expect(deckSelect(page).locator('optgroup')).toHaveAttribute('label', 'talk part');
+    await expect(treeAll(page)).toHaveText(['talk part', 'Harbour Timetables', 'Fair-tide Defaults']);
+    await expect(treeGroups(page)).toHaveAttribute('data-group', 'talk part');
   });
 
   test('shows bookmarks of two levels as headings (scenario: More bookmarks than pages, in two levels)', async ({ page }) => {
@@ -81,7 +81,7 @@ test.describe('one PDF in the viewer', () => {
     await choose(page, 'talk_part2.pdf');
     await shown(page, 'talk_part2.pdf');
     await expect.poll(() => slides(page)).toEqual(numbers(9));
-    await expect(deckSelect(page).locator('option:checked')).toHaveText('Fair-tide Defaults');
+    await expect(treeChosen(page)).toHaveText('Fair-tide Defaults');
   });
 
   test('returns to a PDF at the slide where it was left (scenario: Back to a PDF)', async ({ page }) => {
@@ -164,25 +164,19 @@ async function openLate(page: Page): Promise<void> {
 }
 
 /** Whether the closed list shows its whole text. */
-const fits = (page: Page) => deckSelect(page).evaluate((element: HTMLSelectElement) => {
-  const style = getComputedStyle(element);
-  const context = document.createElement('canvas').getContext('2d')!;
-  context.font = `${style.fontSize} ${style.fontFamily}`;
-  // The arrow of the list takes some of the width.
-  return context.measureText(element.selectedOptions[0].text).width + 24 <= element.clientWidth;
-});
+const fits = (page: Page) => deckSelect(page).locator('.where-name').evaluate((element) => element.scrollWidth <= element.clientWidth);
 
 test.describe('names that differ only late', () => {
   test('are told apart by what differs, under their shelf, also closed (scenario: Names that differ late)', async ({ page }) => {
     await open(page);
     await openLate(page);
-    await expect(deckSelect(page).locator('optgroup')).toHaveCount(2);
-    expect(await deckSelect(page).locator('optgroup').evaluateAll((all) => all.map((one) => (one as HTMLOptGroupElement).label)))
+    await expect(treeGroups(page)).toHaveCount(2);
+    expect(await treeGroups(page).evaluateAll((all) => all.map((one) => (one as HTMLElement).dataset.group)))
       .toEqual(['20240101 Test XYZ_Lab-Work', '20250101 Test XYZ_Lab-Work']);
-    const texts = await deckSelect(page).locator('option').allTextContents();
+    const texts = await treePdfs(page).allTextContents();
     expect(new Set(texts).size).toBe(4);
     expect(texts[1]).toBe('With answers · 20240101 Test XYZ_Lab-Work');
-    await expect(deckSelect(page).locator('option:checked')).toHaveText('With answers · 20250101 Test XYZ_Lab-Work');
+    await expect(treeChosen(page)).toHaveText('With answers · 20250101 Test XYZ_Lab-Work');
     await expect(deckSelect(page)).toHaveAttribute('title', LATE[3]);
     expect(await fits(page)).toBe(true);
   });
@@ -193,7 +187,7 @@ test.describe('names that differ only late', () => {
     const page = await context.newPage();
     await open(page);
     await openLate(page);
-    await expect(deckSelect(page).locator('option:checked')).toHaveText('With answers · 20250101 Test XYZ_Lab-Work');
+    await expect(treeChosen(page)).toHaveText('With answers · 20250101 Test XYZ_Lab-Work');
     expect(await fits(page)).toBe(true);
     expect((await deckSelect(page).boundingBox())!.width).toBeGreaterThan(300);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
@@ -216,7 +210,7 @@ test.describe('adding while a PDF is open', () => {
     }
     await chooseAfter(page, () => page.getByTestId('deck-add').click(), fixture('plain.pdf'));
     await expect(status(page)).toHaveText('1 PDF added.');
-    await expect(deckSelect(page).locator('option')).toHaveText(['plain.pdf', 'talk_part1.pdf']);
+    await expect(treePdfs(page)).toHaveText(['plain.pdf', 'talk_part1.pdf']);
     await expect(deckSelect(page)).toBeVisible();
     await shown(page, 'talk_part1.pdf');
   });
@@ -311,5 +305,66 @@ test.describe('the PDF.js worker', () => {
       expect(errors.filter((text) => !text.includes('example.org'))).toEqual([]);
       errors.length = 0;
     }
+  });
+});
+
+test.describe('the tree behind the name of what is open', () => {
+  test('shows each group above its PDFs with counts, and leads to the sections and to the list', async ({ page }) => {
+    await open(page);
+    await pick(page, 'Module_1.pdf', 'Module_2.pdf', 'untitled-deck.pdf', 'marp.pdf');
+    await covered(page, 4);
+    await card(page, 'untitled-deck.pdf').click();
+    await shown(page, 'untitled-deck.pdf');
+    // The button is named by what is open, not by what it is.
+    await expect(deckSelect(page)).toHaveText('untitled-deck.pdf');
+    await expect(deckSelect(page)).toHaveAttribute('aria-expanded', 'false');
+    await deckSelect(page).click();
+    await expect(deckSelect(page)).toHaveAttribute('aria-expanded', 'true');
+    const tree = page.getByTestId('deck-tree');
+    await expect(tree.locator('.where-whole')).toHaveText('Module2 PDFs');
+    await expect(tree.locator('[data-name="untitled-deck.pdf"]')).toHaveAttribute('aria-current', 'true');
+    await expect(tree.locator('[data-name="untitled-deck.pdf"] small')).toHaveText('no sections');
+    await expect(tree.locator('[data-name="marp.pdf"] small')).toHaveText(/^\d+ sections$/);
+    // The foot: sections of what is shown, and the way to arrange.
+    await expect(tree.locator('.where-foot button')).toHaveText(['Add sections', 'Arrange in the list']);
+    await page.getByTestId('tree-sections').click();
+    await expect(tree).toBeHidden();
+    await expect(page.getByTestId('structure')).toHaveJSProperty('open', true);
+    await page.getByTestId('sections-text').fill('sectile: 1\nfile: untitled-deck.pdf\npages: 36\n1 Start\n  1 First\n20 End\n  20 Last\n');
+    await page.getByTestId('sections-show').click();
+    // With sections there, the viewer keeps its quiet button back: the tree has it.
+    await expect(page.getByTestId('sections-add')).toHaveCount(0);
+    await deckSelect(page).click();
+    await expect(tree.locator('[data-name="untitled-deck.pdf"] small')).toHaveText(/^[1-9]\d* sections$/);
+    await expect(tree.locator('.where-foot button')).toHaveText(['Change or remove sections', 'Arrange in the list']);
+    await page.getByTestId('tree-sections').click();
+    await expect(page.getByTestId('sections-remove')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await deckSelect(page).click();
+    await page.getByTestId('tree-arrange').click();
+    await expect(card(page, 'untitled-deck.pdf')).toBeFocused();
+  });
+
+  test('closes with a press beside it, and holds long names and its foot at 320 px', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await open(page);
+    const long = ['Einfuehrung-in-die-Informationssicherheit-und-Datenschutzgrundlagen-1-Grundbegriffe.pdf', 'Einfuehrung-in-die-Informationssicherheit-und-Datenschutzgrundlagen-2-Zugriffskontrollmechanismen.pdf'];
+    await page.getByTestId('picker').setInputFiles(long.map((name, i) => asFile(name, readFileSync(fixture(`Module_${i + 1}.pdf`)))));
+    await covered(page, 2);
+    await page.getByTestId('lecture-open').click();
+    await expect(page.locator('sectile-viewer canvas.preview[data-ready]').first()).toBeVisible();
+    await deckSelect(page).click();
+    const panel = (await page.getByTestId('deck-tree').boundingBox())!;
+    expect(panel.x).toBeGreaterThanOrEqual(0);
+    expect(panel.x + panel.width).toBeLessThanOrEqual(320);
+    for (const button of await page.locator('.where-foot button').all()) {
+      const box = (await button.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(panel.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(panel.x + panel.width);
+      await expect(button).toBeInViewport({ ratio: 1 });
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await page.mouse.click(160, 620);
+    await expect(page.getByTestId('deck-tree')).toBeHidden();
   });
 });

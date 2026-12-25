@@ -184,10 +184,24 @@ export class Missing implements ReactiveController {
     return this.given || this.#odd || this.misfit ? 'have' : null;
   }
 
+  /** What the dialog offers, in the words of the element's property. */
+  get offer(): 'add' | 'answer' | 'change' | null {
+    const entry = this.#entry;
+    return entry === null ? null : ({ ask: 'add', paste: 'answer', have: 'change' } as const)[entry];
+  }
+
+  /** Opens the dialog for the host page; false where it has nothing to offer. */
+  open(): boolean {
+    if (this.#entry === null) return false;
+    if (this.state.open === null) this.#open('add');
+    return true;
+  }
+
   /** The button of its own, with icon and words, beside the contents. */
   addButton(): TemplateResult | typeof nothing {
     const entry = this.#entry;
-    if (entry === null) return nothing;
+    // Where the host page offers the way to change sections, the quiet button stays away.
+    if (entry === null || (entry === 'have' && this.#parts.host.hostSections)) return nothing;
     const words = { ask: 'Add sections', paste: 'Paste the answer', have: 'Sections' }[entry];
     // Where nothing is missing a narrow viewer has room for the icon only.
     if (entry === 'have' && this.#parts.view.state.narrow) {
@@ -227,7 +241,8 @@ export class Missing implements ReactiveController {
   close(back = true): boolean {
     if (this.state.open === null) return false;
     this.state.open = null;
-    if (back) void this.#parts.host.updateComplete.then(() => this.#find(OPENERS[this.#opener!])?.focus({ preventScroll: true }));
+    // Opened by the host page, the focus goes to the viewer.
+    if (back) void this.#parts.host.updateComplete.then(() => (this.#find(OPENERS[this.#opener!]) ?? this.#parts.host).focus({ preventScroll: true }));
     return true;
   }
 

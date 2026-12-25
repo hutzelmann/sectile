@@ -39,6 +39,12 @@ export interface LectureBlock<E extends Listed = Listed> {
   entries: Item<E>[];
 }
 export type ShelfBlock<E extends Listed = Listed> = Omit<Shelf, 'entries'> & { kind: 'shelf'; entries: Item<E>[]; canCombine: boolean };
-export interface Choices { apart?: ReadonlySet<string>; joined?: ReadonlySet<string | null>; sections?: SectionsFile | null }
+/** A group the visitor arranged: its PDFs by id, in order, each with what it is called in the group. */
+export interface Pinned { key: string; title: string | null; apart?: boolean; members: { id: number; title: string | null }[] }
+export interface Choices {
+  apart?: ReadonlySet<string>; joined?: ReadonlySet<string | null>; sections?: SectionsFile | null;
+  pinned?: readonly Pinned[]; alone?: ReadonlySet<number>;
+}
+export function memberTitle(name: string): string;
 export function lecturesOf<E extends Listed>(entries: readonly E[], choices?: Choices): (LectureBlock<E> | ShelfBlock<E>)[];
 export function lectureNote(block: LectureBlock): string;

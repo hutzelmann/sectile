@@ -206,33 +206,72 @@ function wholeAlone(shelves) {
 }
 
 /** The blocks of one shelf of PDFs that are in no lecture: a shelf, or a combined one and what stays. */
-function shelfBlocks(shelf, byName, joined) {
+function shelfBlocks(shelf, byName, joined, lone = new Set()) {
   const entries = shelf.entries.map(({ name, label }) => ({ entry: byName.get(name), label }));
-  const slides = entries.filter(({ entry }) => landscape(entry));
+  const slides = entries.filter(({ entry }) => landscape(entry) && !lone.has(entry.name));
   const canCombine = slides.length >= 2;
   if (!canCombine || !joined.has(shelf.key)) return [{ kind: 'shelf', ...shelf, entries, canCombine }];
   const lecture = shelfLecture(slides.map(({ entry }) => entry.name));
-  const others = entries.filter(({ entry }) => !landscape(entry));
+  const others = entries.filter(({ entry }) => !slides.some((slide) => slide.entry === entry));
   return [
     lectureBlock(lecture, true, byName, { key: shelf.key, name: shelf.name }),
     ...(others.length > 0 ? [{ kind: 'shelf', ...shelf, entries: others, canCombine: false }] : []),
   ];
 }
 
+/** A group the visitor made, as a lecture: its PDFs in their order, numbered from 1. */
+function ownLecture(group, members) {
+  return {
+    key: group.key, title: group.title, by: 'own',
+    sources: members.map(({ entry, title }, i) => ({ name: entry.name, key: String(i + 1), title })),
+  };
+}
+
+/** What a PDF is called in a group it was moved into: its file name without the extension. */
+export const memberTitle = (name) => name.replace(/\.pdf$/i, '');
+
+/**
+ * The groups the visitor made, with the PDFs that are here, and what the names propose for the
+ * rest. A PDF the names put beside one of a visitor's group joins that group at its end: more
+ * chapters added later keep the arrangement.
+ */
+function arranged(entries, { sections, pinned, alone }) {
+  const byId = new Map(entries.map((entry) => [entry.id, entry]));
+  const own = pinned.map((group) => ({
+    group, members: group.members.filter(({ id }) => byId.has(id)).map(({ id, title }) => ({ entry: byId.get(id), title })),
+  })).filter(({ members }) => members.length > 0);
+  const groupOf = new Map(own.flatMap((one) => one.members.map(({ entry }) => [entry.name, one])));
+  const proposed = [];
+  for (const lecture of lecturesAmong(entries.filter((entry) => !alone.has(entry.id)), sections)) {
+    const home = lecture.sources.map(({ name }) => groupOf.get(name)).find(Boolean);
+    const free = lecture.sources.filter(({ name }) => !groupOf.has(name));
+    if (!home) proposed.push(lecture);
+    else for (const { name, title } of free) {
+      home.members.push({ entry: entries.find((entry) => entry.name === name), title: title ?? memberTitle(name) });
+      groupOf.set(name, home);
+    }
+  }
+  return { own, proposed };
+}
+
 /**
  * The blocks of the list, in order: lectures, separated or not, above the other shelves; among
  * themselves each stands where the shelf of its PDFs would. `apart` holds the keys of lectures the visitor separated, `joined` the keys
- * of shelves they combined.
+ * of shelves they combined, `pinned` the groups they arranged themselves and `alone` the ids of
+ * the PDFs they took out of every group.
  */
-export function lecturesOf(entries, { apart = new Set(), joined = new Set(), sections = null } = {}) {
+export function lecturesOf(entries, { apart = new Set(), joined = new Set(), sections = null, pinned = [], alone = new Set() } = {}) {
   const byName = new Map(entries.map((entry) => [entry.name, entry]));
   const shelved = (list) => wholeAlone(shelve(list.map(({ name }) => ({ name })), LECTURE_KINDS));
   const place = new Map(shelved(entries).flatMap((shelf, at) => shelf.entries.map(({ name }) => [name, at])));
-  const lectures = lecturesAmong(entries, sections);
-  const taken = new Set(lectures.flatMap((lecture) => lecture.sources.map((source) => source.name)));
+  const { own, proposed } = arranged(entries, { sections, pinned, alone });
+  const taken = new Set([...own.flatMap(({ members }) => members.map(({ entry }) => entry.name)), ...proposed.flatMap((lecture) => lecture.sources.map((source) => source.name))]);
+  // What the visitor took out is not offered to be combined again by its shelf.
+  const lone = new Set(entries.filter((entry) => alone.has(entry.id)).map((entry) => entry.name));
   const blocks = [
-    ...lectures.map((lecture) => lectureBlock(lecture, !apart.has(lecture.key), byName, null)),
-    ...shelved(entries.filter((entry) => !taken.has(entry.name))).flatMap((shelf) => shelfBlocks(shelf, byName, joined)),
+    ...own.map(({ group, members }) => lectureBlock(ownLecture(group, members), !group.apart, byName, null)),
+    ...proposed.map((lecture) => lectureBlock(lecture, !apart.has(lecture.key), byName, null)),
+    ...shelved(entries.filter((entry) => !taken.has(entry.name))).flatMap((shelf) => shelfBlocks(shelf, byName, joined, lone)),
   ];
   const at = (block) => Math.min(...block.entries.map(({ entry }) => place.get(entry.name)));
   const rank = (block) => (block.kind === 'lecture' ? 0 : 1);

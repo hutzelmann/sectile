@@ -30,6 +30,6 @@ export function headed(block, kept) {
   const headings = headingsOf(parts, kept);
   return {
     ...block,
-    entries: block.entries.map((item, i) => (headings[i] === parts[i].title ? item : { ...item, label: headings[i] })),
+    entries: block.entries.map((item, i) => (headings[i] === parts[i].title ? item : { ...item, label: headings[i], read: true })),
   };
 }

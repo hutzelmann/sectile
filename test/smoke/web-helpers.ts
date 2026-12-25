@@ -71,12 +71,20 @@ export const viewer = (page: Page) => page.locator('sectile-viewer');
 
 const previews = (page: Page) => page.locator('sectile-viewer canvas.preview[data-ready]');
 
+/** The button in the toolbar that names what is open; behind it the tree of everything there is. */
 export const deckSelect = (page: Page) => page.getByTestId('deck-select');
+/** The PDFs of the tree, by what each is called there. */
+export const treePdfs = (page: Page) => page.locator('[data-testid="deck-tree"] li li .where-text');
+/** Everything the tree opens: the groups as wholes and the PDFs. */
+export const treeAll = (page: Page) => page.locator('[data-testid="deck-tree"] [data-open] .where-text');
+/** What is open, as the tree marks it. */
+export const treeChosen = (page: Page) => page.locator('[data-testid="deck-tree"] [aria-current="true"] .where-text');
+export const treeGroups = (page: Page) => page.locator('[data-testid="deck-tree"] .where-group');
 
-/** Chooses a PDF in the toolbar's list by its file name. */
+/** Chooses a PDF in the toolbar's tree by its file name. */
 export async function choose(page: Page, name: string): Promise<void> {
-  const value = await deckSelect(page).locator(`option[data-name="${name}"]`).getAttribute('value');
-  await deckSelect(page).selectOption(value!);
+  await deckSelect(page).click();
+  await page.locator(`[data-testid="deck-tree"] [data-name="${name}"]`).click();
 }
 
 export async function shown(page: Page, name: string): Promise<void> {

@@ -1,0 +1,173 @@
+// Arranging the PDFs of the list: a menu on every card, the same by dragging, and the name of
+// a group. Whatever is done is said in the status line, and the focus stays with the PDF.
+import { alone, begin, place, rename, shift } from './arrange.js';
+import { $, element } from './dom.js';
+import { blocks, canOpen, entryById, state } from './state.js';
+import { say } from './status.js';
+
+/** Draws the list anew; set by the list, which this module is part of. */
+let redraw = () => {};
+export function armMoves(draw) {
+  redraw = draw;
+}
+
+const blockOf = (id) => blocks().find((block) => block.entries.some(({ entry }) => entry.id === id));
+const groups = () => blocks().filter((block) => block.kind === 'lecture');
+
+/** What can be done with a PDF, as the menu and the keyboard offer it. */
+function choices(entry) {
+  const block = blockOf(entry.id);
+  const inGroup = block?.kind === 'lecture';
+  const at = block.entries.findIndex((item) => item.entry === entry);
+  const list = [];
+  if (inGroup && at > 0) list.push({ id: 'earlier', words: 'Move earlier', run: () => shift(entry.id, -1) });
+  if (inGroup && at < block.entries.length - 1) list.push({ id: 'later', words: 'Move later', run: () => shift(entry.id, 1) });
+  for (const group of groups()) {
+    if (!inGroup || group.key !== block.key) list.push({ id: `to:${group.key}`, words: `Move to “${group.name}”`, run: () => place(entry.id, group.key) });
+  }
+  if (inGroup) list.push({ id: 'alone', words: 'Take out of the group', run: () => alone(entry.id) });
+  else list.push({ id: 'begin', words: 'Start a group with this PDF', run: () => begin(entry.id) });
+  return list;
+}
+
+/** Where a PDF stands now, in words. */
+function placeOf(id) {
+  const block = blockOf(id);
+  const { name } = entryById(id);
+  if (block?.kind !== 'lecture') return `${name} is on its own.`;
+  const at = block.entries.findIndex(({ entry }) => entry.id === id);
+  return `${name} is ${at + 1} of ${block.entries.length} in “${block.name}”.`;
+}
+
+/** Does it, draws the list, says where the PDF stands, and gives its button the focus again. */
+function done(id, run) {
+  run();
+  redraw();
+  say(placeOf(id));
+  $(`#shelves li[data-id="${id}"] [data-testid="move"]`)?.focus();
+}
+
+let openMenu = null;
+function closeMenu(focus = false) {
+  if (!openMenu) return;
+  const { menu, button } = openMenu;
+  openMenu = null;
+  menu.remove();
+  button.setAttribute('aria-expanded', 'false');
+  if (focus) button.focus();
+}
+
+function showMenu(button, entry) {
+  const was = openMenu?.button;
+  closeMenu();
+  if (was === button) return;
+  const menu = element('div', { class: 'move-menu', role: 'menu', 'aria-label': `Move ${entry.name}` });
+  for (const { id, words, run } of choices(entry)) {
+    const item = element('button', { type: 'button', role: 'menuitem', 'data-move': id }, words);
+    item.addEventListener('click', () => { closeMenu(); done(entry.id, run); });
+    menu.append(item);
+  }
+  menu.addEventListener('keydown', (event) => {
+    const items = [...menu.children];
+    const at = items.indexOf(document.activeElement);
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 }[event.key];
+    if (event.key === 'Escape') closeMenu(true);
+    else if (to !== undefined) items[(to + items.length) % items.length].focus();
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  button.after(menu);
+  button.setAttribute('aria-expanded', 'true');
+  openMenu = { menu, button };
+  menu.firstElementChild.focus();
+}
+
+document.addEventListener('pointerdown', (event) => {
+  if (openMenu && !openMenu.menu.contains(event.target) && event.target !== openMenu.button) closeMenu();
+});
+document.addEventListener('focusin', (event) => {
+  if (openMenu && !openMenu.menu.contains(event.target) && event.target !== openMenu.button) closeMenu();
+});
+
+/** The tools of a card for arranging it: none where there is one PDF only. */
+export function moveTools(entry) {
+  if (!canOpen(entry) || state.entries.length < 2) return [];
+  const button = element('button', {
+    type: 'button', class: 'move', 'data-testid': 'move', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': `Move ${entry.name}`,
+  }, 'Move');
+  button.addEventListener('click', () => showMenu(button, entry));
+  return [element('span', { class: 'move-anchor' }, button)];
+}
+
+/** The button that lets a group be called something else, in the place of its name. */
+export function renameButton(block) {
+  const button = element('button', { type: 'button', class: 'quiet rename', 'data-testid': 'lecture-rename', 'aria-label': `Rename “${block.name}”` }, 'Rename');
+  button.addEventListener('click', () => {
+    const heading = button.previousElementSibling;
+    const input = element('input', { type: 'text', value: block.name, maxlength: '80', 'aria-label': 'Name of the group', 'data-testid': 'lecture-name' });
+    const form = element('form', { class: 'rename-form' }, input, element('button', { type: 'submit', 'data-testid': 'lecture-name-save' }, 'Save'));
+    const end = (key) => {
+      redraw();
+      $(`#shelves section[data-key="${CSS.escape(key)}"] [data-testid="lecture-rename"]`)?.focus();
+    };
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const key = rename(block.key, input.value) ?? block.key;
+      end(key);
+      say(`The group is called “${blocks().find((one) => one.key === key)?.name}”.`);
+    });
+    form.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      end(block.key);
+    });
+    heading.hidden = true;
+    button.hidden = true;
+    heading.after(form);
+    input.select();
+  });
+  return button;
+}
+
+// ---------------------------------------------------------------- dragging
+
+const CARD = 'application/x-sectile-card';
+const shelves = $('#shelves');
+const carriesCard = (event) => event.dataTransfer?.types.includes(CARD) === true;
+const unmark = () => shelves.querySelectorAll('.drop-before, .drop-into').forEach((one) => one.classList.remove('drop-before', 'drop-into'));
+
+shelves.addEventListener('dragstart', (event) => {
+  const item = event.target.closest?.('li[data-id]');
+  if (!item) return;
+  closeMenu();
+  event.dataTransfer.setData(CARD, item.dataset.id);
+  event.dataTransfer.effectAllowed = 'move';
+});
+shelves.addEventListener('dragover', (event) => {
+  if (!carriesCard(event)) return;
+  const section = event.target.closest?.('section');
+  if (!section) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = 'move';
+  unmark();
+  const item = section.dataset.key ? event.target.closest('li[data-id]') : null;
+  (item ?? section).classList.add(item ? 'drop-before' : 'drop-into');
+});
+shelves.addEventListener('dragleave', (event) => {
+  if (!shelves.contains(event.relatedTarget)) unmark();
+});
+shelves.addEventListener('dragend', unmark);
+shelves.addEventListener('drop', (event) => {
+  if (!carriesCard(event)) return;
+  const section = event.target.closest?.('section');
+  const id = Number(event.dataTransfer.getData(CARD));
+  unmark();
+  if (!section || !entryById(id)) return;
+  event.preventDefault();
+  const before = event.target.closest('li[data-id]');
+  const { key } = section.dataset;
+  // Onto a group: into it, before the card it was dropped on. Onto the other PDFs: out of its group.
+  if (key) done(id, () => place(id, key, before ? Number(before.dataset.id) : null));
+  else if (blockOf(id)?.kind === 'lecture') done(id, () => alone(id));
+});

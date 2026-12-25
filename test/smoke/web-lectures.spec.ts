@@ -1,6 +1,6 @@
 /* Several PDFs of one lecture on the web page. */
 import { expect, type Page } from '@playwright/test';
-import { card, choose, covered, deckSelect, fixture, open, pick, pickOpen, test, viewer } from './web-helpers.js';
+import { card, choose, covered, deckSelect, fixture, open, pick, pickOpen, test, viewer, treeChosen } from './web-helpers.js';
 
 const CHAPTERS = ['1-Networks', '2-Storage', '3-Passages', '4-Backups'].map((part) => `Offshore-Sailings-${part}.pdf`);
 const EXAMS = ['Exam-2025-Winter.pdf', 'Exam-2026-Summer.pdf'];
@@ -42,7 +42,7 @@ test.describe('lectures in the list', () => {
     await expect.poll(() => slides(page)).toBe(50);
     await expect(page.locator('#deck-title')).toHaveText('Offshore Sailings');
     await expect(viewer(page)).toBeFocused();
-    await expect(deckSelect(page).locator('option:checked')).toHaveText('Offshore Sailings: all 4 PDFs');
+    await expect(treeChosen(page)).toHaveText('Offshore Sailings');
     await page.goBack();
     await expect(page.getByTestId('lecture-open')).toBeFocused();
     await page.goForward();
@@ -54,7 +54,10 @@ test.describe('lectures in the list', () => {
     await expect.poll(() => slides(page)).toBe(50);
     await choose(page, CHAPTERS[1]);
     await expect.poll(() => slides(page)).toBe(13);
-    await deckSelect(page).selectOption({ label: 'Offshore Sailings: all 4 PDFs' });
+    // The group itself stands above its PDFs in the tree, with their count.
+    await deckSelect(page).click();
+    await expect(page.locator('[data-testid="deck-tree"] .where-whole')).toHaveText('Offshore Sailings4 PDFs');
+    await page.locator('[data-testid="deck-tree"] .where-whole').click();
     await expect.poll(() => slides(page)).toBe(50);
   });
 

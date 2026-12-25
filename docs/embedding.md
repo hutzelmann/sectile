@@ -48,6 +48,7 @@ the element and uses your copies of `lit`, `pdfjs-dist` and `minisearch`. Name t
 | `no-read-titles` | flag | Do not name slides by the heading read from them (see [Any PDF](any-pdf.md#titles-read-from-the-slides)). |
 | `worker-src` | URL | The PDF.js worker script. Default: `pdf.worker.js` beside the script. |
 | `no-download` | flag | Hide the download button. |
+| `host-sections` | flag | Your page offers the way to change sections itself: the quiet "Sections" button is not shown. The button that says sections are missing stays. |
 
 | Event | Detail | When |
 |---|---|---|
@@ -78,7 +79,7 @@ each is checked against the new version (only changed ones are drawn anew), and 
 kept (a slide is found again by label and title, else by its title, else by its label). It
 resolves to `false` when the new version cannot be read; the old one then stays and a note says
 so. Pass a `url` when your server would answer the same address from a cache. `loaded` and
-`ready` fire again. `notify(text)` shows a short note. Property `barOpen`: whether that bar (what extensions put there) is open, readable and writable,
+`ready` fire again. `notify(text)` shows a short note. `sectionsOffer` says what the dialog for sections offers now (`'add'`, `'answer'`, `'change'` or `null`), and `openSections()` opens it. Property `barOpen`: whether that bar (what extensions put there) is open, readable and writable,
 also before the PDF is read. The bar is drawn when it is open and has something to hold.
 Writing it opens or closes the bar as its toolbar button does, but is not kept as the reader's
 choice: the next visit starts from what the reader last chose with the button. A host that

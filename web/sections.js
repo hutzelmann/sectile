@@ -3,6 +3,7 @@ import { keepSections, sectionsFor, sectionsNote, stemOf } from './collection.js
 import { $ } from './dom.js';
 import { entryById, state } from './state.js';
 import { say } from './status.js';
+import { yieldTo } from './arrange.js';
 
 const viewerElement = () => $('main sectile-viewer');
 
@@ -14,7 +15,11 @@ export async function takeSections(files) {
   for (const file of files) {
     const taken = keepSections(state.sections, await file.text().catch(() => ''));
     state.sections = taken.kept;
-    if (taken.lecture) state.lectureFile = taken.lecture;
+    if (taken.lecture) {
+      state.lectureFile = taken.lecture;
+      // It is the latest word about its PDFs: what the visitor arranged before gives way.
+      yieldTo(taken.named);
+    }
     named.push(...taken.named);
     if (taken.problem) problems.push(taken.problem);
     else added = true;

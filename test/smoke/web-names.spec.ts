@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect } from '@playwright/test';
-import { asFile, card, deckSelect, fixture, open, test } from './web-helpers.js';
+import { asFile, card, fixture, open, test, treeChosen, treePdfs } from './web-helpers.js';
 
 // What a PDF is called on the page: a name is never cut so that it says something else.
 
@@ -20,8 +20,8 @@ test.describe('names of files', () => {
   test('the list in the toolbar names a tail with what it belongs to', async ({ page }) => {
     await page.getByTestId('picker').setInputFiles([as(EXAM, 'plain.pdf'), as('Klausur Databases_2019.pdf', 'article.pdf')]);
     await card(page, EXAM).click();
-    await expect(deckSelect(page).locator('option:checked')).toHaveText('Ohne Musterloesung · Klausur Databases');
-    await expect(deckSelect(page).locator('option')).toHaveText(
+    await expect(treeChosen(page)).toHaveText('Ohne Musterloesung · Klausur Databases');
+    await expect(treePdfs(page)).toHaveText(
       ['2019 · Klausur Databases', 'Ohne Musterloesung · Klausur Databases']);
   });
 });

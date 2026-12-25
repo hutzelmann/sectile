@@ -21,6 +21,14 @@ Add the PDFs, together with whatever else lies in the folder.
   the whole lecture and its PDFs.
 - The page keeps nothing: after a reload you add the files again, and sectile proposes anew.
 
+### Arranging by hand
+
+What the page proposes can be corrected in the list before anything is opened. Every card has
+**Move**: earlier or later within its group, into another group, out of its group, or the
+beginning of a new group. Dragging a card does the same. **Rename** beside the name of a group
+changes what it is called. The order of the cards is the order of the chapters in the overview.
+The page keeps this until it is loaded anew.
+
 ## In the overview
 
 - Fold everything and one row per PDF is left.

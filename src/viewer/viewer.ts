@@ -77,6 +77,7 @@ export class SectileViewer extends LitElement {
     fileName: { attribute: 'file-name' },
     workerSrc: { type: String, attribute: 'worker-src' },
     noDownload: { type: Boolean, attribute: 'no-download' },
+    hostSections: { type: Boolean, attribute: 'host-sections' },
     emptySections: { type: String, attribute: 'empty-sections' },
     tocNumbers: { type: String, attribute: 'toc-numbers' },
     plainPreviews: { type: Boolean, attribute: 'plain-previews' },
@@ -136,6 +137,8 @@ export class SectileViewer extends LitElement {
   declare workerSrc: string | null;
   /** Hide the download button. */
   declare noDownload: boolean;
+  /** The host page offers the way to change sections (see `sectionsOffer`): the quiet "Sections" button is not shown. */
+  declare hostSections: boolean;
   /**
    * What a search does with sections that hold no match: `hide` (default) removes them,
    * `keep` leaves their headings and puts a placeholder where their slides were.
@@ -266,6 +269,7 @@ export class SectileViewer extends LitElement {
     this.workerSrc = null;
     this.fileName = null;
     this.noDownload = false;
+    this.hostSections = false;
     this.emptySections = 'hide';
     this.tocNumbers = 'slides';
     this.plainPreviews = false;
@@ -403,6 +407,16 @@ export class SectileViewer extends LitElement {
 
   set barOpen(open: boolean) {
     this.#toolbar.setOpen(Boolean(open));
+  }
+
+  /** What the dialog for sections offers now: to add them, to paste a waited-for answer, to change them; null when nothing. */
+  get sectionsOffer(): 'add' | 'answer' | 'change' | null {
+    return this.#missing.offer;
+  }
+
+  /** Opens the dialog for sections; false where it has nothing to offer. */
+  openSections(): boolean {
+    return this.#missing.open();
   }
 
   /** Shows a short note at the bottom of the viewer for a few seconds. */

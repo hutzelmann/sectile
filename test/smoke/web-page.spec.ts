@@ -44,7 +44,15 @@ test.describe('keyboard, names and focus', () => {
     await page.keyboard.press('Space');
     await shown(page, 'talk_part2.pdf');
     await tabTo(page, deckSelect(page), 'Shift+Tab');
+    // The tree opens on what is shown; the arrows move in it, Escape leaves it.
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-testid="deck-tree"] [data-name="talk_part2.pdf"]')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(deckSelect(page)).toBeFocused();
+    await expect(page.getByTestId('deck-tree')).toBeHidden();
     await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
     await shown(page, 'plain.pdf');
     await tabTo(page, page.getByTestId('all-pdfs'), 'Shift+Tab');
     await page.keyboard.press('Enter');
@@ -61,7 +69,7 @@ test.describe('keyboard, names and focus', () => {
   test('names cards and buttons by what they act on (scenario: Names)', async ({ page }) => {
     await pick(page, 'talk_part1.pdf', 'talk_part2.pdf');
     await covered(page, 2);
-    await expect(page.getByRole('button', { name: /^Harbour Timetables, 12 pages, \d+\skB$/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Harbour Timetables, talk_part1\.pdf, 12 pages, \d+\skB$/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Remove talk_part1.pdf' })).toBeVisible();
     const box = (await page.getByTestId('remove').first().boundingBox())!;
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);

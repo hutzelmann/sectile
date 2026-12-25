@@ -30,6 +30,24 @@ describe('the blocks of the web page\'s list', () => {
     expect(lectureNote(lectureIn(blocks))).toBe('4 separate PDFs');
   });
 
+  it('takes the groups the visitor arranged before what the names propose', () => {
+    const listed = files.map((file, id) => ({ ...file, id }));
+    const chapters = names(lectureIn(lecturesOf(listed)));
+    const ids = chapters.map((name) => listed.find((file) => file.name === name)!.id);
+    // The second chapter first, and the third not said: the names put it beside the others, at the end.
+    const pinned = [{ key: 'own:1', title: 'Mine', members: [ids[1], ids[0]].map((id) => ({ id, title: null })) }];
+    const own = lectureIn(lecturesOf(listed, { pinned, alone: new Set([ids[3]]) }));
+    expect(names(own)).toEqual([chapters[1], chapters[0], chapters[2]]);
+    expect(own.lecture).toMatchObject({ key: 'own:1', title: 'Mine', by: 'own' });
+    expect(own.lecture.sources.map((source) => source.key)).toEqual(['1', '2', '3']);
+    // What was taken out stands with the other PDFs and is not offered to be combined by its shelf.
+    const blocks = lecturesOf(listed, { pinned, alone: new Set([ids[3]]) });
+    expect(blocks.filter((block) => block.kind === 'lecture')).toHaveLength(1);
+    expect(blocks.flatMap(names)).toHaveLength(listed.length);
+    // A group whose PDFs are gone is nothing.
+    expect(lecturesOf(listed.filter((file) => !ids.includes(file.id)), { pinned }).every((block) => block.kind === 'shelf')).toBe(true);
+  });
+
   it('proposes nothing before every first page was looked at', () => {
     const waiting = [...files.slice(0, -1), { ...files[files.length - 1], cover: null }];
     expect(lecturesOf(waiting).every((block) => block.kind === 'shelf')).toBe(true);

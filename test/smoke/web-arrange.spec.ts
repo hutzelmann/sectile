@@ -1,0 +1,200 @@
+/* Arranging the PDFs of the list: their order in a group, which group a PDF is in, and what a group is called. */
+import { readFileSync } from 'node:fs';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { asFile, card, covered, fixture, open, pick, status, test } from './web-helpers.js';
+
+const OS = [1, 2, 3, 4].map((n) => `Offshore-Sailings-${n}-${['Networks', 'Storage', 'Passages', 'Backups'][n - 1]}.pdf`);
+
+const item = (page: Page, name: string) => page.locator('#shelves li', { has: card(page, name) });
+const move = (page: Page, name: string) => item(page, name).getByTestId('move');
+/** The file names of the cards of a block, in order. */
+const names = (block: Locator) => block.getByTestId('card').evaluateAll((all) => all.map((one) => (one as HTMLElement).dataset.name));
+const group = (page: Page) => page.getByTestId('lecture');
+/** What the viewer shows, as file names with their numbers. */
+const shown = (page: Page) => page.evaluate(() => document.querySelector('sectile-viewer')!.sources!.map((source) => `${source.key} ${source.name}`));
+
+/** Many PDFs that differ from one fixture by a comment at their end, named as the parts of one thing. */
+function parts(count: number) {
+  const bytes = readFileSync(fixture('Module_1.pdf'));
+  return Array.from({ length: count }, (_, i) => asFile(`Part_${String(i + 1).padStart(2, '0')}.pdf`, Buffer.concat([bytes, Buffer.from(`\n%${i}\n`)])));
+}
+
+test.beforeEach(async ({ page }) => {
+  await open(page);
+});
+
+test('the order within a group is changed by keyboard, and is the order of the chapters', async ({ page }) => {
+  await pick(page, ...OS);
+  await covered(page, 4);
+  expect(await names(group(page))).toEqual(OS);
+  await move(page, OS[1]).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.move-menu [role="menuitem"]').first()).toBeFocused();
+  await expect(page.locator('.move-menu [role="menuitem"]')).toHaveText(['Move earlier', 'Move later', 'Take out of the group']);
+  await page.keyboard.press('Enter');
+  expect(await names(group(page))).toEqual([OS[1], OS[0], OS[2], OS[3]]);
+  // Said for those who do not see it, and the focus stays with the PDF.
+  await expect(status(page)).toContainText(`${OS[1]} is 1 of 4 in`);
+  await expect(move(page, OS[1])).toBeFocused();
+  // Escape closes the menu and changes nothing.
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.move-menu')).toHaveCount(0);
+  await expect(move(page, OS[1])).toBeFocused();
+  // The viewer numbers the PDFs as they stand.
+  await page.getByTestId('lecture-open').click();
+  await expect.poll(() => shown(page)).toEqual([`1 ${OS[1]}`, `2 ${OS[0]}`, `3 ${OS[2]}`, `4 ${OS[3]}`]);
+  // Back from the viewer, and with more PDFs added, the arrangement is as it was left.
+  await page.goBack();
+  expect(await names(group(page))).toEqual([OS[1], OS[0], OS[2], OS[3]]);
+  await pick(page, 'plain.pdf');
+  await covered(page, 5);
+  expect(await names(group(page))).toEqual([OS[1], OS[0], OS[2], OS[3]]);
+  // A reload forgets it, as it forgets the PDFs.
+  await page.reload();
+  await pick(page, ...OS);
+  await covered(page, 4);
+  expect(await names(group(page))).toEqual(OS);
+});
+
+test('a chapter added later joins the arranged group at its end', async ({ page }) => {
+  await pick(page, OS[0], OS[1]);
+  await covered(page, 2);
+  await move(page, OS[1]).click();
+  await page.locator('[data-move="earlier"]').click();
+  await pick(page, OS[2]);
+  await covered(page, 3);
+  expect(await names(group(page))).toEqual([OS[1], OS[0], OS[2]]);
+});
+
+test('a PDF is moved into a group, within it and out of it by dragging, and the page does not take it for a file', async ({ page }) => {
+  await pick(page, 'Module_1.pdf', 'Module_2.pdf', 'untitled-deck.pdf', 'talk_notes.pdf');
+  await covered(page, 4);
+  expect(await names(group(page))).toEqual(['Module_1.pdf', 'Module_2.pdf']);
+  // Onto a card of the group: into the group, before that card.
+  await item(page, 'untitled-deck.pdf').dragTo(item(page, 'Module_1.pdf'));
+  expect(await names(group(page))).toEqual(['untitled-deck.pdf', 'Module_1.pdf', 'Module_2.pdf']);
+  await expect(page.getByTestId('veil')).toBeHidden();
+  await expect(status(page)).toContainText('untitled-deck.pdf is 1 of 3 in');
+  // Within the group.
+  await item(page, 'Module_2.pdf').dragTo(item(page, 'untitled-deck.pdf'));
+  expect(await names(group(page))).toEqual(['Module_2.pdf', 'untitled-deck.pdf', 'Module_1.pdf']);
+  // Onto the other PDFs: out of the group.
+  await item(page, 'Module_1.pdf').dragTo(page.getByTestId('shelf').locator('h2'));
+  expect(await names(group(page))).toEqual(['Module_2.pdf', 'untitled-deck.pdf']);
+  expect(await names(page.getByTestId('shelf'))).toContain('Module_1.pdf');
+  await expect(status(page)).toHaveText('Module_1.pdf is on its own.');
+});
+
+test('the same by mouse through the menu: to another group, on its own, a new group', async ({ page }) => {
+  await pick(page, ...OS, 'Module_1.pdf', 'Module_2.pdf', 'untitled-deck.pdf', 'plain.pdf', 'talk_notes.pdf');
+  await covered(page, 9);
+  await expect(group(page)).toHaveCount(2);
+  const os = page.locator('[data-testid="lecture"]', { has: card(page, OS[0]) });
+  await move(page, 'Module_1.pdf').click();
+  await page.locator('.move-menu [role="menuitem"]', { hasText: /^Move to “Offshore/ }).click();
+  expect(await names(os)).toEqual([...OS, 'Module_1.pdf']);
+  // A group left with one PDF is none: that PDF stands with the others.
+  await expect(group(page)).toHaveCount(1);
+  expect(await names(page.getByTestId('shelf'))).toContain('Module_2.pdf');
+  await move(page, OS[3]).click();
+  await page.locator('[data-move="alone"]').click();
+  expect(await names(os)).toEqual([OS[0], OS[1], OS[2], 'Module_1.pdf']);
+  // What was taken out is not put back by its name when more PDFs come.
+  await pick(page, 'talk_part1.pdf');
+  await covered(page, 10);
+  expect(await names(os)).toEqual([OS[0], OS[1], OS[2], 'Module_1.pdf']);
+  // A group begins with one PDF; others are moved into it.
+  await move(page, 'plain.pdf').click();
+  await page.locator('[data-move="begin"]').click();
+  await expect(group(page)).toHaveCount(2);
+  await move(page, 'talk_notes.pdf').click();
+  await page.locator('.move-menu [role="menuitem"]', { hasText: 'Move to “1 PDF”' }).click();
+  const made = page.locator('[data-testid="lecture"]', { has: card(page, 'plain.pdf') });
+  expect(await names(made)).toEqual(['plain.pdf', 'talk_notes.pdf']);
+  await made.getByTestId('lecture-open').click();
+  await expect.poll(() => shown(page)).toEqual(['1 plain.pdf', '2 talk_notes.pdf']);
+});
+
+test('a group is called what the visitor types, in the list and in the viewer, until a reload', async ({ page }) => {
+  await pick(page, 'Module_1.pdf', 'Module_2.pdf');
+  await covered(page, 2);
+  const before = (await group(page).locator('h2').boundingBox())!;
+  await page.getByTestId('lecture-rename').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('lecture-name')).toBeFocused();
+  await expect(page.getByTestId('lecture-name')).toHaveValue('Module');
+  // The field stands where the name stood: nothing below it jumps.
+  expect(Math.abs((await page.getByTestId('lecture-name').boundingBox())!.y - before.y)).toBeLessThan(12);
+  await page.keyboard.press('Escape');
+  await expect(group(page).locator('h2')).toHaveText('Module');
+  await page.getByTestId('lecture-rename').click();
+  await page.getByTestId('lecture-name').fill('  Distributed   Systems ');
+  await page.keyboard.press('Enter');
+  await expect(group(page).locator('h2')).toHaveText('Distributed Systems');
+  await expect(page.getByTestId('lecture-rename')).toBeFocused();
+  await expect(status(page)).toHaveText('The group is called “Distributed Systems”.');
+  await group(page).getByTestId('lecture-open').click();
+  await expect(page.locator('#deck-title')).toHaveText('Distributed Systems');
+  await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer')!.deckTitle)).toBe('Distributed Systems');
+  await expect(page.locator('sectile-viewer canvas.preview[data-ready]').first()).toBeVisible();
+  await page.reload();
+  await pick(page, 'Module_1.pdf', 'Module_2.pdf');
+  await covered(page, 2);
+  await expect(group(page).locator('h2')).toHaveText('Module');
+});
+
+test('what the visitor did last wins over a sections file, and a later file over that', async ({ page }) => {
+  const file = asFile('sections.txt', `sectile: 1\ntitle: From the file\n\nfile: ${OS[2]}\n1 A\n  1 B\n\nfile: ${OS[0]}\n1 C\n  1 D\n`, 'text/plain');
+  await page.getByTestId('picker').setInputFiles([...[OS[0], OS[1], OS[2]].map((name) => asFile(name, readFileSync(fixture(name)))), file]);
+  await covered(page, 3);
+  const said = page.locator('[data-testid="lecture"]', { has: card(page, OS[2]) });
+  expect(await names(said)).toEqual([OS[2], OS[0]]);
+  await move(page, OS[0]).click();
+  await page.locator('[data-move="earlier"]').click();
+  expect(await names(said)).toEqual([OS[0], OS[2]]);
+  await page.getByTestId('picker').setInputFiles([file]);
+  await expect.poll(() => names(said)).toEqual([OS[2], OS[0]]);
+});
+
+test.describe('with one, nine and forty PDFs', () => {
+  test('one PDF has nothing to arrange', async ({ page }) => {
+    await pick(page, 'plain.pdf');
+    await covered(page, 1);
+    await expect(page.getByTestId('move')).toHaveCount(0);
+    await expect(page.getByTestId('remove')).toHaveCount(1);
+  });
+
+  test('forty PDFs are one group that keeps its order, also when one is removed while they are read', async ({ page }) => {
+    test.slow();
+    await page.getByTestId('picker').setInputFiles(parts(40));
+    // Removed while the first pages are still being read.
+    await page.getByTestId('remove').nth(1).click();
+    await expect(page.getByTestId('ready')).toHaveText('All 39 PDFs are ready.', { timeout: 60000 });
+    const all = (await names(group(page)))!;
+    expect(all).toHaveLength(39);
+    expect(all.slice(0, 3)).toEqual(['Part_01.pdf', 'Part_03.pdf', 'Part_04.pdf']);
+    await move(page, 'Part_40.pdf').focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    expect((await names(group(page))).slice(-2)).toEqual(['Part_40.pdf', 'Part_39.pdf']);
+    await expect(move(page, 'Part_40.pdf')).toBeFocused();
+    await page.getByTestId('lecture-open').click();
+    await expect.poll(async () => (await shown(page)).slice(-2)).toEqual(['38 Part_40.pdf', '39 Part_39.pdf']);
+  });
+
+  test('on a phone the menu stays on the screen and nothing scrolls sideways', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await pick(page, ...OS, 'Module_1.pdf', 'Module_2.pdf', 'untitled-deck.pdf', 'plain.pdf', 'talk_notes.pdf');
+    await covered(page, 9);
+    await move(page, 'talk_notes.pdf').click();
+    const box = (await page.locator('.move-menu').boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    for (const one of await page.locator('.move-menu [role="menuitem"]').all()) expect((await one.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await page.locator('.move-menu [role="menuitem"]', { hasText: 'Move to “Module”' }).click();
+    expect(await names(page.locator('[data-testid="lecture"]', { has: card(page, 'Module_1.pdf') }))).toEqual(['Module_1.pdf', 'Module_2.pdf', 'talk_notes.pdf']);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  });
+});
