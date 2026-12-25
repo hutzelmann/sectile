@@ -1,6 +1,7 @@
 /* Sections through an AI assistant on the web page: the same steps in the list, in a lecture and in one PDF. */
 import { expect, type Page } from '@playwright/test';
-import { card, covered, open, pick, test, viewer } from './web-helpers.js';
+import { readFileSync } from 'node:fs';
+import { asFile, card, covered, fixture, open, pick, test, viewer } from './web-helpers.js';
 
 const block = (name: string, pages: number) => `file: ${name}\npages: ${pages}\n1 Start\n  1 First\n  2 Second\n3 End\n  3 Third\n`;
 const answer = (...blocks: string[]) => `Here are the sections.\n\n\`\`\`\nsectile: 1\n${blocks.join('\n')}\`\`\`\n`;
@@ -30,7 +31,7 @@ test.describe('in the list', () => {
     await expect(page.getByTestId('sections-prompt')).toHaveCount(0);
     await expect(page.locator('header button')).toHaveText(['Remove all']);
     await expect(page.getByTestId('add')).toHaveCount(1);
-    await expect(page.getByTestId('gain')).toContainText('Chapters and sections for your PDFs');
+    await expect(page.getByTestId('gain')).toHaveText(/^\s*Give your PDFs chapters and a table of contents\./);
     await expect(page.getByTestId('ask-open')).toHaveText('Get sections with an AI assistant');
   });
 
@@ -44,9 +45,12 @@ test.describe('in the list', () => {
     await expect(page.getByTestId('step-2')).toHaveAttribute('aria-current', 'step');
     if (browserName === 'chromium') {
       const text = await page.evaluate(() => navigator.clipboard.readText());
-      // The PDFs without sections, with their names and page counts; the one that has some is left alone.
-      for (const lines of ['file: plain.pdf\npages: 5', 'file: untitled-deck.pdf\npages: 36']) expect(text).toContain(lines);
-      expect(text).not.toContain('talk_notes.pdf');
+      // The PDFs with their names and page counts; of the one that has sections only its header lines are asked.
+      for (const lines of ['file: plain.pdf\npages: 5\ntitle: …\ngroup: …\nkind: …', 'file: untitled-deck.pdf\npages: 36']) expect(text).toContain(lines);
+      expect(text).toMatch(/^talk_notes\.pdf: .*; it has its sections: give its header lines only, no entries$/m);
+      expect(text).not.toMatch(/^plain\.pdf: .*it has its sections/m);
+      // Nothing says they belong together: the list shows them as separate PDFs.
+      expect(text).toContain('I give you 3 PDFs: ');
     }
     // Gone to the assistant and back: the offer says where the visitor is, and the dialog is as left.
     await page.getByTestId('ask-close').click();
@@ -70,7 +74,8 @@ test.describe('in the list', () => {
     await page.getByTestId('sections-show').click();
 
     await expect(dialog(page)).toHaveJSProperty('open', false);
-    await expect(page.getByTestId('proposal')).toContainText('From the assistant: sections for 2 PDFs.');
+    await expect(page.getByTestId('proposal')).toHaveText(/From the assistant: sections for 2 PDFs\. Open them to see the table of contents\. Reloading the page forgets this; “Save as file” keeps it\./);
+    await expect(page.getByTestId('proposal').getByRole('button')).toHaveText(['OK', 'Save as file', 'Undo']);
     await expect(page.getByTestId('proposal-keep')).toBeFocused();
     await expect(page.getByTestId('gain')).toBeHidden();
     // Taken back as a whole, and brought again.
@@ -85,6 +90,74 @@ test.describe('in the list', () => {
     await card(page, 'plain.pdf').click();
     await expect.poll(() => sections(page)).toBeGreaterThan(1);
     await expect(page.getByTestId('toc-toggle')).not.toHaveAttribute('data-missing');
+  });
+
+  const RICH = answer(
+    'file: plain.pdf\npages: 5\ntitle: Plain Notes\ngroup: -\nkind: handout\n',
+    `${block('untitled-deck.pdf', 36).replace('pages: 36\n', 'pages: 36\ntitle: Tides\ngroup: Harbours\nkind: lecture\n')}`,
+    'file: talk_notes.pdf\npages: 10\ntitle: Notes on Tides\ngroup: harbours\nkind: notes\n1 Not asked for\n  2 Nor this\n',
+  );
+  const harbours = (page: Page) => page.locator('[data-testid="lecture"]', { has: card(page, 'untitled-deck.pdf') });
+
+  /** What the list shows of an answer with titles, groups and kinds. */
+  async function namedAsSaid(page: Page): Promise<void> {
+    // The PDFs of the same group words are one group, called by them as first written.
+    await expect(harbours(page).getByRole('heading', { level: 2 })).toHaveText('Harbours');
+    await expect(harbours(page).getByTestId('card')).toHaveCount(2);
+    await expect(card(page, 'untitled-deck.pdf').locator('.meta')).toContainText('lecture · 36 pages');
+    await expect(card(page, 'talk_notes.pdf').locator('.meta')).toContainText('notes · 10 pages');
+    // The one that stands alone is called by its title, with its file name below.
+    await expect(card(page, 'plain.pdf').locator('.label')).toHaveText('Plain Notes');
+    await expect(card(page, 'plain.pdf').locator('.file')).toHaveText('plain.pdf');
+    await expect(card(page, 'plain.pdf').locator('.meta')).toContainText('handout · 5 pages');
+    await expect(card(page, 'plain.pdf')).toHaveAccessibleName(/^Plain Notes, plain\.pdf, handout, 5 pages/);
+  }
+
+  test('takes titles, groups and kinds from the answer, and saves all of it as one file that brings it back', async ({ page }) => {
+    await expect(page.getByTestId('keep')).toBeHidden();
+    await page.getByTestId('ask-open').click();
+    // Titles alone are an answer.
+    await box(page).fill(answer('file: plain.pdf\npages: 5\ntitle: Plain Notes\n', 'file: untitled-deck.pdf\npages: 36\ntitle: Tides\n'));
+    await expect(page.getByTestId('answer-found')).toContainText('Titles for 2 PDFs');
+    await expect(page.getByTestId('sections-show')).toHaveText('Add these titles');
+    await expect(page.getByTestId('sections-problems')).toHaveCount(0);
+    await box(page).fill(RICH);
+    await expect(page.getByTestId('sections-problems')).toHaveCount(0);
+    await expect(page.getByTestId('sections-show')).toHaveText('Add these sections');
+    await page.getByTestId('sections-show').click();
+    await expect(page.getByTestId('proposal')).toContainText('From the assistant: sections for 1 PDF, titles for 3 PDFs. Open it to see the table of contents.');
+    await namedAsSaid(page);
+    // Taken back as a whole: no group, no titles, no kinds.
+    await page.getByTestId('proposal-undo').click();
+    await expect(page.getByTestId('lecture')).toHaveCount(0);
+    await expect(card(page, 'plain.pdf').locator('.label')).toHaveText('plain.pdf');
+    await page.getByTestId('ask-open').click();
+    await box(page).fill(RICH);
+    await page.getByTestId('sections-show').click();
+    await page.getByTestId('proposal-keep').click();
+
+    // All of it as one file.
+    await expect(page.getByTestId('keep')).toContainText('Reloading the page forgets them');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('save-all').click()]);
+    expect(download.suggestedFilename()).toBe('sectile.sections.txt');
+    const saved = readFileSync(await download.path(), 'utf8');
+    expect(saved).toContain('file: plain.pdf\npages: 5\ntitle: Plain Notes\ngroup: -\nkind: handout\n');
+    expect(saved).toContain('file: untitled-deck.pdf\npages: 36\ntitle: Tides\ngroup: Harbours\nkind: lecture\n1 Start\n  1 First');
+    // The PDF that has its sections keeps them: the entries nobody asked for were not taken.
+    expect(saved).toContain('file: talk_notes.pdf\npages: 10\ntitle: Notes on Tides\ngroup: Harbours\nkind: notes\n\n');
+
+    // A reload forgets; the file added with the PDFs brings it back.
+    await page.reload();
+    await page.getByTestId('picker').setInputFiles([
+      ...['plain.pdf', 'untitled-deck.pdf', 'talk_notes.pdf'].map((name) => asFile(name, readFileSync(fixture(name)))), asFile('sectile.sections.txt', saved, 'text/plain'),
+    ]);
+    await covered(page, 3);
+    await namedAsSaid(page);
+    await card(page, 'talk_notes.pdf').click();
+    await expect(page.getByRole('heading', { name: 'Part 1 of the notes' })).toBeVisible();
+    await page.getByTestId('all-pdfs').click();
+    await card(page, 'untitled-deck.pdf').click();
+    await expect.poll(() => sections(page)).toBeGreaterThan(1);
   });
 });
 
@@ -137,11 +210,12 @@ test('leads by touch through one PDF on a phone, in a sheet as high as the scree
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('file: plain.pdf\npages: 5');
   // The box is in view under the steps, without scrolling.
   await expect(box(page)).toBeInViewport({ ratio: 1 });
-  // A wrong answer: sections of another PDF. Then a cut-off one, without an entry. Then a good one.
+  // A wrong answer: sections of another PDF. Then one without an entry, which a PDF this short may get. Then a good one.
   await box(page).fill(answer(block('other.pdf', 9), block('more.pdf', 3)));
   await expect(page.getByTestId('sections-problems')).toContainText('none for plain.pdf');
   await box(page).fill('sectile: 1\nfile: plain.pdf\npages: 5\n');
-  await expect(page.getByTestId('sections-problems')).toContainText('No line of this text is an entry.');
+  await expect(page.getByTestId('answer-none')).toHaveText('The answer names no chapters or sections.');
+  await expect(page.getByTestId('sections-problems')).toHaveCount(0);
   await expect(page.getByTestId('sections-show')).toHaveCount(0);
   await box(page).fill(answer(block('plain.pdf', 5)));
   await expect(page.getByTestId('answer-found')).toContainText('2 chapters for 5 pages');
@@ -152,6 +226,23 @@ test('leads by touch through one PDF on a phone, in a sheet as high as the scree
   await page.getByTestId('note-action').tap();
   await expect(page.getByTestId('toc-toggle')).toHaveAttribute('data-missing');
   await context.close();
+});
+
+test('keeps the sections pasted in the viewer for when the PDF is opened again from the list', async ({ page }) => {
+  await open(page);
+  await pick(page, 'plain.pdf');
+  await page.getByTestId('open-only').click();
+  await page.getByTestId('sections-add').click();
+  await box(page).fill(answer(block('plain.pdf', 5)));
+  await page.getByTestId('sections-show').click();
+  await expect.poll(() => sections(page)).toBeGreaterThan(1);
+  await page.getByTestId('all-pdfs').click();
+  // The list knows of them, and offers to save them.
+  await expect(page.getByTestId('gain')).toBeHidden();
+  await expect(page.getByTestId('keep')).toBeVisible();
+  await page.getByTestId('open-only').click();
+  await expect.poll(() => sections(page)).toBeGreaterThan(1);
+  await expect(page.getByTestId('toc-toggle')).not.toHaveAttribute('data-missing');
 });
 
 test('keeps what an answer pasted for one PDF holds for the others', async ({ page }) => {

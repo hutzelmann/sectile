@@ -20,7 +20,7 @@ test.describe('what a visitor met', () => {
     await pick(page, 'flat-deck.pdf', 'plain.pdf');
     await expect(page.locator('[data-testid="card"] canvas')).toHaveCount(2);
     await paste(page, 'Some words that are no sections file.');
-    await expect(status(page)).toHaveText('2 PDFs added.');
+    await expect(status(page)).toHaveText('');
     await paste(page, readFileSync(new URL('../fixtures/static/flat-deck.sections.txt', import.meta.url), 'utf8'));
     await expect(status(page)).toContainText(/sections/i);
   });

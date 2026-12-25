@@ -62,11 +62,12 @@ export function answerInViewer(viewer, { text, undone }) {
   beforeAnswer = { sections: state.sections, lectureFile: state.lectureFile };
   const taken = keepSections(state.sections, text);
   if (taken.problem) return;
-  const kept = new Map(taken.kept);
+  state.sections = taken.kept;
   const entry = entryById(Number(viewer.dataset.entry));
-  // The PDF shown has its sections from the dialog: here they would be given a second time.
-  if (entry) for (const key of ['', stemOf(entry.name)]) if (!state.sections.has(key)) kept.delete(key);
-  state.sections = kept;
+  // The PDF shown has its sections from the dialog: they are kept for when it is opened again,
+  // and marked as given, so that they are not given a second time here.
+  const pages = viewer.model?.numPages ?? entry?.pages;
+  if (entry && pages) viewer.dataset.sections = JSON.stringify(sectionsFor(state.sections, { name: entry.name, pages, alone: state.entries.length === 1 }));
   const others = taken.named.filter((name) => !entry || stemOf(name) !== stemOf(entry.name)).length;
   if (entry && others > 0) say(`The answer holds sections for ${others === 1 ? '1 other PDF' : `${others} other PDFs`}: kept for ${others === 1 ? 'it' : 'them'}.`);
 }

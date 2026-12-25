@@ -119,6 +119,14 @@ interface Contents {
 }
 
 function renderToc({ model, current, shown, matches, counts, pages, go, goPart }: Contents): TemplateResult {
+  // What the number beside a heading is: the tooltip, which is also the accessible description
+  // beside the name. A count is of slides only where a slide is built up over several pages.
+  const unit = model.frames.some((frame) => frame.pages.length > 1) ? 'slide' : 'page';
+  const said = (heading: Heading) => {
+    if (pages) return `page ${model.frames[heading.frameIndex]?.label ?? ''}`.trim();
+    const count = counts.get(heading.id) ?? 0;
+    return `${count} ${count === 1 ? unit : `${unit}s`}`;
+  };
   return html`
     <nav class="toc" aria-label="Table of contents" data-testid="toc">
       <ul>
@@ -128,7 +136,8 @@ function renderToc({ model, current, shown, matches, counts, pages, go, goPart }
               style="padding-left:${12 + (Math.max(1, heading.rank) - 1) * 14}px;border-left-color:${chapterStrong(model, heading)}"
               aria-current=${heading === current ? 'location' : nothing}
               data-count=${pages ? nothing : counts.get(heading.id) ?? 0}
-              data-page=${pages ? model.frames[heading.frameIndex]?.label ?? nothing : nothing} aria-label=${heading.title}
+              data-page=${pages ? model.frames[heading.frameIndex]?.label ?? nothing : nothing}
+              aria-label=${heading.title} title=${said(heading)}
               @click=${() => go(heading)}><span class="toc-title">${heading.title}</span></button>
           </li>
           ${model.leafBookmarks === 'part' ? heading.frames.flatMap((frame) => frame.parts.map((part) => html`

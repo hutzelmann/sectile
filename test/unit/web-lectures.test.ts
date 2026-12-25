@@ -19,7 +19,7 @@ describe('the blocks of the web page\'s list', () => {
     const lecture = lectureIn(blocks);
     expect(lecture).toMatchObject({ combined: true, shelf: null });
     expect(lecture.entries.map((item) => item.label)).toEqual(['1 Networks', '2 Storage', '3 Passages', '4 Backups']);
-    expect(lectureNote(lecture)).toBe('One lecture · 4 PDFs · 50 pages');
+    expect(lectureNote(lecture)).toBe('4 PDFs · 50 pages');
   });
 
   it('keeps a separated lecture above the other shelves, to be combined again', () => {
@@ -78,6 +78,6 @@ describe('the blocks of the web page\'s list', () => {
     const lectures = blocks as LectureBlock[];
     expect(lectures.map((block) => [block.lecture.by, ...names(block)])).toEqual([
       ['names', 'net-1.pdf', 'net-2.pdf'], ['sections', 'talk-b.pdf', 'talk-a.pdf']]);
-    expect(lectureNote(lectures[1])).toBe('One lecture · 2 PDFs · 20 pages · 1 PDF of this lecture is not here');
+    expect(lectureNote(lectures[1])).toBe('2 PDFs · 20 pages · 1 more PDF is not here');
   });
 });

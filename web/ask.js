@@ -5,7 +5,8 @@ import { stemOf } from './collection.js';
 import { $, byTest } from './dom.js';
 import { drawShelves } from './list.js';
 import { takeSections } from './sections.js';
-import { canOpen, state } from './state.js';
+import { known } from './save.js';
+import { blocks, canOpen, state } from './state.js';
 import { hush } from './status.js';
 
 const dialog = $('#ask');
@@ -27,6 +28,7 @@ const lacking = () => state.entries.filter((entry) => entry.probed && canOpen(en
 export function drawOffer() {
   $('#gain').hidden = lacking().length === 0 && !state.asked;
   byTest('ask-open').textContent = state.asked ? 'Paste the answer' : 'Get sections with an AI assistant';
+  $('#keep').hidden = !known();
   const proposal = $('#proposal');
   proposal.hidden = !state.proposal;
   if (state.proposal) proposal.querySelector('p').textContent = state.proposal.said;
@@ -37,15 +39,37 @@ export function stowAsk() {
   ask.remove();
 }
 
+/**
+ * The PDFs the prompt speaks of: those without sections, and beside them the others, of which
+ * only what they are called, what they are and where they belong is asked.
+ */
+function askedPdfs() {
+  const lack = new Set(lacking());
+  const all = state.entries.filter((entry) => entry.probed && canOpen(entry) && entry.pages);
+  return all.map(({ name, pages }, at) => ({ name, pages, ...(lack.has(all[at]) ? {} : { sectioned: true }) }));
+}
+
+const counted = (count) => (count === 1 ? '1 PDF' : `${count} PDFs`);
+
+/** What an answer brought, in a sentence, and that a reload forgets it. */
+function saidOf({ fits, named }) {
+  const parts = [...(fits.length > 0 ? [`sections for ${counted(fits.length)}`] : []), ...(named.pdfs.length > 0 ? [`titles for ${counted(named.pdfs.length)}`] : [])];
+  const see = fits.length === 0 ? '' : ` Open ${fits.length === 1 ? 'it' : 'them'} to see the table of contents.`;
+  return `From the assistant: ${parts.join(', ')}.${see} Reloading the page forgets this; “Save as file” keeps it.`;
+}
+
 function open() {
   // A note about what was added has been read by now, and would lie over the steps.
   hush();
   if (!ask.isConnected) dialog.insertBefore(ask, byTest('ask-close'));
   // A prompt that was copied stays the one the answer is for.
   if (!state.asked) {
-    const pdfs = lacking().map(({ name, pages }) => ({ name, pages }));
+    const pdfs = askedPdfs();
     ask.pdfs = pdfs;
-    ask.prompt = sectionsPrompt(pdfs.map(({ name, pages }) => ({ name, facts: { pages } })));
+    // Known to belong together only where the list shows all of them as one group.
+    const names = new Set(pdfs.map(({ name }) => name));
+    const one = blocks().some((block) => block.kind === 'lecture' && block.entries.filter(({ entry }) => names.has(entry.name)).length === names.size);
+    ask.prompt = sectionsPrompt(pdfs.map(({ name, pages, sectioned }) => ({ name, facts: { pages }, sectioned })), { has: 'pdfs', related: one ? 'one' : 'open' });
   }
   dialog.showModal();
   void ask.focusStep();
@@ -58,11 +82,18 @@ ask.addEventListener('copied', (event) => {
   drawOffer();
 });
 ask.addEventListener('show', async (event) => {
-  const { text, fits } = event.detail;
-  const before = { sections: state.sections, lectureFile: state.lectureFile };
+  const { text } = event.detail;
+  const before = { sections: state.sections, lectureFile: state.lectureFile, pinned: state.pinned, alone: new Set(state.alone) };
   await takeSections([new File([text], 'answer.sections.txt', { type: 'text/plain' })]);
+  // A PDF that has its sections was asked for its header lines: entries for it are not taken.
+  const kept = new Map(state.sections);
+  for (const { name, sectioned } of ask.pdfs) {
+    const block = kept.get(stemOf(name));
+    if (sectioned && block && !before.sections.has(stemOf(name))) kept.set(stemOf(name), { ...block, lines: [] });
+  }
+  state.sections = kept;
   state.asked = false;
-  state.proposal = { before, said: `From the assistant: sections for ${fits.length === 1 ? '1 PDF' : `${fits.length} PDFs`}. Open ${fits.length === 1 ? 'it' : 'them'} to see the table of contents.` };
+  state.proposal = { before, said: saidOf(event.detail) };
   ask.text = '';
   dialog.close();
   drawShelves();

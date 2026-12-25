@@ -6,14 +6,18 @@
  *
  *   file: bread-1-ingredients.pdf
  *   pages: 36
- *   title: Networks
+ *   title: Ingredients
+ *   group: Bread at Home
+ *   kind: lecture
  *   1 Flour
  *     2 Types of flour
  *     3
  *
  * Page numbers in the text are the positions of the pages in the PDF, counted from 1. The
  * text is written by an assistant or by hand, so it is read with tolerance and written
- * strictly. A page number alone is a slide without a title; a heading always has one. Key lines of a later version are skipped.
+ * strictly. A page number alone is a slide without a title; a heading always has one. `group:`
+ * says which PDFs belong together (those with the same words), `kind:` what a PDF is, in the
+ * words of whoever wrote it; `group: -` is a PDF that stands alone. A block may hold header lines alone. Key lines of a later version are skipped.
  */
 import type { RawOutlineItem } from './model.js';
 
@@ -33,6 +37,10 @@ export interface SectionsBlock {
   file: string | null;
   pages: number | null;
   title: string | null;
+  /** The PDFs with the same words here belong together; they are the name of what they form. '' stands alone. */
+  group?: string | null;
+  /** What the PDF is: lecture, exercises, exam, thesis, or any other word. */
+  kind?: string | null;
   lines: SectionsLine[];
 }
 
@@ -42,7 +50,7 @@ export interface SectionsFile {
   files: SectionsBlock[];
 }
 
-const KEY = /^(sectile|title|file|pages)[ \t]*:(.*)$/i;
+const KEY = /^(sectile|title|file|pages|group|kind)[ \t]*:(.*)$/i;
 const ENTRY = /^([ \t]*)(?:[-*•][ \t]+)?(\d+)[.:)]?(?:[ \t]+(.*))?$/;
 const FENCE = /^[ \t]*```/;
 
@@ -78,6 +86,11 @@ export function parseSections(text: string): SectionsFile {
     else if (name === 'title') {
       if (current) current.title = value || null;
       else result.title = value || null;
+    } else if (name === 'group' || name === 'kind') {
+      // Before the first PDF they say nothing of any.
+      if (!current) return;
+      if (name === 'kind') current.kind = value || null;
+      else current.group = /^[-–—]?$/.test(value) ? '' : value;
     } else {
       current = null;
       block().file = value || null;
@@ -208,8 +221,14 @@ export function blockFor(file: SectionsFile, pdf: SectionsPdf, strict = false): 
   return { block: null, why: `${otherPages(block.pages!, pdf.pages)} The PDF has changed since.` };
 }
 
-/** A PDF an assistant was asked about. `slides` defaults to its pages. */
-export interface AskedPdf { name: string; pages: number; slides?: number }
+/**
+ * A PDF an assistant was asked about. `slides` defaults to its pages. `sectioned`: it has its
+ * sections, and was asked about for its header lines only.
+ */
+export interface AskedPdf { name: string; pages: number; slides?: number; sectioned?: boolean }
+
+/** A PDF of fewer pages than this may have no chapters: an answer may give its header lines alone. */
+export const SHORT_PDF = 8;
 
 /** What an assistant's answer gives the PDFs it was asked about, and what of it does not fit. */
 export interface Answer {
@@ -218,6 +237,8 @@ export interface Answer {
   problems: string[];
   /** What looks wrong in what fits and does not stop it: an answer that seems cut off. */
   warnings: string[];
+  /** What the answer calls the PDFs asked about and the whole, where it says so. */
+  named: { title: string | null; pdfs: { name: string; title: string | null; group: string | null; kind: string | null }[] };
 }
 
 /**
@@ -227,35 +248,51 @@ export interface Answer {
 export function readAnswer(text: string, pdfs: readonly AskedPdf[]): Answer {
   const file = parseSections(text);
   const version = versionProblem(file);
-  if (version) return { fits: [], problems: [version.message], warnings: [] };
+  const named: Answer['named'] = { title: file.title, pdfs: [] };
+  if (version) return { fits: [], problems: [version.message], warnings: [], named };
   const nothing: SectionsBlock = { file: null, pages: null, title: null, lines: [] };
   // A text without an entry has no block: it is told once what a line looks like.
-  if (file.files.length === 0) return { fits: [], problems: outlineOf(nothing, { pages: 1, slides: 1 }).problems.map(({ message }) => message), warnings: [] };
+  if (file.files.length === 0) return { fits: [], problems: outlineOf(nothing, { pages: 1, slides: 1 }).problems.map(({ message }) => message), warnings: [], named };
   const several = pdfs.length > 1;
   // A code block that is opened and not closed: the text ends inside it.
   const open = (text.match(/^\s*```/gm) ?? []).length % 2 === 1;
-  const answer: Answer = { fits: [], problems: [], warnings: open ? ['The answer ends inside its code block: it may be cut off.'] : [] };
-  for (const { name, pages, slides = pages } of pdfs) {
-    const named = file.files.some((block) => block.file !== null && stem(block.file) === stem(name));
-    if (several && !named) {
-      answer.problems.push(`${name}: the answer has no sections for it.`);
-      continue;
-    }
-    const chosen = blockFor(file, { name, pages });
-    if (!chosen.block) {
-      answer.problems.push(several ? `${name}: ${chosen.why}` : chosen.why);
-      continue;
-    }
-    const { items, problems } = outlineOf(chosen.block, { pages, slides });
-    if (problems.length > 0) {
-      answer.problems.push(...problems.map(({ message }) => (several ? `${name}: ${message}` : message)));
-      continue;
-    }
-    answer.fits.push({ name, items, note: chosen.note });
-    const short = endsEarly(chosen.block, pages);
-    if (short) answer.warnings.push(several ? `${name}: ${short}` : short);
-  }
+  const answer: Answer = { fits: [], problems: [], warnings: open ? ['The answer ends inside its code block: it may be cut off.'] : [], named };
+  for (const pdf of pdfs) readFor(file, pdf, several, answer);
   return headed(answer, file);
+}
+
+/**
+ * Notes what a block calls its PDF. True where that is all it gives and need give: header lines
+ * alone name a PDF and say where it belongs, and a short PDF may have no chapters.
+ */
+function namedBy({ title, group = null, kind = null, lines }: SectionsBlock, name: string, pages: number, answer: Answer): boolean {
+  const says = Boolean(title || kind) || group !== null;
+  if (says) answer.named.pdfs.push({ name, title, group, kind });
+  return lines.length === 0 && (says || pages < SHORT_PDF);
+}
+
+/** What the answer gives one PDF: its sections, its names, or what does not fit. */
+function readFor(file: SectionsFile, { name, pages, slides = pages, sectioned = false }: AskedPdf, several: boolean, answer: Answer): void {
+  const of = (message: string) => (several ? `${name}: ${message}` : message);
+  if (several && !file.files.some((block) => block.file !== null && stem(block.file) === stem(name))) {
+    if (!sectioned) answer.problems.push(`${name}: the answer has no sections for it.`);
+    return;
+  }
+  const chosen = blockFor(file, { name, pages });
+  if (!chosen.block) {
+    answer.problems.push(of(chosen.why));
+    return;
+  }
+  // Entries for a PDF that has its sections are not taken: it was not asked for them.
+  if (namedBy(chosen.block, name, pages, answer) || sectioned) return;
+  const { items, problems } = outlineOf(chosen.block, { pages, slides });
+  if (problems.length > 0) {
+    answer.problems.push(...problems.map(({ message }) => of(message)));
+    return;
+  }
+  answer.fits.push({ name, items, note: chosen.note });
+  const short = endsEarly(chosen.block, pages);
+  if (short) answer.warnings.push(of(short));
 }
 
 /** Where something does not fit and the text has no first line of the format, that is said too. */
@@ -290,11 +327,17 @@ export function headingsWords(outlines: readonly (readonly RawOutlineItem[])[]):
 }
 
 /** What a read answer gives, in a few words; null where nothing of it fits. */
-export function answerSummary({ fits }: Answer, pdfs: readonly AskedPdf[]): string | null {
-  if (fits.length === 0) return null;
+export function answerSummary({ fits, named }: Answer, pdfs: readonly AskedPdf[]): string | null {
+  if (fits.length === 0) {
+    // Of one PDF alone a title is nothing to add: the viewer shows its sections.
+    const count = pdfs.length > 1 ? named.pdfs.length : 0;
+    return count === 0 ? null : `Titles for ${count === 1 ? '1 PDF' : `${count} PDFs`}`;
+  }
   const counted = headingsWords(fits.map((fit) => fit.items));
   if (pdfs.length === 1) return `${counted} for ${pdfs[0].pages} ${pdfs[0].pages === 1 ? 'page' : 'pages'}`;
-  return `${counted} for ${fits.length === pdfs.length ? `all ${pdfs.length}` : `${fits.length} of ${pdfs.length}`} PDFs`;
+  // Those that have their sections were not asked for any.
+  const asked = pdfs.filter((pdf) => !pdf.sectioned).length;
+  return `${counted} for ${fits.length === asked ? `all ${asked}` : `${fits.length} of ${asked}`} PDFs`;
 }
 
 /** A sentence to send back to the assistant about an answer that does not fit. */
@@ -305,7 +348,7 @@ export function mendSentence(problems: readonly string[]): string {
 
 export interface SectionsToWrite {
   title?: string | null;
-  files: readonly { file: string; pages: number; title?: string | null; items: readonly RawOutlineItem[] }[];
+  files: readonly { file: string; pages: number; title?: string | null; group?: string | null; kind?: string | null; items: readonly RawOutlineItem[] }[];
 }
 
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
@@ -331,6 +374,8 @@ export function formatSections({ title, files }: SectionsToWrite): string {
     `file: ${block.file}`,
     `pages: ${block.pages}`,
     ...(block.title ? [`title: ${oneLine(block.title)}`] : []),
+    ...(typeof block.group === 'string' ? [`group: ${oneLine(block.group) || '-'}`] : []),
+    ...(block.kind ? [`kind: ${oneLine(block.kind)}`] : []),
     ...entryLines(block.items, 0),
   ]);
   return `${[head, ...blocks].map((lines) => lines.join('\n')).join('\n\n')}\n`;

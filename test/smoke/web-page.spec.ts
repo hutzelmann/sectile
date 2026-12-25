@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { chooseAfter } from './chooser.js';
-import { fixture, TALK, card, cards, open, pick, covered, test, viewer, deckSelect, choose, shown } from './web-helpers.js';
+import { card, cards, choose, covered, deckSelect, fixture, open, pick, removeCard, shown, TALK, test, viewer } from './web-helpers.js';
 
 test.describe('the page under /sectile/', () => {
   test('says what it does, and asks for nothing outside its folder (scenario: First visit)', async ({ page }) => {
@@ -57,7 +57,11 @@ test.describe('keyboard, names and focus', () => {
     await tabTo(page, page.getByTestId('all-pdfs'), 'Shift+Tab');
     await page.keyboard.press('Enter');
     await expect(card(page, 'plain.pdf')).toBeFocused();
-    await tabTo(page, page.getByRole('button', { name: 'Remove plain.pdf' }));
+    // The one button of the card opens its menu; removing is its last entry.
+    await tabTo(page, page.getByRole('button', { name: 'Move or remove plain.pdf' }));
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('End');
+    await expect(page.getByRole('menuitem', { name: 'Remove plain.pdf' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(cards(page)).toHaveCount(2);
     await tabTo(page, page.getByTestId('undo'));
@@ -70,8 +74,8 @@ test.describe('keyboard, names and focus', () => {
     await pick(page, 'talk_part1.pdf', 'talk_part2.pdf');
     await covered(page, 2);
     await expect(page.getByRole('button', { name: /^Harbour Timetables, talk_part1\.pdf, 12 pages, \d+\skB$/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Remove talk_part1.pdf' })).toBeVisible();
-    const box = (await page.getByTestId('remove').first().boundingBox())!;
+    await expect(page.getByRole('button', { name: 'Move or remove talk_part1.pdf' })).toBeVisible();
+    const box = (await page.getByTestId('move').first().boundingBox())!;
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your PDFs');
   });
@@ -139,7 +143,7 @@ test.describe('nothing leaves the browser', () => {
     await choose(page, 'plain.pdf');
     await shown(page, 'plain.pdf');
     await page.getByTestId('all-pdfs').click();
-    await page.getByRole('button', { name: 'Remove plain.pdf' }).click();
+    await removeCard(page, 'plain.pdf');
     await page.getByTestId('undo').click();
     await expect(cards(page)).toHaveCount(3);
     await page.waitForLoadState('networkidle');

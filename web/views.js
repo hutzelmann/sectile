@@ -6,11 +6,13 @@ import { drawRefused, drawShelves } from './list.js';
 import { answerInViewer, applySections, sectionsOfPart } from './sections.js';
 import { blocks, canOpen, entryById, lectureByKey, state, urlOf } from './state.js';
 import { hush } from './status.js';
+import { drawTab } from './tab.js';
 import { allButton, closeViewer, deckAdd, fillWhere, places, where } from './viewer.js';
 
 /** Draws the view the state names. */
 export function render() {
-  // The title stays as index.html has it: a browser keeps titles in its history, so none may name a PDF.
+  // The title of the tab says what is open (tab.js): a browser keeps titles in its history, so the
+  // names stay there. The address and the state of the history still name nothing.
   const { view } = state;
   $('#empty').hidden = view !== 'empty';
   $('#deck-title').hidden = view !== 'deck';
@@ -31,6 +33,8 @@ export function render() {
   } else {
     $('#shelves').replaceChildren();
   }
+  // Of a PDF the title is written once its step is in the history: the step left keeps its own.
+  if (view !== 'deck') drawTab();
 }
 
 export function showList(focusId) {
@@ -107,6 +111,9 @@ function newViewer(place) {
     largeView(event.detail.open);
   });
   viewer.addEventListener('sectionsanswer', (event) => answerInViewer(viewer, event.detail));
+  // The tab is called by the page shown enlarged or presented, and by the overview again once it is closed.
+  viewer.addEventListener('pagechange', (event) => drawTab(event.detail));
+  viewer.addEventListener('loaded', () => drawTab(viewer.current));
   viewer.append(allButton, where, deckAdd);
   return viewer;
 }
@@ -119,6 +126,7 @@ function showViewer(viewer, push, step) {
   fillWhere();
   if (push) history.pushState(step, '');
   else if (history.state?.deck !== undefined || history.state?.lecture !== undefined) history.replaceState(step, '');
+  drawTab();
 }
 
 export function openLecture(key, push) {

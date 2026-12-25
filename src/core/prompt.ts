@@ -4,6 +4,7 @@
  * the prompt.
  */
 import { calledBy } from './titles.js';
+import { SHORT_PDF } from './sections.js';
 import type { PdfFacts } from './features.js';
 import type { DocumentModel } from './model.js';
 
@@ -16,6 +17,8 @@ export interface PromptPdf {
   facts: Pick<PdfFacts, 'pages'> & Partial<PdfFacts>;
   /** For `has: 'text'`: one line per page, from {@link carryLines}. */
   lines?: readonly string[];
+  /** The PDF has sections of its own: only its header lines are asked for. */
+  sectioned?: boolean;
 }
 
 export interface PromptOptions {
@@ -23,6 +26,11 @@ export interface PromptOptions {
   has: 'pdfs' | 'text';
   /** What the lines hold; `titles` when not said. */
   carried?: Carried;
+  /**
+   * Whether several PDFs are known to belong together (`one`, the default) or are a collection
+   * of which the assistant says what belongs together (`open`).
+   */
+  related?: 'one' | 'open';
 }
 
 /** What every block is made from. */
@@ -31,8 +39,10 @@ interface Asked {
   steps: boolean;
   labels: boolean;
   bookmarks: boolean;
-  /** PDFs that belong together. */
+  /** More than one PDF. */
   several: boolean;
+  /** Which of them belong together is asked, not known. */
+  open: boolean;
   /** What the lines of the pages hold, for an assistant that gets no PDF; null when it gets the PDFs. */
   lines: Carried | null;
 }
@@ -59,11 +69,18 @@ function holds({ name, facts }: PromptPdf): string {
   return `${name}: ${unit}${bookmarksOf(facts)}${LABELS[labels]}`;
 }
 
+/** The line about one PDF, and what is asked of it where that is less than of the others. */
+const heldBy = (pdf: PromptPdf) => `${holds(pdf)}${pdf.sectioned ? '; it has its sections: give its header lines only, no entries' : ''}`;
+
 /** What a PDF can be; the assistant sees which. */
 const KINDS = 'slides or a text document (a thesis, a report, an exam: pages of running text)';
 
-function taskFromLines({ pdfs, several, lines }: Asked): string {
-  const what = several ? `${pdfs.length} PDFs that belong together` : 'a PDF';
+/** The PDFs in a few words: known to belong together, or a collection. */
+const whatOf = ({ pdfs, several, open }: Asked) => (!several ? 'a PDF' : open ? `${pdfs.length} PDFs` : `${pdfs.length} PDFs that belong together`);
+
+function taskFromLines(asked: Asked): string {
+  const { several, lines } = asked;
+  const what = whatOf(asked);
   const holding = lines === 'titles' ? 'its title where it has one' : 'the first words on it';
   return `Task
 This is about ${what}. You do not get the ${several ? 'PDFs' : 'PDF'}. At the end of this text is one line for every page, with its page number and ${holding}. A PDF is ${KINDS}. Find the chapters and sections ${several ? 'of each PDF ' : ''}and answer with a short text in the format below.`;
@@ -71,8 +88,8 @@ This is about ${what}. You do not get the ${several ? 'PDFs' : 'PDF'}. At the en
 
 function task(asked: Asked): string {
   if (asked.lines) return taskFromLines(asked);
-  const { pdfs, several } = asked;
-  const what = several ? `${pdfs.length} PDFs that belong together` : 'a PDF';
+  const { several } = asked;
+  const what = whatOf(asked);
   return `Task
 I give you ${what}: attached here, or in the folder you work in. ${several ? 'Each' : 'It'} is ${KINDS}. Read ${several ? 'them' : 'it'} and find the chapters and sections${several ? ' of each PDF' : ''}. Answer with a short text in the format below. That text is the whole result: do not create or change any PDF, and install nothing. If you cannot read the ${several ? 'PDFs' : 'PDF'}, say so and stop.`;
 }
@@ -137,15 +154,28 @@ const structure = (asked: Asked) => [
 const textDocument = ({ lines }: Asked) => `The structure to make: for a text document
 List the headings only, at most three levels, each with the page where it begins, and no pages of their own: points 4 to 6 do not apply. Take them from the printed table of contents where there is one, in its words and with its numbers ("2.1"), else from the headings in the text; an abstract, a bibliography and an appendix are chapters too. In an exam the tasks are the chapters ("Task 3: Tides") and their parts (a, b) the sections, named by what they ask.${lines ? '' : ' A table of contents gives printed numbers: go to each heading and take the position of its page.'} In a document of more than 20 pages keep the entries below half the number of pages; leave out the lowest level if you must.`;
 
-function format({ pdfs, several }: Asked): string {
-  const headers = pdfs.map(({ name, facts }) => `file: ${name}\npages: ${facts.pages}${several ? '\ntitle: …' : ''}`).join('\n\n');
-  const filled = ', except that you fill in "title:" with what this PDF is among them, in the words of its first page';
+/** Whether one of the PDFs is so short that it may have no chapters. */
+const isShort = (pdfs: readonly PromptPdf[]) => pdfs.some(({ facts }) => facts.pages < SHORT_PDF);
+
+function format({ pdfs, several, open }: Asked): string {
+  // Of one PDF only its sections are asked: the viewer has no use for more.
+  const more = several ? `\ntitle: …${open ? '\ngroup: …' : ''}\nkind: …` : '';
+  const headers = pdfs.map(({ name, facts }) => `file: ${name}\npages: ${facts.pages}${more}`).join('\n\n');
+  const group = open
+    ? ' "group:" is the name of what the PDF belongs to (a course, a book, a series), in the same words for all PDFs that belong together; for a PDF that stands alone write "group: -".'
+    : '';
+  const whole = !several ? '' : open
+    ? ', then a line "title:" with the name of the whole only if all PDFs belong together'
+    : ', then a line "title:" with the name of the whole, such as the course or the book';
+  const filled = `, except that you fill in the lines that end in "…":
+- "title:" is what this PDF is among the others, in the words of its first page.${group} "kind:" says what the PDF is in a word or two of your own, such as lecture, exercises, exam, thesis, report. Leave out "title:" or "kind:" where the PDF does not tell; a person, a date or an institution is no title`;
   return `The format
 Answer with one code block and in it nothing but this:
-- first the line "sectile: 1"${several ? ', then a line "title:" with the name of the whole, such as the lecture' : ''};
+- first the line "sectile: 1"${whole};
 - for ${several ? 'each PDF' : 'the PDF'} the header lines below, copied exactly${several ? filled : ''}, then its entries;
 - an entry is one line: two spaces for every level below the first, the page number, then a space and the title;
-- a heading always has a title; a slide is an entry with nothing below it, and one without a title is the page number alone.
+- a heading always has a title; a slide is an entry with nothing below it, and one without a title is the page number alone${isShort(pdfs) ? `;
+- a PDF of fewer than ${SHORT_PDF} pages needs no chapters: where it shows none, give its header lines alone` : ''}.
 
 The header lines
 ${headers}`;
@@ -168,16 +198,19 @@ pages: 36
     8 Rigging tables | learned from neighbours
 35 Questions`;
 
-function check({ steps, several, lines }: Asked): string {
+function check({ pdfs, steps, several, lines }: Asked): string {
   const numbers = lines
     ? 'Every page number is one of those given below, and an entry with nothing below it has the number of the line it is for.'
     : `Take ${several ? 'in each PDF ' : ''}three entries, among them the last, and go to their pages by position: each title stands on its page. If it stands some pages before or after, your numbers are printed numbers; correct all of them.`;
   const every = steps ? 'slide' : 'page';
+  // A short PDF may have none: of one alone nothing is demanded then.
+  const short = isShort(pdfs);
+  const chapters = several ? (short ? `each PDF of ${SHORT_PDF} pages or more has` : 'each PDF has') : (short ? 'if the PDF shows chapters, there are' : 'there are');
   return `Check before you answer
 1. Every page number lies between 1 and the pages of ${several ? 'its PDF, and within a PDF' : 'the PDF, and'} it never goes down from one line to the next.
 2. ${numbers}
 3. For slides: every ${every} has exactly one entry with nothing below it, except dividers, and every heading has a title and slides below it. For a text document: at least two levels, and in one of more than 20 pages fewer entries than half the pages.
-4. No heading lies deeper than level 3, and ${several ? 'each PDF has' : 'there are'} at least 2 chapters.
+4. No heading lies deeper than level 3, and ${chapters} at least 2 chapters.
 5. For slides: no heading repeats the heading above or beside it, or only the title of its first slide${lines === 'titles' ? '' : ', and what you added after " | " stands on its slide'}.
 Fix what fails and check again.`;
 }
@@ -191,12 +224,13 @@ function after({ several, lines }: Asked): string {
 const slides = ({ pdfs, several }: Asked) =>
   `The pages\n${pdfs.map(({ name, lines = [] }) => [...(several ? [name] : []), ...lines].join('\n')).join('\n\n')}`;
 
-function askedOf(pdfs: readonly PromptPdf[], { has, carried = 'titles' }: PromptOptions): Asked {
+function askedOf(pdfs: readonly PromptPdf[], { has, carried = 'titles', related = 'one' }: PromptOptions): Asked {
   const lines = has === 'text' ? carried : null;
   return {
     pdfs,
     lines,
     several: pdfs.length > 1,
+    open: pdfs.length > 1 && related === 'open',
     steps: pdfs.some(({ facts }) => facts.labels === 'steps'),
     labels: pdfs.some(({ facts }) => (facts.labels ?? 'none') !== 'none'),
     bookmarks: pdfs.some(({ facts }) => (facts.bookmarks ?? 0) > 0),
@@ -208,10 +242,10 @@ export function sectionsPrompt(pdfs: readonly PromptPdf[], options: PromptOption
   const asked = askedOf(pdfs, options);
   const { several } = asked;
   const blocks = [
-    `Find the chapters and sections of ${several ? 'PDFs that belong together' : 'a PDF'}`,
+    `Find the chapters and sections of ${several ? (asked.open ? 'some PDFs' : 'PDFs that belong together') : 'a PDF'}`,
     task(asked),
     why(),
-    `The ${several ? 'PDFs' : 'PDF'}\n${pdfs.map(holds).join('\n')}`,
+    `The ${several ? 'PDFs' : 'PDF'}\n${pdfs.map(heldBy).join('\n')}`,
     pageNumbers(asked),
     structure(asked),
     textDocument(asked),

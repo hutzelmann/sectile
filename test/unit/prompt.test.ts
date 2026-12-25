@@ -84,18 +84,40 @@ describe('the prompt for the PDFs of a lecture', () => {
 
   it('gives the header lines of each in order, and asks for the titles', () => {
     const prompt = sectionsPrompt(lecture);
-    expect(prompt).toContain('The header lines\nfile: os-1-networks.pdf\npages: 36\ntitle: …\n\nfile: os-2-storage.pdf\npages: 52\ntitle: …\n\nfile: os-3-passages.pdf\npages: 41\ntitle: …\n\n');
-    expect(prompt).toContain('then a line "title:" with the name of the whole, such as the lecture');
-    expect(prompt).toContain('except that you fill in "title:"');
+    expect(prompt).toContain('The header lines\nfile: os-1-networks.pdf\npages: 36\ntitle: …\nkind: …\n\nfile: os-2-storage.pdf\npages: 52\ntitle: …\nkind: …\n\nfile: os-3-passages.pdf\npages: 41\ntitle: …\nkind: …\n\n');
+    expect(prompt).toContain('then a line "title:" with the name of the whole, such as the course or the book');
+    expect(prompt).toContain('except that you fill in the lines that end in "…"');
+    // What a PDF is, in the words of whoever answers; and they are known to belong together.
+    expect(prompt).toContain('"kind:" says what the PDF is in a word or two of your own');
+    expect(prompt).not.toContain('group:');
     expect(prompt).toContain('Every PDF starts again at 1.');
     expect(prompt).toContain('I give you 3 PDFs that belong together');
     expect(prompt).toContain('the last page of os-3-passages.pdf is 41');
     expect(prompt).toContain('each PDF has at least 2 chapters');
+    // Said only where one of them is that short.
+    expect(prompt).not.toContain('needs no chapters');
+    expect(sectionsPrompt([...lecture, { name: 'sheet.pdf', facts: { pages: 2 } }])).toContain('a PDF of fewer than 8 pages needs no chapters: where it shows none, give its header lines alone');
+    expect(sectionsPrompt([{ name: 'sheet.pdf', facts: { pages: 2 } }])).toContain('if the PDF shows chapters, there are at least 2 chapters');
+  });
+
+  it('asks which PDFs belong together where that is not known', () => {
+    const prompt = sectionsPrompt(lecture, { has: 'pdfs', related: 'open' });
+    expect(prompt).toContain('I give you 3 PDFs: ');
+    expect(prompt).not.toContain('3 PDFs that belong together');
+    expect(prompt).toContain('file: os-1-networks.pdf\npages: 36\ntitle: …\ngroup: …\nkind: …');
+    expect(prompt).toContain('in the same words for all PDFs that belong together; for a PDF that stands alone write "group: -"');
+    expect(prompt).toContain('a line "title:" with the name of the whole only if all PDFs belong together');
+  });
+
+  it('asks a PDF that has its sections for its header lines only', () => {
+    const prompt = sectionsPrompt([lecture[0], { ...lecture[1], sectioned: true }]);
+    expect(prompt).toMatch(/^os-2-storage\.pdf: 52 .*; it has its sections: give its header lines only, no entries$/m);
+    expect(prompt).not.toMatch(/^os-1-networks\.pdf: .*it has its sections/m);
   });
 
   it('says none of this about one PDF', () => {
     const prompt = sectionsPrompt([lecture[0]]);
-    for (const words of ['lecture', 'belong together', 'title: …', 'Every PDF', 'each PDF']) expect(prompt).not.toContain(words);
+    for (const words of ['lecture', 'belong together', 'title: …', 'kind:', 'group:', 'Every PDF', 'each PDF']) expect(prompt).not.toContain(words);
   });
 
   it('knows only the page count of a PDF that was not opened', () => {

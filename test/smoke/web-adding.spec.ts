@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { card, cards, open, pick, status, test } from './web-helpers.js';
+import { card, cards, open, pick, removeCard, status, test } from './web-helpers.js';
 
 // Adding and removing while first pages are still being read.
 
@@ -26,11 +26,12 @@ test.describe('removing while a first page is being read', () => {
     const release = await holdWorker(page);
     await pick(page, 'talk_part1.pdf', 'plain.pdf');
     await expect(cards(page)).toHaveCount(2);
-    await card(page, 'plain.pdf').locator('..').getByTestId('remove').click();
+    await removeCard(page, 'plain.pdf');
     await expect(cards(page)).toHaveCount(1);
     await pick(page, 'article.pdf');
     await expect(card(page, 'article.pdf')).toBeVisible();
-    await expect(status(page)).toHaveText('1 PDF added.');
+    // The list shows what came: no note repeats it.
+    await expect(status(page)).toHaveText('');
     release();
     await expect(page.locator('[data-testid="card"] canvas')).toHaveCount(2);
     forgive(errors);

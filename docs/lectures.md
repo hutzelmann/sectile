@@ -20,6 +20,22 @@ Add the PDFs, together with whatever else lies in the folder.
 - A card of the block opens that PDF alone. The list in the viewer's toolbar switches between
   the whole lecture and its PDFs.
 - The page keeps nothing: after a reload you add the files again, and sectile proposes anew.
+- The tab of the browser is called by what is open: the group of the list or how many PDFs it
+  holds, an overview with its size ("Networks - 16 pages - sectile"), a page shown enlarged with
+  its number and title ("12 The layer model - Networks - sectile"). The address and what the
+  page puts into the history name no PDF. The browser itself keeps the title in its history:
+  one entry for the page, with the title it had last. Measured in Chromium and Firefox, that is
+  "sectile" after a reload, and the name of the PDF or of the page shown where the tab was
+  closed while it was open. Paging through enlarged pages adds no entries.
+
+### What a group is called
+
+A group takes its name from what there is, in this order: what you typed with **Rename**; the
+`title:` line of a sections file; a title its PDFs share on their first pages (also a name in
+quotation marks after a word such as "Lecture", or the title of an opening PDF numbered 0);
+a title in their metadata, unless a program wrote it; what their file names have in common.
+Where nothing says a title, the group is called by its count, such as "7 PDFs". A person, an
+institution or a date is not taken for a title.
 
 ### Arranging by hand
 

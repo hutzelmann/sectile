@@ -28,7 +28,7 @@ export interface Choice { name: string; label: string; shelf: string; tail?: boo
 export function choiceTexts(choices: readonly Choice[]): string[];
 
 export interface Listed { name: string; pages: number | null; cover: { width: number; height: number } | null; problem: Problem | null }
-export interface Item<E extends Listed = Listed> { entry: E; label: string }
+export interface Item<E extends Listed = Listed> { entry: E; label: string; read?: boolean }
 export interface LectureBlock<E extends Listed = Listed> {
   kind: 'lecture';
   lecture: Lecture & { missing?: number };
@@ -43,7 +43,7 @@ export type ShelfBlock<E extends Listed = Listed> = Omit<Shelf, 'entries'> & { k
 export interface Pinned { key: string; title: string | null; apart?: boolean; members: { id: number; title: string | null }[] }
 export interface Choices {
   apart?: ReadonlySet<string>; joined?: ReadonlySet<string | null>; sections?: SectionsFile | null;
-  pinned?: readonly Pinned[]; alone?: ReadonlySet<number>;
+  pinned?: readonly Pinned[]; alone?: ReadonlySet<number>; titles?: ReadonlyMap<string, string>;
 }
 export function memberTitle(name: string): string;
 export function lecturesOf<E extends Listed>(entries: readonly E[], choices?: Choices): (LectureBlock<E> | ShelfBlock<E>)[];

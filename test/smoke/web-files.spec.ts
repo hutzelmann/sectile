@@ -2,7 +2,7 @@ import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { chooseAfter } from './chooser.js';
-import { fixture, asFile, TALK, card, cards, status, open, pick, covered, test, viewer, shown, pickOpen, treePdfs } from './web-helpers.js';
+import { asFile, card, cards, covered, fixture, open, pick, pickOpen, removeCard, shown, status, TALK, test, treePdfs, viewer } from './web-helpers.js';
 
 test.describe('the list', () => {
   test.beforeEach(({ page }) => open(page));
@@ -14,10 +14,24 @@ test.describe('the list', () => {
     await expect(card(page, 'talk_part1.pdf')).toContainText(/12 pages · \d+\skB/);
     await expect(card(page, 'talk_part2.pdf')).toContainText(/9 pages · /);
     await expect(card(page, 'plain.pdf')).toContainText(/5 pages · /);
-    await expect(status(page)).toHaveText('3 PDFs added.');
+    // The list itself shows what came, and says once when all is read: no note repeats it.
+    await expect(status(page)).toHaveText('');
+    await expect(page.getByTestId('ready')).toHaveText('All 3 PDFs are ready.');
     // A portrait first page (plain.pdf) stays in the box that a slide fills.
-    const heights = await page.locator('.cover').evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().height)));
-    expect(new Set(heights).size).toBe(1);
+    const shapes = await page.locator('.cover').evaluateAll((all) => all.map((one) => {
+      const { width, height } = one.getBoundingClientRect();
+      return Math.round((width / height) * 10);
+    }));
+    expect(new Set(shapes)).toEqual(new Set([18]));
+    // The first page stands in the middle of its frame, with equal room on both sides.
+    const room = await card(page, 'plain.pdf').locator('.cover canvas').evaluate((canvas: HTMLCanvasElement) => {
+      const box = canvas.getBoundingClientRect();
+      const frame = canvas.parentElement!.getBoundingClientRect();
+      return [Math.round(box.left - frame.left), Math.round(frame.right - box.right), Math.round(box.top - frame.top), Math.round(frame.bottom - box.bottom)];
+    });
+    // But for the hairline below the frame.
+    expect(Math.abs(room[0] - room[1])).toBeLessThanOrEqual(1);
+    expect(Math.abs(room[2] - room[3])).toBeLessThanOrEqual(1);
     // The picture reaches the card's edges: the style of other buttons does not pad the card.
     expect(await cards(page).first().evaluate((one) => getComputedStyle(one).paddingLeft)).toBe('0px');
   });
@@ -26,7 +40,7 @@ test.describe('the list', () => {
     await pick(page, ...TALK);
     // Two PDFs that differ in a running number are proposed as one lecture, in its place.
     const talk = page.getByTestId('lecture');
-    await expect(talk.getByRole('heading', { level: 2 })).toHaveText('talk part');
+    await expect(talk.getByRole('heading', { level: 2 })).toHaveText('talk');
     // Both talks are titled "Presentation": their cards say what heads them, their first titles.
     await expect(talk.locator('.label')).toHaveText(['Harbour Timetables', 'Fair-tide Defaults']);
     await expect(page.getByTestId('shelf')).toHaveCount(1);
@@ -150,10 +164,9 @@ test.describe('removing', () => {
     await covered(page, 3);
   });
   const names = (page: Page) => cards(page).evaluateAll((all) => all.map((one) => (one as HTMLElement).dataset.name));
-  const remove = (page: Page, name: string) => page.getByRole('button', { name: `Remove ${name}`, exact: true });
 
   test('removes one and offers to undo it (scenarios: Remove one, Undo)', async ({ page }) => {
-    await remove(page, 'talk_part1.pdf').click();
+    await removeCard(page, 'talk_part1.pdf');
     await expect(cards(page)).toHaveCount(2);
     await expect(status(page)).toContainText('Removed talk_part1.pdf.');
     await expect(card(page, 'talk_part2.pdf')).toBeFocused();
@@ -167,7 +180,7 @@ test.describe('removing', () => {
 
   test('offers the undo until the collection changes', async ({ page }) => {
     await page.clock.install();
-    await remove(page, 'plain.pdf').click();
+    await removeCard(page, 'plain.pdf');
     await expect(page.getByTestId('add')).toBeFocused();
     await page.clock.fastForward(20000);
     await card(page, 'talk_part1.pdf').click();

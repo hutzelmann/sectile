@@ -1,5 +1,6 @@
 // What the page knows of the PDFs it was given: in memory only, gone with the page.
-import { lecturesOf } from './collection.js';
+import { groupTitle } from './sectile.js';
+import { lecturesOf, stemOf } from './collection.js';
 import { headed } from './headings.js';
 
 /** @typedef {{ id: number, file: File, name: string, size: number, modified: number,
@@ -23,10 +24,38 @@ export const urlOf = (entry) => (entry.url ??= URL.createObjectURL(entry.file));
 export const entryById = (id) => state.entries.find((entry) => entry.id === id);
 export const canOpen = (entry) => entry !== undefined && entry.problem === null;
 
+const read = new Map();
+/** The title the PDFs of a group give it themselves; read once for the same PDFs in the same order. */
+function titleRead(block, common) {
+  const id = JSON.stringify([block.entries.map(({ entry }) => [entry.id, entry.probed]), common]);
+  if (!read.has(id)) {
+    read.set(id, groupTitle(block.entries.map(({ entry }) => ({
+      name: entry.name, metaTitle: entry.heading?.raw.title ?? null, firstTitle: entry.heading?.firstTitle ?? null, lines: entry.heading?.lines ?? [],
+    })), common)?.title ?? null);
+  }
+  return read.get(id);
+}
+
+/**
+ * What a group is called: what the visitor typed, else what a sections file says, else what its
+ * PDFs say themselves, else what their names share; failing all, the count of its PDFs.
+ */
+function nameOf(block) {
+  const { lecture } = block;
+  const own = lecture.by === 'own' ? state.pinned.find((group) => group.key === lecture.key) : null;
+  if (lecture.title && (own?.typed || own?.said || lecture.by === 'sections')) return lecture.title;
+  return titleRead(block, lecture.title ?? block.shelf?.name ?? null)
+    ?? (block.entries.length === 1 ? '1 PDF' : `${block.entries.length} PDFs`);
+}
+
 /** The blocks of the list in order, lectures and shelves, each with its name and its entries. */
 export function blocks() {
-  return lecturesOf(state.entries, { apart: state.apart, joined: state.joined, sections: state.lectureFile, pinned: state.pinned, alone: state.alone }).map((block) => (block.kind === 'lecture'
-    ? { ...headed(block, state.sections), key: block.lecture.key, name: block.lecture.title ?? block.shelf?.name ?? (block.entries.length === 1 ? '1 PDF' : `${block.entries.length} PDFs`) }
+  const kept = (entry) => state.sections.get(stemOf(entry.name));
+  const titles = new Map(state.entries.flatMap((entry) => (kept(entry)?.title ? [[entry.name, kept(entry).title]] : [])));
+  // What a PDF is, where a sections file says so: shown on its card.
+  const kinds = (block) => ({ ...block, entries: block.entries.map((item) => ({ ...item, kind: kept(item.entry)?.kind ?? null })) });
+  return lecturesOf(state.entries, { apart: state.apart, joined: state.joined, sections: state.lectureFile, pinned: state.pinned, alone: state.alone, titles }).map((block) => kinds(block.kind === 'lecture'
+    ? { ...headed(block, state.sections), key: block.lecture.key, name: nameOf(block) }
     : block));
 }
 

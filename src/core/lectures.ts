@@ -121,6 +121,40 @@ export function lectureOfSections(file: SectionsFile, names: readonly string[]):
   return sources.length < 2 ? null : { key: 'sections', title: file.title, by: 'sections', sources, missing };
 }
 
+const groupKey = (group: string) => group.replace(/\s+/g, ' ').trim().toLowerCase();
+
+/**
+ * The groups a sections file names. Where its blocks say which PDFs belong together
+ * (`group:`), each group of at least two PDFs that are here is one, called by those words, and
+ * a PDF without the line stands alone. Where no block says so, all its PDFs are one group, as
+ * {@link lectureOfSections} has it.
+ */
+export function lecturesOfSections(file: SectionsFile, names: readonly string[]): SectionsLecture[] {
+  const groups = new Map<string, SectionsFile>();
+  // One block that says where it belongs: then none is put with the others unasked.
+  const said = file.files.some((block) => typeof block.group === 'string');
+  for (const block of file.files) {
+    if (!block.group) continue;
+    const key = groupKey(block.group);
+    // Called as its first block writes it.
+    const group = groups.get(key) ?? { version: file.version, title: block.group.replace(/\s+/g, ' ').trim(), files: [] };
+    groups.set(key, group);
+    group.files.push(block);
+  }
+  if (!said) {
+    const one = lectureOfSections(file, names);
+    return one ? [one] : [];
+  }
+  // A PDF is in the first group that names it.
+  const taken = new Set<string>();
+  return [...groups].flatMap(([key, group]) => {
+    const own = { ...group, files: group.files.filter((block) => block.file !== null && !taken.has(stemOf(block.file).toLowerCase())) };
+    for (const block of own.files) taken.add(stemOf(block.file!).toLowerCase());
+    const lecture = lectureOfSections(own, names);
+    return lecture ? [{ ...lecture, key: `sections:${key}` }] : [];
+  });
+}
+
 const byName = new Intl.Collator(undefined, { numeric: true });
 
 /** The PDFs of a shelf combined by hand, in the order of their names with numbers as numbers. */

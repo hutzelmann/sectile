@@ -144,9 +144,9 @@ export class SectileStructure extends LitElement {
     await this.renderRoot.querySelector('sectile-ask')?.focusStep();
   }
 
-  /** Slides with a title of their own or one read from them. */
+  /** Slides with a title of their own or one read from them: counted as the prompt holds them, so that both numbers agree. */
   get #titled(): number {
-    return this.model?.frames.filter((frame) => titleOf(frame, this.titles)).length ?? 0;
+    return this.model ? carryLines('titles', this.model, [], this.titles).filter((line) => line.includes(' ')).length : 0;
   }
 
   /**

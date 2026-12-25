@@ -30,7 +30,7 @@ test('the order within a group is changed by keyboard, and is the order of the c
   await move(page, OS[1]).focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('.move-menu [role="menuitem"]').first()).toBeFocused();
-  await expect(page.locator('.move-menu [role="menuitem"]')).toHaveText(['Move earlier', 'Move later', 'Take out of the group']);
+  await expect(page.locator('.move-menu [role="menuitem"]')).toHaveText(['Move earlier', 'Move later', 'Take out of the group', 'Remove']);
   await page.keyboard.press('Enter');
   expect(await names(group(page))).toEqual([OS[1], OS[0], OS[2], OS[3]]);
   // Said for those who do not see it, and the focus stays with the PDF.
@@ -170,7 +170,8 @@ test.describe('with one, nine and forty PDFs', () => {
     test.slow();
     await page.getByTestId('picker').setInputFiles(parts(40));
     // Removed while the first pages are still being read.
-    await page.getByTestId('remove').nth(1).click();
+    await page.getByTestId('move').nth(1).click();
+    await page.getByTestId('remove').click();
     await expect(page.getByTestId('ready')).toHaveText('All 39 PDFs are ready.', { timeout: 60000 });
     const all = (await names(group(page)))!;
     expect(all).toHaveLength(39);
@@ -197,4 +198,23 @@ test.describe('with one, nine and forty PDFs', () => {
     expect(await names(page.locator('[data-testid="lecture"]', { has: card(page, 'Module_1.pdf') }))).toEqual(['Module_1.pdf', 'Module_2.pdf', 'talk_notes.pdf']);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
+});
+
+test('a group is called by what its PDFs say, then by their names, then by their count', async ({ page }) => {
+  const title = (name: string) => page.locator('[data-testid="lecture"]', { has: card(page, name) }).getByRole('heading', { level: 2 });
+  // The largest line the first pages share, where the file names say less.
+  await pick(page, 'hl-week1.pdf', 'hl-week2.pdf', 'Course_Chapter1.pdf', 'Course_Chapter2.pdf');
+  await covered(page, 4);
+  await expect(title('hl-week1.pdf')).toHaveText('Harbour Logistics');
+  // What the names share, without the word for a part.
+  await expect(title('Course_Chapter1.pdf')).toHaveText('Course');
+  // Names that share a word for a part alone say nothing: the count stands for a name.
+  await page.getByTestId('picker').setInputFiles([1, 2].map((n) => asFile(`Part_0${n}.pdf`, readFileSync(fixture(`Module_${n}.pdf`)))));
+  await covered(page, 6);
+  await expect(title('Part_01.pdf')).toHaveText('2 PDFs');
+  // What the visitor types stands above all of it.
+  await page.locator('[data-testid="lecture"]', { has: card(page, 'hl-week1.pdf') }).getByTestId('lecture-rename').click();
+  await page.getByTestId('lecture-name').fill('Port Planning');
+  await page.keyboard.press('Enter');
+  await expect(title('hl-week1.pdf')).toHaveText('Port Planning');
 });

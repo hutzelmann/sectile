@@ -45,7 +45,20 @@ pages up to the next. One entry for nearly every page and no heading is refused.
 
 Several PDFs shown as one have the same button and the same steps, with one prompt and
 one answer for all of them. In the list of the web page the line below the PDFs leads to them
-too; what the answer brought is then said in the list, to **Keep** or **Undo**.
+too; what the answer brought is then said in the list, with **Undo** to take it back as a whole.
+
+For several PDFs the prompt also asks what the whole and each PDF is called, what each PDF is
+(a lecture, exercises, an exam, a thesis: the assistant's own word) and, where the list does not
+show them as one group, which PDFs belong together. The list then names and groups them so. A
+PDF that has its sections is asked about for these lines only, and keeps its sections. An answer
+may hold these lines alone, and a PDF of fewer than 8 pages may come back without chapters.
+
+A name you typed for a group stays above what the assistant says, and that above what sectile
+reads from the PDFs.
+
+The web page keeps nothing: a reload forgets names, groups and added sections. **Save as file**
+below the list writes all of it as one sections file; add that file again together with the PDFs
+and everything is back.
 
 Where a PDF's own bookmarks look wrong (one chapter holding nearly everything, a chapter for
 every slide), the toolbar has the quiet **Sections** button, and the same way replaces them.
@@ -56,27 +69,33 @@ A text, one line per heading or slide:
 
 ```text
 sectile: 1
-title: Offshore Sailings in Practice
+title: Bread at Home
 
-file: os-1-networks.pdf
+file: bread-1-ingredients.pdf
 pages: 36
-title: Networks
-1 Offshore Sailings in Practice
+title: Ingredients
+group: Bread at Home
+kind: lecture
+1 Bread at Home
 2 Agenda
-3 Networks
-  4 Layers
-    4 The layer model
-    5 Frames and packets
+3 Flour
+  4 Types of flour
+    4 Wheat and rye
+    5 Protein
     6
-  7 Rigging
-    7 Rigging tables | a static route
-    8 Rigging tables | learned from neighbours
+  7 Choosing a flour
+    7 Which flour? | for a tall loaf
+    8 Which flour? | for a dense loaf
 35 Questions
 ```
 
 - `sectile: 1` is the version and comes first. `file:` begins the block of one PDF, `pages:` is
   its page count when the sections were made. `title:` names the whole, or the PDF within it.
   One file may hold a block for each of several PDFs. Key lines it does not know are skipped.
+- `group:` and `kind:` are optional. PDFs with the same words after `group:` belong together
+  and are shown as one group of that name; `group: -` is a PDF that stands alone. Where no block
+  has the line, all PDFs of the file are one group, called by the `title:` of the whole. `kind:`
+  says what the PDF is, in any words. A block may hold these header lines and no entry.
 - An entry is the page number, then a space and the title, indented by two spaces for every
   level below the first. An entry with entries below it is a heading, one with nothing below it a
   slide. A page number alone is a slide without a title; a heading always has one.

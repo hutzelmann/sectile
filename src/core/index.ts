@@ -6,6 +6,7 @@ export * from './zoom.js';
 export * from './layout.js';
 export * from './tray.js';
 export * from './cover.js';
+export * from './grouptitle.js';
 export * from './fileparam.js';
 export * from './selection.js';
 export * from './links.js';

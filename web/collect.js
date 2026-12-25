@@ -74,7 +74,10 @@ export function add(given) {
     state.refused.push(...refused);
     const about = await takeSections(sections.map((candidate) => given[candidates.indexOf(candidate)].file));
     const note = [intakeNote(entries.length, refused, ignored), about].filter(Boolean).join(' ');
-    say(note);
+    // In the list the PDFs themselves and the line above them show what came: the note is for
+    // what they do not show (nothing added, a file refused or ignored, sections), and for the viewer.
+    const shown = state.view !== 'deck' && entries.length > 0 && refused.length === 0 && ignored === 0 && !about;
+    say(shown ? '' : note);
     void recount(entries, { refused, ignored, about, note });
     void probeNext(probed);
     // Not waited for: the files added next must not hang on a first page that is being read.

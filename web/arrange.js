@@ -14,7 +14,8 @@ function pin(block) {
   const members = block.entries.map(({ entry }, i) => ({ id: entry.id, title: block.lecture.sources[i].title }));
   let group = state.pinned.find((one) => one.key === block.key);
   if (!group) {
-    group = { key: `own:${++made}`, title: block.lecture.title ?? block.shelf?.name ?? null, typed: false, apart: !block.combined, members };
+    // What a sections file called it stays its name; what the names share is only where a title is looked for.
+    group = { key: `own:${++made}`, title: block.lecture.title ?? block.shelf?.name ?? null, typed: false, said: block.lecture.by === 'sections', apart: !block.combined, members };
     state.pinned.push(group);
   }
   group.members = members;
@@ -86,10 +87,13 @@ export function setApart(key, apart) {
   if (group) group.apart = apart;
 }
 
-/** A sections file that names several PDFs came after: for those PDFs it is the latest word. */
+/**
+ * A sections file that names several PDFs came after: for those PDFs it is the latest word. A
+ * group the visitor gave a name stays as they arranged and called it.
+ */
 export function yieldTo(names) {
   const said = new Set(names.map((name) => name.replace(/\.pdf$/i, '').toLowerCase()));
   const named = (id) => said.has((entryById(id)?.name ?? '').replace(/\.pdf$/i, '').toLowerCase());
-  state.pinned = state.pinned.filter((group) => !group.members.some(({ id }) => named(id)));
+  state.pinned = state.pinned.filter((group) => group.typed || !group.members.some(({ id }) => named(id)));
   for (const id of state.alone) if (named(id)) state.alone.delete(id);
 }

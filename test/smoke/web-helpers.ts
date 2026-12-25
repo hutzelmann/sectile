@@ -92,3 +92,10 @@ export async function shown(page: Page, name: string): Promise<void> {
   await expect(previews(page).first()).toBeVisible();
   await expect(viewer(page)).toHaveCount(1);
 }
+
+/** Removes a PDF from the list: through the menu of its card, or by its button where there is nothing to arrange. */
+export async function removeCard(page: Page, name: string): Promise<void> {
+  const item = page.locator('#shelves li', { has: page.locator(`[data-name="${name}"]`) });
+  if (await item.getByTestId('move').count() > 0) await item.getByTestId('move').click();
+  await item.getByTestId('remove').click();
+}

@@ -2,7 +2,7 @@
 import { formatSize } from './sectile.js';
 import { cardName, lectureNote, problemText, readyNote } from './collection.js';
 import { $, byTest, element } from './dom.js';
-import { moveTools, renameButton } from './move.js';
+import { cardTool, renameButton } from './move.js';
 import { setApart } from './arrange.js';
 import { blocks, canOpen, state } from './state.js';
 
@@ -14,19 +14,23 @@ function dateOf(entry) {
   return clashes ? new Date(entry.modified).toLocaleDateString() : null;
 }
 
-function fillCard(button, entry, label, read = false) {
+function fillCard(button, entry, label, read = false, kind = null) {
   const size = formatSize(entry.size);
   const pages = entry.pages === null ? '' : `${entry.pages} ${entry.pages === 1 ? 'page' : 'pages'} · `;
-  const cover = element('span', { class: 'cover' });
+  // A page in portrait stands in the frame with room around it; one in landscape fills its width.
+  const cover = element('span', { class: entry.cover && entry.cover.height > entry.cover.width ? 'cover tall' : 'cover' });
   if (entry.cover) cover.append(entry.cover);
   const date = dateOf(entry);
   const changed = date === null ? '' : ` · ${date}`;
+  const what = kind ? `${kind} · ` : '';
   // A title read from the PDF does not tell which file it is: the file name stands below it.
   const file = read ? [element('span', { class: 'file' }, entry.name)] : [];
-  button.setAttribute('aria-label', cardName(read ? `${label}, ${entry.name}` : label, entry.pages, size) + (date === null ? '' : `, ${date}`));
-  button.replaceChildren(cover,
+  button.setAttribute('aria-label', cardName([label, ...(read ? [entry.name] : []), ...(kind ? [kind] : [])].join(', '), entry.pages, size) + (date === null ? '' : `, ${date}`));
+  // A long name is cut on the card: the whole of it is the tooltip.
+  button.title = entry.name;
+  button.replaceChildren(cover, element('span', { class: 'card-text' },
     element('span', { class: 'label' }, label), ...file,
-    element('span', { class: 'meta' }, `${pages}${size}${changed}`));
+    element('span', { class: 'meta' }, `${what}${pages}${size}${changed}`)));
 }
 
 /** A PDF that cannot be read: it says why, and is not a button. */
@@ -36,17 +40,16 @@ function problemCard(entry) {
     element('p', {}, element('strong', {}, entry.name), ` ${problemText(entry.problem)}`));
 }
 
-function cardOf({ entry, label, read }) {
+function cardOf({ entry, label, read, kind }) {
   const item = element('li', { 'data-id': String(entry.id), draggable: 'true' });
   if (entry.problem) item.append(problemCard(entry));
   else {
     const button = element('button', { type: 'button', class: 'card', 'data-testid': 'card', 'data-name': entry.name });
-    fillCard(button, entry, label, read);
+    fillCard(button, entry, label, read, kind);
     item.append(button);
   }
-  item.append(element('div', { class: 'card-tools' }, ...moveTools(entry), element('button', {
-    type: 'button', class: 'remove', 'data-testid': 'remove', 'aria-label': `Remove ${entry.name}`,
-  }, 'Remove')));
+  // What can be done with the PDF belongs to its card: one small button in its corner.
+  item.append(cardTool(entry));
   return item;
 }
 
@@ -54,13 +57,15 @@ function cardOf({ entry, label, read }) {
 export function updateCard(entry) {
   const item = $(`#shelves li[data-id="${entry.id}"]`);
   if (!item) return;
-  const { label, read } = blocks().flatMap((block) => block.entries).find((other) => other.entry === entry);
+  const { label, read, kind } = blocks().flatMap((block) => block.entries).find((other) => other.entry === entry);
   const card = item.querySelector('.card');
   // The same button is filled anew, so that the focus stays on it.
-  if (!entry.problem) return fillCard(card, entry, label, read);
-  const focused = card === document.activeElement;
+  if (!entry.problem) return fillCard(card, entry, label, read, kind);
+  const focused = item.contains(document.activeElement);
   card.replaceWith(problemCard(entry));
-  if (focused) item.querySelector('.remove').focus();
+  // What cannot be read cannot be arranged: its button removes it.
+  item.querySelector('.card-tool').replaceWith(cardTool(entry));
+  if (focused) item.querySelector('.card-tool').focus();
 }
 
 /** What a lecture's PDFs are once separated, or a shelf's once combined; drawn anew, the focus stays. */
@@ -72,7 +77,8 @@ function change(set, key, add, focus) {
 }
 
 function actionButton(testId, words, action, primary = false) {
-  const button = element('button', { type: 'button', 'data-testid': testId, ...(primary ? { class: 'primary' } : {}) }, words);
+  // One strong button, to open; what else can be done with a group is as quiet as its "Rename".
+  const button = element('button', { type: 'button', 'data-testid': testId, class: primary ? 'primary' : 'quiet' }, words);
   button.addEventListener('click', action);
   return button;
 }

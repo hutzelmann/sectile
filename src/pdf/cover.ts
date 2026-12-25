@@ -17,7 +17,12 @@ export interface Cover {
 }
 
 /** The PDF's structure and the title read from its first page. */
-export interface CoverHeading { raw: RawDocument; firstTitle: string | null }
+export interface CoverHeading {
+  raw: RawDocument;
+  firstTitle: string | null;
+  /** The lines of the first page, each with its size as a share of the page height: what a group of PDFs is named from. */
+  lines: { text: string; size: number }[];
+}
 
 /** Why a PDF has no cover: it needs a password, it is damaged, or it cannot be read otherwise. */
 export type CoverProblem = 'password' | 'damaged' | 'unreadable';
@@ -93,12 +98,15 @@ async function render(url: string, width: number, heading: boolean): Promise<Pro
   }
 }
 
+/** So many lines of a first page are kept: a title page holds fewer. */
+const FIRST_LINES = 40;
+
 /** A PDF whose structure cannot be read still has its cover. */
 async function headingOf(doc: PdfDocumentLike & PdfTextSource): Promise<CoverHeading | undefined> {
   try {
     const raw = await readRawDocument(doc);
-    const { head } = await extractPage(doc, 0);
-    return { raw, firstTitle: readTitles([head])[0].title };
+    const { head, lines } = await extractPage(doc, 0);
+    return { raw, firstTitle: readTitles([head])[0].title, lines: lines.slice(0, FIRST_LINES).map(({ text, size }) => ({ text: text.slice(0, 160), size })) };
   } catch {
     return undefined;
   }

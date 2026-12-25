@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lectureOfSections, proposeLectures, shelfLecture } from '../../src/core/lectures.js';
+import { lectureOfSections, lecturesOfSections, proposeLectures, shelfLecture } from '../../src/core/lectures.js';
 import { parseSections } from '../../src/core/sections.js';
 import { lectureFiles } from '../fixtures/lecture.mjs';
 import { openFixture } from './helpers.js';
@@ -109,5 +109,27 @@ describe('the lecture of a sections file', () => {
     expect(lectureOfSections(file('a.pdf', 'b.pdf'), ['a.pdf'])).toBeNull();
     expect(lectureOfSections(file('a.pdf'), ['a.pdf', 'b.pdf'])).toBeNull();
     expect(lectureOfSections(file('a.pdf', 'a.pdf'), ['a.pdf', 'b.pdf'])).toBeNull();
+  });
+});
+
+describe('the groups a sections file names', () => {
+  const names = ['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf', 'e.pdf'];
+  const block = (name: string, group?: string) => `file: ${name}\npages: 3\n${group === undefined ? '' : `group: ${group}\n`}1 A\n`;
+  const groups = (text: string) => lecturesOfSections(parseSections(text), names).map(({ key, title, sources }) => [key, title, sources.map((source) => source.name).join(' ')]);
+
+  it('are all its PDFs as one where no block says where it belongs', () => {
+    expect(groups(`title: Course\n${block('a.pdf')}${block('b.pdf')}`)).toEqual([['sections', 'Course', 'a.pdf b.pdf']]);
+  });
+
+  it('are those of the same words, as the first block writes them; a PDF alone or unsaid is in none', () => {
+    const text = `title: Ignored\n${block('a.pdf', 'Harbour  Logistics')}${block('b.pdf', '-')}${block('c.pdf', 'harbour logistics')}${block('d.pdf', 'Exams')}${block('e.pdf')}`;
+    // One PDF is no group.
+    expect(groups(text)).toEqual([['sections:harbour logistics', 'Harbour Logistics', 'a.pdf c.pdf']]);
+    expect(groups(`${text}${block('e.pdf', 'Exams')}`).map(([, title, pdfs]) => [title, pdfs])).toEqual([['Harbour Logistics', 'a.pdf c.pdf'], ['Exams', 'd.pdf e.pdf']]);
+  });
+
+  it('puts a PDF two groups claim into the first', () => {
+    const text = `${block('a.pdf', 'One')}${block('b.pdf', 'One')}${block('a.pdf', 'Two')}${block('c.pdf', 'Two')}${block('d.pdf', 'Two')}`;
+    expect(groups(text).map(([, title, pdfs]) => [title, pdfs])).toEqual([['One', 'a.pdf b.pdf'], ['Two', 'c.pdf d.pdf']]);
   });
 });

@@ -84,4 +84,10 @@ export const sameTitleFiles = [
     file.doc.pages[0] = { lines: [{ text: first, size: 28 }] };
     return file;
   }),
+  // The first pages name what both belong to, in their largest line; the file names do not.
+  ...['Tides', 'Berths'].map((topic, i) => {
+    const file = other(`hl-week${i + 1}.pdf`, SLIDE, 3, 'PowerPoint Presentation');
+    file.doc.pages[0] = { lines: [{ text: 'Harbour Logistics', size: 28 }, { text: `Week ${i + 1}: ${topic}`, size: 14 }] };
+    return file;
+  }),
 ];

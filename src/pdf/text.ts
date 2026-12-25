@@ -95,12 +95,13 @@ export function keptLines(lines: readonly TextLine[]): TextLine[] {
 }
 
 /** The text of a page and the lines its heading is read from, from one reading of the page. */
-export async function extractPage(doc: PdfTextSource, pageIndex: number): Promise<{ text: string; head: PageLines }> {
+export async function extractPage(doc: PdfTextSource, pageIndex: number): Promise<{ text: string; head: PageLines; lines: TextLine[] }> {
   const page = await doc.getPage(pageIndex + 1);
   const { items } = await page.getTextContent();
   const view = page.view ?? [0, 0, 1, 1];
   const portrait = view[3] - view[1] > view[2] - view[0];
-  return { text: textOf(items), head: { portrait, lines: keptLines(pageLines(items, view)) } };
+  const lines = pageLines(items, view);
+  return { text: textOf(items), head: { portrait, lines: keptLines(lines) }, lines };
 }
 
 /**

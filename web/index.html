@@ -84,11 +84,12 @@
         </section>
         <section id="proposal" data-testid="proposal" aria-label="From the assistant" hidden>
           <p role="status"></p>
-          <button type="button" class="primary" data-testid="proposal-keep">Keep</button>
+          <button type="button" class="primary" data-testid="proposal-keep">OK</button>
+          <button type="button" data-testid="proposal-save">Save as file</button>
           <button type="button" data-testid="proposal-undo">Undo</button>
         </section>
         <div id="gain" data-testid="gain" hidden>
-          <p>Chapters and sections for your PDFs: a table of contents, and sections you can collapse.</p>
+          <p>Give your PDFs chapters and a table of contents.</p>
           <button type="button" data-testid="ask-open" aria-haspopup="dialog">Get sections with an AI assistant</button>
         </div>
         <div id="shelves"></div>
@@ -96,6 +97,10 @@
           <div class="adding">
             <button type="button" data-testid="add">Add PDFs</button>
             <p>PDFs that belong together are grouped.</p>
+          </div>
+          <div id="keep" data-testid="keep" hidden>
+            <button type="button" data-testid="save-all">Save as file</button>
+            <p>Names, groups and added sections in one file. Reloading the page forgets them; add the file again with the PDFs to have them back.</p>
           </div>
         </div>
       </section>
@@ -114,7 +119,7 @@
       accept="application/pdf,.pdf,.txt,text/plain" tabindex="-1" aria-hidden="true" />
     <dialog id="ask" data-testid="ask-dialog" aria-labelledby="ask-title">
       <h2 id="ask-title">Add sections</h2>
-      <p>Chapters and sections for your PDFs: a table of contents, and sections you can collapse.</p>
+      <p>Your PDFs get chapters, a table of contents, and sections you can collapse.</p>
       <p class="quiet-text">An AI assistant writes them. sectile does not contact one itself: you copy a prompt, give it to a chat assistant you use, and bring its answer back. The PDFs are not changed.</p>
       <sectile-ask></sectile-ask>
       <button type="button" class="dialog-close" data-testid="ask-close" aria-label="Close" title="Close">

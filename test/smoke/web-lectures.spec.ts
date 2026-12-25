@@ -18,7 +18,7 @@ test.describe('lectures in the list', () => {
   test('proposes the chapters as one lecture and leaves the exams a shelf', async ({ page }) => {
     await expect(lecture(page)).toHaveCount(1);
     await expect(lecture(page).getByRole('heading', { level: 2 })).toHaveText('Offshore Sailings');
-    await expect(lecture(page).getByTestId('lecture-note')).toHaveText('One lecture · 4 PDFs · 50 pages');
+    await expect(lecture(page).getByTestId('lecture-note')).toHaveText('4 PDFs · 50 pages');
     await expect(lecture(page).locator('.label')).toHaveText(['1 Networks', '2 Storage', '3 Passages', '4 Backups']);
     await expect(page.getByTestId('shelf').locator('.label')).toHaveText(['2025 Winter', '2026 Summer']);
     await expect(page.locator('#shelves > section').first()).toHaveAttribute('data-testid', 'lecture');

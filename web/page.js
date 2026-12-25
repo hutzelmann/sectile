@@ -8,6 +8,7 @@ import './drop.js';
 import { drawRefused, drawShelves, onlyPdf } from './list.js';
 import { armMoves } from './move.js';
 import { state } from './state.js';
+import { drawTab } from './tab.js';
 import { openEntry, openLecture, toList } from './views.js';
 import { allButton, armWhere, deckAdd } from './viewer.js';
 
@@ -24,8 +25,12 @@ $('#shelves').addEventListener('click', (event) => {
   else if (button?.matches('.remove')) removeEntries([id]);
 });
 // What can be gained is told anew with every drawing of the list.
-drawShelves.after = drawOffer;
-armMoves(() => drawShelves());
+drawShelves.after = () => {
+  drawOffer();
+  // A group renamed or newly formed is what the tab is called.
+  drawTab();
+};
+armMoves(() => drawShelves(), (id) => removeEntries([id]));
 byTest('remove-all').addEventListener('click', () => removeEntries(state.entries.map((entry) => entry.id)));
 byTest('refused-dismiss').addEventListener('click', () => {
   state.refused = [];

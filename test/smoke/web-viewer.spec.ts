@@ -62,8 +62,8 @@ test.describe('one PDF in the viewer', () => {
     await pick(page, 'talk_part1.pdf', 'talk_part2.pdf');
     await card(page, 'talk_part2.pdf').click();
     await shown(page, 'talk_part2.pdf');
-    await expect(treeAll(page)).toHaveText(['talk part', 'Harbour Timetables', 'Fair-tide Defaults']);
-    await expect(treeGroups(page)).toHaveAttribute('data-group', 'talk part');
+    await expect(treeAll(page)).toHaveText(['talk', 'Harbour Timetables', 'Fair-tide Defaults']);
+    await expect(treeGroups(page)).toHaveAttribute('data-group', 'talk');
   });
 
   test('shows bookmarks of two levels as headings (scenario: More bookmarks than pages, in two levels)', async ({ page }) => {
@@ -219,16 +219,10 @@ test.describe('adding while a PDF is open', () => {
 test.describe('the history of the browser', () => {
   test.beforeEach(({ page }) => open(page));
 
-  test('never learns a file name: title, address and state name no PDF (scenario: No name in the history)', async ({ page }) => {
-    await page.evaluate(() => {
-      const w = window as unknown as { __titles: string[] };
-      w.__titles = [document.title];
-      new MutationObserver(() => w.__titles.push(document.title)).observe(document.head, { childList: true, characterData: true, subtree: true });
-    });
+  test('learns no file name from the address or the state (scenario: No name in the address or the state)', async ({ page }) => {
     const address = page.url();
     const traces = async () => {
-      const found = await page.evaluate(() => ({ title: document.title, state: history.state as unknown }));
-      expect(found.title).toBe('sectile');
+      const found = await page.evaluate(() => ({ state: history.state as unknown }));
       expect(JSON.stringify(found.state)).toMatch(/^(null|\{"deck":\d+\})$/);
       expect(page.url()).toBe(address);
     };
@@ -249,7 +243,8 @@ test.describe('the history of the browser', () => {
     await page.getByTestId('all-pdfs').click();
     await page.getByTestId('remove-all').click();
     await traces();
-    expect(await page.evaluate(() => [...new Set((window as unknown as { __titles: string[] }).__titles)])).toEqual(['sectile']);
+    // The tab is plain again once nothing is there.
+    await expect(page).toHaveTitle('sectile');
   });
 });
 
