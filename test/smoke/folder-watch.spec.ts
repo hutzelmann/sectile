@@ -21,8 +21,11 @@ test.describe('sectile watch of a folder of courses', () => {
   let folder: string;
   let server: ChildProcess;
   const listing = async (at = origin): Promise<Listing> => (await fetch(`${at}/__sectile/files`)).json() as Promise<Listing>;
-  /** Waits until the server has read the fields of every PDF. */
-  const allRead = (at = origin) => expect.poll(async () => (await listing(at)).files.every((file) => file.pages !== null)).toBe(true);
+  /** Waits until the server lists all the PDFs of the folder and has read the fields of each. */
+  const allRead = (at = origin) => expect.poll(
+    async () => (await listing(at)).files.filter((file) => file.pages !== null).map((file) => file.name),
+    { message: 'every PDF of the folder is listed and read' },
+  ).toEqual([...COURSE].sort());
 
   test.beforeAll(async ({}, testInfo) => {
     const port = 4360 + testInfo.parallelIndex;

@@ -1,9 +1,15 @@
 // The states `sectile watch` keeps of each PDF: when a PDF may be taken up, and the copy of it
 // that becomes the current state, a build of its own or the rest of the one before.
 import { createHash } from 'node:crypto';
-import { createReadStream, statSync } from 'node:fs';
+import { createReadStream, existsSync, statSync } from 'node:fs';
 import { copyFile, mkdir, open, rename, rm, stat } from 'node:fs/promises';
+import { constants } from 'node:os';
 import { join, resolve } from 'node:path';
+import { getSystemErrorMap } from 'node:util';
+
+/** The system's words for why a file operation failed. It has none of Node's for a full quota. */
+const reasonOf = (error) => (error.errno === -constants.errno.EDQUOT
+  ? 'disk quota exceeded' : getSystemErrorMap().get(error.errno)?.[1] ?? error.message);
 
 async function hashOf(file) {
   const hash = createHash('sha256');
@@ -50,14 +56,14 @@ export function buildWatcher({ done, busy }, stillBuilding) {
 /**
  * The kept states of the PDFs of `folder`, as copies under `store`. `logic` is the built pure
  * logic; `appeared(name)` and `built(name, snapshot)` tell of a PDF seen for the first time
- * and of a new state of one.
+ * and of a new state of one; `log` is told why a PDF could not be copied.
  */
-export function stateStore({ logic, folder, store, keep, merge: mergeSeconds, appeared, built }) {
+export function stateStore({ logic, folder, store, keep, merge: mergeSeconds, appeared, built, log }) {
   const { SnapshotRing, looksComplete, sameBuild, MERGE_MS } = logic;
   const mergeMs = mergeSeconds === undefined ? MERGE_MS : mergeSeconds * 1000;
   /**
    * `taken`: when the current state was taken up.
-   * @type {Map<string, { name: string, dir: string, ring: any, settling: any, busy: boolean, next: number, taken: number, fields: any }>}
+   * @type {Map<string, { name: string, dir: string, ring: any, settling: any, busy: boolean, next: number, taken: number, fields: any, failure: string | null }>}
    */
   const files = new Map();
   let dirs = 0;
@@ -66,7 +72,7 @@ export function stateStore({ logic, folder, store, keep, merge: mergeSeconds, ap
   async function entryOf(name) {
     let entry = files.get(name);
     if (entry) return entry;
-    entry = { name, dir: join(store, String(dirs++)), ring: null, settling: undefined, busy: false, next: 0, taken: 0, fields: null };
+    entry = { name, dir: join(store, String(dirs++)), ring: null, settling: undefined, busy: false, next: 0, taken: 0, fields: null, failure: null };
     await mkdir(entry.dir, { recursive: true });
     files.set(name, entry);
     return entry;
@@ -117,8 +123,17 @@ export function stateStore({ logic, folder, store, keep, merge: mergeSeconds, ap
     const part = join(entry.dir, 'incoming.part');
     try {
       const copy = await copyOf(name, stamp, part);
-      return copy ? await record(entry, { id: String(entry.next), ...copy }, part, atStart) : false;
-    } catch {
+      if (!copy) return false;
+      const taken = await record(entry, { id: String(entry.next), ...copy }, part, atStart);
+      entry.failure = null;
+      return taken;
+    } catch (error) {
+      // A PDF that a build has just removed is no failure. Each other cause is told once.
+      const reason = reasonOf(error);
+      if (reason !== entry.failure && existsSync(join(folder, name))) {
+        entry.failure = reason;
+        log(`could not take up ${name}: ${reason}`);
+      }
       return false;
     } finally {
       await rm(part, { force: true }).catch(() => {});

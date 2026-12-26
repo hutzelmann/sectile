@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `sectile watch` says on the terminal when it cannot copy a PDF, for example on a full disk:
+  the PDF's name and the system's reason, once for each cause. Before, the PDF was left out
+  without a word.
 - One **Edit** at the end of the toolbar begins editing of sections and tags alike, is drawn as
   pressed while you edit, and ends editing when pressed again; it takes the place of "Edit" at
   the foot of the table of contents, and opens the contents where there is room. The line under

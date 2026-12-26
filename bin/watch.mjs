@@ -172,7 +172,7 @@ async function startWatch(options) {
     for (const res of clients) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
   };
   const { files, pathOf, capture } = stateStore({
-    logic, folder, store, keep, merge: options.merge,
+    logic, folder, store, keep, log, merge: options.merge,
     appeared: (name) => {
       broadcast('files', {});
       learn(name);

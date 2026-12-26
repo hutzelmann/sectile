@@ -1,5 +1,5 @@
 /* When `sectile watch` takes a PDF up, and which states are one build. */
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,12 +13,12 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 interface Watched { origin: string; pdf: string; work: string; output: () => string }
 
 /** Runs a test against a server of its own on a folder that holds `deck.pdf`. */
-async function watching(port: number, args: (work: string) => string[], run: (watched: Watched) => Promise<void>, prepare?: (work: string) => void): Promise<void> {
+async function watching(port: number, args: (work: string) => string[], run: (watched: Watched) => Promise<void>, prepare?: (work: string) => void, env?: (work: string) => NodeJS.ProcessEnv): Promise<void> {
   const work = mkdtempSync(join(tmpdir(), 'sectile-watch-test-'));
   const pdf = join(work, 'deck.pdf');
   copyFileSync(join(out, 'deck.pdf'), pdf);
   prepare?.(work);
-  const { server, output } = await startWatch([work, '--port', String(port), ...args(work)]);
+  const { server, output } = await startWatch([work, '--port', String(port), ...args(work)], env?.(work));
   try {
     await run({ origin: `http://127.0.0.1:${port}`, pdf, work, output });
   } finally {
@@ -84,6 +84,27 @@ test.describe('sectile watch and the end of a build', () => {
       expect(state.builds).toHaveLength(3);
       expect(state.previous!.id).toBe(first);
     });
+  });
+
+  test('says once why it could not copy a PDF, and takes up its next change', async ({}, testInfo) => {
+    await watching(portOf(testInfo.parallelIndex), () => [], async ({ origin, pdf, work, output }) => {
+      const start = (await stateOf(origin)).head.id;
+      // A folder where the server's copy goes: every copy fails, and no disk has to be full.
+      const [store] = readdirSync(join(work, 'tmp'));
+      const part = join(work, 'tmp', store, '0', 'incoming.part');
+      mkdirSync(part);
+      const told = () => output().match(/could not take up deck\.pdf: illegal operation on a directory/g)?.length ?? 0;
+      writeFileSync(pdf, fixture('deck-meta.pdf'));
+      await expect.poll(told).toBe(1);
+      writeFileSync(pdf, fixture('deck-v2.pdf'));
+      // Longer than a file takes to settle: it was tried again, with the same cause.
+      await pause(1500);
+      expect(told()).toBe(1);
+      expect((await stateOf(origin)).head.id).toBe(start);
+      rmdirSync(part);
+      writeFileSync(pdf, fixture('deck-v2.pdf'));
+      await headHolds(origin, fixture('deck-v2.pdf'));
+    }, (work) => mkdirSync(join(work, 'tmp')), (work) => ({ ...process.env, TMPDIR: join(work, 'tmp') }));
   });
 
   test('refuses a time that is none', async () => {
