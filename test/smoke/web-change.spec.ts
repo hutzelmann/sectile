@@ -102,14 +102,14 @@ test.describe('in the list', () => {
     await expect.poll(() => chapters(page)).toEqual(['Start', 'End']);
   });
 
-  test('one PDF lost its sections: the offer is back for it, and "Change sections" stays beside it for the other', async ({ page }) => {
+  test('one PDF lost its sections: the offer is back for it, and the way to change stays beside it for the other; each button names its PDF', async ({ page }) => {
     await expect(page.getByTestId('ask-change')).toBeHidden();
     await menu(page, 'plain.pdf').click();
     await page.getByTestId('card-change').click();
     await page.getByTestId('ask-remove').click();
-    await expect(page.getByTestId('ask-open')).toHaveText('Get sections with an AI assistant');
+    await expect(page.getByTestId('ask-open')).toHaveText('Get sections for “plain.pdf”');
     await expect(page.getByTestId('ask-change')).toBeVisible();
-    await expect(page.getByTestId('ask-change')).toHaveText('Change sections');
+    await expect(page.getByTestId('ask-change')).toHaveText('Change sections of “untitled-deck.pdf”');
     // The offer says which PDF gains.
     await page.getByTestId('ask-open').click();
     await expect(page.getByTestId('ask-dialog').getByRole('heading')).toHaveText('Add sections');
@@ -144,22 +144,63 @@ test.describe('in the list', () => {
     await page.keyboard.press('Escape');
     await changeSections(page);
     // Asked to change them: the steps are open, under what a new answer does.
-    await expect(page.getByTestId('sections-replace')).toHaveText('A new answer replaces these sections, with everything you changed in them.');
+    await expect(page.getByTestId('sections-replace')).toHaveText('A new answer replaces the sections shown; what you changed in them by hand goes with them.');
     await box(page).fill(answer(block('plain.pdf', 5, 'Fresh')));
     await page.getByTestId('sections-show').click();
     await expect.poll(() => chapters(page)).toEqual(['Fresh', 'End']);
     // The same place afterwards: the PDF is still shown, with its contents.
     await expect(page.getByTestId('edit-ask')).toBeVisible();
-    // Removed there, the list no longer knows of them.
-    await changeSections(page);
-    await page.getByTestId('sections-remove').click();
+    // Removed below the table of contents while editing, the list no longer knows of them.
+    await page.getByTestId('edit-remove-sections').click();
     await expect(page.getByTestId('toc-toggle')).toHaveAttribute('data-missing');
-    await page.keyboard.press('Escape');
     await page.getByTestId('all-pdfs').click();
-    await expect(page.getByTestId('ask-open')).toHaveText('Get sections with an AI assistant');
+    await expect(page.getByTestId('ask-open')).toHaveText('Get sections for “plain.pdf”');
     await card(page, 'plain.pdf').click();
     await expect(page.getByTestId('toc-toggle')).toHaveAttribute('data-missing');
   });
+
+  test('asked to change the sections shown, the dialog begins with the steps: no result, and nothing to remove or save there', async ({ page }) => {
+    await card(page, 'plain.pdf').click();
+    await expect.poll(() => chapters(page)).toEqual(['Start', 'End']);
+    await changeSections(page);
+    const dialog = page.getByTestId('structure');
+    await expect(dialog.getByRole('heading')).toHaveText('Ask an assistant');
+    await expect(page.getByTestId('step-1')).toBeVisible();
+    // One line on what an answer does, the steps, and quietly where the sections are kept.
+    await page.getByTestId('sections-kept').scrollIntoViewIfNeeded();
+    const tops = await Promise.all(['sections-replace', 'step-1', 'sections-text', 'sections-kept'].map(async (id) => (await page.getByTestId(id).boundingBox())!.y));
+    expect(tops).toEqual([...tops].sort((a, b) => a - b));
+    await expect(page.getByTestId('sections-kept')).toHaveText('The sections shown were added or changed here. They are not in the PDF. “Save” in the list of your PDFs keeps them as a file.');
+    await expect(dialog.locator('[data-testid="sections-result"], [data-testid="sections-change"], [data-testid="sections-remove"], [data-testid="sections-save"]')).toHaveCount(0);
+    // Removing stands below the table of contents while editing.
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('edit-remove-sections')).toHaveText('Remove sections');
+  });
+});
+
+test('some PDFs without sections and some with added ones: each of the two buttons of the list says how many it is for', async ({ page }) => {
+  await open(page);
+  await pick(page, 'plain.pdf', 'untitled-deck.pdf', 'flat-deck.pdf', 'Module_1.pdf');
+  await covered(page, 4);
+  await expect(page.getByTestId('ask-open')).toHaveText('Get sections with an AI assistant');
+  await expect(page.getByTestId('ask-change')).toBeHidden();
+  // An answer names its PDFs otherwise: the buttons call a single PDF by that name.
+  await add(page, answer(`${block('plain.pdf', 5)}`.replace('pages: 5\n', 'pages: 5\ntitle: Salt Marshes\n')));
+  await expect(page.getByTestId('ask-open')).toHaveText('Get sections for the 3 PDFs without them');
+  await expect(page.getByTestId('ask-change')).toHaveText('Change sections of “Salt Marshes”');
+  await page.getByTestId('status-close').click();
+  await add(page, answer(block('untitled-deck.pdf', 36)));
+  await expect(page.getByTestId('ask-open')).toHaveText('Get sections for the 2 PDFs without them');
+  await expect(page.getByTestId('ask-change')).toHaveText('Change sections of the 2 PDFs that have them');
+  // Each leads to its own dialog.
+  await page.getByTestId('status-close').click();
+  await page.getByTestId('ask-change').click();
+  await expect(page.getByTestId('ask-dialog').getByRole('heading')).toHaveText('Change sections');
+  await page.getByTestId('ask-close').click();
+  // With sections for all, one button is left and names nothing.
+  await add(page, answer(block('flat-deck.pdf', 36), block('Module_1.pdf', 3)));
+  await expect(page.getByTestId('ask-open')).toHaveText('Change sections');
+  await expect(page.getByTestId('ask-change')).toBeHidden();
 });
 
 test('a joined overview: sections added for its PDFs are changed and removed there, and the list follows', async ({ page }) => {
@@ -179,7 +220,7 @@ test('a joined overview: sections added for its PDFs are changed and removed the
   await expect(page.locator('.where-foot button')).toHaveText(['All PDFs: arrange and save']);
   await page.keyboard.press('Escape');
   await changeSections(page);
-  await expect(page.getByTestId('sections-replace')).toContainText('A new answer replaces those of the PDFs it names, with everything you changed in them.');
+  await expect(page.getByTestId('sections-replace')).toHaveText('A new answer replaces the added sections of the PDFs it names; what you changed in them by hand goes with them.');
   await box(page).fill(answer(block('Module_2.pdf', 3, 'Fresh')));
   // The reader is at the second PDF, and stays there.
   await page.keyboard.press('Escape');
@@ -216,4 +257,27 @@ test('a joined overview: sections added for its PDFs are changed and removed the
   await expect.poll(() => chapters(page)).toEqual([]);
   await page.goBack();
   await expect(page.getByTestId('ask-open')).toHaveText('Get sections with an AI assistant');
+});
+
+test('an answer pasted in an open overview names its PDFs and the whole at once', async ({ page }) => {
+  await open(page);
+  await pick(page, 'Module_1.pdf', 'Module_2.pdf');
+  await covered(page, 2);
+  await page.getByTestId('lecture-open').click();
+  const titles = page.locator('sectile-viewer:not([hidden]) .row.heading.rank-1');
+  await expect(titles).toHaveCount(2);
+  const before = await titles.allTextContents();
+  await expect(deckSelect(page).locator('.where-name')).toHaveText('Module');
+  await changeSections(page);
+  const named = (name: string, title: string) => block(name, 3).replace('pages: 3\n', `pages: 3\ntitle: ${title}\n`);
+  await box(page).fill(`\`\`\`\nsectile: 1\ntitle: Coastal Engineering\n\n${named('Module_1.pdf', 'Breakwaters')}\n${named('Module_2.pdf', 'Dredging')}\`\`\`\n`);
+  await page.getByTestId('sections-show').click();
+  // Not only when the overview is opened again: its headings and the name in the toolbar follow the answer.
+  await expect(titles).toHaveText([/Breakwaters/, /Dredging/]);
+  expect(await titles.allTextContents()).not.toEqual(before);
+  await expect(deckSelect(page).locator('.where-name')).toHaveText('Coastal Engineering');
+  await expect.poll(() => chapters(page)).toEqual(['Start', 'End', 'Start', 'End']);
+  // The list calls them the same.
+  await page.getByTestId('all-pdfs').click();
+  await expect(card(page, 'Module_1.pdf').locator('.label')).toContainText('Breakwaters');
 });

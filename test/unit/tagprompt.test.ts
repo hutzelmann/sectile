@@ -113,6 +113,15 @@ describe('reading an answer with tags', () => {
     expect(readTagAnswer('```\nsectile: 1\nfile: talk.pdf\npages: 36\ntag example: 4', [PDF]).warnings).toEqual(['The answer ends inside its code block: it may be cut off.']);
   });
 
+  it('says of several PDFs that the answer names another one: as what is wrong where nothing fits, else as a warning', () => {
+    const other = 'sectile: 1\n\nfile: harbour.pdf\npages: 36\ntag example: 4\n';
+    const several = [PDF, { name: 'sheet.pdf', pages: 4 }];
+    expect(readTagAnswer(other, several).problems).toEqual(['The answer names harbour.pdf: that is none of the PDFs asked about.']);
+    const mixed = readTagAnswer(`${other}\nfile: talk.pdf\npages: 36\ntag example: 4\n`, several);
+    expect(mixed.fits.map((fit) => fit.name)).toEqual(['talk.pdf']);
+    expect(mixed.warnings).toContain('The answer names harbour.pdf: that is none of the PDFs asked about.');
+  });
+
   it('gives each of several PDFs the tags of its block, and none to one that is not named', () => {
     const text = 'sectile: 1\n\nfile: talk.pdf\npages: 36\ntag example: 4\n\nfile: sheet.pdf\npages: 4\ntag example: 2\ntag exercise: 1-4\n';
     const read = readTagAnswer(text, [PDF, { name: 'sheet.pdf', pages: 4 }, { name: 'notes.pdf', pages: 9 }]);

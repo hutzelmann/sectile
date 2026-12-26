@@ -211,7 +211,11 @@ test.describe('names that differ only late', () => {
     await openLate(page);
     await expect(treeChosen(page)).toHaveText('With answers · 20250101 Test XYZ_Lab-Work');
     expect(await fits(page)).toBe(true);
-    expect((await deckSelect(page).boundingBox())!.width).toBeGreaterThan(300);
+    // It fills the first row between "All PDFs" and "Add PDFs", and is no taller than they are.
+    const box = (await deckSelect(page).boundingBox())!;
+    expect(box.width).toBeGreaterThan(270);
+    expect(box.height).toBeLessThanOrEqual(40);
+    expect(await deckSelect(page).locator('.where-name').evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await page.screenshot({ path: test.info().outputPath('phone.png') });
     await context.close();
@@ -362,8 +366,10 @@ test.describe('the tree behind the name of what is open', () => {
     await page.keyboard.press('Escape');
     if (await viewer.getByTestId('edit-tool').getAttribute('aria-pressed') !== 'true') await viewer.getByTestId('edit-tool').click();
     await viewer.getByTestId('edit-ask').click();
-    await expect(page.getByTestId('sections-remove')).toBeVisible();
+    await expect(page.getByTestId('sections-replace')).toBeVisible();
     await page.keyboard.press('Escape');
+    // They are removed below the table of contents, not in the dialog.
+    await expect(viewer.getByTestId('edit-remove-sections')).toHaveText('Remove sections');
     await deckSelect(page).click();
     await page.getByTestId('tree-arrange').click();
     await expect(card(page, 'untitled-deck.pdf')).toBeFocused();

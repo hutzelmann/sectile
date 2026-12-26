@@ -137,19 +137,38 @@ export const toolbar = css`
     overflow: hidden;
     white-space: nowrap;
   }
-  /* In a narrow viewer the section shown takes what the last row of tools leaves; the tools of extensions end that row. */
+  /* It stands after the tools and takes the room they leave on their last row, never a row of its own: the heading is on the page. Every part of the path gives way and ends in dots; where not even a short word fits, it says nothing. */
   .narrow .crumbs {
-    order: 10;
-    flex: 1 1 4em;
+    flex: 1 1 0;
+    width: 0;
     min-height: 26px;
     margin: 0 2px;
+    container-type: inline-size;
+  }
+  @container (max-width: 6em) {
+    .narrow .crumb, .narrow .sep, .narrow .doc-title {
+      display: none;
+    }
+  }
+  .narrow .crumb, .narrow .crumb:last-of-type {
+    flex: 0 1 auto;
+    min-width: 1.5em;
+    padding: 4px 3px;
+  }
+  .narrow .crumb:last-of-type {
+    flex-shrink: 0.5;
+  }
+  .narrow .sep {
+    flex: none;
   }
   .narrow .crumbs:has(.doc-title:empty) {
     display: none;
   }
-  .narrow .tool.ext {
-    order: 11;
-    margin-left: auto;
+  /* In a window as narrow as a small phone the buttons with words say it by the word alone, so that the tools keep to their rows. */
+  @media (max-width: 380px) {
+    .narrow .tool.worded:not(.brief) svg {
+      display: none;
+    }
   }
   .crumb {
     border: 0;
@@ -364,5 +383,33 @@ export const toolbar = css`
   .syntax td {
     color: var(--_muted);
     padding: 4px 0;
+  }
+  /* For a finger the tools are larger to hit; a mouse keeps the compact bar. */
+  @media (pointer: coarse) {
+    .tool, .narrow .tool.worded.brief, .bar[data-brief] .tool.worded.brief,
+    slot[name='toolbar-start']::slotted(a), slot[name='toolbar-start']::slotted(button) {
+      width: 40px;
+      height: 40px;
+    }
+    .tool.worded {
+      width: auto;
+    }
+    .search > input {
+      height: 40px;
+    }
+    .search-options, .search-clear {
+      top: 4px;
+      width: 32px;
+      height: 32px;
+    }
+    .search-clear {
+      right: 38px;
+    }
+    .search-icon {
+      top: 12px;
+    }
+    .search-status {
+      line-height: 40px;
+    }
   }
 `;

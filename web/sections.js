@@ -74,6 +74,7 @@ export function answerInViewer(viewer, { text, names, undone, removed }) {
   if (undone) {
     if (beforeAnswer) Object.assign(state, beforeAnswer);
     beforeAnswer = null;
+    document.dispatchEvent(new CustomEvent('sectile-work'));
     return;
   }
   const before = { sections: state.sections, lectureFile: state.lectureFile, work: state.work };
@@ -96,6 +97,8 @@ export function answerInViewer(viewer, { text, names, undone, removed }) {
       if (old && old !== block) merged.set(stem, { ...block, title: block.title ?? old.title, kind: block.kind ?? old.kind, group: block.group ?? old.group, tags: block.tags ?? old.tags });
     }
     state.sections = merged;
+    // What the answer calls the whole is what their group is called, as when the list asks.
+    if (taken.lecture) state.lectureFile = taken.lecture;
     showOthers(viewer, taken.named);
   }
   beforeAnswer = before;

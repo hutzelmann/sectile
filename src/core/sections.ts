@@ -193,7 +193,7 @@ export interface SectionsPdf { name: string; pages: number; alone?: boolean }
 
 export type BlockChoice =
   /** `renamed`: the name the block was written for, when it is another; `note`: what the reader is told. */
-  | { block: SectionsBlock; renamed: string | null; note: string | null }
+  | { block: SectionsBlock; renamed: string | null; note: string | null; other: string[] }
   | { block: null; why: string };
 
 const stem = (name: string) => nameKey(name.replace(/\.pdf$/i, ''));
@@ -202,18 +202,19 @@ const fits = (block: SectionsBlock, pages: number) => block.pages === null || bl
 
 const otherPages = (made: number, pages: number) => `These sections were made for ${made} pages; this PDF has ${pages}.`;
 
-function taken(block: SectionsBlock, note: string | null = null): BlockChoice {
-  return { block, renamed: block.file, note };
+function taken(block: SectionsBlock, pdf: SectionsPdf, note: string | null = null): BlockChoice {
+  // Taken though written for another name: said, so that an answer for another PDF is seen as one.
+  return { block, renamed: block.file, note, other: block.file ? [`The answer names ${block.file}. It is taken for ${pdf.name}.`] : [] };
 }
 
 /** No block has the PDF's name: the only block, or with `guess` the only one with its page count. */
 function blockOfAnother(files: readonly SectionsBlock[], pdf: SectionsPdf, strict: boolean): BlockChoice {
   const only = files.length === 1 ? files[0] : null;
-  if (only && (!strict || pdf.alone === true) && fits(only, pdf.pages)) return taken(only);
+  if (only && (!strict || pdf.alone === true) && fits(only, pdf.pages)) return taken(only, pdf);
   const same = files.filter((block) => block.pages === pdf.pages);
   if (!strict && !only && same.length === 1) {
     const note = same[0].file === null ? null : `Taken from the sections for ${same[0].file}, which has the same number of pages.`;
-    return taken(same[0], note);
+    return taken(same[0], pdf, note);
   }
   const names = files.flatMap((block) => block.file ?? []);
   // A block without a name can only be told apart by its pages.
@@ -232,7 +233,7 @@ export function blockFor(file: SectionsFile, pdf: SectionsPdf, strict = false): 
   const named = file.files.filter((block) => block.file !== null && stem(block.file) === stem(pdf.name));
   if (named.length === 0) return blockOfAnother(file.files, pdf, strict);
   const block = named.find((candidate) => candidate.pages === pdf.pages) ?? named[0];
-  if (fits(block, pdf.pages)) return { block, renamed: null, note: null };
+  if (fits(block, pdf.pages)) return { block, renamed: null, note: null, other: [] };
   return { block: null, why: `${otherPages(block.pages!, pdf.pages)} The PDF has changed since.` };
 }
 
@@ -274,8 +275,15 @@ export function readAnswer(text: string, pdfs: readonly AskedPdf[]): Answer {
   const open = (text.match(/^\s*```/gm) ?? []).length % 2 === 1;
   const answer: Answer = { fits: [], problems: [], warnings: open ? ['The answer ends inside its code block: it may be cut off.'] : [], named };
   for (const pdf of pdfs) readFor(file, pdf, several, answer);
-  if (several) answer.warnings.push(...calledLikeTheWhole(file));
+  if (several) answer.warnings.push(...calledLikeTheWhole(file), ...notAsked(file, pdfs));
   return headed(answer, file);
+}
+
+/** Of several PDFs: files the answer names that are none of them. Said, so that an answer for other PDFs is seen as one. */
+function notAsked(file: SectionsFile, pdfs: readonly { name: string }[]): string[] {
+  const asked = new Set(pdfs.map(({ name }) => stem(name)));
+  const others = [...new Set(file.files.flatMap((block) => (block.file !== null && !asked.has(stem(block.file)) ? [block.file] : [])))];
+  return others.length === 0 ? [] : [`The answer names ${others.join(', ')}: ${others.length === 1 ? 'that is' : 'these are'} none of the PDFs asked about.`];
 }
 
 /** The word a title begins with where a number follows it: "chapter" of "Chapter 2: Soil". */
@@ -331,16 +339,19 @@ function readFor(file: SectionsFile, { name, pages, slides = pages, sectioned = 
     answer.problems.push(of(counted ? `The answer counts ${counted.pages} pages; this PDF has ${pages}.` : chosen.why));
     return;
   }
-  // Entries for a PDF that has its sections are not taken: it was not asked for them.
-  if (namedBy(chosen.block, name, pages, answer) || sectioned) return;
+  // Entries for a PDF that has its sections are not taken: it was not asked for them. Said, so that they are not looked for.
+  if (namedBy(chosen.block, name, pages, answer)) return;
+  if (sectioned) {
+    answer.warnings.push(`${name} has sections of its own: those of the answer are not taken for it.`);
+    return;
+  }
   const { items, problems } = outlineOf(chosen.block, { pages, slides });
   if (problems.length > 0) {
     answer.problems.push(...problems.map(({ message }) => of(message)));
     return;
   }
   answer.fits.push({ name, items, note: chosen.note });
-  // Taken though written for another name: said, so that an answer for another PDF is seen as one.
-  if (chosen.renamed && !chosen.note) answer.warnings.push(of(`The answer names ${chosen.renamed}. It is taken for ${name}.`));
+  answer.warnings.push(...(chosen.note ? [] : chosen.other).map(of));
   const short = endsEarly(chosen.block, pages);
   if (short) answer.warnings.push(of(short));
 }

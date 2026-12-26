@@ -115,6 +115,42 @@ test('"Save" shows what is not saved without relying on colour, and the browser 
   expect(await asks(page)).toBe(false);
 });
 
+test('while a PDF is shown, "All PDFs" carries the dot of work not saved, and loses it with "Save"', async ({ page }) => {
+  const all = page.getByTestId('all-pdfs');
+  const shown = page.locator('sectile-viewer:not([hidden])');
+  await card(page, 'plain.pdf').click();
+  await expect(all).toHaveAttribute('data-state', 'none');
+  await expect(all.locator('.dot')).toBeHidden();
+  await expect(all).toHaveAccessibleName('All PDFs');
+  await expect(all).toHaveAttribute('title', 'All PDFs');
+  // A change by hand: a tag on a page.
+  await shown.getByTestId('tags-toggle').click();
+  await shown.getByTestId('tags-edit').click();
+  await shown.locator('.thumb').first().click();
+  await shown.getByTestId('tag-typed').fill('Example');
+  await page.keyboard.press('Enter');
+  await expect(all).toHaveAttribute('data-state', 'unsaved');
+  await expect(all.locator('.dot')).toBeVisible();
+  await expect(all).toHaveAccessibleName('All PDFs: not saved yet');
+  await expect(all).toHaveAttribute('title', 'All PDFs: your changes are not saved yet, “Save” is there');
+  // "Save" is where the button leads; after it the dot is gone here too.
+  await all.click();
+  await expect(save(page)).toHaveAttribute('data-state', 'unsaved');
+  await Promise.all([page.waitForEvent('download'), save(page).click()]);
+  await expect(save(page)).toHaveAttribute('data-state', 'saved');
+  await card(page, 'plain.pdf').click();
+  await expect(all).toHaveAttribute('data-state', 'saved');
+  await expect(all.locator('.dot')).toBeHidden();
+  await expect(all).toHaveAccessibleName('All PDFs');
+  // Sections from an assistant, added in the open PDF, are work not saved as well.
+  await shown.getByTestId('sections-add').click();
+  await shown.getByTestId('sections-text').fill('sectile: 1\nfile: plain.pdf\npages: 5\n1 Start\n  2 First\n3 End\n');
+  await shown.getByTestId('sections-show').click();
+  await expect(all).toHaveAttribute('data-state', 'unsaved');
+  await shown.getByTestId('note-action').click();
+  await expect(all).toHaveAttribute('data-state', 'saved');
+});
+
 test('order, groups and names the reader changed are work to save; removing all leaves nothing to ask about', async ({ page }) => {
   await pick(page, 'Module_1.pdf', 'Module_2.pdf');
   await covered(page, 5);

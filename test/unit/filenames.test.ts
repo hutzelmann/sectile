@@ -25,6 +25,12 @@ describe.each(BOTH_WAYS)('$way', ({ disk, text }) => {
     expect(read.fits.map((fit) => fit.name)).toEqual([`${disk}.pdf`, 'tides.pdf']);
   });
 
+  it('says that an answer names a PDF that was not asked about, and that entries for a PDF with its own sections are not taken', () => {
+    const read = readAnswer(`sectile: 1\n${block(text)}${block('tides')}${block('harbour')}`, [pdfs[0], { ...pdfs[1], sectioned: true }]);
+    expect(read.fits.map((fit) => fit.name)).toEqual([`${disk}.pdf`]);
+    expect(read.warnings).toEqual(['tides.pdf has sections of its own: those of the answer are not taken for it.', 'The answer names harbour.pdf: that is none of the PDFs asked about.']);
+  });
+
   it('says of a wrong page count what it is', () => {
     const read = readAnswer(`sectile: 1\n${block(text).replace('pages: 5', 'pages: 7')}${block('tides')}`, pdfs);
     expect(read.problems).toEqual([`${disk}.pdf: The answer counts 7 pages; this PDF has 5.`]);

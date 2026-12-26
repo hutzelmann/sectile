@@ -220,7 +220,7 @@ such as the way into a mode of its own. It SHALL give the word, the icon, option
 resting pointer is told (else the word), optionally whether the button is drawn as pressed now,
 and what a press does. The viewer SHALL draw it after its own tools while a PDF is shown, SHALL
 say with `aria-pressed` what the extension says, and SHALL give it the test id `<id>-tool`. In
-a narrow viewer it SHALL keep its word and end the last row of tools. Without such an extension
+a narrow viewer it SHALL keep its word and end the tools, before the name of the section in view, which there comes last in the document too. Without such an extension
 the toolbar SHALL be as before.
 
 #### Scenario: A mode

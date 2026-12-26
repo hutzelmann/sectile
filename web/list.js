@@ -161,9 +161,37 @@ function blockOf(block, at, { alone, open, several, differs }) {
   return section;
 }
 
+/** Whether the reader has something open in the list: the menu of a card, or a field for a name. */
+export const listHeld = () => $('#shelves .move-menu, #shelves .rename-form') !== null;
+
+/** Draws the list anew and gives the focus back to what had it there. */
+function drawKept() {
+  const active = document.activeElement?.closest('#shelves') ? document.activeElement : null;
+  const at = active && { id: active.closest('li')?.dataset.id, key: active.closest('section')?.dataset.key, test: active.dataset.testid };
+  drawShelves();
+  if (!at) return;
+  const scope = at.id ? `#shelves li[data-id="${at.id}"]` : `#shelves section[data-key="${CSS.escape(at.key ?? '')}"]`;
+  ($(`${scope} [data-testid="${at.test}"]`) ?? $(`${scope} button`))?.focus({ preventScroll: true });
+}
+
+let waits = false;
+/**
+ * Draws the list anew for what the page found out by itself: a first page was read, sections
+ * came. While the reader has a menu or a name field open there it waits, since the menu would be
+ * gone and the typed name with it; it follows when that is closed. False while it waits.
+ */
+export function drawWhenFree(draw = drawKept) {
+  waits = listHeld();
+  if (!waits) draw();
+  return !waits;
+}
+// Closed by a press or a key: once that is over, so that the button pressed is still the one let go.
+for (const type of ['click', 'keyup']) document.addEventListener(type, () => setTimeout(() => { if (waits) drawWhenFree(); }));
+
 /** Draws the blocks of the list; `open` opens the lecture of a key. */
 export function drawShelves(open = drawShelves.open) {
   drawShelves.open = open;
+  waits = false;
   const all = blocks();
   const several = all.filter((block) => block.kind === 'lecture' && block.combined).length > 1;
   const how = { alone: all.length === 1, open, several, differs: differ(all) };

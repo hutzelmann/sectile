@@ -22,6 +22,9 @@ const NARROW = 640;
 /** The colours a chapter can have; they go round. */
 const CHAPTER_COLOURS = 6;
 
+/** A finger neither double-clicks nor presses F2: the "…" beside the name renames there, and no hint names the keys. */
+const COARSE = globalThis.matchMedia?.('(pointer: coarse)');
+
 type Sections = HTMLElement & { sectionsOffer?: string | null; openSections?(change?: boolean): boolean };
 
 /** Starts editing: the handles show, the line says so. */
@@ -161,7 +164,7 @@ function entry(state: EditState, row: Row, colour: string): TemplateResult {
         @blur=${(event: FocusEvent) => { if (state.renaming === key) state.rename(row, (event.target as HTMLInputElement).value); }} />
       <button class="edit-keep" data-testid="edit-keep" aria-label="Keep this name" title="Keep this name (Enter)"
         @click=${(event: Event) => { if (state.renaming === key) state.rename(row, ((event.currentTarget as HTMLElement).previousElementSibling as HTMLInputElement).value); }}>${unsafeHTML(TICK)}</button>`
-      : html`<button class="edit-entry" title=${row.editable ? 'Double-click or F2 to rename' : heading.title}
+      : html`<button class="edit-entry" title=${row.editable && !COARSE?.matches ? 'Double-click or F2 to rename' : heading.title}
         @click=${() => go(state, heading.frameIndex)} @dblclick=${row.editable ? rename : null}
         @keydown=${(event: KeyboardEvent) => { if (event.key === 'F2' && row.editable) { event.preventDefault(); rename(); } }}>${heading.title}</button>`}
     ${row.editable && state.renaming !== key ? html`<button class="edit-more" data-testid="edit-more" aria-haspopup="menu" aria-expanded=${open ? 'true' : 'false'}

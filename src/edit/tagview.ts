@@ -85,19 +85,34 @@ function box(work: TagWork, row: TagRow, none: boolean): TemplateResult {
 
 /** "Rename" and "Remove from all pages" of a tag the reader added. */
 function acts(work: TagWork, row: TagRow): TemplateResult {
-  return html`<span class="tag-acts">
-    <button data-testid="tag-rename" ?disabled=${row.held} title=${row.held ? 'It comes from the PDF and keeps its name' : nothing} @click=${() => {
+  // A menu as the one of a heading: the arrows move in it, Escape closes it with the focus on its button.
+  const key = (event: KeyboardEvent) => {
+    const items = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
+    const at = items.indexOf(event.target as HTMLButtonElement);
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 }[event.key];
+    if (to === undefined && event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (to !== undefined) return items[(to + items.length) % items.length].focus();
+    work.more = null;
+    work.closed = row.key;
+    work.focus = 'more';
+    work.edit.ctx?.refresh();
+  };
+  return html`<span class="tag-acts" role="menu" aria-label="“${row.label}”" @keydown=${key}>
+    <button role="menuitem" data-testid="tag-rename" ?disabled=${row.held} title=${row.held ? 'It comes from the PDF and keeps its name' : nothing} @click=${() => {
       work.renaming = row.key;
       work.focus = 'name';
       work.edit.ctx?.refresh();
     }}>Rename</button>
-    <button class="danger" data-testid="tag-remove" @click=${() => work.remove(row)}>Remove from all ${work.word}s</button></span>`;
+    <button role="menuitem" class="danger" data-testid="tag-remove" @click=${() => work.remove(row)}>Remove from all ${work.word}s</button></span>`;
 }
 
 function offered(work: TagWork, row: TagRow, at: number, none: boolean): TemplateResult {
   const open = work.more === row.key;
   const more = () => {
     work.more = open ? null : row.key;
+    work.focus = open ? null : 'acts';
     work.renaming = null;
     work.edit.ctx?.refresh();
   };
@@ -109,7 +124,7 @@ function offered(work: TagWork, row: TagRow, at: number, none: boolean): Templat
   }
   return html`<li class="tag-offer ${at === work.at ? 'active' : ''}" data-tag=${row.key} style=${colour(row.key)}>
     ${box(work, row, none)}
-    ${row.own ? html`<button class="tag-more" data-testid="tag-more" aria-expanded=${open ? 'true' : 'false'} aria-label="Rename or remove “${row.label}”"
+    ${row.own ? html`<button class="tag-more" data-testid="tag-more" aria-haspopup="menu" aria-expanded=${open ? 'true' : 'false'} aria-label="Rename or remove “${row.label}”"
       title="Rename or remove “${row.label}”" @click=${more}>${unsafeHTML(DOTS)}</button>` : nothing}
     ${open ? acts(work, row) : nothing}
   </li>`;
@@ -167,7 +182,7 @@ export function afterLine(work: TagWork, host: HTMLElement): void {
   (host.querySelector<HTMLElement>('.tag-acts, .tag-name') ?? active)?.scrollIntoView?.({ block: 'nearest' });
   const { focus } = work;
   if (!focus) return;
-  const target = host.querySelector<HTMLElement>({ field: '.tag-typed', button: '.edit-tag', name: '.tag-name', ask: '.tag-wanted' }[focus]);
+  const target = host.querySelector<HTMLElement>({ field: '.tag-typed', button: '.edit-tag', name: '.tag-name', ask: '.tag-wanted', acts: '.tag-acts button:not(:disabled)', more: `.tag-offer[data-tag="${work.closed}"] .tag-more` }[focus]);
   if (!target) return;
   work.focus = null;
   target.focus({ preventScroll: true });

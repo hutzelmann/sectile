@@ -96,17 +96,21 @@ has sections of its own, and "Sections added" where it has none.
 "Save" SHALL write everything the list knows beyond the PDFs as one sections file, and its
 tooltip and the message after saving SHALL say what the file is and that it is added next time
 together with the PDFs; that message SHALL stay until the reader closes it. It SHALL show three states, none by colour alone: nothing to save (PDFs
-merely added: drawn as not available, reachable with the keyboard, and saying why when
+merely added: a quiet button with muted words that is not faded, said to be not available,
+reachable with the keyboard, and saying why when
 pressed), not saved (a dot before the word, the word stronger, and "not saved yet" in its
 accessible name), and saved. The work that counts is what only the file keeps: sections added,
 names, groups and order the reader changed. While such work is not saved, and only then, the
 page SHALL make the browser ask before it is left or reloaded: never for PDFs merely added,
-never after saving, and not once the work was taken back or all PDFs were removed.
+never after saving, and not once the work was taken back or all PDFs were removed. While a PDF
+or an overview is shown, the button "All PDFs" in the toolbar, which leads to "Save", SHALL
+carry the same dot while work is not saved, with "All PDFs: not saved yet" as its accessible
+name and a tooltip that says "Save" is there; else it SHALL be named "All PDFs" and carry none.
 
 #### Scenario: PDFs merely added
 - **WHEN** three PDFs are added and nothing else is done
-- **THEN** "Save" is drawn as not available, says "Nothing to save yet" when pressed, writes no
-  file, and the browser does not ask on a reload
+- **THEN** "Save" is a quiet button with muted words, says "Nothing to save yet" when pressed,
+  writes no file, and the browser does not ask on a reload
 
 #### Scenario: Not saved
 - **WHEN** an assistant's answer was taken, or a PDF was moved, or a group renamed
@@ -121,6 +125,11 @@ never after saving, and not once the work was taken back or all PDFs were remove
 #### Scenario: Taken back
 - **WHEN** the reader takes the answer back with "Undo" instead
 - **THEN** there is nothing to save again, and the browser does not ask
+
+#### Scenario: The dot on the way to the list
+- **WHEN** a PDF is shown and the reader puts a tag on a page
+- **THEN** "All PDFs" shows a dot and is named "All PDFs: not saved yet"; after "Save" in the
+  list and with the PDF shown again, it shows none and is named "All PDFs"
 
 ### Requirement: The empty page says what to do
 The empty page SHALL be one composition around one area to put PDFs in: a heading, one line on
@@ -201,11 +210,22 @@ leave the page. Dropped folders SHALL be searched for PDFs.
 
 ### Requirement: Shelves and names
 The list SHALL group the PDFs on shelves by the prefix their file names share, as the watch list
-does, and name each card by the rest of its name. In the viewer the toolbar SHALL name the open
-PDF and offer the other PDFs in a native list, each shelf as a group. A PDF SHALL be called
+does, and name each card by the rest of its name. In the viewer the toolbar SHALL hold a button
+with the name of what is open, and behind it a panel the page builds itself: a list of the
+groups with their PDFs (see `lecture-overview`). A PDF SHALL be called
 there by what differs: its card's label, without a long beginning it shares with other labels,
-and with the shelf's name where two would read the same. On a narrow screen the list SHALL take
-a row of its own.
+and with the shelf's name where two would read the same. On a narrow screen the button
+SHALL fill the first row of the toolbar between "All PDFs" and "Add PDFs", so that the tools
+begin on the next row; a name too long for one line there SHALL take two in the same height. With several PDFs open on a phone 360 to 430 px wide, used by touch, the
+toolbar SHALL have at most three rows and end no lower than 156 px, whether the PDFs have
+sections, have none or only some have them; with one PDF it SHALL have at most two rows. Its
+controls SHALL be read by Tab and by a screen reader in the order in which they stand.
+
+#### Scenario: Several PDFs on a phone
+- **WHEN** two PDFs without sections are open as one overview on a phone 360 px wide, by touch
+- **THEN** the toolbar has three rows: "All PDFs", the name of what is open and "Add PDFs";
+  contents, search, tags and zoom; the remaining tools with "Add sections" and "Edit"; every
+  button is 40 px high
 
 #### Scenario: Files of one course
 - **WHEN** `talk_part1.pdf`, `talk_part2.pdf` and `plain.pdf` are chosen
@@ -256,7 +276,9 @@ tool.
 The page SHALL decide by a file's content whether it is a PDF. A file that is not a PDF SHALL
 not be added, and a note SHALL name it and say so. A PDF that needs a password and a PDF that
 is damaged SHALL each get a card that says which it is, cannot be opened, and can be removed.
-Readable PDFs given together with such files SHALL be added all the same.
+Readable PDFs given together with such files SHALL be added all the same. In the list the line
+above the PDFs and the card say that a file cannot be opened; the note at the lower edge SHALL
+NOT say it once more.
 
 #### Scenario: A text file
 - **WHEN** `notes.txt` is chosen together with a readable PDF
@@ -268,7 +290,9 @@ Readable PDFs given together with such files SHALL be added all the same.
 
 #### Scenario: A protected PDF
 - **WHEN** a PDF that needs a password is chosen
-- **THEN** its card says it needs a password and has no way to open it
+- **THEN** its card says it needs a password and has no way to open it; chosen together with
+  a readable PDF, the note says "1 PDF added." and the line above the list "1 of 2 PDFs is
+  ready. 1 cannot be opened: see its card."
 
 #### Scenario: A damaged PDF
 - **WHEN** a PDF cut off in the middle is chosen
@@ -397,10 +421,30 @@ first page of one is read meanwhile; it SHALL be drawn anew whenever it opens.
   reader lets go
 - **THEN** the PDF pressed is shown
 
+### Requirement: What is open in the list of cards stays
+While the reader has the menu of a card or a field for a name open in the list, the page SHALL
+NOT draw the list anew for what it finds out by itself (a first page read, PDFs that turn out
+to be one group, sections that came), and SHALL NOT move the focus out of it. The list SHALL
+follow once the menu or the field is closed, after the press or key that closed it is over, and
+the focus SHALL then be on what had it.
+
+#### Scenario: A menu opened while PDFs are read
+- **WHEN** two PDFs that form a group are added, the reader opens the menu of a card before
+  their first pages are read, and the reading ends
+- **THEN** the menu is still open with the focus in it, its entries do what they say, and the
+  group shows once the menu is closed
+
+#### Scenario: A name typed while PDFs are read
+- **WHEN** the reader types a name for a PDF and the reading ends meanwhile
+- **THEN** the field keeps what was typed and the focus, and Enter keeps the name
+
 ### Requirement: Keyboard and screen readers
 Every action of the page SHALL be possible with the keyboard alone. Buttons and cards SHALL
 have names that say what they act on. What was added, refused or removed SHALL be announced in
-one status line. After each action the focus SHALL be on what the visitor acts on next.
+one status line. The line SHALL have colours of its own, dark on the light page and raised
+from the dark one. A note that sections came for PDFs that are not here yet SHALL stay until
+the reader closes it with its cross, since nothing else on the page remembers them. When such a PDF is added later, the note SHALL say that the sections kept for it are added to it. After each
+action the focus SHALL be on what the visitor acts on next.
 
 #### Scenario: Keyboard only
 - **WHEN** the visitor uses Tab, Enter and Space only
@@ -415,6 +459,11 @@ one status line. After each action the focus SHALL be on what the visitor acts o
 #### Scenario: Announcement
 - **WHEN** two PDFs and a text file are added
 - **THEN** the status line says that 2 PDFs were added and names the file that was not
+
+#### Scenario: Sections that wait
+- **WHEN** a sections file is added that names PDFs which are not in the list
+- **THEN** the note says that those PDFs are not here yet, is still there a minute later, and
+  goes with its cross, which puts the focus on "Add PDFs"
 
 #### Scenario: Focus after opening
 - **WHEN** a card is opened

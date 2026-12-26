@@ -31,8 +31,8 @@ On the web page, and wherever a page installed
    last. Capitals do not count: "Example" and "example" are one tag.
 
 The box before a tag says whether all, some or none of the selected pages carry it. A press
-puts it on all of them; a press on a full box takes it off. **…** beside a tag you added has
-**Rename** and **Remove from all pages**. The line says what was done, with the one **Undo**
+puts it on all of them; a press on a full box takes it off. **…** beside a tag you added opens a
+menu with **Rename** and **Remove from all pages**; the arrow keys move in it, and Esc closes it. The line says what was done, with the one **Undo**
 (also Ctrl+Z), and **Done** ends editing; the pages you selected for tagging are then selected
 no longer. While you edit, every card shows the edge of its tags.
 
@@ -51,7 +51,8 @@ no longer. While you edit, every card shows the edge of its tags.
 
 **Ask an assistant** in the line of editing opens three steps, as for sections: copy a prompt,
 give it to a chat assistant you use, paste its answer. While the tag field is open it asks for
-tags; else it asks for sections, and **Sections | Tags** at the top of the dialog switches. In
+tags; else it asks for sections, and **Sections | Tags** at the top of the dialog, which is
+called **Ask an assistant** either way, switches. In
 the first step, name the tags you want, or leave the field empty
 and the assistant proposes a few kinds of page that come back in different chapters. What you
 give the assistant, the PDF or the first words of every page in the prompt, is sent to it and

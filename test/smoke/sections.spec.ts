@@ -325,8 +325,18 @@ test.describe('sections from a pasted text', () => {
     await expect(page.getByTestId('sections-add')).toHaveText('Sections');
     await page.getByTestId('sections-add').click();
     await expect(page.getByTestId('sections-result')).toHaveText('4 chapters, 4 sections; they name 32 of 36 pages.');
-    await expect(panel(page)).toContainText('These sections come from the text you pasted.');
+    await expect(panel(page)).toContainText('The sections shown come from the text you pasted.');
     await expect(page.getByTestId('sections-warnings')).toHaveCount(0);
+    // Under the result, a button leads to the steps for another answer, which say what it replaces.
+    await expect(page.getByTestId('sections-replace')).toHaveCount(0);
+    await expect(page.getByTestId('sections-change')).toHaveText('Ask for other sections');
+    await page.getByTestId('sections-change').click();
+    await expect(page.getByTestId('sections-replace')).toHaveText('A new answer replaces the sections shown.');
+    await expect(page.getByTestId('sections-result')).toHaveCount(0);
+    await expect(box(page)).toBeVisible();
+    // Without editing, the dialog is the one place that saves and removes them.
+    await expect(page.getByTestId('sections-save')).toBeVisible();
+    await expect(page.getByTestId('sections-remove')).toHaveText('Remove sections');
     await page.keyboard.press('Escape');
     // The table of contents has opened by itself: it is what was asked for.
     await expect(page.getByTestId('toc').locator('.toc-entry.rank-1')).toHaveCount(4);
@@ -416,6 +426,11 @@ test.describe('sections from a pasted text', () => {
     await expect(page.getByTestId('sections-show')).toHaveCount(0);
     await expect(page.getByTestId('sections-problems')).toContainText('The answer counts 30 pages; this PDF has 36.');
     await expect(page.getByTestId('mend-text')).toContainText('Please send the complete answer again, corrected, in the same format.');
+    // The button comes first; the sentence under it is cut after two lines, and whole in its tooltip.
+    const mend = page.getByTestId('mend-text');
+    expect(await mend.evaluate((quote) => quote.previousElementSibling?.getAttribute('data-testid'))).toBe('mend-copy');
+    expect(await mend.getAttribute('title')).toBe(await mend.textContent());
+    await expect(panel(page)).not.toContainText('To send to the assistant');
     await page.getByTestId('mend-copy').click();
     await expect(page.getByTestId('mend-copy')).toHaveText('Copied');
     if (browserName === 'chromium') expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('counts 30 pages');

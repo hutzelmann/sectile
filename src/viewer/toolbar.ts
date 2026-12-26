@@ -38,14 +38,16 @@ export class Toolbar {
     const { layout } = this.#parts.view;
     const hasOverlays = model?.frames.some((frame) => frame.pages.length > 1) ?? false;
     const hasHeadings = (model?.headings.length ?? 0) > 0;
-    // In a narrow viewer the button with words stands last, where the second row has room for it.
-    const { narrow } = this.#parts.view.state;
+    // In a narrow viewer the button with words stands last, where the second row has room for it,
+    // and the section in view after all tools, where it takes what room is left: read in the order seen.
+    const add = this.#parts.missing.addButton();
+    const crumbs = this.#crumbs(model);
+    const [first, afterInfo, last] = this.#parts.view.state.narrow ? [nothing, add, crumbs] : [html`${add}${crumbs}`, nothing, nothing];
     return html`
         <div class="bar" role="group" aria-label="Viewer controls">
           <slot name="toolbar-start"></slot>
           ${hasHeadings ? this.#contentsButton() : this.#parts.missing.button('toc')}
-          ${narrow ? nothing : this.#parts.missing.addButton()}
-          ${this.#crumbs(model)}
+          ${first}
           ${this.#searchBox(model, (model?.tags.length ?? 0) > 0)}
           ${this.#tagButton(model)}
           ${this.#parts.zoom.control(!!layout)}
@@ -59,8 +61,9 @@ export class Toolbar {
             aria-label="About this PDF" title="About this PDF" ?disabled=${!layout || !model}
             @click=${() => this.#parts.panels.toggleInfo()}>${icons.info}</button>
           ${downloadControl(this.#parts)}
-          ${narrow ? this.#parts.missing.addButton() : nothing}
+          ${afterInfo}
           ${model ? this.#tools() : nothing}
+          ${last}
         </div>`;
   }
 

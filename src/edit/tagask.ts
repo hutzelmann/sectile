@@ -173,7 +173,7 @@ export function askDialog(work: TagWork): TemplateResult | typeof nothing {
   return html`<dialog class="tag-ask assist-dialog" data-testid="tag-ask" aria-labelledby="tag-ask-title" @close=${() => closeAsk(work)}
     @click=${(event: Event) => { if (event.target === event.currentTarget) closeAsk(work); }}
     @keydown=${(event: KeyboardEvent) => event.stopPropagation()}>
-    <h2 id="tag-ask-title">Add tags</h2>
+    <h2 id="tag-ask-title">${element?.sectionsOffer ? 'Ask an assistant' : 'Add tags'}</h2>
     ${element?.sectionsOffer ? html`<div class="ask-kinds" role="group" aria-label="What the assistant writes">
       <button aria-pressed="false" data-testid="ask-sections" @click=${toSections}>Sections</button>
       <button aria-pressed="true" data-testid="ask-tags">Tags</button>

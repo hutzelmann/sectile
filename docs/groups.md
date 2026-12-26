@@ -21,7 +21,8 @@ Add the PDFs. They are listed as cards with their first page; adding opens nothi
 - **Save**, beside **Add PDFs** at the top of the list, writes names, groups, order and sections
   as one [sections file](sections.md#the-sections-file). The page keeps nothing: after a reload,
   add that file together with the PDFs. A dot on **Save** says that something is not saved yet,
-  and the browser then asks before you leave or reload the page.
+  and the browser then asks before you leave or reload the page. While a PDF is shown, **All
+  PDFs** in the toolbar carries the same dot.
 
 In the viewer, the button at the start of the toolbar switches between the group and its PDFs,
 and **All PDFs** leads back to the list, where the PDFs are arranged and saved. **Edit** at the

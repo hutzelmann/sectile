@@ -249,7 +249,8 @@ another group, to take it out of its group, and to begin a group with a PDF. Eve
 SHALL be possible from a menu on the card, with the keyboard and by touch, and equally by
 dragging the card: onto a card of a group it goes before that card, onto a group to its end,
 onto the other PDFs out of its group. Dragging a card SHALL NOT be taken for dragging a file
-into the page. What was done SHALL be said in the status line, and the focus SHALL stay with
+into the page. What was done SHALL be said in the status line, which calls the PDF as its card
+does and not by its file name where the card shows another, and the focus SHALL stay with
 the PDF moved. The order of a group SHALL be the order of its chapters in the overview, with
 its PDFs numbered from 1 as they stand.
 
@@ -263,7 +264,8 @@ PDFs.
 #### Scenario: Reordered by keyboard
 - **WHEN** the visitor opens the menu of the second of four PDFs of a group with Enter and
   chooses "Move towards the start"
-- **THEN** it stands first, the status line says that it is 1 of 4 in the group, its menu
+- **THEN** it stands first, the status line says with the name on its card ("Storage is 1 of 4
+  in “Offshore Sailings”.") where it stands, its menu
   button has the focus, and the overview opened afterwards numbers it 1
 
 #### Scenario: Dragged into a group
@@ -324,7 +326,10 @@ share and that no program wrote. A person, an institution, a date, a term, an ad
 part such as "Chapter 1" SHALL NOT be a title. A word for a part at the end of what the file
 names share SHALL be left out. The same name SHALL stand in the list, in the toolbar and in
 the overview. The name SHALL be settled when the first pages are read, with the proposal of
-the group, so that nothing moves under the pointer afterwards.
+the group, so that nothing moves under the pointer afterwards. An answer pasted in an open
+overview that calls its PDFs or the whole otherwise (the line `title:` before the first PDF
+names the group) SHALL show there at once: the headings of the PDFs and the name in the toolbar
+follow it, not only when the overview is opened again.
 
 #### Scenario: A line all first pages share
 - **WHEN** three PDFs named `c1.pdf` to `c3.pdf` each show "Offshore Sailings in Practice" as
@@ -335,6 +340,12 @@ the group, so that nothing moves under the pointer afterwards.
 - **WHEN** two PDFs share nothing on their first pages, have program titles in their metadata
   and names that share only a number
 - **THEN** the group is called "2 PDFs"
+
+#### Scenario: An answer in the open overview
+- **WHEN** the overview of two PDFs called "Module" is open and an answer pasted there gives the
+  whole and each PDF a title
+- **THEN** the PDFs are headed by their new titles and the button of the toolbar reads the new
+  name of the group, without leaving the overview
 
 #### Scenario: Typed wins
 - **WHEN** the visitor renames a group whose PDFs share a title

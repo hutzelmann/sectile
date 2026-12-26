@@ -40,7 +40,8 @@ function choices(entry) {
 /** Where a PDF stands now, in words. */
 function placeOf(id) {
   const block = blockOf(id);
-  const { name } = entryById(id);
+  // Called as its card calls it: the file name stands there only where nothing better is known.
+  const name = $(`#shelves li[data-id="${id}"] .label`)?.textContent || entryById(id).name;
   if (block?.kind !== 'lecture') return `${name} is on its own.`;
   const at = block.entries.findIndex(({ entry }) => entry.id === id);
   return `${name} is ${at + 1} of ${block.entries.length} in “${block.name}”.`;
@@ -91,7 +92,7 @@ function showMenu(button, entry) {
   name.addEventListener('click', () => { closeMenu(); renameCard(entry, redraw); });
   menu.append(name);
   if (sections.has(entry)) {
-    const change = element('button', { type: 'button', role: 'menuitem', 'data-testid': 'card-change' }, 'Change sections');
+    const change = element('button', { type: 'button', role: 'menuitem', 'data-testid': 'card-change' }, 'Change or remove sections');
     change.addEventListener('click', () => { closeMenu(); sections.change(entry); });
     menu.append(change);
   }

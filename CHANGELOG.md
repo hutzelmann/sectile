@@ -11,9 +11,37 @@
   "Restore the PDF’s own sections" after a PDF's own were changed and, for several PDFs, opens
   the dialog.
 - A PDF without sections can be edited: "+ Section" on a page starts its first section by hand.
+- Asked to change sections that are shown, the dialog begins with the steps, under one line:
+  "A new answer replaces the sections shown", and where you can edit them, "what you changed in
+  them by hand goes with them". The result no longer stands before them. "Change sections" in
+  the dialog is a button "Ask for other sections" under the result. "Remove sections" stands in
+  the dialog only where no editing offers it below the table of contents, and for several PDFs
+  "Remove the added sections" stands quietly at its end and says of how many PDFs. Asked again
+  after an answer was added, the steps begin anew, with nothing copied and nothing pasted; an
+  answer taken back stays in the box.
+- An answer that names a PDF that was not asked about says so, for sections and for tags (for
+  tags it gave no reply at all). Entries for a PDF that has sections of its own are said to be
+  left out. Sections that waited for a PDF say that they went in when it is added.
+- On the web page, sections from an assistant added in an open PDF show the dot of work not
+  saved at once. The menu of a card says "Change or remove sections". The mark "Sections added"
+  on a card takes a line of its own on a phone and is not cut.
+- For a wrong answer, "Copy for the assistant" comes first, and the sentence it copies is cut
+  after two lines.
+- "…" beside a tag you added is a menu: the focus goes to its first entry, the arrows, Home and
+  End move in it, and Esc closes it with the focus back on "…".
+- The panel of the search options lists the keys used most, under "Keys".
+- On a touch screen the tools of the toolbar and the search box are 40 px high, "+ Section" and
+  the pencil at a heading are larger, and no tooltip names a double-click or F2.
+- On the web page, "All PDFs" in the toolbar carries a dot while work is not saved, as "Save"
+  does, and says so in its name. "Save" with nothing to save is a quiet button, no longer faded.
+  The note at the lower edge has colours of its own, also in dark mode; it no longer repeats
+  that a file cannot be opened, and one about sections whose PDFs are not here yet stays until
+  you close it. A note about a moved PDF calls it as its card does. An answer pasted in an open
+  overview that names its PDFs or the whole otherwise shows there at once.
 - The two dialogs that ask an assistant, for sections and for tags, have one frame and a switch
   "Sections | Tags" between them, and say less: "An AI assistant writes them. The PDF is not
-  changed." The dialog for tags is titled "Add tags" and holds what you want in its first step.
+  changed." Both are titled "Ask an assistant"; the dialog for tags holds what you want in its
+  first step.
   The words about what the prompt carries show only where it carries titles or text.
 - An answer written for another PDF, for sections or for tags, is taken where it fits and now
   gives a warning that names both PDFs.
@@ -22,16 +50,23 @@
   ([embedding](docs/embedding.md#attributes)).
 - The list of the web page: the start page says that a file you saved goes in together with its
   PDFs. Where some PDFs lack sections and others had theirs added, "Change sections" stays
-  beside the offer, the offer is for the PDFs without and its dialog names them, and what an
+  beside the offer, both buttons say which PDFs they are for ("Get sections for the 2 PDFs
+  without them", "Change sections of “Tides”"), the offer's dialog names its PDFs, and what an
   answer says of a PDF that was not asked about is not taken. A card says "Sections changed"
   where the PDF has sections of its own, else "Sections added". A group that is called by its
   count does not repeat it, and one PDF is "1 PDF". "Show separately" says what it did. The
   note with "Undo" ends with the first change by hand, which it would have taken away too. The
   focus stays on what opens the PDFs when a sections file comes with them.
+- On the web page, the menu of a card and a name being typed stay when the list is drawn anew
+  by itself, as when the last first page is read and PDFs turn out to be one group: the list
+  follows once the menu or the field is closed. Before, both vanished under the visitor's hand.
 - In the toolbar, "Contents" and, on the web page, "All PDFs" carry their words where there is
   room, and the tag button is named "Tags". The list behind the name of what is open ends in
   one entry, "All PDFs: arrange and save". In a narrow viewer the name of the section in view
-  shares the last row of tools.
+  follows the tools in the room they leave and gives way where there is none; "Edit" never
+  stands on a row alone. On a phone the name of what is open stands between "All PDFs" and
+  "Add PDFs": the toolbar has three rows with several PDFs and two with one, and is lower than
+  it was although its buttons are larger for a finger.
 - Sections you folded stay folded when headings are built anew in place: after a change by
   hand, and when a kept overview shows what was changed elsewhere. Before, everything opened.
 - Under a search or a filter the enlarged page says which of the pages shown it is, "2 of the 3

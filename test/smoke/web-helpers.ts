@@ -100,6 +100,8 @@ export async function shown(page: Page, name: string): Promise<void> {
 /** Removes a PDF from the list: through the menu of its card, or by its button where there is nothing to arrange. */
 export async function removeCard(page: Page, name: string): Promise<void> {
   const item = page.locator('#shelves li', { has: page.locator(`[data-name="${name}"]`) });
+  // The list comes back a moment after "All PDFs" is pressed: counted before that, the menu would seem missing.
+  await expect(item).toBeVisible();
   if (await item.getByTestId('move').count() > 0) await item.getByTestId('move').click();
   await item.getByTestId('remove').click();
 }

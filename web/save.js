@@ -6,6 +6,7 @@ import { sectionsFor, stemOf, tagsFor } from './collection.js';
 import { byTest } from './dom.js';
 import { say } from './status.js';
 import { blocks, canOpen, state } from './state.js';
+import { allButton } from './viewer.js';
 
 /** A group called by its count has no name to write down. */
 const NEUTRAL = /^\d+ PDFs?$/;
@@ -43,6 +44,10 @@ export function drawSave() {
   // The name begins with the word shown, and says what the dot says.
   if (what === 'unsaved') button.setAttribute('aria-label', 'Save: not saved yet');
   else button.removeAttribute('aria-label');
+  // While a PDF is shown, the way to the list carries the same dot: "Save" is there.
+  allButton.dataset.state = what;
+  allButton.title = what === 'unsaved' ? 'All PDFs: your changes are not saved yet, “Save” is there' : 'All PDFs';
+  allButton.setAttribute('aria-label', what === 'unsaved' ? 'All PDFs: not saved yet' : 'All PDFs');
   if (what === 'unsaved') window.addEventListener('beforeunload', ask);
   else window.removeEventListener('beforeunload', ask);
 }

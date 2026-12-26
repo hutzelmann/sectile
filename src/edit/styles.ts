@@ -29,8 +29,8 @@ export const editStyles = `
   .edit-undo {
     margin-left: auto;
   }
-  /* The pencil alone says it, with "Edit" pressed above: the buttons keep one row. */
-  .edit-what span {
+  /* "Edit" pressed above says it: a pencil alone would look like one more button. */
+  .edit-what {
     display: none;
   }
 }
@@ -224,8 +224,18 @@ export const editStyles = `
   inset: -4px;
 }
 @media (pointer: coarse) {
+  .edit-start-here {
+    height: 32px;
+    padding: 0 10px 0 8px;
+    border-radius: 16px;
+    font-size: 12px;
+  }
   .edit-start-here::after {
-    inset: -12px -8px;
+    inset: -6px -4px;
+  }
+  .edit-at-heading {
+    width: 36px;
+    height: 32px;
   }
   .edit-more, .edit-keep {
     width: 44px;

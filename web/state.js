@@ -24,7 +24,11 @@ export const state = {
 
 let works = 0;
 /** The reader changed what a saved file keeps: a state of the work that was never there before. */
-export const touch = () => { state.work = ++works; };
+/** Work was done that only a saved file keeps: "Save" and the way to it show that, wherever it was done. */
+export const touch = () => {
+  state.work = ++works;
+  globalThis.document?.dispatchEvent(new CustomEvent('sectile-work'));
+};
 
 export const urlOf = (entry) => (entry.url ??= URL.createObjectURL(entry.file));
 

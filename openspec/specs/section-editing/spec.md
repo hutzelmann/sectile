@@ -27,8 +27,10 @@ SHALL hold no code of it.
 ### Requirement: Reading is the normal state
 With the extension installed, the toolbar SHALL hold one button "Edit" at its end, with a
 pencil and the word, for every PDF shown; the table of contents SHALL hold no "Edit". In a
-viewer narrower than 640 px it SHALL end the last row of tools, which the name of the section
-in view shares with it. Until it is pressed the viewer SHALL behave as for reading: a double-click, F2
+viewer narrower than 640 px it SHALL end the tools; the name of the section in view SHALL follow
+it in the room the row leaves, its parts ending in dots, and SHALL give way where that is too
+little for a short word: it never takes a row of its own, and "Edit" never stands on a row alone.
+In a window up to 380 px wide the buttons with words SHALL show the word without the icon; in every narrow viewer "Paste the answer" SHALL read "Paste answer" without its icon and keep its full name for a screen reader. Until it is pressed the viewer SHALL behave as for reading: a double-click, F2
 and a right-click on a heading SHALL do nothing of editing, and no handle SHALL show on
 headings or cards. Every PDF and every overview SHALL open in reading.
 
@@ -47,8 +49,8 @@ headings or cards. Every PDF and every overview SHALL open in reading.
 named as pressed, and pressed again it SHALL end editing. Where the PDF has headings and the
 viewer is at least 640 px wide, beginning SHALL open the table of contents, where the headings
 to work on stand; in a narrower viewer, where it would lie over the pages, it SHALL stay as it
-is. While editing, a line under the toolbar SHALL say "Editing" (in a window up to 600 px wide
-by its pencil alone, so that its buttons keep one row) and, until something was changed, that
+is. While editing, a line under the toolbar SHALL say "Editing" (not in a window up to 600 px wide,
+where "Edit" pressed above says it and its buttons keep one row) and, until something was changed, that
 the PDF itself is not changed; it SHALL hold "Tag", "Ask an assistant", "Undo" and "Done", in
 this order, also while the table of contents is closed. "Done" SHALL stand nowhere else and SHALL
 end editing; Escape SHALL end it while no name is typed and no menu or tag field is open. The toolbar SHALL
@@ -91,7 +93,8 @@ that is not possible SHALL be drawn as not available and SHALL say why. Every he
 the page previews SHALL have a small button that opens the table of contents at its entry.
 Every card of a page that does not begin a section SHALL have a button "+ Section" in its
 caption (also in a PDF without any heading; not in one whose bookmarks name several parts of one page), which SHALL NOT cover the picture and whose target SHALL be at least 24 px, and 44 px
-high where the pointer is a finger.
+high where the pointer is a finger: the button is drawn 32 px high there, and the button at a
+heading 36 px wide and 32 px high.
 
 #### Scenario: The menu by keyboard
 - **WHEN** the reader tabs to the "…" of a heading, presses Enter, moves to "One level down"
@@ -116,6 +119,8 @@ While editing, "Rename", a double-click on a heading in the table of contents an
 SHALL put a text field in the place of its name, holding the name, selected. Enter SHALL keep
 what was typed and Escape SHALL leave the name as it was; leaving the field SHALL keep it.
 A button with a tick beside the field SHALL keep it too. An empty name SHALL change nothing. The entries around it SHALL NOT move while it is typed.
+The tooltip of an entry SHALL name the double-click and F2 only where the pointer is not a
+finger; a finger renames through "…".
 
 #### Scenario: F2 and Enter
 - **WHEN** the reader presses F2 on the heading "Layers", types "The layer model" and presses Enter

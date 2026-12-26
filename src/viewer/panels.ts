@@ -71,9 +71,10 @@ function renderInfo({ model, name, bytes, structure, read, go, others }: InfoPan
             <tr><th scope="row">${countName(stats.total.headings, stats.kind)}</th>${cells(stats.total)}</tr>
           </tfoot>
         </table>`}
+      ${others}
+      <!-- Known only once the text is read: it comes last, so that nothing above it moves under the pointer when it appears. -->
       ${named === 0 ? nothing : html`
         <p class="info-line" data-testid="info-read-titles">Titles read from the pages: ${named} of ${model.frames.length}</p>`}
-      ${others}
     </div>`;
 }
 
@@ -99,6 +100,12 @@ function renderOptions(
           <tr data-testid="syntax-tag"><th><code>#${tag.key}</code></th><td>pages tagged “${tag.label}”; type <code>#</code> for the list of tags</td></tr>
           <tr data-testid="syntax-tag-out"><th><code>-#${tag.key}</code></th><td>leave out pages tagged “${tag.label}”</td></tr>
           <tr><th><code>"#include"</code></th><td>a word with <code>#</code> on the pages, in quotes</td></tr>` : nothing}
+      </table>
+      <table class="syntax" data-testid="keys-help">
+        <caption>Keys</caption>
+        <tr><th><kbd>/</kbd></th><td>to the search; <kbd>Esc</kbd> empties it</td></tr>
+        <tr><th><kbd>Enter</kbd></th><td>enlarges what has the focus; the arrows go on, <kbd>Esc</kbd> closes</td></tr>
+        <tr><th><kbd>Space</kbd></th><td>selects it; <kbd>Ctrl</kbd> <kbd>C</kbd> copies the numbers of the selection</td></tr>
       </table>
     </div>`;
 }

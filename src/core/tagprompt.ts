@@ -208,6 +208,16 @@ function doubts(fits: TagAnswer['fits'], pdfs: readonly TaggedPdf[]): string[] {
   return warnings;
 }
 
+/** Of several, an answer that names other PDFs: where nothing of it fits, that is what is wrong with it; else it is a warning. */
+function otherPdfs(answer: TagAnswer, file: ReturnType<typeof parseSections>, pdfs: readonly TaggedPdf[]): void {
+  if (pdfs.length < 2) return;
+  const key = (name: string) => name.replace(/\.pdf$/i, '').normalize('NFC').toLowerCase();
+  const asked = new Set(pdfs.map(({ name }) => key(name)));
+  const others = [...new Set(file.files.flatMap((block) => (block.file !== null && !asked.has(key(block.file)) ? [block.file] : [])))];
+  if (others.length === 0) return;
+  (answer.fits.length === 0 ? answer.problems : answer.warnings).push(`The answer names ${others.join(', ')}: ${others.length === 1 ? 'that is' : 'these are'} none of the PDFs asked about.`);
+}
+
 /**
  * Reads a pasted answer for the PDFs asked about. One PDF may take a block written for another
  * name; of several each takes the block of its own name. A PDF the answer gives no tags is no
@@ -233,12 +243,12 @@ export function readTagAnswer(text: string, pdfs: readonly TaggedPdf[]): TagAnsw
       if (!several || /pages/.test(chosen.why)) answer.problems.push(of(chosen.why.replace('These sections were', 'These tags were').replace(' The PDF has changed since.', '')));
       continue;
     }
-    // Taken though written for another name: said, so that an answer for another PDF is seen as one.
-    if (chosen.renamed) answer.warnings.push(of(`The answer names ${chosen.renamed}. It is taken for ${name}.`));
+    answer.warnings.push(...chosen.other.map(of));
     const { tags, problems } = tagsOfLines(chosen.block.tags ?? [], pages);
     answer.problems.push(...problems.map(({ message }) => of(message)));
     if (tags.length > 0) answer.fits.push({ name, tags });
   }
+  otherPdfs(answer, file, pdfs);
   if (answer.problems.length > 0) return { ...answer, fits: [] };
   return { ...answer, warnings: [...answer.warnings, ...doubts(answer.fits, pdfs)] };
 }

@@ -22,6 +22,13 @@ export const hasAdded = (entry) => (state.sections.get(stemOf(entry.name))?.line
 const lacking = () => state.entries.filter((entry) => entry.probed && canOpen(entry) && entry.pages
   && !ownSections(entry) && !hasAdded(entry));
 
+/** One PDF by the name it has in the list, several by their number: "“Tides”" or "the 2 PDFs without them". */
+function whichOf(entries, which) {
+  if (entries.length !== 1) return `the ${entries.length} PDFs ${which}`;
+  const [{ name }] = entries;
+  return `“${state.sections.get(stemOf(name))?.title ?? name}”`;
+}
+
 /** The ids of the PDFs whose added sections the dialog changes; null where it adds sections. */
 let changing = null;
 
@@ -36,11 +43,14 @@ export function drawOffer() {
   $('#gain').hidden = !gain && have.length === 0;
   $('#gain p').hidden = !gain;
   button.classList.toggle('quiet', !gain);
-  button.textContent = state.asked ? 'Paste the answer' : gain ? 'Get sections with an AI assistant' : 'Change sections';
+  // Where some PDFs lack sections and others had theirs added, each of the two buttons says which PDFs it is for.
+  const mixed = gain && have.length > 0 && !state.asked;
+  button.textContent = state.asked ? 'Paste the answer' : mixed ? `Get sections for ${whichOf(lacking(), 'without them')}` : gain ? 'Get sections with an AI assistant' : 'Change sections';
   button.onclick = () => open(state.asked ? changing : gain ? null : have.map((entry) => entry.id));
   // Some PDFs lack sections and others had theirs added: the way to change those stays beside the offer.
   const change = byTest('ask-change');
-  change.hidden = !gain || have.length === 0 || state.asked;
+  change.hidden = !mixed;
+  change.textContent = `Change sections of ${whichOf(have, 'that have them')}`;
   change.onclick = () => open(have.map((entry) => entry.id));
   drawSave();
 }
@@ -97,6 +107,7 @@ function prepare(ids) {
   changing = ids;
   state.asked = false;
   ask.text = '';
+  ask.copied = false;
   // Sections that were added are asked for again; else of a PDF that has its own only the header lines.
   const pdfs = ids ? state.entries.filter((entry) => ids.includes(entry.id)).map(({ name, pages }) => ({ name, pages, added: true })) : askedPdfs();
   ask.pdfs = pdfs;

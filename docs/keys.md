@@ -12,7 +12,8 @@
 | `4:19` | exactly the page with this label; a label is never matched loosely |
 | `#exam`, `-#homework` | in a PDF with [tags](tags.md): pages tagged `exam`; pages not tagged `homework` |
 
-`/` goes to the search box, `Esc` clears it; the pages that were found stay in view.
+`/` goes to the search box, `Esc` clears it; the pages that were found stay in view. The panel
+behind the options button of the search box lists the syntax and, under **Keys**, the keys used most.
 
 ## Grid
 
@@ -31,7 +32,7 @@ page does:
 | Key | |
 |---|---|
 | `F2` on a heading of the table of contents, while editing | rename it; `Enter` keeps, `Esc` leaves |
-| `Enter` on **…**, `↑` `↓`, `Esc` | open the menu of a heading, move in it, close it |
+| `Enter` on **…**, `↑` `↓`, `Esc` | open the menu of a heading or of a tag you added, move in it, close it |
 | `T`, while editing | open the field for the tags of the selected pages; `↑` `↓` move in its list, `Enter` takes the entry, `Esc` closes it |
 | `Ctrl+Z` | take back the last change to the sections or tags |
 | `Esc` | end editing, once no name is typed and no menu or field is open |

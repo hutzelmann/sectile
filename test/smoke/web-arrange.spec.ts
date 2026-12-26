@@ -34,7 +34,8 @@ test('the order within a group is changed by keyboard, and is the order of the c
   await page.keyboard.press('Enter');
   expect(await names(group(page))).toEqual([OS[1], OS[0], OS[2], OS[3]]);
   // Said for those who do not see it, and the focus stays with the PDF.
-  await expect(status(page)).toContainText(`${OS[1]} is 1 of 4 in`);
+  // The PDF is called as its card calls it.
+  await expect(status(page)).toContainText('Storage is 1 of 4 in “Offshore Sailings”.');
   await expect(move(page, OS[1])).toBeFocused();
   // Escape closes the menu and changes nothing.
   await page.keyboard.press('Enter');
@@ -76,7 +77,7 @@ test('a PDF is moved into a group, within it and out of it by dragging, and the 
   await item(page, 'untitled-deck.pdf').dragTo(item(page, 'Module_1.pdf'));
   expect(await names(group(page))).toEqual(['untitled-deck.pdf', 'Module_1.pdf', 'Module_2.pdf']);
   await expect(page.getByTestId('veil')).toBeHidden();
-  await expect(status(page)).toContainText('untitled-deck.pdf is 1 of 3 in');
+  await expect(status(page)).toContainText('1 untitled-deck is 1 of 3 in “Module”.');
   // Within the group.
   await item(page, 'Module_2.pdf').dragTo(item(page, 'untitled-deck.pdf'));
   expect(await names(group(page))).toEqual(['Module_2.pdf', 'untitled-deck.pdf', 'Module_1.pdf']);

@@ -10,6 +10,9 @@
   --accent: light-dark(#2257c4, #8ab0ff);
   --accent-fg: light-dark(#fff, #10151f);
   --good: light-dark(#2f7d32, #8ce99a);
+  /* The strip of messages at the lower edge: dark on a light page, and raised from a dark one, not a light bar. */
+  --note: light-dark(#1c2024, #2c3138);
+  --note-fg: light-dark(#f6f7f9, #e8eaed);
   font-family: system-ui, sans-serif;
   line-height: 1.45;
 }
@@ -140,7 +143,7 @@ button.main { border-color: var(--accent); color: var(--accent); font-weight: 60
 [data-testid="save-all"] .dot { display: none; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--accent); }
 [data-testid="save-all"][data-state="unsaved"] { font-weight: 600; }
 [data-testid="save-all"][data-state="unsaved"] .dot { display: block; }
-[data-testid="save-all"][aria-disabled="true"] { border-color: transparent; background: transparent; color: var(--muted); opacity: 0.7; cursor: default; }
+[data-testid="save-all"][aria-disabled="true"] { color: var(--muted); }
 /* What is being read and when all is ready, with the one thing to open beside it. The row keeps
    its height, so that nothing below moves when the button comes. */
 .state { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.5rem; margin-top: 0.25rem; }
@@ -274,6 +277,9 @@ section.drop-into { outline: 2px dashed var(--accent); outline-offset: 0.25rem; 
   .cover.tall canvas { inset: 0.125rem 0; height: calc(100% - 0.25rem); }
   .card-text { flex: 1; padding: 0.5rem 0.25rem 0.5rem 0.75rem; }
   .added span { display: inline; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* The mark takes a line of its own where the facts leave it no room: neither is cut. */
+  .facts { flex-wrap: wrap; row-gap: 0; }
+  .facts:has(.added) .meta { flex-shrink: 0; }
   .block-head .actions { width: 100%; margin-inline-start: 0; }
   .card-tool { top: 50%; translate: 0 -50%; }
   .move-menu { top: calc(50% + 1.25rem); }
@@ -354,16 +360,17 @@ dialog#ask p { margin: 0 0 0.5rem; }
   margin: 0;
   padding: 0.5rem 1rem;
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
-  background: var(--fg);
-  color: var(--bg);
+  border-top: 1px solid var(--border);
+  background: var(--note);
+  color: var(--note-fg);
   overflow-wrap: anywhere;
 }
 .note span { min-width: 0; }
 .note button { flex: none; color: var(--fg); }
 /* The cross of a message that stays: drawn on the strip itself, as large to hit as any button. */
-.note .close { display: grid; place-items: center; width: 2.75rem; padding: 0; border-color: transparent; background: transparent; color: var(--bg); }
-.note:focus-visible { outline-offset: -4px; outline-color: var(--bg); }
-.note button:focus-visible { outline-color: var(--bg); }
+.note .close { display: grid; place-items: center; width: 2.75rem; padding: 0; border-color: transparent; background: transparent; color: var(--note-fg); }
+.note:focus-visible { outline-offset: -4px; outline-color: var(--note-fg); }
+.note button:focus-visible { outline-color: var(--note-fg); }
 html:has(.note:not(:empty)) { scroll-padding-bottom: 6rem; }
 /* A note with "Undo" is about the list: in the viewer it waits for the list. */
 body.deck .note:has(button) { display: none; }
@@ -441,16 +448,28 @@ sectile-viewer::part(doc-title) { display: none; }
 /* The foot wraps: long words in other languages must not push a button out. */
 .where-foot { position: sticky; bottom: -0.375rem; background: var(--card); padding-bottom: 0.375rem; margin-bottom: -0.375rem; display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 0.375rem; padding-top: 0.375rem; border-top: 1px solid var(--border); }
 .where-foot button { flex: 1 1 auto; min-width: 0; max-width: 100%; min-height: 2.25rem; padding: 0.25rem 0.625rem; font-size: 0.8125rem; white-space: normal; overflow-wrap: anywhere; }
+/* The dot of work not saved, on the way to the list where "Save" is: at the corner of the icon, after the word where there is one. */
+[data-testid="all-pdfs"] { position: relative; }
+[data-testid="all-pdfs"] .dot { display: none; position: absolute; top: 4px; right: 4px; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--accent); }
+[data-testid="all-pdfs"][data-state="unsaved"] .dot { display: block; }
 /* The word of a button of the page in the viewer's toolbar: in a wide window only. */
 .tool-word { display: none; font-weight: 600; white-space: nowrap; }
 @media (min-width: 1000px) {
   sectile-viewer > button:has(.tool-word) { width: auto; gap: 6px; padding: 0 10px; }
+  [data-testid="all-pdfs"] .dot { position: static; }
   .tool-word { display: inline; }
 }
-/* On a phone a row of its own, above the tools: the name then has room. */
+/* For a finger the buttons of the page in the toolbar are as large as its tools. */
+@media (pointer: coarse) {
+  .where > button { min-height: 40px; height: 40px; }
+}
+/* On a phone it fills the first row between "All PDFs" and "Add PDFs", so that the tools begin on the next one. */
 @media (max-width: 480px) {
-  .where { order: -1; flex: 1 0 100%; max-width: 100%; }
-  .where > button { height: 2.75rem; }
+  .where { flex: 1 0 calc(100% - 90px); max-width: 100%; }
+  /* A long name takes two lines in the same height, so that what differs late is still read. */
+  .where-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.2; }
+  /* The panel begins under "All PDFs", at the edge of the tools, and so stays in the window. */
+  .where-panel { left: -44px; min-width: calc(100% + 44px); }
   .where-panel [data-open], .where-foot button { min-height: 2.75rem; }
 }
 

@@ -40,7 +40,9 @@ export class TagWork {
   /** The field was open since editing began: the pages selected were selected for it. */
   used = false;
   /** What gets the focus once the field is drawn. */
-  focus: 'field' | 'button' | 'name' | 'ask' | null = null;
+  focus: 'field' | 'button' | 'name' | 'ask' | 'acts' | 'more' | null = null;
+  /** The tag whose menu was closed with Escape: its button gets the focus. */
+  closed = '';
   /** Why the last thing asked for was not done, and for how many selected that was said. */
   problem: string | null = null;
   #problemFor = 0;

@@ -127,7 +127,8 @@ viewer.addEventListener('sectionsedit', ({ detail }) => keep(detail.name, detail
 
 The reader then finds **Edit** at the end of the toolbar
 ([what it offers](sections.md#correct-a-heading-yourself)), for every PDF; "Change sections"
-moves into the line of editing, as **Ask an assistant**.
+moves into the line of editing, as **Ask an assistant**, and **Remove sections** from the
+dialog to below the table of contents.
 The tag button stands in every PDF, with **Add tags** or **Edit tags** at the foot of its panel
 ([tags of the reader's own](tags.md#add-your-own-tags)); while they edit, a tap on a touch
 screen selects a page.

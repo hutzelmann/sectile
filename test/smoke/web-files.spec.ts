@@ -110,7 +110,8 @@ test.describe('PDFs that cannot be read', () => {
   test('says that a PDF needs a password, and has no way to open it (scenario: A protected PDF)', async ({ page }) => {
     await pick(page, 'locked.pdf', 'talk_part1.pdf');
     await expect(problem(page)).toContainText('locked.pdf needs a password. sectile cannot open protected PDFs.');
-    await expect(status(page)).toHaveText('1 PDF added. 1 file cannot be opened: see its card.');
+    // The line above the list and the card say which file cannot be opened: the note does not say it again.
+    await expect(status(page)).toHaveText('1 PDF added.');
     await expect(problem(page).getByRole('button')).toHaveCount(0);
     await expect(card(page, 'locked.pdf')).toHaveCount(0);
     await expect(card(page, 'talk_part1.pdf')).toBeVisible();

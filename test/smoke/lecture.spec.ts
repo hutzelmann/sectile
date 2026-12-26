@@ -235,7 +235,12 @@ test.describe('a lecture and missing sections', () => {
     await expect(page.locator('[data-testid="edit-tool"], .edit-more, .edit-at-heading, .edit-start-here, [data-testid="edit"]')).toHaveCount(0);
     await page.getByTestId('toc-sections').click();
     await expect(page.getByTestId('structure').getByRole('heading')).toHaveText('Sections');
-    await expect(page.getByTestId('sections-replace')).toHaveText('The sections of these PDFs were added, they are not in the PDFs. A new answer replaces those of the PDFs it names.');
+    // What a new answer does comes first; that the sections were added, and the way to remove them, come quietly after the steps.
+    await expect(page.getByTestId('sections-replace')).toHaveText('A new answer replaces the added sections of the PDFs it names.');
+    await expect(page.getByTestId('structure')).toContainText('The sections of these PDFs were added; they are not in the PDFs.');
+    await page.getByTestId('sections-remove').scrollIntoViewIfNeeded();
+    const tops = await Promise.all(['sections-replace', 'sections-text', 'sections-remove'].map(async (id) => (await page.getByTestId(id).boundingBox())!.y));
+    expect(tops).toEqual([...tops].sort((a, b) => a - b));
     // The prompt asks for the sections of both again.
     expect(await page.getByTestId('prompt').inputValue()).toMatch(/^untitled-deck\.pdf: \d+ pages$/m);
     // An answer for one of them replaces its sections; the other keeps its own, and is no problem.

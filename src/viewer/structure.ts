@@ -138,12 +138,15 @@ export class SectileStructure extends LitElement {
     if (this.only === 'others') return facts ? this.#others(facts) : nothing;
     if (this.pdfs) return this.#several(this.pdfs);
     if (!facts) return nothing;
+    // Asked to change them: the steps come first, as where there are none yet; what is there is said in one line.
+    if (this.given && this.changing) {
+      return html`<p data-testid="sections-replace">A new answer replaces the sections shown${this.#lost}.</p>
+        ${this.#prompt(facts)}
+        ${this.#kept(!this.byHand)}`;
+    }
     if (this.given) {
       return html`${this.#result()}
-        <details data-testid="sections-change" ?open=${this.changing} @toggle=${(event: Event) => { this.changing = (event.target as HTMLDetailsElement).open; }}>
-          <summary>Change sections</summary>
-          ${this.changing ? html`<p data-testid="sections-replace">A new answer replaces these sections${this.byHand ? ', with everything you changed in them' : ''}.</p>${this.#prompt(facts)}` : nothing}
-        </details>`;
+        <div class="actions"><button data-testid="sections-change" @click=${() => { this.changing = true; void this.focusStep(); }}>Ask for other sections</button></div>`;
     }
     const lacking = missingNeeds(facts).includes('sections');
     return html`
@@ -152,6 +155,11 @@ export class SectileStructure extends LitElement {
           With sections you get a table of contents, a colour for each chapter, and sections you can collapse.</p>`
         : this.#warnings()}
       ${this.#prompt(facts)}`;
+  }
+
+  /** What a new answer takes with it, where the reader can change sections by hand. */
+  get #lost(): string {
+    return this.byHand ? '; what you changed in them by hand goes with them' : '';
   }
 
   /** Puts the focus on the step to do, where the steps are shown. */
@@ -216,15 +224,17 @@ export class SectileStructure extends LitElement {
     const of = this.added === pdfs.length ? 'these PDFs' : `${this.added} of these ${pdfs.length} PDFs`;
     return html`
       ${this.added === 0 ? html`<p>Chapters and sections for these PDFs: a table of contents, and sections you can collapse.</p>` : html`
-        <p data-testid="sections-replace">The sections of ${of} were added, they are not in the PDFs. A new answer replaces those of the PDFs it names${this.byHand ? ', with everything you changed in them' : ''}.</p>
-        <div class="actions"><button data-testid="sections-remove" @click=${() => this.#tell('remove', null)}>Remove the added sections</button></div>`}
+        <p data-testid="sections-replace">A new answer replaces the added sections of the PDFs it names${this.#lost}.</p>`}
       <p class="quiet">${askIntro(true)}</p>
       <sectile-ask .prompt=${sectionsPrompt(pdfs.map(({ name, pages, sectioned }) => ({ name, facts: { pages }, sectioned })))} .pdfs=${pdfs} .text=${this.#text}
         @copied=${(event: CustomEvent<boolean>) => this.#tell('asked', event.detail)}
         @show=${(event: CustomEvent<ShownAnswer>) => {
           this.#text = event.detail.text;
           this.#tell('answers', event.detail);
-        }}></sectile-ask>`;
+        }}></sectile-ask>
+      ${this.added === 0 ? nothing : html`
+        <p class="quiet">The sections of ${of} were added; they are not in the PDFs.</p>
+        <div class="actions"><button data-testid="sections-remove" @click=${() => this.#tell('remove', null)}>Remove the added sections${this.added > 1 ? ` of ${this.added === 2 ? 'both' : `all ${this.added}`} PDFs` : ''}</button></div>`}`;
   }
 
   /** Copies a prompt an extension wrote. */
@@ -243,6 +253,14 @@ export class SectileStructure extends LitElement {
     this.dispatchEvent(new CustomEvent(name, { detail }));
   }
 
+  /** Asked to change sections that are shown: the steps begin anew, with nothing copied and nothing pasted. What was pasted stays while the answer can still be taken back or added again. */
+  fresh(): void {
+    this.#text = '';
+    const ask = this.renderRoot.querySelector('sectile-ask');
+    if (ask) Object.assign(ask, { copied: false, text: '' });
+    this.requestUpdate();
+  }
+
   #show(facts: PdfFacts, { text, fits: [fit] }: ShownAnswer): void {
     this.#text = text;
     this.changing = false;
@@ -251,19 +269,25 @@ export class SectileStructure extends LitElement {
 
   /** What the given outline holds, what looks wrong in it, and the ways on from it. */
   #result(): TemplateResult {
-    // Where the reader can change them by hand, a file is not the only place they come from.
-    const from = this.given === 'pasted' ? 'come from the text you pasted' : this.byHand ? 'were added or changed here' : 'come from a sections file';
     return html`
       <p data-testid="sections-result" role="status">${this.judged?.summary}</p>
       ${this.note === null ? nothing : html`<p data-testid="sections-note">${this.note}</p>`}
       ${this.#warnings()}
       ${this.#misfit()}
-      <p class="quiet" data-testid="sections-kept">These sections ${from}. They are not in the PDF${this.keeps === null
+      ${this.#kept(true)}`;
+  }
+
+  /** Where the sections shown come from and how they are kept; with `remove` the way to take them away, where no other place offers it. */
+  #kept(remove: boolean): TemplateResult {
+    // Where the reader can change them by hand, a file is not the only place they come from.
+    const from = this.given === 'pasted' ? 'come from the text you pasted' : this.byHand ? 'were added or changed here' : 'come from a sections file';
+    return html`
+      <p class="quiet" data-testid="sections-kept">The sections shown ${from}. They are not in the PDF${this.keeps === null
         ? ' and sectile keeps nothing: save them as a file and add that file next time, together with the PDF.' : `. ${this.keeps}`}</p>
-      <div class="actions">
+      ${this.keeps === null || remove ? html`<div class="actions">
         ${this.keeps === null ? html`<button class="primary" data-testid="sections-save" @click=${() => this.#save()}>Save as file</button>` : nothing}
-        <button data-testid="sections-remove" @click=${() => this.#tell('remove', null)}>Remove sections</button>
-      </div>
+        ${remove ? html`<button data-testid="sections-remove" @click=${() => this.#tell('remove', null)}>Remove sections</button>` : nothing}
+      </div>` : nothing}
       ${this.keeps === null ? html`<p class="quiet" role="status" data-testid="sections-saved">${this.saved ? `Saved as “${this.saved}”. Add it next time together with the PDF.` : ''}</p>` : nothing}`;
   }
 

@@ -153,9 +153,15 @@ export const askStyles = css`
     gap: 8px;
     margin-top: 8px;
   }
+  /* What is copied repeats the list above: its beginning shows what it is, the rest is in the copy. */
   .mend q {
+    display: -webkit-box;
     flex: 1 1 12em;
+    overflow: hidden;
     color: var(--_muted);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
   ::slotted(*) {
     margin-top: 8px;

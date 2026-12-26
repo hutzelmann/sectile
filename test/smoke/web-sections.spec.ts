@@ -35,10 +35,25 @@ test.describe('a sections file on the web page', () => {
     await page.getByTestId('picker').setInputFiles([file()]);
     await expect(status(page)).toContainText('those PDFs are not here yet');
     await page.getByTestId('picker').setInputFiles([pdf('talk_part1.pdf')]);
+    // That they went in is said: little else shows it.
+    await expect(status(page)).toContainText('The sections kept for talk_part1.pdf are added to it.');
     await openOnly(page);
     await expect.poll(() => headings(page)).toBeGreaterThan(1);
     await page.getByTestId('toc-toggle').click();
     await expect(page.getByTestId('toc').locator('.toc-entry.rank-1')).toHaveCount(2);
+  });
+
+  test('says that its PDFs are not here yet until the note is closed: nothing else on the page remembers it', async ({ page }) => {
+    await page.clock.install();
+    await page.getByTestId('picker').setInputFiles([pdf('plain.pdf'), file()]);
+    await expect(status(page)).toContainText('those PDFs are not here yet');
+    await page.mouse.move(0, 0);
+    await page.clock.fastForward(60000);
+    await expect(status(page)).toContainText('those PDFs are not here yet');
+    // Its cross closes it, and the focus goes to where the PDFs are added.
+    await page.getByTestId('status-close').click();
+    await expect(status(page)).toBeEmpty();
+    await expect(page.getByTestId('add')).toBeFocused();
   });
 
   test('leaves a PDF it does not name as it is (scenario: Another chapter)', async ({ page }) => {

@@ -13,8 +13,8 @@ function toolButton(testId, label, icon, word = false) {
   const button = element('button', { type: 'button', slot: 'toolbar-start', 'data-testid': testId, 'aria-label': label, title: label });
   button.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
     `stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg>`;
-  // The way back says where it leads, where the window is wide enough for words.
-  if (word) button.append(element('span', { class: 'tool-word' }, label));
+  // The way back says where it leads, where the window is wide enough for words; its dot shows while work is not saved.
+  if (word) button.append(element('span', { class: 'tool-word' }, label), element('span', { class: 'dot', 'aria-hidden': 'true' }));
   return button;
 }
 

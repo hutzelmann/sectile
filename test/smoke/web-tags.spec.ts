@@ -170,6 +170,43 @@ test('the box of a tag says all, some or none of the selected; a press puts it o
   await expect.poll(() => tagsOfPages(page)).toEqual(['example', 'example', '', '', '']);
 });
 
+test('the "…" of a tag is a menu: the focus goes to its first item, the arrows move, Escape closes with the focus on "…"', async ({ page }) => {
+  await startTagging(page);
+  await thumbs(page).nth(0).click();
+  await typed(page).fill('Example');
+  await page.keyboard.press('Enter');
+  const more = shown(page).getByTestId('tag-more');
+  await expect(more).toHaveAttribute('aria-haspopup', 'menu');
+  await more.focus();
+  await page.keyboard.press('Enter');
+  await expect(more).toHaveAttribute('aria-expanded', 'true');
+  const menu = shown(page).getByRole('menu', { name: '“Example”' });
+  await expect(menu.getByRole('menuitem')).toHaveText(['Rename', 'Remove from all pages']);
+  await expect(shown(page).getByTestId('tag-rename')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(shown(page).getByTestId('tag-remove')).toBeFocused();
+  // The arrows go round; Home and End reach the ends.
+  await page.keyboard.press('ArrowDown');
+  await expect(shown(page).getByTestId('tag-rename')).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(shown(page).getByTestId('tag-remove')).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(shown(page).getByTestId('tag-rename')).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(shown(page).getByTestId('tag-remove')).toBeFocused();
+  // Escape closes the menu only: editing goes on, and nothing was removed.
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(more).toBeFocused();
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  await expect(field(page)).toBeVisible();
+  await expect.poll(() => tagsOfPages(page)).toEqual(['example', '', '', '', '']);
+  // An item is pressed with Enter.
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(shown(page).getByTestId('tag-name')).toBeFocused();
+});
+
 test('a search for a tag follows its new name and ends with the tag: the grid is not left empty', async ({ page }) => {
   await startTagging(page);
   await thumbs(page).nth(0).click();
@@ -228,13 +265,14 @@ test('"Ask an assistant" in the line asks for sections; "Sections | Tags" in eit
   await shown(page).getByTestId('edit-tool').click();
   await shown(page).getByTestId('edit-ask').click();
   await expect(sections).toHaveJSProperty('open', true);
-  await expect(sections.getByRole('heading')).toHaveText('Add sections');
+  // Both dialogs are called the same: the switch says which of the two is asked for.
+  await expect(sections.getByRole('heading')).toHaveText('Ask an assistant');
   await expect(sections.getByTestId('ask-sections')).toHaveAttribute('aria-pressed', 'true');
   await expect(sections.getByTestId('ask-tags')).toHaveAttribute('aria-pressed', 'false');
   await sections.getByTestId('ask-tags').click();
   await expect(tags).toBeVisible();
   await expect(sections).toHaveJSProperty('open', false);
-  await expect(tags.getByRole('heading')).toHaveText('Add tags');
+  await expect(tags.getByRole('heading')).toHaveText('Ask an assistant');
   await expect(tags.getByTestId('ask-tags')).toHaveAttribute('aria-pressed', 'true');
   await expect(tags.getByTestId('ask-sections')).toHaveAttribute('aria-pressed', 'false');
   await tags.getByTestId('ask-sections').click();
@@ -280,7 +318,7 @@ test.describe('asking an assistant', () => {
     await expect(shown(page).getByTestId('tag-ask-open')).toHaveCount(0);
     await shown(page).getByTestId('edit-ask').click();
     await expect(shown(page).getByTestId('tag-ask')).toBeVisible();
-    await expect(shown(page).getByTestId('tag-ask').getByRole('heading')).toHaveText('Add tags');
+    await expect(shown(page).getByTestId('tag-ask').getByRole('heading')).toHaveText('Ask an assistant');
   });
 
   test('the dialog says what happens and what is sent, in the sentences of the sections dialog, and that an answer may miss pages', async ({ page }) => {

@@ -314,6 +314,15 @@ button of the table of contents. The toolbar SHALL keep its height.
 - **THEN** the link stands left of the button of the table of contents, as high as the other
   buttons, and the toolbar is as high as without it
 
+### Requirement: Tools a finger can hit
+Where the pointer is a finger, the tools of the toolbar and the controls a host page puts at
+its start SHALL be 40 px wide and high, a tool with words 40 px high, and the search box 40 px
+high. With a mouse the toolbar SHALL keep its compact size.
+
+#### Scenario: A touch screen
+- **WHEN** the viewer is shown where the pointer is a finger
+- **THEN** every tool of the toolbar is 40 px high and the search box is 40 px high
+
 ### Requirement: Folding all keeps the place
 Folding slides into piles SHALL keep the row at the top of the grid where it is: a slide that
 goes into a pile SHALL leave that pile at its height. Opening everything after all sections were

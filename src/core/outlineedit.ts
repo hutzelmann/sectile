@@ -152,7 +152,7 @@ export function shiftLevel(entries: readonly OutlineEntry[], at: number, by: -1 
  */
 export function removeHeading(entries: readonly OutlineEntry[], at: number): Edited {
   if (!entries[at]?.heading) return { why: NO_HEADING };
-  if (entries.filter((entry) => entry.heading).length === 1) return { why: 'The last heading stays. “Remove sections” takes all of them away.' };
+  if (entries.filter((entry) => entry.heading).length === 1) return { why: 'The last heading stays. What takes all sections away stands below the table of contents.' };
   const end = endOf(entries, at);
   const pagesLevel = ownerLevel(entries, at) + 1;
   const by = headingBefore(entries, at) < 0 ? -1 : 0;

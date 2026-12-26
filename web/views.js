@@ -125,7 +125,11 @@ function newViewer(place) {
     viewer.dataset.large = event.detail.open ? 'open' : '';
     largeView(event.detail.open);
   });
-  viewer.addEventListener('sectionsanswer', (event) => answerInViewer(viewer, event.detail));
+  viewer.addEventListener('sectionsanswer', (event) => {
+    answerInViewer(viewer, event.detail);
+    // An answer may call the PDFs and their group otherwise: the overview shown says so at once, not only when it is opened again.
+    setTimeout(() => renamed(viewer));
+  });
   // The tab is called by the page shown enlarged or presented, and by the overview again once it is closed.
   viewer.addEventListener('pagechange', (event) => drawTab(event.detail));
   viewer.addEventListener('loaded', () => drawTab(viewer.current));
@@ -147,6 +151,18 @@ function showViewer(viewer, push, step) {
   if (push) history.pushState(step, '');
   else if (history.state?.deck !== undefined || history.state?.lecture !== undefined) history.replaceState(step, '');
   drawTab();
+}
+
+/** The overview shown takes what its PDFs and their group are called now, where they are still one group in the same order. */
+function renamed(viewer) {
+  if (state.view !== 'deck' || viewer.hidden || !viewer.dataset.lecture || !Array.isArray(viewer.sources)) return;
+  const names = viewer.sources.map((source) => source.name).join('\n');
+  const now = blocks().find((block) => block.kind === 'lecture' && block.combined
+    && block.entries.filter(({ entry }) => canOpen(entry)).map(({ entry }) => entry.name).join('\n') === names);
+  if (!now) return;
+  const titles = new Map(now.lecture.sources.map((source) => [source.name, source.title]));
+  if (viewer.deckTitle === now.name && viewer.sources.every((source) => titles.get(source.name) === source.title)) return;
+  openLecture(now.key, false);
 }
 
 export function openLecture(key, push) {

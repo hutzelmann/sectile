@@ -149,12 +149,20 @@ SHALL close when the field opens.
 - **THEN** the pages carry "exercise", and Escape puts the focus on "Tag"
 
 ### Requirement: Rename a tag, remove it from all pages
-Every tag of the list that the reader made SHALL have a menu with "Rename" and "Remove from all
-pages". Renaming SHALL change the name on every page of every PDF shown; a name whose key
+Every tag of the list that the reader made SHALL have a button "…" that opens a menu with
+"Rename" and "Remove from all pages". Opening the menu SHALL put the focus on its first item;
+the arrow keys, Home and End SHALL move in it, and Escape SHALL close it alone, with the focus
+back on "…". Renaming SHALL change the name on every page of every PDF shown; a name whose key
 another tag has SHALL make one tag of the two, and the line SHALL say so. An empty name SHALL
 change nothing. A search that asks for a tag SHALL follow it: renamed, the search SHALL ask for
 the new name; removed from all pages, where the PDF does not bring it, the search SHALL ask for
 it no longer, so that the grid is not left empty.
+
+#### Scenario: The menu by keyboard
+- **WHEN** the reader presses Enter on the "…" of the tag "Example", then the arrow down, and
+  then Escape
+- **THEN** "Rename" had the focus, then "Remove from all pages"; after Escape the menu is gone,
+  "…" has the focus, the tag field is still open and the tag is on its pages
 
 #### Scenario: Renamed
 - **WHEN** the reader renames "example" to "worked example"
@@ -285,7 +293,8 @@ back. It SHALL ask for an answer of header lines and tag lines in the form of th
 - **THEN** it is the text it was before this change
 
 ### Requirement: The dialog says what is sent
-The dialog for tags SHALL be titled "Add tags" and SHALL have the frame of the dialog for
+The dialog for tags SHALL be titled "Ask an assistant" where sections can be asked for too, as
+the dialog for sections is there, and else "Add tags". It SHALL have the frame of the dialog for
 sections: the title, a cross that closes it, Escape and a press beside it, and the switch
 "Sections | Tags" that leads to the other one where sections can be asked for (see
 `missing-structure`). "Ask an assistant" in the line of editing SHALL open it while the tag
@@ -301,7 +310,7 @@ sentences about what is sent SHALL be those of the sections dialog.
 
 #### Scenario: Opened from the line
 - **WHEN** the tag field is open and the reader presses "Ask an assistant" in the line
-- **THEN** the dialog "Add tags" opens and reads "An AI assistant writes them. The PDF is not
+- **THEN** the dialog "Ask an assistant" opens with "Tags" pressed and reads "An AI assistant writes them. The PDF is not
   changed. An answer adds tags and takes none away."; its first step holds the field for the
   tags wanted and "Attach the PDF yourself", chosen
 
@@ -344,6 +353,12 @@ names both, so that an answer written for another PDF is seen as one.
 - **WHEN** the answer for the one PDF shown, `talk.pdf`, names `other.pdf`
 - **THEN** its tags are offered, and the dialog says "The answer names other.pdf. It is taken
   for talk.pdf."
+
+#### Scenario: None of the PDFs asked about
+- **WHEN** several PDFs are asked about and the answer names only `harbour.pdf`, which is none
+  of them
+- **THEN** the dialog says "The answer names harbour.pdf: that is none of the PDFs asked about."
+  and adds nothing
 
 #### Scenario: No tags
 - **WHEN** the answer holds the header lines of the PDF and no tag line

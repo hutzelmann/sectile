@@ -20,18 +20,19 @@ bring the answer back, in three steps:
 2. **Paste it into the assistant**, with the PDF if you chose so. You may close the dialog
    meanwhile.
 3. **Paste the answer**, all of it. It is checked as you paste. If something is wrong, the
-   dialog says what and gives a sentence to send back to the assistant. An answer that names
+   dialog says what, and **Copy for the assistant** copies a sentence to send back. An answer that names
    another PDF and fits this one is taken, with a warning that names both.
 
 The PDF is not changed, and sectile keeps nothing. The **Sections** button then has **Save as
-file**, which gives you `<name>.sections.txt` to add next time, **Change sections** and
+file**, which gives you `<name>.sections.txt` to add next time, **Ask for other sections** and
 **Remove sections**. It also stands where a PDF's own bookmarks look wrong, such as a chapter
 for every page. On the web page the dialog has no **Save as file**: **Save** at the top of the
 list keeps the sections, with everything else you did there.
 
 Sections that were added can be changed wherever you see them: **Change sections** stands at
 the foot of the table of contents (on the web page: **Edit** in the toolbar, then **Ask an
-assistant**). A new answer replaces the sections it is for, and **Undo**
+assistant**). The dialog then begins with the steps, under one line that says what a new answer
+replaces. A new answer replaces the sections it is for, and **Undo**
 brings the ones before back. A PDF with good bookmarks of its own has no such entry.
 
 For a text document (a thesis, a report, an exam) the assistant lists the headings only; for
@@ -71,8 +72,9 @@ discarded, and a note says once that the changes are not saved yet.
 - A PDF without any heading can be edited too: **+ Section** on a page starts its first
   section.
 - **Ask an assistant** in the line leads to the steps for a new answer; **Sections | Tags** at
-  the top of that dialog switches to the steps for tags. A new answer replaces the sections
-  with everything you changed in them, and says so before.
+  the top of that dialog switches to the steps for tags, and both dialogs are called **Ask an
+  assistant**. A new answer replaces the sections shown, and what you changed in them by hand
+  goes with them; the dialog says so in its first line.
 - **Remove sections** stands below the table of contents while you edit, where sections were
   added. For several PDFs it reads **Remove sections…** and opens the dialog, which says for
   which PDFs.
@@ -89,7 +91,8 @@ sections file, as it does for an answer.
 Several PDFs shown as one have the same steps, with one prompt and one answer for all. On the
 web page, **Get sections with an AI assistant** above the list does the same. Changing works
 the same way: a new answer replaces the sections of the PDFs it names and leaves the others, and
-**Remove the added sections** takes them away from all.
+**Remove the added sections of both PDFs** (or "of all 3 PDFs"), at the end of the dialog, takes them away from all, and says so on the button. An answer
+pasted in an open overview that names the PDFs or the whole otherwise shows there at once.
 
 The prompt then also asks what the whole and each PDF is called, what each PDF is, and which
 PDFs belong together; the list names and groups them so. A name you typed for a group wins over
@@ -100,7 +103,8 @@ them. PDFs that have their sections keep them, and what an answer says of a PDF 
 asked about is not taken.
 
 Once every PDF of the list has sections, a quiet **Change sections** takes the place of the
-offer; while some still lack them, it stands beside the offer. The "…" menu of a PDF has the
+offer; while some still lack them, it stands beside the offer, and both buttons say which PDFs
+they are for: **Get sections for the 2 PDFs without them**, **Change sections of “Tides”**. The "…" menu of a PDF has the
 same for that PDF alone. A card says **Sections added**, or **Sections changed** where the PDF
 has sections of its own.
 

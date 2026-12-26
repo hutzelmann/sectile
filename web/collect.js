@@ -1,8 +1,8 @@
 // Files into the collection, and out of it again.
-import { HASH_LIMIT, intake, intakeNote, looksLikePdf, looksLikeSections } from './collection.js';
+import { HASH_LIMIT, intake, intakeNote, looksLikePdf, looksLikeSections, stemOf } from './collection.js';
 import { probeNext } from './covers.js';
 import { byTest } from './dom.js';
-import { drawReady, drawRefused, drawShelves, updateCard } from './list.js';
+import { drawReady, drawRefused, drawShelves, drawWhenFree, listHeld, updateCard } from './list.js';
 import { takeSections } from './sections.js';
 import { blocks, state } from './state.js';
 import { say } from './status.js';
@@ -19,10 +19,8 @@ function probed(entry) {
   // With the last first page known, lectures can be told: the list is drawn anew, the focus kept.
   if (state.view !== 'list' || state.entries.some((other) => !other.probed)) return;
   if (!blocks().some((block) => block.kind === 'lecture' || block.canCombine)) return;
-  const focused = document.activeElement?.closest('#shelves li')?.dataset.id;
-  drawShelves();
-  // Where the reader is scrolled to stays: this only gives the focus back.
-  if (focused) document.querySelector(`#shelves li[data-id="${focused}"] button`)?.focus({ preventScroll: true });
+  // Where the reader is scrolled to stays, and so does the focus; a menu or a name field open there is not drawn over.
+  drawWhenFree();
 }
 
 /** SHA-256 of the file's bytes, to recognise the same file; null when it is not told. */
@@ -65,6 +63,25 @@ export function addFiles(files, fromFolder) {
   return add(files.map((file) => ({ file, fromFolder })));
 }
 
+/** Sections that were kept for a PDF not given then: now it is here, and that is said, since little else shows it. */
+function waitedFor(entries) {
+  const waited = entries.filter(({ name }) => (state.sections.get(stemOf(name))?.lines.length ?? 0) > 0).map(({ name }) => name);
+  if (waited.length === 0) return '';
+  return waited.length === 1 ? `The sections kept for ${waited[0]} are added to it.` : `The sections kept for ${waited.length} PDFs are added to them.`;
+}
+
+/** Says what came of the files given, and returns the sentence. */
+function tellAdded(entries, { refused, ignored, about }) {
+  const note = [intakeNote(entries.length, refused, ignored), about].filter(Boolean).join(' ');
+  // In the list the PDFs themselves and the line above them show what came: the note is for
+  // what they do not show (nothing added, a file refused or ignored, sections), and for the viewer.
+  const shown = state.view !== 'deck' && entries.length > 0 && refused.length === 0 && ignored === 0 && !about;
+  // Sections that wait for a PDF not given yet: nothing else on the page remembers them, so the note stays until it is closed.
+  if (!shown && /not here yet/.test(about)) say(note, null, true, () => byTest('add').focus());
+  else say(shown ? '' : note);
+  return note;
+}
+
 export function add(given) {
   adding = adding.then(async () => {
     dropRemoved();
@@ -74,13 +91,10 @@ export function add(given) {
     const entries = accepted.map(({ index, name }) => entryOf(given[index].file, name, candidates[index].key));
     state.entries.push(...entries);
     state.refused.push(...refused);
-    const about = await takeSections(sections.map((candidate) => given[candidates.indexOf(candidate)].file));
-    const note = [intakeNote(entries.length, refused, ignored), about].filter(Boolean).join(' ');
-    // In the list the PDFs themselves and the line above them show what came: the note is for
-    // what they do not show (nothing added, a file refused or ignored, sections), and for the viewer.
-    const shown = state.view !== 'deck' && entries.length > 0 && refused.length === 0 && ignored === 0 && !about;
-    say(shown ? '' : note);
-    void recount(entries, { refused, ignored, about, note });
+    const about = [waitedFor(entries), await takeSections(sections.map((candidate) => given[candidates.indexOf(candidate)].file))].filter(Boolean).join(' ');
+    const told = { refused, ignored, about };
+    const note = tellAdded(entries, told);
+    void recount(entries, { ...told, note });
     void probeNext(probed);
     // Not waited for: the files added next must not hang on a first page that is being read.
     void show(entries).then(() => { if (sections.length > 0) showSections(); }).catch((error) => console.error(error));
@@ -97,16 +111,20 @@ async function recount(entries, { refused, ignored, about, note }) {
   const unopened = entries.filter((entry) => entry.problem !== null).length;
   const said = byTest('status').textContent;
   if (unopened === 0 || (said !== '' && said !== note)) return;
-  say([intakeNote(entries.length - unopened, refused, ignored, unopened), about].filter(Boolean).join(' '));
+  // In the list the line above the PDFs and the card itself say which file cannot be opened: the note does not say it a third time.
+  const inList = state.view === 'list';
+  say([intakeNote(entries.length - unopened, refused, ignored, inList ? 0 : unopened), about].filter(Boolean).join(' '));
 }
 
 /** Sections came: they may make or fill a lecture, in the list or in the one shown. */
 function showSections() {
   if (state.view === 'list') {
     // Drawn anew, the list has new buttons: the focus that was on one of the old goes to what opens the result.
-    const held = document.activeElement?.closest('#shelves') ? document.activeElement : null;
-    drawShelves();
-    if (held && !held.isConnected) primaryButton()?.focus({ preventScroll: true });
+    drawWhenFree(() => {
+      const held = document.activeElement?.closest('#shelves') ? document.activeElement : null;
+      drawShelves();
+      if (held && !held.isConnected) primaryButton()?.focus({ preventScroll: true });
+    });
   } else if (state.view === 'deck' && String(state.open).startsWith('lecture:')) openLecture(state.open.slice('lecture:'.length), false);
 }
 
@@ -130,7 +148,8 @@ async function toPrimary(added) {
   if (state.view !== 'list' || !state.entries.includes(added[0])) return;
   const now = document.activeElement;
   const moved = now !== first && now !== document.body && now?.closest('li')?.dataset.id !== String(added[0].id);
-  if (moved) return;
+  // Nor out of a menu or a name field the visitor has opened meanwhile: it would close.
+  if (moved || listHeld()) return;
   primaryButton()?.focus({ preventScroll: true });
 }
 

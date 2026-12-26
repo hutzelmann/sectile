@@ -152,9 +152,8 @@ export class SectileAsk extends LitElement {
           ${this.attach && this.choice && read.fits.length === 0
             ? html`<p data-testid="answer-unread">If the assistant could not read the PDF, choose in step 1 that the prompt carries the text, and copy it again.</p>` : nothing}
           <div class="mend">
-            <span>To send to the assistant:</span>
-            <q data-testid="mend-text">${mendSentence(read.problems)}</q>
             <button data-testid="mend-copy" @click=${() => this.#mend(read)}>${this.mended ? 'Copied' : 'Copy for the assistant'}</button>
+            <q data-testid="mend-text" title=${mendSentence(read.problems)}>${mendSentence(read.problems)}</q>
           </div>
         </div>`}`;
   }

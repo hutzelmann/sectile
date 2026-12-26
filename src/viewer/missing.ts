@@ -66,6 +66,8 @@ export class Missing implements ReactiveController {
   #pasted: PastedOutline | null = null;
   #judged: { model: DocumentModel; judgement: Judgement } | null = null;
   /** The given outline whose titles were looked for, and what was found. */
+  /** The answer in the box of the dialog gave the sections shown: asked to change them, it is not offered again. Taken back, it is. */
+  #applied = false;
   #fit: { outline: RawOutlineItem[]; misfit: Misfit | null } | null = null;
 
   #rows: { deck: Deck; revision: number; rows: ReturnType<ExtensionHost['missing']> } | null = null;
@@ -215,8 +217,10 @@ export class Missing implements ReactiveController {
       return html`<button class="tool" data-testid="sections-add" aria-haspopup="dialog" aria-label=${words} title=${words}
         aria-expanded=${this.state.open === 'add' ? 'true' : 'false'} @click=${() => this.toggle('add')}>${icons.sections}</button>`;
     }
-    return html`<button class="tool worded ${entry === 'have' ? '' : 'call'}" data-testid="sections-add" aria-haspopup="dialog"
-      aria-expanded=${this.state.open === 'add' ? 'true' : 'false'} @click=${() => this.toggle('add')}>${icons.sections}<span>${words}</span></button>`;
+    // The longest of the words: in a narrow viewer it is said shorter and without the icon, so that the tools keep to their rows.
+    const short = entry === 'paste' && this.#parts.view.state.narrow;
+    return html`<button class="tool worded ${entry === 'have' ? '' : 'call'}" data-testid="sections-add" aria-haspopup="dialog" aria-label=${words}
+      aria-expanded=${this.state.open === 'add' ? 'true' : 'false'} @click=${() => this.toggle('add')}>${short ? nothing : icons.sections}<span>${short ? 'Paste answer' : words}</span></button>`;
   }
 
   /** At the foot of the table of contents, where the reader sees the sections: the way to change those that can be. */
@@ -301,6 +305,9 @@ export class Missing implements ReactiveController {
       const steps = dialog.querySelector('sectile-structure');
       // Asked to change the sections: the steps are open.
       if (steps && this.#opener === 'change') steps.changing = true;
+      // Sections are shown and others are asked for: the answer that gave them is not offered a second time.
+      if (steps && this.#opener === 'change' && this.#applied) steps.fresh();
+      this.#applied = false;
       // The browser does not look for what to focus inside the elements of the dialog.
       void steps?.focusStep();
     }
@@ -312,11 +319,11 @@ export class Missing implements ReactiveController {
     const asked = this.#used ? this.#asking : null;
     const facts = this.#used && !asked ? this.facts : null;
     if (!asked && !facts) return nothing;
-    const title = (asked ? this.#given === 0 : !this.given) ? 'Add sections' : 'Sections';
+    // Where an extension asks an assistant for tags too, the dialog leads there, and both are called the same.
+    const tags = this.#parts.extensions.tags().find(({ part }) => part.ask)?.part;
+    const title = tags ? 'Ask an assistant' : (asked ? this.#given === 0 : !this.given) ? 'Add sections' : 'Sections';
     const byHand = this.#parts.surfaces.contents().some(({ part }) => part.sections);
     const copied = (event: CustomEvent<boolean>) => { this.#copied = event.detail; this.#parts.host.requestUpdate(); };
-    // Where an extension asks an assistant for tags too, the dialog leads there.
-    const tags = this.#parts.extensions.tags().find(({ part }) => part.ask)?.part;
     return html`<dialog class="sections-dialog assist-dialog" data-testid="structure" aria-labelledby="sections-title"
       @close=${() => { this.close(); }}
       @click=${(event: Event) => { if (event.target === event.currentTarget) this.close(); }}>
@@ -364,7 +371,8 @@ export class Missing implements ReactiveController {
     this.read(before.map((source, i) => ({ ...source, outline: given.get(asked[i]?.name) ?? source.outline })));
     this.#answered(text, fits.map(({ name }) => name));
     this.close(false);
-    this.#undo = { label: 'Undo', run: () => { this.#undo = null; this.read(before); this.#answered(text, [], true); } };
+    this.#applied = true;
+    this.#undo = { label: 'Undo', run: () => { this.#undo = null; this.#applied = false; this.read(before); this.#answered(text, [], true); } };
     this.#added(`${headingsWords(fits.map((fit) => fit.items))} added to ${fits.length} ${fits.length === 1 ? 'PDF' : 'PDFs'}.${host.hostSaves ? ` ${host.hostSaves}` : ''}`);
   };
 
@@ -409,10 +417,12 @@ export class Missing implements ReactiveController {
     this.#answered(event.detail.text, [this.#name]);
     // The sections are there to be seen: the dialog goes, and one press takes them back.
     this.close(false);
+    this.#applied = true;
     this.#undo = {
       label: 'Undo',
       run: () => {
         this.#undo = null;
+        this.#applied = false;
         this.#pasted = before.pasted;
         host.outline = before.outline;
         this.#answered(event.detail.text, [], true);
