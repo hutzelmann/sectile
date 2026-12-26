@@ -26,19 +26,28 @@ file**, which gives you `<name>.sections.txt` to add next time, **Change section
 **Remove sections**. It also stands where a PDF's own bookmarks look wrong, such as a chapter
 for every page.
 
+Sections that were added can be changed wherever you see them: **Change sections** stands at
+the foot of the table of contents. A new answer replaces the sections it is for, and **Undo**
+brings the ones before back. A PDF with good bookmarks of its own has no such entry.
+
 For a text document (a thesis, a report, an exam) the assistant lists the headings only; for
 slides, every slide under its chapter and section.
 
 ### Several PDFs
 
 Several PDFs shown as one have the same steps, with one prompt and one answer for all. On the
-web page, **Get sections with an AI assistant** below the list does the same.
+web page, **Get sections with an AI assistant** above the list does the same. Changing works
+the same way: a new answer replaces the sections of the PDFs it names and leaves the others, and
+**Remove the added sections** takes them away from all.
 
 The prompt then also asks what the whole and each PDF is called, what each PDF is, and which
 PDFs belong together; the list names and groups them so. A name you typed for a group wins over
 the assistant's.
 
-The web page keeps nothing. **Save as file** below the list writes names, groups and sections as
+Once every PDF of the list has sections, a quiet **Change sections** takes the place of the
+offer, and the "…" menu of a PDF has the same for that PDF alone.
+
+The web page keeps nothing. **Save** at the top of the list writes names, groups and sections as
 one sections file; add it again together with the PDFs.
 
 ## The sections file

@@ -14,13 +14,14 @@ Add the PDFs. They are listed as cards with their first page; adding opens nothi
 - **Open as one overview** opens the group; a card opens that PDF alone.
 - **Show separately** takes a group apart, **Combine … PDFs into one overview** puts landscape
   PDFs together.
-- The menu of a card moves it within its group, into another group, out of its group, or to the
-  start of a new one. Dragging does the same, and a note offers **Undo**. The order of the cards
-  is the order of the chapters.
+- The "…" menu of a card moves it within its group, into another group, out of its group, or to
+  the start of a new one. Dragging does the same, and a note offers **Undo**. The order of the
+  cards is the order of the chapters.
 - **Rename** changes what a group is called.
-- **Save as file** below the list writes names, groups, order and sections as one
-  [sections file](sections.md#the-sections-file). The page keeps nothing: after a reload, add
-  that file together with the PDFs.
+- **Save**, beside **Add PDFs** at the top of the list, writes names, groups, order and sections
+  as one [sections file](sections.md#the-sections-file). The page keeps nothing: after a reload,
+  add that file together with the PDFs. A dot on **Save** says that something is not saved yet,
+  and the browser then asks before you leave or reload the page.
 
 In the viewer, the button at the start of the toolbar switches between the group and its PDFs,
 and **All PDFs** leads back to the list.

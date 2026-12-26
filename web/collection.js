@@ -196,7 +196,9 @@ function lecturesAmong(entries, sections) {
 function lectureBlock(given, combined, byName, shelf, titles = new Map()) {
   // What a sections file calls a PDF is what it is called in its group.
   const lecture = { ...given, sources: given.sources.map((source) => ({ ...source, title: titles.get(source.name) ?? source.title })) };
-  const entries = lecture.sources.map(({ name, key, title }) => ({ entry: byName.get(name), label: [key, title].filter(Boolean).join(' ') }));
+  // The order shows the place of a PDF: its number stands before its title only where titles are missing or alike.
+  const titled = new Set(lecture.sources.map(({ title }) => title)).size === lecture.sources.length && lecture.sources.every(({ title }) => title);
+  const entries = lecture.sources.map(({ name, key, title }) => ({ entry: byName.get(name), label: titled ? title : [key, title].filter(Boolean).join(' ') }));
   return { kind: 'lecture', lecture, combined, shelf, entries };
 }
 

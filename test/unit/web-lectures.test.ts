@@ -18,8 +18,17 @@ describe('the blocks of the web page\'s list', () => {
     expect(outline(blocks)).toEqual([['lecture', 4], ['shelf', 2]]);
     const lecture = lectureIn(blocks);
     expect(lecture).toMatchObject({ combined: true, shelf: null });
-    expect(lecture.entries.map((item) => item.label)).toEqual(['1 Networks', '2 Storage', '3 Passages', '4 Backups']);
+    // The order says where a PDF stands: no number before a title that tells it apart.
+    expect(lecture.entries.map((item) => item.label)).toEqual(['Networks', 'Storage', 'Passages', 'Backups']);
     expect(lectureNote(lecture)).toBe('4 PDFs · 50 pages');
+  });
+
+  it('numbers the PDFs of a group whose titles are alike or missing', () => {
+    const listed = [entry('a.pdf'), entry('b.pdf'), entry('c.pdf')].map((file, id) => ({ ...file, id }));
+    const group = (titles: (string | null)[]) => [{ key: 'own:1', title: 'Mine', members: titles.map((title, id) => ({ id, title })) }];
+    const labels = (titles: (string | null)[]) => lectureIn(lecturesOf(listed, { pinned: group(titles) })).entries.map((item) => item.label);
+    expect(labels(['Chapter 1: Tides', 'Chapter 2: Knots', 'Chapter 3: Charts'])).toEqual(['Chapter 1: Tides', 'Chapter 2: Knots', 'Chapter 3: Charts']);
+    expect(labels(['Notes', 'Notes', 'Charts'])).toEqual(['1 Notes', '2 Notes', '3 Charts']);
   });
 
   it('keeps a separated lecture above the other shelves, to be combined again', () => {

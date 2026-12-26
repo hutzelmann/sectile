@@ -74,8 +74,10 @@ thing. Names in the code, attributes, events and the specs keep theirs.
 - Nobody is addressed as a lecturer or a student: the PDF may be a thesis, a handbook or exams.
 - The interface says "you", and never "I", "me" or "we". The one exception is what the visitor
   copies to say it themselves: the prompt and the sentences for the assistant.
-- A button is a plain verb with its object: "Add PDFs", "Save as file", "Show separately".
-- A reload forgets everything: where something is lost by it, the interface says so there.
+- A button is a plain verb, with its object where its place does not say it: "Add PDFs", "Save",
+  "Show separately".
+- A reload forgets everything. No paragraph says so: "Save" shows that something is not saved,
+  and the browser asks before the page is left with it.
 
 `test/unit/web-wording.test.ts` holds the web page to some of this.
 

@@ -19,7 +19,7 @@ test.describe('lectures in the list', () => {
     await expect(lecture(page)).toHaveCount(1);
     await expect(lecture(page).getByRole('heading', { level: 2 })).toHaveText('Offshore Sailings');
     await expect(lecture(page).getByTestId('lecture-note')).toHaveText('4 PDFs · 50 pages');
-    await expect(lecture(page).locator('.label')).toHaveText(['1 Networks', '2 Storage', '3 Passages', '4 Backups']);
+    await expect(lecture(page).locator('.label')).toHaveText(['Networks', 'Storage', 'Passages', 'Backups']);
     await expect(page.getByTestId('shelf').locator('.label')).toHaveText(['2025 Winter', '2026 Summer']);
     await expect(page.locator('#shelves > section').first()).toHaveAttribute('data-testid', 'lecture');
     await expect(page.getByTestId('shelf').getByTestId('lecture-combine')).toHaveCount(0);
@@ -126,7 +126,7 @@ test('a sections file makes the lecture, with its order, its titles and its sect
   await page.getByTestId('picker').setInputFiles([{ name: 'systems.sections.txt', mimeType: 'text/plain', buffer: Buffer.from(SECTIONS) }]);
   const block = lecture(page).first();
   await expect(block.getByRole('heading', { level: 2 })).toHaveText('Systems');
-  await expect(block.locator('.label')).toHaveText(['1 Keeping data', '2 Moving data']);
+  await expect(block.locator('.label')).toHaveText(['Keeping data', 'Moving data']);
   await block.getByTestId('lecture-open').click();
   await expect.poll(() => slides(page)).toBe(29);
   await expect(page.locator('sectile-viewer .row.heading.rank-1').first()).toHaveText('Keeping data');

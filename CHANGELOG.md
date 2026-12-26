@@ -6,6 +6,18 @@
   first page of a PDF is the title page of the whole course, its title is the name of its own
   part from the next page. Before, such a PDF could get the course's title and stand above its
   own chapter. An answer that still does so is pointed out in the dialog.
+- The list of the web page is calmer. One bar on the line of "Your PDFs" holds "Remove all",
+  "Add PDFs" and one "Save"; nothing stands below the PDFs any more. "Save" shows with a dot that
+  names, groups, order or added sections are not saved, and the browser asks before the page is
+  left or reloaded with them; never for PDFs that were only added, never after saving. What an
+  assistant's answer brought is one line at the lower edge with "Undo", then "Redo", and a cross;
+  it stays until it is closed. A card has one line of facts, the size of the file is in its
+  tooltip, and a PDF of a group has no number before a title that tells it apart.
+- Sections that were added can be changed or removed wherever they show: "Change sections" at
+  the foot of the table of contents, for one PDF and for several shown as one, and on the web
+  page above the list and in the "…" menu of a PDF. A new answer replaces the sections of the
+  PDFs it names and leaves the others. The event `sectionsanswer` says with `removed` that
+  sections were removed.
 - The prompt for an assistant keeps the numbers a PDF prints: a chapter whose divider reads
   "Chapter 3.1 Knots" is called so in the answer, also where the sections below have no number.
   Before, the numbers were dropped unless every level had them. Nothing is numbered that the PDF

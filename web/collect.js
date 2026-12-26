@@ -163,8 +163,9 @@ export function removeEntries(ids) {
   state.entries = state.entries.filter((entry) => !ids.includes(entry.id));
   state.removed = removed;
   // With the last PDF the sections go too; taking that back brings them back.
-  state.removedSections = state.entries.length === 0 ? { sections: state.sections, lectureFile: state.lectureFile } : null;
-  if (state.removedSections) Object.assign(state, { sections: new Map(), lectureFile: null });
+  state.removedSections = state.entries.length === 0 ? { sections: state.sections, lectureFile: state.lectureFile, work: state.work, saved: state.saved } : null;
+  // Nothing is left to save or to lose.
+  if (state.removedSections) Object.assign(state, { sections: new Map(), lectureFile: null, work: 0, saved: 0 });
   say(removed.length === 1 ? `Removed ${removed[0].entry.name}.` : `Removed ${removed.length} PDFs.`, undoRemove);
   if (state.entries.length === 0) {
     state.view = 'empty';

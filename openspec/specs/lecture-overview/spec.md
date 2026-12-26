@@ -58,8 +58,9 @@ and pages, its PDFs in order, and a control that opens it as one overview. A PDF
 block SHALL open that PDF alone. PDFs that belong to no lecture SHALL stay in their shelves.
 Lectures, separated or not, SHALL stand above the other shelves; lectures among themselves and
 shelves among themselves SHALL keep the order of the list.
-A card of a lecture SHALL say its number and title, or, where the viewer heads the PDF with other
-words, those words: never a number alone.
+A card of a lecture SHALL say its title, or, where the viewer heads the PDF with other words,
+those words. The order of the cards says where a PDF stands: a card SHALL say its number before
+its title only where the titles of the group are missing or alike, and never a number alone.
 A lecture SHALL never open by itself: files that are exactly one lecture stand in the list as
 it, and the control that opens it has the focus once all of them are read.
 

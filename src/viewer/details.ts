@@ -94,6 +94,8 @@ export interface SectionsAnswerDetail {
   names: string[];
   /** True when the reader took it back with "Undo". */
   undone: boolean;
+  /** True when the reader removed the sections given for the PDFs of `names`; `text` is empty. */
+  removed?: boolean;
 }
 
 /** Detail of the `filter` event. */

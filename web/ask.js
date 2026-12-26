@@ -1,13 +1,15 @@
-// Sections for the PDFs of the list through an AI assistant: the offer below the PDFs, the
-// dialog with the steps, and what an answer brought, to keep or to take back as a whole.
+// Sections for the PDFs of the list through an AI assistant: the offer above the PDFs, the
+// dialog with the steps, what an answer brought with the way to take it back, and the way to
+// change or remove sections that were added.
 import { buildModel, nameKey, sectionsPrompt } from './sectile.js';
-import { stemOf } from './collection.js';
+import { snapshot } from './arrange.js';
+import { keepSections, stemOf } from './collection.js';
 import { $, byTest } from './dom.js';
 import { drawShelves } from './list.js';
 import { takeSections } from './sections.js';
-import { known } from './save.js';
-import { blocks, canOpen, state } from './state.js';
-import { hush } from './status.js';
+import { drawSave } from './save.js';
+import { blocks, canOpen, state, touch } from './state.js';
+import { hush, say, toNote } from './status.js';
 
 const dialog = $('#ask');
 const ask = dialog.querySelector('sectile-ask');
@@ -20,18 +22,30 @@ function sectioned(entry) {
   return hasHeadings.get(entry);
 }
 
+/** Whether sections were added for a PDF: they are not in it, and can be changed or removed. */
+export const hasAdded = (entry) => (state.sections.get(stemOf(entry.name))?.lines.length ?? 0) > 0;
+
 /** The PDFs that have no sections: none of their own, and none added. */
 const lacking = () => state.entries.filter((entry) => entry.probed && canOpen(entry) && entry.pages
-  && !sectioned(entry) && !state.sections.has(stemOf(entry.name)));
+  && !sectioned(entry) && !hasAdded(entry));
 
-/** The offer below the PDFs: only where something can be gained; it says where the visitor is in it. */
+/** The ids of the PDFs whose added sections the dialog changes; null where it adds sections. */
+let changing = null;
+
+/**
+ * The line above the PDFs: the offer where something can be gained, saying where the visitor
+ * is in it; where every PDF has sections and some were added, the quiet way to change them.
+ */
 export function drawOffer() {
-  $('#gain').hidden = lacking().length === 0 && !state.asked;
-  byTest('ask-open').textContent = state.asked ? 'Paste the answer' : 'Get sections with an AI assistant';
-  $('#keep').hidden = !known();
-  const proposal = $('#proposal');
-  proposal.hidden = !state.proposal;
-  if (state.proposal) proposal.querySelector('p').textContent = state.proposal.said;
+  const gain = lacking().length > 0 || (state.asked && !changing);
+  const have = state.entries.filter((entry) => canOpen(entry) && hasAdded(entry));
+  const button = byTest('ask-open');
+  $('#gain').hidden = !gain && have.length === 0;
+  $('#gain p').hidden = !gain;
+  button.classList.toggle('quiet', !gain);
+  button.textContent = state.asked ? 'Paste the answer' : gain ? 'Get sections with an AI assistant' : 'Change sections';
+  button.onclick = () => open(state.asked ? changing : gain ? null : have.map((entry) => entry.id));
+  drawSave();
 }
 
 /** Out of the page while a PDF is shown: the viewer has the same steps for it. What was pasted stays. */
@@ -52,64 +66,132 @@ function askedPdfs() {
 
 const counted = (count) => (count === 1 ? '1 PDF' : `${count} PDFs`);
 
-/** What an answer brought, in a sentence, and that a reload forgets it. */
+/** What an answer brought, in one short sentence. */
 function saidOf({ fits, named }) {
+  if (changing) return `Sections of ${counted(fits.length)} replaced.`;
   const groups = new Set(named.pdfs.flatMap(({ group }) => (group ? [nameKey(group.replace(/\s+/g, ' ').trim())] : []))).size;
   const parts = [...(fits.length > 0 ? [`sections for ${counted(fits.length)}`] : []), ...(named.pdfs.length > 0 ? [`titles for ${counted(named.pdfs.length)}`] : []),
     ...(groups > 0 ? [groups === 1 ? '1 group' : `${groups} groups`] : [])];
-  const see = fits.length === 0 ? '' : ` Open ${fits.length === 1 ? 'it' : 'them'} to see the table of contents.`;
-  return `From the assistant: ${parts.join(', ')}.${see} Reloading the page forgets this; “Save as file” keeps it.`;
+  return `Added ${parts.join(', ')}.`;
 }
 
-function open() {
+/** The dialog for these PDFs: `ids` of those whose added sections are changed, or null to add sections. */
+function open(ids = null) {
   // A note about what was added has been read by now, and would lie over the steps.
   hush();
   if (!ask.isConnected) dialog.insertBefore(ask, byTest('ask-close'));
   // A prompt that was copied stays the one the answer is for.
-  if (!state.asked) {
-    const pdfs = askedPdfs();
-    ask.pdfs = pdfs;
-    $('#ask-several').hidden = pdfs.length < 2;
-    // Known to belong together only where the list shows all of them as one group.
-    const names = new Set(pdfs.map(({ name }) => name));
-    const one = blocks().some((block) => block.kind === 'lecture' && block.entries.filter(({ entry }) => names.has(entry.name)).length === names.size);
-    ask.prompt = sectionsPrompt(pdfs.map(({ name, pages, sectioned }) => ({ name, facts: { pages }, sectioned })), { has: 'pdfs', related: one ? 'one' : 'open' });
-  }
+  if (!state.asked || String(ids) !== String(changing)) prepare(ids);
   dialog.showModal();
   void ask.focusStep();
 }
 
-byTest('ask-open').addEventListener('click', open);
+/** Writes the prompt and the words of the dialog for what it is opened for. */
+function prepare(ids) {
+  changing = ids;
+  state.asked = false;
+  ask.text = '';
+  // Sections that were added are asked for again; else of a PDF that has its own only the header lines.
+  const pdfs = ids ? state.entries.filter((entry) => ids.includes(entry.id)).map(({ name, pages }) => ({ name, pages, added: true })) : askedPdfs();
+  ask.pdfs = pdfs;
+  $('#ask-title').textContent = ids ? 'Change sections' : 'Add sections';
+  $('#ask-lead').hidden = Boolean(ids);
+  $('#ask-change').hidden = !ids;
+  $('#ask-several').hidden = Boolean(ids) || pdfs.length < 2;
+  if (ids) {
+    const one = pdfs.length === 1;
+    $('#ask-change p').textContent = `${one ? pdfs[0].name : `${pdfs.length} PDFs`}: the sections were added here. A new answer replaces ${one ? 'them' : 'those of the PDFs it names'}.`;
+    byTest('ask-remove').textContent = one ? 'Remove sections' : `Remove the sections of all ${pdfs.length}`;
+  }
+  // Known to belong together only where the list shows all of them as one group.
+  const names = new Set(pdfs.map(({ name }) => name));
+  const one = blocks().some((block) => block.kind === 'lecture' && block.entries.filter(({ entry }) => names.has(entry.name)).length === names.size);
+  ask.prompt = sectionsPrompt(pdfs.map(({ name, pages, sectioned }) => ({ name, facts: { pages }, sectioned })), { has: 'pdfs', related: one ? 'one' : 'open' });
+  drawOffer();
+}
+
+/** Changes or removes the sections added for the PDFs of these ids: the menu of a card leads here. */
+export const changeSections = (ids) => open(ids);
+
+/** The list as it stands; calling what is returned brings it back. */
+function snap() {
+  const arranged = snapshot();
+  const kept = { sections: state.sections, lectureFile: state.lectureFile };
+  return () => { arranged(); Object.assign(state, kept); };
+}
+
+const toPrimary = () => (byTest('open-only').hidden ? byTest('lecture-open') ?? byTest('add') : byTest('open-only')).focus();
+
+/**
+ * Says in the status line what was done, between the list as it was (`back`) and as it is
+ * (`forth`). The line stays until it is closed or something else is done, with "Undo", and
+ * after that "Redo".
+ */
+function tell(said, back, forth) {
+  // The line stands at the lower edge of the window: the focus on its buttons must not scroll the list.
+  const show = (words, label, to) => {
+    drawShelves();
+    say(words, { label, testId: label.toLowerCase(), run: to }, true, toPrimary);
+  };
+  const undo = () => { back(); show('Undone.', 'Redo', redo); byTest('redo').focus({ preventScroll: true }); };
+  const redo = () => { forth(); show(said, 'Undo', undo); byTest('undo').focus({ preventScroll: true }); };
+  show(said, 'Undo', undo);
+  // The line is read, and the next Tab is on "Undo".
+  toNote();
+}
+
+/** A new answer for PDFs that have added sections: it replaces these, and changes nothing else of the list. */
+function replace(text, fits) {
+  const taken = keepSections(new Map(), text);
+  if (taken.problem) return;
+  const fitting = new Set(fits.map(({ name }) => stemOf(name)));
+  const next = new Map(state.sections);
+  for (const [stem, block] of taken.kept) {
+    const old = next.get(stem);
+    if (old && fitting.has(stem)) next.set(stem, { ...old, pages: block.pages, lines: block.lines, title: block.title ?? old.title, kind: block.kind ?? old.kind });
+  }
+  state.sections = next;
+}
+
+/** A sections file read in the place of the PDFs' bookmarks: taken as a whole, without entries nobody asked for. */
+async function take(text, before) {
+  await takeSections([new File([text], 'answer.sections.txt', { type: 'text/plain' })]);
+  // A PDF that has its sections was asked for its header lines: entries for it are not taken.
+  const kept = new Map(state.sections);
+  for (const { name, sectioned } of ask.pdfs) {
+    const block = kept.get(stemOf(name));
+    if (sectioned && block && !before.has(stemOf(name))) kept.set(stemOf(name), { ...block, lines: [] });
+  }
+  state.sections = kept;
+}
+
 byTest('ask-close').addEventListener('click', () => dialog.close());
 ask.addEventListener('copied', (event) => {
   state.asked = event.detail;
   drawOffer();
 });
 ask.addEventListener('show', async (event) => {
-  const { text } = event.detail;
-  const before = { sections: state.sections, lectureFile: state.lectureFile, pinned: state.pinned, alone: new Set(state.alone) };
-  await takeSections([new File([text], 'answer.sections.txt', { type: 'text/plain' })]);
-  // A PDF that has its sections was asked for its header lines: entries for it are not taken.
-  const kept = new Map(state.sections);
-  for (const { name, sectioned } of ask.pdfs) {
-    const block = kept.get(stemOf(name));
-    if (sectioned && block && !before.sections.has(stemOf(name))) kept.set(stemOf(name), { ...block, lines: [] });
-  }
-  state.sections = kept;
+  const { text, fits } = event.detail;
+  const back = snap();
+  const said = saidOf(event.detail);
+  if (changing) replace(text, fits);
+  else await take(text, state.sections);
   state.asked = false;
-  state.proposal = { before, said: saidOf(event.detail) };
+  changing = null;
+  // Work of the reader that only a file keeps.
+  touch();
   ask.text = '';
   dialog.close();
-  drawShelves();
-  byTest('proposal-keep').focus();
+  tell(said, back, snap());
 });
-byTest('proposal-keep').addEventListener('click', () => {
-  state.proposal = null;
-  drawShelves();
-  (byTest('open-only').hidden ? byTest('lecture-open') ?? byTest('add') : byTest('open-only')).focus();
-});
-byTest('proposal-undo').addEventListener('click', () => {
-  Object.assign(state, state.proposal.before, { proposal: null });
-  drawShelves();
-  byTest('ask-open').focus();
+byTest('ask-remove').addEventListener('click', () => {
+  const names = new Set(ask.pdfs.map(({ name }) => stemOf(name)));
+  const back = snap();
+  // What the PDFs are called stays: only their sections go.
+  state.sections = new Map([...state.sections].map(([stem, block]) => [stem, names.has(stem) ? { ...block, lines: [] } : block]));
+  state.asked = false;
+  changing = null;
+  touch();
+  dialog.close();
+  tell(`Sections of ${counted(names.size)} removed.`, back, snap());
 });

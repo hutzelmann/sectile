@@ -3,6 +3,7 @@ import { stowAsk } from './ask.js';
 import { workerSrc } from './covers.js';
 import { $ } from './dom.js';
 import { drawRefused, drawShelves } from './list.js';
+import { drawSave } from './save.js';
 import { answerInViewer, applySections, sectionsOfPart } from './sections.js';
 import { blocks, canOpen, entryById, lectureByKey, state, urlOf } from './state.js';
 import { hush } from './status.js';
@@ -17,7 +18,6 @@ export function render() {
   $('#empty').hidden = view !== 'empty';
   $('#deck-title').hidden = view !== 'deck';
   $('#list').hidden = view !== 'list';
-  $('#list-actions').hidden = view !== 'list';
   $('header').hidden = view === 'deck';
   $('footer').hidden = view === 'deck';
   document.body.classList.toggle('deck', view === 'deck');
@@ -33,6 +33,8 @@ export function render() {
   } else {
     $('#shelves').replaceChildren();
   }
+  // The question on leaving follows what is not saved, in every view.
+  drawSave();
   // Of a PDF the title is written once its step is in the history: the step left keeps its own.
   if (view !== 'deck') drawTab();
 }

@@ -1,7 +1,7 @@
 // The web page: shows the PDFs the visitor gives it, without sending them anywhere. It uses the
 // viewer through its public interface only, and keeps nothing: what it knows of the PDFs is in
 // memory and ends with the page.
-import { drawOffer } from './ask.js';
+import { changeSections, drawOffer, hasAdded } from './ask.js';
 import { addFiles, removeEntries } from './collect.js';
 import { $, byTest } from './dom.js';
 import './drop.js';
@@ -30,7 +30,7 @@ drawShelves.after = () => {
   // A group renamed or newly formed is what the tab is called.
   drawTab();
 };
-armMoves(() => drawShelves(), (id) => removeEntries([id]));
+armMoves(() => drawShelves(), (id) => removeEntries([id]), { has: hasAdded, change: (entry) => changeSections([entry.id]) });
 byTest('remove-all').addEventListener('click', () => removeEntries(state.entries.map((entry) => entry.id)));
 byTest('refused-dismiss').addEventListener('click', () => {
   state.refused = [];

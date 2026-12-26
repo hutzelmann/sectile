@@ -554,7 +554,7 @@ export class SectileViewer extends LitElement {
 
         <div class="body">
           ${this.#panels.state.contents && model
-            ? guard([model, current, this.#view.shown, this.tocNumbers], () => this.#panels.contents(model, current))
+            ? guard([model, current, this.#view.shown, this.tocNumbers, this.sectionsOffer], () => this.#panels.contents(model, current))
             : nothing}
           ${this.#grid.render()}
           ${this.#map.render()}

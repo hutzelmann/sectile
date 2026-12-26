@@ -209,10 +209,51 @@ test.describe('a lecture and missing sections', () => {
     await expect(page.getByTestId('structure')).toBeHidden();
     await expect(page.getByTestId('note')).toContainText('2 chapters added to 2 PDFs.');
     await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer')!.model?.headings.filter((heading) => heading.rank > 1).length)).toBeGreaterThan(0);
-    await expect(page.getByTestId('sections-add')).toHaveCount(0);
+    // They were added: the button steps back to a quiet "Sections", which leads to changing them.
+    await expect(page.getByTestId('sections-add')).toHaveText('Sections');
     await page.getByTestId('note-action').click();
     await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer')!.model?.headings.filter((heading) => heading.rank > 1).length)).toBe(0);
     await expect(page.getByTestId('sections-add')).toHaveText('Add sections');
+  });
+
+  test('added for all PDFs, they are changed and removed from the foot of the table of contents', async ({ page }) => {
+    await openDeck(page, address(['Offshore-Sailings-5-Wide.pdf', 'untitled-deck.pdf']));
+    const pages = await page.evaluate(() => document.querySelector('sectile-viewer')!.model!.sources.map((source) => source.numPages));
+    // The chapters the answers name, as the viewer shows them; what else a PDF makes a heading of is left out.
+    const titles = () => page.evaluate(() => document.querySelector('sectile-viewer')!.model?.headings.map((heading) => heading.title).filter((title) => ['Opening', 'Second thoughts'].includes(title)) ?? null);
+    const block = (name: string, count: number, chapter: string) => `file: ${name}\npages: ${count}\n1 ${chapter}\n  1 Welcome\n  2 Plan\n`;
+    // No sections were added yet: nothing to change.
+    await page.getByTestId('toc-toggle').click();
+    await expect(page.getByTestId('toc-sections')).toHaveCount(0);
+    await page.getByTestId('sections-add').click();
+    await page.getByTestId('sections-text').fill(`sectile: 1\n${block('Offshore-Sailings-5-Wide.pdf', pages[0], 'Opening')}\n${block('untitled-deck.pdf', pages[1], 'Opening')}`);
+    await page.getByTestId('sections-show').click();
+    await expect.poll(titles).toEqual(['Opening', 'Opening']);
+    // Where the reader sees the sections, the way to change them; the dialog says what a new answer does.
+    await expect(page.getByTestId('toc-sections')).toHaveText('Change sections');
+    await page.getByTestId('toc-sections').click();
+    await expect(page.getByTestId('structure').getByRole('heading')).toHaveText('Sections');
+    await expect(page.getByTestId('sections-replace')).toHaveText('The sections of these PDFs were added, they are not in the PDFs. A new answer replaces those of the PDFs it names.');
+    // The prompt asks for the sections of both again.
+    expect(await page.getByTestId('prompt').inputValue()).toMatch(/^untitled-deck\.pdf: \d+ pages$/m);
+    // An answer for one of them replaces its sections; the other keeps its own, and is no problem.
+    await page.getByTestId('sections-text').fill(`sectile: 1\n${block('untitled-deck.pdf', pages[1], 'Second thoughts')}`);
+    await expect(page.getByTestId('answer-found')).toContainText('1 chapter for 1 of 2 PDFs');
+    await expect(page.getByTestId('sections-problems')).toHaveCount(0);
+    await page.getByTestId('sections-show').click();
+    await expect.poll(titles).toEqual(['Opening', 'Second thoughts']);
+    // Undo brings the sections of before, not none.
+    await page.getByTestId('note-action').click();
+    await expect.poll(titles).toEqual(['Opening', 'Opening']);
+    // Removed for all with one press, from the same place, and brought back with one.
+    await page.getByTestId('toc-sections').click();
+    await page.getByTestId('sections-remove').click();
+    await expect(page.getByTestId('note')).toContainText('Sections removed from 2 PDFs.');
+    await expect.poll(titles).toEqual([]);
+    await expect(page.getByTestId('sections-add')).toHaveText('Add sections');
+    await page.getByTestId('note-action').click();
+    await expect.poll(titles).toEqual(['Opening', 'Opening']);
+    await expect(page.getByTestId('toc-sections')).toBeVisible();
   });
 });
 

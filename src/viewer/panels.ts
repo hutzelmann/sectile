@@ -116,9 +116,11 @@ interface Contents {
   pages: boolean;
   go(heading: Heading): void;
   goPart(frame: number): void;
+  /** What stands below the entries. */
+  foot: TemplateResult | typeof nothing;
 }
 
-function renderToc({ model, current, shown, matches, counts, pages, go, goPart }: Contents): TemplateResult {
+function renderToc({ model, current, shown, matches, counts, pages, go, goPart, foot }: Contents): TemplateResult {
   // What the number beside a heading is: the tooltip, which is also the accessible description
   // beside the name. A count is of slides only where a slide is built up over several pages.
   const unit = cardWord(model);
@@ -149,6 +151,7 @@ function renderToc({ model, current, shown, matches, counts, pages, go, goPart }
                 <span class="part-title">${part}</span><span class="part-page">${frame.label}</span></button>
             </li>`)) : nothing}`)}
       </ul>
+      ${foot}
     </nav>`;
 }
 
@@ -310,6 +313,7 @@ export class Panels implements ReactiveController {
   contents(model: DocumentModel, current: Heading | null): TemplateResult {
     return renderToc({
       model, current, shown: this.#parts.view.shown, matches: this.#parts.search.matches, counts: this.#parts.folds.counts, pages: this.#parts.host.tocNumbers === 'pages',
+      foot: this.#parts.missing.tocFoot(),
       go: (heading) => this.#parts.navigate.scrollToHeading(heading),
       goPart: (frame) => {
         this.#parts.navigate.reveal(frame, { mark: true });

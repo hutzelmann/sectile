@@ -17,9 +17,6 @@
   <body>
     <header>
       <span class="name"><img src="./icon.svg" alt="" width="20" height="20" draggable="false" /> sectile</span>
-      <div class="actions" id="list-actions" hidden>
-        <button type="button" class="quiet" data-testid="remove-all">Remove all</button>
-      </div>
     </header>
 
     <main id="view">
@@ -72,38 +69,33 @@
         <p class="private">Your files stay on this device. Nothing is uploaded.</p>
       </section>
       <section id="list" class="shelves" hidden>
-        <h1>Your PDFs</h1>
-        <div class="ready">
-          <p id="ready" role="status" data-testid="ready"></p>
-          <progress id="reading" data-testid="reading" aria-hidden="true" hidden></progress>
-          <button type="button" class="primary" data-testid="open-only" hidden>Open</button>
+        <!-- One bar, always in this place: what the list is, and what is done with all of it. -->
+        <div class="bar">
+          <h1>Your PDFs</h1>
+          <div class="actions">
+            <button type="button" class="quiet" data-testid="remove-all">Remove all</button>
+            <button type="button" data-testid="add">Add PDFs</button>
+            <button type="button" data-testid="save-all"><span class="dot" aria-hidden="true"></span>Save</button>
+          </div>
+        </div>
+        <!-- That the PDFs are read, and what can be gained or changed for all of them. -->
+        <div class="state">
+          <div class="ready">
+            <p id="ready" role="status" data-testid="ready"></p>
+            <progress id="reading" data-testid="reading" aria-hidden="true" hidden></progress>
+            <button type="button" class="primary" data-testid="open-only" hidden>Open</button>
+          </div>
+          <div id="gain" data-testid="gain" hidden>
+            <p>Give your PDFs chapters and a table of contents.</p>
+            <button type="button" data-testid="ask-open" aria-haspopup="dialog">Get sections with an AI assistant</button>
+          </div>
         </div>
         <section id="refused" data-testid="refused" aria-label="Files not added" hidden>
           <p>Not added:</p>
           <ul></ul>
           <button type="button" data-testid="refused-dismiss">Dismiss</button>
         </section>
-        <section id="proposal" data-testid="proposal" aria-label="From the assistant" hidden>
-          <p role="status"></p>
-          <button type="button" class="primary" data-testid="proposal-keep">OK</button>
-          <button type="button" data-testid="proposal-save">Save as file</button>
-          <button type="button" data-testid="proposal-undo">Undo</button>
-        </section>
-        <div id="gain" data-testid="gain" hidden>
-          <p>Give your PDFs chapters and a table of contents.</p>
-          <button type="button" data-testid="ask-open" aria-haspopup="dialog">Get sections with an AI assistant</button>
-        </div>
         <div id="shelves"></div>
-        <div class="more">
-          <div class="adding">
-            <button type="button" data-testid="add">Add PDFs</button>
-            <p>PDFs named alike are grouped. Move one with its “…” menu or by dragging. sectile keeps nothing: after a reload you add them again.</p>
-          </div>
-          <div id="keep" data-testid="keep" hidden>
-            <button type="button" data-testid="save-all">Save as file</button>
-            <p>A reload forgets names, groups, order and added sections. Save them as one file and add it next time together with the PDFs, with “Add PDFs”.</p>
-          </div>
-        </div>
       </section>
       <!-- Over the viewer for a screen reader: the PDF shown has a heading of the page. -->
       <h1 id="deck-title" class="unseen" hidden></h1>
@@ -120,7 +112,11 @@
       accept="application/pdf,.pdf,.txt,text/plain" tabindex="-1" aria-hidden="true" />
     <dialog id="ask" data-testid="ask-dialog" aria-labelledby="ask-title">
       <h2 id="ask-title">Add sections</h2>
-      <p>Your PDFs get chapters, a table of contents, and sections you can collapse.</p>
+      <p id="ask-lead">Your PDFs get chapters, a table of contents, and sections you can collapse.</p>
+      <div id="ask-change" hidden>
+        <p></p>
+        <button type="button" data-testid="ask-remove">Remove sections</button>
+      </div>
       <p class="quiet-text" id="ask-several" hidden>For several PDFs the assistant also says what each is called, what it is, and which belong together. A PDF that has its sections keeps them.</p>
       <p class="quiet-text">An AI assistant writes them. sectile does not contact one itself: you copy a prompt, give it to a chat assistant you use, and bring its answer back. The PDFs are not changed.</p>
       <sectile-ask></sectile-ask>

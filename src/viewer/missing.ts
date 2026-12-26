@@ -20,10 +20,10 @@ import type { PastedOutline } from './structure.js';
 import './structure.js';
 
 /** What opened the panel: a button that stands for what is missing, or "About this PDF". */
-export type Opener = 'toc' | 'fold' | 'add';
+export type Opener = 'toc' | 'fold' | 'add' | 'change';
 
 /** The button that gets the focus back when the panel closes. */
-const OPENERS: Record<Opener, string> = { toc: 'toc-toggle', fold: 'collapse-all', add: 'sections-add' };
+const OPENERS: Record<Opener, string> = { toc: 'toc-toggle', fold: 'collapse-all', add: 'sections-add', change: 'toc-sections' };
 
 const BUTTONS = {
   toc: { testId: 'toc-toggle', name: 'Table of contents', icon: icons.toc },
@@ -148,6 +148,12 @@ export class Missing implements ReactiveController {
     return this.#rows.rows;
   }
 
+  /** Of several PDFs: how many show sections that were given for them, not their own bookmarks. */
+  get #given(): number {
+    const { host, document } = this.#parts;
+    return (document.model?.sources.length ?? 0) > 1 ? (host.sources ?? []).filter((source) => source.outline).length : 0;
+  }
+
   /** Whether something looks wrong in the sections shown. */
   get #odd(): boolean {
     return (this.judged?.warnings.length ?? 0) > 0;
@@ -181,7 +187,7 @@ export class Missing implements ReactiveController {
     if (host.missingFeatures === 'hide' || document.status !== 'ready' || document.structure < 1 || !model) return null;
     const lacking = model.sources.length > 1 ? !model.headings.some((heading) => heading.rank > 1) : model.headings.length === 0;
     if (lacking) return this.#copied ? 'paste' : 'ask';
-    return this.given || this.#odd || this.misfit ? 'have' : null;
+    return this.given || this.#given > 0 || this.#odd || this.misfit ? 'have' : null;
   }
 
   /** What the dialog offers, in the words of the element's property. */
@@ -212,6 +218,13 @@ export class Missing implements ReactiveController {
       aria-expanded=${this.state.open === 'add' ? 'true' : 'false'} @click=${() => this.toggle('add')}>${icons.sections}<span>${words}</span></button>`;
   }
 
+  /** At the foot of the table of contents, where the reader sees the sections: the way to change those that can be. */
+  tocFoot(): TemplateResult | typeof nothing {
+    if (this.#entry !== 'have') return nothing;
+    return html`<div class="toc-foot"><button data-testid="toc-sections" aria-haspopup="dialog"
+      aria-expanded=${this.state.open === 'change' ? 'true' : 'false'} @click=${() => this.toggle('change')}>${icons.sections}<span>Change sections</span></button></div>`;
+  }
+
   /** What else the PDF could carry, for "About this PDF". */
   others(): TemplateResult | typeof nothing {
     const { facts } = this;
@@ -232,7 +245,8 @@ export class Missing implements ReactiveController {
     panels.state.options = false;
     tags.state.open = false;
     this.#used = true;
-    if (this.#several && !this.#asking) this.#asking = this.#several;
+    // Asked anew each time: which of them show sections that were given may have changed.
+    this.#asking = this.#several ?? this.#asking;
     this.#opener = by;
     this.state.open = by;
   }
@@ -258,9 +272,9 @@ export class Missing implements ReactiveController {
 
   /** The PDFs shown, where they are several: what the prompt names of them. */
   get #several(): AskedPdf[] | null {
-    const { model, files } = this.#parts.document;
+    const { host, document: { model, files } } = this.#parts;
     if (!model || model.sources.length < 2) return null;
-    return model.sources.map((source, i) => ({ name: files[i].name, pages: source.numPages }));
+    return model.sources.map((source, i) => ({ name: files[i].name, pages: source.numPages, added: Boolean(host.sources?.[i]?.outline) }));
   }
 
   /** Opens and closes the dialog as `state.open` says; the browser keeps the focus within it. */
@@ -269,8 +283,11 @@ export class Missing implements ReactiveController {
     if (!dialog) return;
     if (this.state.open !== null && !dialog.open) {
       dialog.showModal();
+      const steps = dialog.querySelector('sectile-structure');
+      // Asked to change the sections: the steps are open.
+      if (steps && this.#opener === 'change') steps.changing = true;
       // The browser does not look for what to focus inside the elements of the dialog.
-      void dialog.querySelector('sectile-structure')?.focusStep();
+      void steps?.focusStep();
     }
     else if (this.state.open === null && dialog.open) dialog.close();
   }
@@ -280,13 +297,13 @@ export class Missing implements ReactiveController {
     const asked = this.#used ? this.#asking : null;
     const facts = this.#used && !asked ? this.facts : null;
     if (!asked && !facts) return nothing;
-    const title = asked || !this.given ? 'Add sections' : 'Sections';
+    const title = (asked ? this.#given === 0 : !this.given) ? 'Add sections' : 'Sections';
     const copied = (event: CustomEvent<boolean>) => { this.#copied = event.detail; this.#parts.host.requestUpdate(); };
     return html`<dialog class="sections-dialog" data-testid="structure" aria-labelledby="sections-title"
       @close=${() => { this.close(); }}
       @click=${(event: Event) => { if (event.target === event.currentTarget) this.close(); }}>
       <h2 id="sections-title">${title}</h2>
-      ${asked ? html`<sectile-structure .pdfs=${asked} @asked=${copied} @answers=${this.#onAnswers}></sectile-structure>`
+      ${asked ? html`<sectile-structure .pdfs=${asked} .added=${this.#given} @asked=${copied} @answers=${this.#onAnswers} @remove=${this.#removeAll}></sectile-structure>`
         : html`<sectile-structure .facts=${facts}
           .name=${this.#name} .model=${this.#parts.document.model} .texts=${this.#parts.search.progress === 1 ? this.#parts.text.texts : null}
           .titles=${this.#parts.text.titles} .coming=${this.#titlesMayCome} .given=${this.given} .outline=${this.#parts.host.outline} .judged=${this.judged} .note=${this.given === 'pasted' ? this.#pasted!.note : null} .misfit=${this.misfit} @shift=${this.#shift}
@@ -296,9 +313,22 @@ export class Missing implements ReactiveController {
   }
 
   /** Tells the page around the viewer what was pasted: it may keep what is for other PDFs. */
-  #answered(text: string, names: string[], undone = false): void {
-    this.#parts.host.dispatchEvent(new CustomEvent<SectionsAnswerDetail>('sectionsanswer', { detail: { text, names, undone }, bubbles: true, composed: true }));
+  #answered(text: string, names: string[], undone = false, removed = false): void {
+    this.#parts.host.dispatchEvent(new CustomEvent<SectionsAnswerDetail>('sectionsanswer', { detail: { text, names, undone, removed }, bubbles: true, composed: true }));
   }
+
+  /** Several PDFs: the sections given for them go, and their own bookmarks show again; one press takes that back. */
+  #removeAll = (): void => {
+    const { host, document } = this.#parts;
+    const before = host.sources;
+    if (!before) return;
+    const names = before.flatMap((source, i) => (source.outline ? [document.files[i]?.name ?? source.name ?? ''] : []));
+    this.#read(before.map((source) => ({ ...source, outline: null })));
+    this.#answered('', names, false, true);
+    this.close(false);
+    this.#undo = { label: 'Undo', run: () => { this.#undo = null; this.#read(before); this.#answered('', [], true); } };
+    this.#parts.panels.say(`Sections removed from ${names.length} ${names.length === 1 ? 'PDF' : 'PDFs'}.`, this.#undo);
+  };
 
   /** An answer for several PDFs: those it fits are read anew with their sections, and one press takes that back. */
   #onAnswers = (event: CustomEvent<ShownAnswer>): void => {
@@ -320,8 +350,14 @@ export class Missing implements ReactiveController {
   #read(sources: SourceInput[]): void {
     const { host, document } = this.#parts;
     this.#stay = true;
+    // The reader stays where they are: the place is set again for the PDFs as they are read anew.
+    const { place } = host;
     host.sources = sources;
-    void host.updateComplete.then(() => document.load());
+    void host.updateComplete.then(() => {
+      const read = document.load();
+      if (place) host.place = place;
+      return read;
+    });
   }
 
   /** Whether titles read from the slides are to be expected: of a deck in landscape, unless switched off. */
@@ -359,6 +395,8 @@ export class Missing implements ReactiveController {
   }
 
   #remove = (): void => {
+    // The page around the viewer forgets them too.
+    this.#answered('', [this.#name], false, true);
     this.#give(null);
   };
 

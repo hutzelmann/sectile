@@ -11,9 +11,12 @@ test.describe('the list', () => {
     await pick(page, ...TALK);
     await covered(page, 3);
     await expect(cards(page)).toHaveCount(3);
-    await expect(card(page, 'talk_part1.pdf')).toContainText(/12 pages · \d+\skB/);
-    await expect(card(page, 'talk_part2.pdf')).toContainText(/9 pages · /);
-    await expect(card(page, 'plain.pdf')).toContainText(/5 pages · /);
+    // One line of facts; the size of the file is in the tooltip and in the name of the card.
+    await expect(card(page, 'talk_part1.pdf').locator('.meta')).toHaveText('12 pages');
+    await expect(card(page, 'talk_part1.pdf')).toHaveAttribute('title', /^talk_part1\.pdf · \d+\skB$/);
+    await expect(card(page, 'talk_part1.pdf')).toHaveAccessibleName(/12 pages, \d+\skB/);
+    await expect(card(page, 'talk_part2.pdf').locator('.meta')).toHaveText('9 pages');
+    await expect(card(page, 'plain.pdf').locator('.meta')).toHaveText('5 pages');
     // The list itself shows what came, and says once when all is read: no note repeats it.
     await expect(status(page)).toHaveText('');
     await expect(page.getByTestId('ready')).toHaveText('All 3 PDFs are ready.');

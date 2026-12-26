@@ -34,8 +34,10 @@ test('gives a PDF with a decomposed name the sections an answer writes composed'
   await expect(page.getByTestId('answer-found')).toContainText('4 chapters for all 2 PDFs');
   await expect(page.getByTestId('sections-problems')).toHaveCount(0);
   await page.getByTestId('sections-show').click();
-  await expect(page.getByTestId('card-sections')).toHaveCount(2);
-  await expect(card(page, onDisk)).toContainText('Sections added');
+  await expect(page.getByTestId('status')).toContainText('Added sections for 2 PDFs.');
+  // Both have them: no card shows what every card would show; its name says it.
+  await expect(page.getByTestId('card-sections')).toHaveCount(0);
+  await expect(card(page, onDisk)).toHaveAccessibleName(/sections added/);
 });
 
 test.describe('in the list', () => {
@@ -48,8 +50,10 @@ test.describe('in the list', () => {
 
   test('is the one way in: no button of the old way in the header', async ({ page }) => {
     await expect(page.getByTestId('sections-prompt')).toHaveCount(0);
-    await expect(page.locator('header button')).toHaveText(['Remove all']);
-    await expect(page.getByTestId('add')).toHaveCount(1);
+    await expect(page.locator('header button')).toHaveCount(0);
+    // One bar on the heading's line holds what is done with all PDFs, and nothing of it stands elsewhere.
+    await expect(page.locator('#list button:visible').filter({ hasText: /^(Remove all|Add PDFs|Save)$/ })).toHaveText(['Remove all', 'Add PDFs', 'Save']);
+    await expect(page.locator('.bar button')).toHaveText(['Remove all', 'Add PDFs', 'Save']);
     await expect(page.getByTestId('gain')).toHaveText(/^\s*Give your PDFs chapters and a table of contents\./);
     await expect(page.getByTestId('ask-open')).toHaveText('Get sections with an AI assistant');
   });
@@ -93,19 +97,25 @@ test.describe('in the list', () => {
     await page.getByTestId('sections-show').click();
 
     await expect(dialog(page)).toHaveJSProperty('open', false);
-    await expect(page.getByTestId('proposal')).toHaveText(/From the assistant: sections for 2 PDFs\. Open them to see the table of contents\. Reloading the page forgets this; “Save as file” keeps it\./);
-    await expect(page.getByTestId('proposal').getByRole('button')).toHaveText(['OK', 'Save as file', 'Undo']);
-    await expect(page.getByTestId('proposal-keep')).toBeFocused();
-    await expect(page.getByTestId('gain')).toBeHidden();
-    // Taken back as a whole, and brought again.
-    await page.getByTestId('proposal-undo').click();
-    await expect(page.getByTestId('proposal')).toBeHidden();
-    await expect(page.getByTestId('ask-open')).toBeFocused();
-    await page.getByTestId('ask-open').click();
-    await box(page).fill(answer(block('plain.pdf', 5), block('untitled-deck.pdf', 36)));
-    await page.getByTestId('sections-show').click();
-    await page.getByTestId('proposal-keep').click();
-    await expect(page.getByTestId('proposal')).toBeHidden();
+    // One short line says what came, with the way back and a cross: no second way to save, nothing to confirm.
+    const note = page.getByTestId('status');
+    await expect(note).toHaveText(/^Added sections for 2 PDFs\.\s*Undo\s*$/);
+    await expect(note.getByRole('button')).toHaveCount(2);
+    await expect(note).toBeFocused();
+    // Every PDF has sections now: in the place of the offer stands the quiet way to change them.
+    await expect(page.getByTestId('ask-open')).toHaveText('Change sections');
+    // Taken back as a whole, and brought again with one press.
+    await page.getByTestId('undo').click();
+    await expect(note).toHaveText(/^Undone\.\s*Redo\s*$/);
+    await expect(page.getByTestId('redo')).toBeFocused();
+    await expect(page.getByTestId('ask-open')).toHaveText('Get sections with an AI assistant');
+    await page.getByTestId('redo').click();
+    await expect(page.getByTestId('undo')).toBeFocused();
+    await expect(page.getByTestId('ask-open')).toHaveText('Change sections');
+    // The cross closes the line, and the focus is on what the reader does next.
+    await page.getByTestId('status-close').click();
+    await expect(note).toBeEmpty();
+    await expect(page.getByTestId('lecture-open')).toBeFocused();
     await card(page, 'plain.pdf').click();
     await expect.poll(() => sections(page)).toBeGreaterThan(1);
     await expect(page.getByTestId('toc-toggle')).not.toHaveAttribute('data-missing');
@@ -133,7 +143,7 @@ test.describe('in the list', () => {
   }
 
   test('takes titles, groups and kinds from the answer, and saves all of it as one file that brings it back', async ({ page }) => {
-    await expect(page.getByTestId('keep')).toBeHidden();
+    await expect(page.getByTestId('save-all')).toHaveAttribute('data-state', 'none');
     await page.getByTestId('ask-open').click();
     // Titles alone are an answer.
     await box(page).fill(answer('file: plain.pdf\npages: 5\ntitle: Plain Notes\n', 'file: untitled-deck.pdf\npages: 36\ntitle: Tides\n'));
@@ -144,24 +154,25 @@ test.describe('in the list', () => {
     await expect(page.getByTestId('sections-problems')).toHaveCount(0);
     await expect(page.getByTestId('sections-show')).toHaveText('Add these sections');
     await page.getByTestId('sections-show').click();
-    await expect(page.getByTestId('proposal')).toContainText('From the assistant: sections for 1 PDF, titles for 3 PDFs, 1 group. Open it to see the table of contents.');
+    await expect(page.getByTestId('status')).toContainText('Added sections for 1 PDF, titles for 3 PDFs, 1 group.');
     await namedAsSaid(page);
-    // Taken back as a whole: no group, no titles, no kinds.
-    await page.getByTestId('proposal-undo').click();
+    // Taken back as a whole: no group, no titles, no kinds. And brought again.
+    await page.getByTestId('undo').click();
     await expect(page.getByTestId('lecture')).toHaveCount(0);
     await expect(card(page, 'plain.pdf').locator('.label')).toHaveText('plain.pdf');
-    await page.getByTestId('ask-open').click();
-    await box(page).fill(RICH);
-    await page.getByTestId('sections-show').click();
-    await page.getByTestId('proposal-keep').click();
+    await expect(page.getByTestId('save-all')).toHaveAttribute('data-state', 'none');
+    await page.getByTestId('redo').click();
+    await namedAsSaid(page);
 
-    // All of it as one file.
-    await expect(page.getByTestId('keep')).toContainText('A reload forgets names, groups, order and added sections.');
+    // All of it as one file: "Save" says that there is something not saved, and then that it is.
+    await expect(page.getByTestId('save-all')).toHaveAttribute('data-state', 'unsaved');
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('save-all').click()]);
     expect(download.suggestedFilename()).toBe('sectile.sections.txt');
     await expect(page.getByTestId('status')).toHaveText('Saved as “sectile.sections.txt”. Add it next time together with the PDFs.');
-    // The card says which PDF has sections that are not in it.
-    await expect(card(page, 'untitled-deck.pdf').getByTestId('card-sections')).toHaveText('Sections added');
+    await expect(page.getByTestId('save-all')).toHaveAttribute('data-state', 'saved');
+    // Where the PDFs differ in it, a mark on the card says which has sections that are not in it.
+    await expect(card(page, 'untitled-deck.pdf').getByTestId('card-sections')).toHaveAttribute('title', 'Sections added');
+    await expect(card(page, 'untitled-deck.pdf')).toHaveAccessibleName(/sections added/);
     await expect(card(page, 'plain.pdf').getByTestId('card-sections')).toHaveCount(0);
     const saved = readFileSync(await download.path(), 'utf8');
     expect(saved).toContain('file: plain.pdf\npages: 5\ntitle: Plain Notes\ngroup: -\nkind: handout\n');
@@ -273,9 +284,9 @@ test('keeps the sections pasted in the viewer for when the PDF is opened again f
   await page.getByTestId('sections-show').click();
   await expect.poll(() => sections(page)).toBeGreaterThan(1);
   await page.getByTestId('all-pdfs').click();
-  // The list knows of them, and offers to save them.
-  await expect(page.getByTestId('gain')).toBeHidden();
-  await expect(page.getByTestId('keep')).toBeVisible();
+  // The list knows of them: they can be changed from here, and "Save" says that they are not saved.
+  await expect(page.getByTestId('ask-open')).toHaveText('Change sections');
+  await expect(page.getByTestId('save-all')).toHaveAttribute('data-state', 'unsaved');
   await page.getByTestId('open-only').click();
   await expect.poll(() => sections(page)).toBeGreaterThan(1);
   await expect(page.getByTestId('toc-toggle')).not.toHaveAttribute('data-missing');

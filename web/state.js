@@ -15,9 +15,16 @@ export const state = {
   apart: new Set(), joined: new Set(),
   // The groups the visitor arranged: { key, title, typed, apart, members: [{ id, title }] }; and the PDFs they took out of every group.
   pinned: [], alone: new Set(),
-  // A prompt was copied and its answer has not come; what an answer brought, until kept or undone.
-  asked: false, proposal: null,
+  // A prompt was copied and its answer has not come.
+  asked: false,
+  // The work of the reader that only a saved file keeps (sections added, names, groups, order):
+  // which state of it this is, and which was saved last. 0 is the list as the PDFs alone give it.
+  work: 0, saved: 0,
 };
+
+let works = 0;
+/** The reader changed what a saved file keeps: a state of the work that was never there before. */
+export const touch = () => { state.work = ++works; };
 
 export const urlOf = (entry) => (entry.url ??= URL.createObjectURL(entry.file));
 

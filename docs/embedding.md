@@ -103,7 +103,7 @@ or `unreadable`.
 | `filter` | `{ query, count, total }` | The search result changed: cards shown, of all cards. |
 | `outlinechange` | `{ given }` | The headings changed; `given`: they come from `outline`. |
 | `outlinecheck` | `{ share, off, shift }` | The titles of `outline` were looked for on their pages: the share found, the pages not found, a shift that would fit better. |
-| `sectionsanswer` | `{ text, names, undone }` | The visitor added sections from an assistant's answer: all that was pasted, and the PDFs that got sections. `undone`: taken back. |
+| `sectionsanswer` | `{ text, names, undone, removed }` | The visitor added sections from an assistant's answer: all that was pasted, and the PDFs that got sections. `removed`: the sections given for the PDFs of `names` were removed. `undone`: the last of either was taken back. |
 | `bartoggle` | `{ open }` | The visitor opened or closed the bar under the toolbar. |
 
 If your page closes the bar with `barOpen`, stop writing it once `bartoggle` fires: the visitor

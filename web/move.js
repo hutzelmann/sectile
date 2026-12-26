@@ -2,16 +2,19 @@
 // a group. Whatever is done is said in the status line, and the focus stays with the PDF.
 import { alone, begin, place, rename, shift, snapshot } from './arrange.js';
 import { $, element } from './dom.js';
-import { blocks, canOpen, entryById, state } from './state.js';
+import { blocks, canOpen, entryById, state, touch } from './state.js';
 import { say } from './status.js';
 
 /** Draws the list anew; set by the list, which this module is part of. */
 let redraw = () => {};
 /** Takes a PDF out of the list; set by the page. */
 let remove = () => {};
-export function armMoves(draw, take) {
+/** Changes the sections added for a PDF; set by the page. Tells whether a PDF has such sections. */
+let sections = { has: () => false, change: () => {} };
+export function armMoves(draw, take, added) {
   redraw = draw;
   remove = take;
+  sections = added;
 }
 
 const blockOf = (id) => blocks().find((block) => block.entries.some(({ entry }) => entry.id === id));
@@ -46,6 +49,8 @@ function placeOf(id) {
 function done(id, run) {
   const back = snapshot();
   run();
+  // Order and groups are work of the reader that only a saved file keeps.
+  touch();
   redraw();
   // Taken back as a whole: the arrangement as it was before.
   say(placeOf(id), () => {
@@ -80,6 +85,11 @@ function showMenu(button, entry) {
     item.addEventListener('click', () => { closeMenu(); done(entry.id, run); });
     menu.append(item);
   }
+  if (sections.has(entry)) {
+    const change = element('button', { type: 'button', role: 'menuitem', 'data-testid': 'card-change' }, 'Change sections');
+    change.addEventListener('click', () => { closeMenu(); sections.change(entry); });
+    menu.append(change);
+  }
   const out = element('button', { type: 'button', role: 'menuitem', class: 'out', 'data-testid': 'remove', 'aria-label': `Remove ${entry.name}` }, 'Remove');
   out.addEventListener('click', () => { closeMenu(); remove(entry.id); });
   menu.append(out);
@@ -100,6 +110,13 @@ function showMenu(button, entry) {
   if (menu.getBoundingClientRect().left < 8) menu.classList.add('from-start');
   // All of it in view: on the last row of a phone its end would lie below the screen.
   menu.scrollIntoView({ block: 'nearest' });
+  // Where the page ends before the menu does, or the note at the lower edge lies over it, it opens upwards.
+  const note = $('#status');
+  const edge = note.childElementCount > 0 ? note.getBoundingClientRect().top : window.innerHeight;
+  if (menu.getBoundingClientRect().bottom > edge) {
+    menu.classList.add('up');
+    menu.scrollIntoView({ block: 'nearest' });
+  }
   menu.firstElementChild.focus({ preventScroll: true });
 }
 
@@ -121,7 +138,8 @@ export function cardTool(entry) {
   const arrange = canOpen(entry) && state.entries.length >= 2;
   const words = arrange ? `Move or remove ${entry.name}` : `Remove ${entry.name}`;
   const button = element('button', {
-    type: 'button', class: arrange ? 'card-tool' : 'card-tool remove', 'data-testid': arrange ? 'move' : 'remove', 'aria-label': words, title: words,
+    // The pointer learns here that a card can be dragged too.
+    type: 'button', class: arrange ? 'card-tool' : 'card-tool remove', 'data-testid': arrange ? 'move' : 'remove', 'aria-label': words, title: arrange ? `${sections.has(entry) ? `Move ${entry.name}, change its sections or remove it` : words}. A card can be dragged too.` : words,
     ...(arrange ? { 'aria-haspopup': 'menu', 'aria-expanded': 'false' } : {}),
   });
   button.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${arrange ? DOTS : CROSS}</svg>`;
@@ -143,6 +161,8 @@ export function renameButton(block) {
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       const key = rename(block.key, input.value) ?? block.key;
+      // A name the reader gave is work that only a saved file keeps.
+      if (input.value.replace(/\s+/g, ' ').trim() !== block.name) touch();
       end(key);
       say(`The group is called “${blocks().find((one) => one.key === key)?.name}”.`);
     });

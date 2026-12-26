@@ -128,11 +128,13 @@ export function yieldTo(names) {
   for (const id of state.alone) if (named(id)) state.alone.delete(id);
 }
 
-/** The arrangement as it stands; calling what is returned brings it back. */
+/** The arrangement as it stands, and which state of the reader's work it is; calling what is returned brings both back. */
 export function snapshot() {
-  const before = {
-    pinned: state.pinned.map((group) => ({ ...group, members: group.members.map((member) => ({ ...member })) })),
-    alone: new Set(state.alone), apart: new Set(state.apart), joined: new Set(state.joined),
-  };
-  return () => Object.assign(state, before);
+  const copy = ({ pinned, alone, apart, joined, work }) => ({
+    pinned: pinned.map((group) => ({ ...group, members: group.members.map((member) => ({ ...member })) })),
+    alone: new Set(alone), apart: new Set(apart), joined: new Set(joined), work,
+  });
+  const before = copy(state);
+  // Copied again: what is done after it must not change what is brought back a second time.
+  return () => Object.assign(state, copy(before));
 }

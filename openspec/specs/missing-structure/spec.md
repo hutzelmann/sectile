@@ -277,7 +277,7 @@ dropping.
 - **THEN** `notes.pdf` is shown without sections
 
 ### Requirement: The same steps for the PDFs of the list
-Below the PDFs of the list the web page SHALL say in one line what sections give, with one
+Above the PDFs of the list the web page SHALL say in one line what sections give, with one
 button in plain words that opens the dialog with the same steps, offered while a PDF of the
 list has no sections. The header of the list SHALL hold no button for a prompt. The prompt SHALL
 hold the file name and page count of each PDF and no text of the pages, and SHALL ask for one
@@ -300,11 +300,14 @@ header lines alone SHALL be valid, and so SHALL a block without entries for a PD
 8 pages. What the answer calls a PDF SHALL stand on its card, with its file name and its kind;
 a name the visitor typed for a group SHALL stay. Once a prompt was copied and no answer has come, the button SHALL
 say "Paste the answer", and the dialog SHALL be as it was left. What an answer brought SHALL be
-said in the list itself, with a way to take it back as a whole and the word that a reload
-forgets it. While the list knows names, groups or sections that the PDFs do not hold, it SHALL
-offer "Save as file": one sections file with all of it, which, added again with the PDFs,
-SHALL bring it back. An answer pasted in the viewer SHALL be kept for the PDF shown, for when
-it is opened again, and for the other PDFs it holds sections for.
+said in one short line at the lower edge of the list: what was added, "Undo", which takes it
+back as a whole, and a cross that closes the line. It SHALL NOT go by itself; after "Undo" it
+SHALL offer "Redo". The line SHALL have the focus when it appears, so that it is read and the
+next Tab is on "Undo", and Escape SHALL close it. It SHALL hold no second way to save and
+nothing to confirm. While the list knows names, groups or sections that the PDFs do not hold,
+"Save" (see capability web-page) SHALL write one sections file with all of it, which, added
+again with the PDFs, SHALL bring it back. An answer pasted in the viewer SHALL be kept for the
+PDF shown, for when it is opened again, and for the other PDFs it holds sections for.
 
 #### Scenario: Three PDFs
 - **WHEN** the list holds two PDFs without sections and one with, and the visitor copies the
@@ -339,14 +342,56 @@ it is opened again, and for the other PDFs it holds sections for.
 - **WHEN** the visitor saves the file, reloads, and adds the PDFs with that file
 - **THEN** the list shows the same groups, titles, kinds and sections
 
-#### Scenario: Kept or undone
-- **WHEN** an answer for two PDFs is shown
-- **THEN** the list says "From the assistant: sections for 2 PDFs." and that a reload forgets
-  it, with "OK", "Save as file" and "Undo"
+#### Scenario: Undone and brought again
+- **WHEN** an answer for two PDFs was taken
+- **THEN** the line says "Added sections for 2 PDFs." with "Undo" and a cross; "Undo" takes the
+  sections away and the line says "Undone." with "Redo", which brings them again
+
+#### Scenario: The line stays
+- **WHEN** ten minutes pass, or a PDF is opened and the reader comes back to the list
+- **THEN** the line and its "Undo" are still there
 
 #### Scenario: Cut off
 - **WHEN** the answer holds a block for one of two PDFs
 - **THEN** the dialog offers the sections of that one and says that the other has none in it
+
+### Requirement: Sections that were added can be changed wherever they show
+Where sections that are not in the PDF are shown, the reader SHALL find the way to change or
+remove them in that place. In the viewer "Change sections" SHALL stand at the foot of the table
+of contents, for one PDF and for several PDFs shown as one, and SHALL open the dialog with the
+steps; the page around the viewer MAY offer the same in a menu. For several PDFs the dialog
+SHALL ask for the sections of all of them again, SHALL say before an answer is given that it
+replaces the sections of the PDFs it names, and SHALL offer to remove the added sections of all.
+A PDF the new answer does not name SHALL keep its sections and SHALL be no problem. The reader
+SHALL stay where they are: the PDFs stay shown, and one press SHALL take the change or the
+removal back. On the web page the list SHALL offer the same: once no PDF lacks sections, a
+quiet "Change sections" in the place of the offer, and "Change sections" in the menu of a PDF
+for that PDF alone; neither SHALL be drawn like the button that opens PDFs. A new answer there
+SHALL replace the sections of the PDFs it names and SHALL leave what the PDFs are called and
+how they are grouped. What is changed or removed in the viewer SHALL be so in the list, and the
+other way round; a line of the list that offers to take an earlier answer back SHALL go then.
+Where an answer replaces sections, the button that takes it SHALL say "Replace the sections".
+A PDF with good bookmarks of its own SHALL have no such entry.
+
+#### Scenario: A joined overview
+- **WHEN** sections were added for the two PDFs of an overview and the reader presses "Change
+  sections" at the foot of the table of contents
+- **THEN** the dialog says that a new answer replaces the sections of the PDFs it names, the
+  prompt names both PDFs, and an answer for one of them replaces its sections and leaves the other's
+
+#### Scenario: Removed for all
+- **WHEN** the reader presses "Remove the added sections" there
+- **THEN** both PDFs show their own bookmarks again, a note says "Sections removed from 2 PDFs."
+  with "Undo", and the list offers to get sections again
+
+#### Scenario: From the menu of a card
+- **WHEN** the reader chooses "Change sections" in the menu of a PDF of the list and gives a new answer
+- **THEN** the PDF shows the new sections, the line says "Sections of 1 PDF replaced." with
+  "Undo", and the other PDFs are as before
+
+#### Scenario: Bookmarks of its own
+- **WHEN** a PDF has headings from its own bookmarks and nothing looks wrong in them
+- **THEN** neither the table of contents nor the menu of its card offers to change sections
 
 ### Requirement: A sections file beside the PDF
 The standalone page SHALL look, for the PDF it shows, for `<name>.sections.txt` and then

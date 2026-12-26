@@ -18,8 +18,8 @@ gives it from their device in the viewer. It SHALL need no server-side code.
 
 #### Scenario: Several PDFs
 - **WHEN** the visitor chooses three readable PDFs on the empty page
-- **THEN** a list shows a card for each with its first page, its page count and its size, and
-  opening a card shows that PDF in the viewer
+- **THEN** a list shows a card for each with its first page and its page count, its size in the
+  tooltip and in the name of the card, and opening a card shows that PDF in the viewer
 
 ### Requirement: Adding opens nothing by itself
 Adding files SHALL never open the viewer by itself: not for one PDF, not for files that are one
@@ -40,6 +40,74 @@ SHALL be on the first of these buttons, unless the visitor has moved it meanwhil
 #### Scenario: Added later
 - **WHEN** a PDF is added to a list that holds others
 - **THEN** the list stays, with the focus on the card of the PDF added
+
+### Requirement: One bar for the whole list
+The list SHALL have one bar on the line of its heading "Your PDFs": the heading at its start,
+and at its end "Remove all", "Add PDFs" and one "Save", always in this place. On a narrow screen
+the buttons SHALL take the line below the heading. Nothing of it SHALL stand below the PDFs, and
+the header of the page SHALL hold no button. One button of the list SHALL be filled at a time,
+and it SHALL open PDFs: where several groups can each be opened, their buttons SHALL be drawn
+alike and none filled. No paragraph SHALL explain grouping, moving or reloading: the "…" menu
+of a card and its tooltip SHALL say that a card can be moved and dragged.
+
+#### Scenario: The bar
+- **WHEN** the list shows PDFs
+- **THEN** "Your PDFs", "Remove all", "Add PDFs" and "Save" stand on one line, and nothing
+  follows the PDFs
+
+#### Scenario: One answer taken
+- **WHEN** an assistant's answer was taken
+- **THEN** one button of the page saves, and it stands where it stood before
+
+#### Scenario: Two groups
+- **WHEN** the list holds two groups that can each be opened as one overview
+- **THEN** both buttons look alike and no button of the list is filled
+
+### Requirement: Quiet cards
+A card SHALL show the first page, what the PDF is called, its file name where a title stands in
+its place, and one line of facts that does not wrap: what it is, where an answer said so, its
+page count, and the date of the file where names alone do not tell two PDFs apart. That sections
+were added SHALL be shown only where the PDFs of the list differ in it, as a small mark with
+its words in a tooltip, and with the words beside it where a card is a row; the name of the card
+for a screen reader SHALL say it always.
+
+#### Scenario: Every PDF got sections
+- **WHEN** an answer brought sections for every PDF of the list
+- **THEN** no card shows a mark, and the name of each card says "sections added"
+
+#### Scenario: Some with, some without
+- **WHEN** an answer brought sections for two of five PDFs
+- **THEN** those two cards show the mark, and the offer to get sections stays for the others
+
+### Requirement: Save shows what is not saved, and the browser asks before leaving
+"Save" SHALL write everything the list knows beyond the PDFs as one sections file, and its
+tooltip and the message after saving SHALL say what the file is and that it is added next time
+together with the PDFs; that message SHALL stay until the reader closes it. It SHALL show three states, none by colour alone: nothing to save (PDFs
+merely added: drawn as not available, reachable with the keyboard, and saying why when
+pressed), not saved (a dot before the word, the word stronger, and "not saved yet" in its
+accessible name), and saved. The work that counts is what only the file keeps: sections added,
+names, groups and order the reader changed. While such work is not saved, and only then, the
+page SHALL make the browser ask before it is left or reloaded: never for PDFs merely added,
+never after saving, and not once the work was taken back or all PDFs were removed.
+
+#### Scenario: PDFs merely added
+- **WHEN** three PDFs are added and nothing else is done
+- **THEN** "Save" is drawn as not available, says "Nothing to save yet" when pressed, writes no
+  file, and the browser does not ask on a reload
+
+#### Scenario: Not saved
+- **WHEN** an assistant's answer was taken, or a PDF was moved, or a group renamed
+- **THEN** "Save" shows a dot and is named "Save: not saved yet", and the browser asks before a
+  reload
+
+#### Scenario: Saved
+- **WHEN** the reader then presses "Save"
+- **THEN** a file is written, the message names it and says to add it next time together with
+  the PDFs, the dot is gone, and the browser does not ask on a reload
+
+#### Scenario: Taken back
+- **WHEN** the reader takes the answer back with "Undo" instead
+- **THEN** there is nothing to save again, and the browser does not ask
 
 ### Requirement: The empty page says what to do
 The empty page SHALL be one composition around one area to put PDFs in: a heading, one line on

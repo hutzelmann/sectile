@@ -31,6 +31,31 @@ export const contents = css`
     margin: 0;
     padding: 8px 0;
   }
+  /* Below the entries, and in view while they are scrolled: what can be done with the sections. */
+  .toc-foot {
+    position: sticky;
+    bottom: 0;
+    padding: 6px 8px;
+    background: var(--_bar-bg);
+    box-shadow: 0 -1px 0 var(--_border);
+  }
+  .toc-foot button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-height: 34px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--_muted);
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .toc-foot button:hover { background: var(--_hover); color: var(--_fg); }
   .toc-entry {
     display: block;
     width: 100%;

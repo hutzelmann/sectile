@@ -136,11 +136,13 @@ export class SectileAsk extends LitElement {
   /** What the pasted text gives, what of it does not fit and how to mend it. */
   #feedback(read: Answer) {
     const found = answerSummary(read, this.pdfs);
+    // Sections that were given before are replaced, and the button says so.
+    const replaces = read.fits.some((fit) => this.pdfs.find((pdf) => pdf.name === fit.name)?.added);
     return html`
       ${found === null ? nothing : html`
         <div class="found" data-testid="answer-found">
           <span role="status">${found}</span>
-          <button class="primary" data-testid="sections-show" @click=${() => this.#show(read)}>${read.fits.length === 0 ? 'Add these titles' : 'Add these sections'}</button>
+          <button class="primary" data-testid="sections-show" @click=${() => this.#show(read)}>${read.fits.length === 0 ? 'Add these titles' : replaces ? 'Replace the sections' : 'Add these sections'}</button>
         </div>`}
       ${found === null && read.problems.length === 0 ? html`<p class="quiet" role="status" data-testid="answer-none">The answer names no chapters or sections.</p>` : nothing}
       ${read.warnings.length === 0 ? nothing : html`

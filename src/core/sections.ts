@@ -225,9 +225,10 @@ export function blockFor(file: SectionsFile, pdf: SectionsPdf, strict = false): 
 
 /**
  * A PDF an assistant was asked about. `slides` defaults to its pages. `sectioned`: it has its
- * sections, and was asked about for its header lines only.
+ * sections, and was asked about for its header lines only. `added`: it shows sections that were
+ * given for it; an answer that names it replaces them, and one that does not leaves them.
  */
-export interface AskedPdf { name: string; pages: number; slides?: number; sectioned?: boolean }
+export interface AskedPdf { name: string; pages: number; slides?: number; sectioned?: boolean; added?: boolean }
 
 /** A PDF of fewer pages than this may have no chapters: an answer may give its header lines alone. */
 export const SHORT_PDF = 8;
@@ -304,10 +305,10 @@ function namedBy({ title, group = null, kind = null, lines }: SectionsBlock, nam
 }
 
 /** What the answer gives one PDF: its sections, its names, or what does not fit. */
-function readFor(file: SectionsFile, { name, pages, slides = pages, sectioned = false }: AskedPdf, several: boolean, answer: Answer): void {
+function readFor(file: SectionsFile, { name, pages, slides = pages, sectioned = false, added = false }: AskedPdf, several: boolean, answer: Answer): void {
   const of = (message: string) => (several ? `${name}: ${message}` : message);
   if (several && !file.files.some((block) => block.file !== null && stem(block.file) === stem(name))) {
-    if (!sectioned) answer.problems.push(`${name}: the answer has no sections for it.`);
+    if (!sectioned && !added) answer.problems.push(`${name}: the answer has no sections for it.`);
     return;
   }
   const chosen = blockFor(file, { name, pages });

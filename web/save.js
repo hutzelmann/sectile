@@ -10,8 +10,42 @@ import { blocks, canOpen, state } from './state.js';
 /** A group called by its count has no name to write down. */
 const NEUTRAL = /^\d+ PDFs?$/;
 
-/** Whether there is anything a reload would forget. */
-export const known = () => state.sections.size > 0 || state.pinned.length > 0;
+/** Whether there is anything a file would keep: sections, names or groups the PDFs do not hold. */
+const known = () => state.sections.size > 0 || state.pinned.length > 0 || state.work !== 0;
+
+/** Whether the reader did something that only a file keeps, and has not saved it since. */
+const unsaved = () => state.entries.length > 0 && state.work !== state.saved;
+
+const button = byTest('save-all');
+const USE = 'Add that file next time together with the PDFs.';
+const WHAT = {
+  none: 'Nothing to save yet. Names, groups, order and sections you add here can be saved as one file.',
+  unsaved: `Not saved yet. Saves names, groups, order and added sections as one file. ${USE}`,
+  saved: `Saves names, groups, order and added sections as one file. ${USE}`,
+};
+
+/** The browser asks before the page is left or reloaded: only while there is work not saved. */
+function ask(event) {
+  event.preventDefault();
+  // For browsers that ask only when this is set.
+  event.returnValue = true;
+}
+
+/**
+ * "Save" says where the work stands: nothing to save, not saved (a dot, and the words in its
+ * name), or saved. The question on leaving is there exactly as long as the dot.
+ */
+export function drawSave() {
+  const what = unsaved() ? 'unsaved' : known() ? 'saved' : 'none';
+  button.dataset.state = what;
+  button.title = WHAT[what];
+  button.setAttribute('aria-disabled', String(what === 'none'));
+  // The name begins with the word shown, and says what the dot says.
+  if (what === 'unsaved') button.setAttribute('aria-label', 'Save: not saved yet');
+  else button.removeAttribute('aria-label');
+  if (what === 'unsaved') window.addEventListener('beforeunload', ask);
+  else window.removeEventListener('beforeunload', ask);
+}
 
 /** What each group is written as: its name, or "Group 2" where it has none or shares it. */
 function groupNames(groups) {
@@ -46,14 +80,18 @@ function everything() {
 }
 
 function save() {
+  if (button.dataset.state === 'none') return say(WHAT.none);
   const { title, text } = everything();
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
   link.download = `${(title ?? 'sectile').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'sectile'}.sections.txt`;
   link.click();
-  say(`Saved as “${link.download}”. Add it next time together with the PDFs.`);
+  state.saved = state.work;
+  drawSave();
+  // The one place that says how the work comes back: it stays until it is closed.
+  say(`Saved as “${link.download}”. Add it next time together with the PDFs.`, null, true, () => button.focus());
   // The download may still be reading the address.
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
-for (const id of ['save-all', 'proposal-save']) byTest(id).addEventListener('click', save);
+button.addEventListener('click', save);

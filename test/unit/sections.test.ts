@@ -312,6 +312,15 @@ describe('readAnswer', () => {
     expect(withEntries.named.pdfs).toEqual([{ name: 'b.pdf', title: 'Berths', group: null, kind: null }]);
   });
 
+  it('lets a PDF whose sections were added keep them where a new answer does not name it', () => {
+    const asked = [{ name: 'a.pdf', pages: 5, added: true }, { name: 'b.pdf', pages: 9, added: true }];
+    const one = readAnswer(`sectile: 1\n${block('a.pdf', 5)}`, asked);
+    expect(one.problems).toEqual([]);
+    expect(one.fits.map(({ name }) => name)).toEqual(['a.pdf']);
+    // An answer that names it and does not fit is still a problem.
+    expect(readAnswer(`sectile: 1\n${block('a.pdf', 5)}\n${block('b.pdf', 7)}`, asked).problems).toEqual(['b.pdf: The answer counts 7 pages; this PDF has 9.']);
+  });
+
   it('writes a sentence to send back to the assistant', () => {
     expect(mendSentence(['Line 9: page 40, but the PDF has 36 pages.']))
       .toBe('Your answer does not fit yet. Line 9: page 40, but the PDF has 36 pages. Please send the complete answer again, corrected, in the same format.');

@@ -1,7 +1,7 @@
 // Sections files added with the PDFs, and the prompt that asks for them.
 import { keepSections, sectionsFor, sectionsNote, stemOf } from './collection.js';
 import { $ } from './dom.js';
-import { entryById, state } from './state.js';
+import { entryById, state, touch } from './state.js';
 import { say } from './status.js';
 import { yieldTo } from './arrange.js';
 
@@ -51,25 +51,48 @@ export const sectionsOfPart = (entry) => (entry.pages ? sectionsFor(state.sectio
 
 /**
  * An answer pasted in the viewer: what it holds for other PDFs is kept for them, and a lecture
- * keeps all of it, so that it is there again when the lecture is opened anew. "Undo" there
- * takes it back here too.
+ * keeps all of it, so that it is there again when the lecture is opened anew. Sections removed
+ * there are forgotten here. "Undo" there takes either back here too.
  */
 let beforeAnswer = null;
-export function answerInViewer(viewer, { text, undone }) {
+export function answerInViewer(viewer, { text, names, undone, removed }) {
   if (undone) {
     if (beforeAnswer) Object.assign(state, beforeAnswer);
     beforeAnswer = null;
     return;
   }
-  beforeAnswer = { sections: state.sections, lectureFile: state.lectureFile };
-  const taken = keepSections(state.sections, text);
-  if (taken.problem) return;
-  state.sections = taken.kept;
+  const before = { sections: state.sections, lectureFile: state.lectureFile, work: state.work };
+  // A note of the list that offers to take something back is about the list as it was before this.
+  say('');
+  if (removed) {
+    const gone = new Set(names.map(stemOf));
+    // What the PDFs are called stays: only their sections go.
+    state.sections = new Map([...state.sections].map(([stem, block]) => [stem, gone.has(stem) ? { ...block, lines: [] } : block]));
+    // Given anew only when they are added anew.
+    delete viewer.dataset.sections;
+  } else {
+    const taken = keepSections(state.sections, text);
+    if (taken.problem) return;
+    // A new answer replaces the sections of a PDF; what an earlier one called it stays where it gives no name.
+    const merged = new Map(taken.kept);
+    for (const [stem, block] of merged) {
+      const old = state.sections.get(stem);
+      if (old && old !== block) merged.set(stem, { ...block, title: block.title ?? old.title, kind: block.kind ?? old.kind, group: block.group ?? old.group });
+    }
+    state.sections = merged;
+    showOthers(viewer, taken.named);
+  }
+  beforeAnswer = before;
+  // Work of the reader that only a saved file keeps.
+  touch();
+}
+
+/** The PDF shown has its sections from the dialog; what the answer holds for others is said. */
+function showOthers(viewer, named) {
   const entry = entryById(Number(viewer.dataset.entry));
-  // The PDF shown has its sections from the dialog: they are kept for when it is opened again,
-  // and marked as given, so that they are not given a second time here.
+  // They are kept for when it is opened again, and marked as given, so that they are not given a second time here.
   const pages = viewer.model?.numPages ?? entry?.pages;
   if (entry && pages) viewer.dataset.sections = JSON.stringify(sectionsFor(state.sections, { name: entry.name, pages, alone: state.entries.length === 1 }));
-  const others = taken.named.filter((name) => !entry || stemOf(name) !== stemOf(entry.name)).length;
+  const others = named.filter((name) => !entry || stemOf(name) !== stemOf(entry.name)).length;
   if (entry && others > 0) say(`The answer holds sections for ${others === 1 ? '1 other PDF' : `${others} other PDFs`}: kept for ${others === 1 ? 'it' : 'them'}.`);
 }

@@ -60,6 +60,7 @@ export class SectileStructure extends LitElement {
     rows: { attribute: false },
     outline: { attribute: false },
     pdfs: { attribute: false },
+    added: { attribute: false },
     only: { attribute: false },
     changing: { state: true },
     saved: { state: true },
@@ -93,6 +94,8 @@ export class SectileStructure extends LitElement {
   declare outline: RawOutlineItem[] | null;
   /** Several PDFs are shown: the panel asks for the sections of all of them. */
   declare pdfs: readonly AskedPdf[] | null;
+  /** Of several PDFs: how many show sections that were given for them. A new answer replaces them. */
+  declare added: number;
   /** `others`: only what else a PDF can carry, for "About this PDF". */
   declare only: 'all' | 'others';
   /** The reader asked to replace the sections shown. */
@@ -117,6 +120,7 @@ export class SectileStructure extends LitElement {
     this.rows = [];
     this.outline = null;
     this.pdfs = null;
+    this.added = 0;
     this.only = 'all';
     this.changing = false;
   }
@@ -130,7 +134,7 @@ export class SectileStructure extends LitElement {
       return html`${this.#result()}
         <details data-testid="sections-change" ?open=${this.changing} @toggle=${(event: Event) => { this.changing = (event.target as HTMLDetailsElement).open; }}>
           <summary>Change sections</summary>
-          ${this.changing ? this.#prompt(facts) : nothing}
+          ${this.changing ? html`<p data-testid="sections-replace">A new answer replaces these sections.</p>${this.#prompt(facts)}` : nothing}
         </details>`;
     }
     const lacking = missingNeeds(facts).includes('sections');
@@ -182,7 +186,7 @@ export class SectileStructure extends LitElement {
     const { prompt, holds } = this.#asked(facts, choice);
     return html`
       <p class="quiet">An AI assistant writes them. sectile does not contact one itself: you copy a prompt, give it to a chat assistant you use, and bring its answer back. The PDF is not changed.</p>
-      <sectile-ask .prompt=${prompt} .pdfs=${[{ name: this.name, pages: facts.pages, slides: facts.slides }]} .attach=${choice === 'none'} .choice=${choices.length > 1} .text=${this.#text}
+      <sectile-ask .prompt=${prompt} .pdfs=${[{ name: this.name, pages: facts.pages, slides: facts.slides, added: this.given !== null }]} .attach=${choice === 'none'} .choice=${choices.length > 1} .text=${this.#text}
         @copied=${(event: CustomEvent<boolean>) => this.#tell('asked', event.detail)}
         @show=${(event: CustomEvent<ShownAnswer>) => this.#show(facts, event.detail)}>
         <div slot="holds">
@@ -201,8 +205,11 @@ export class SectileStructure extends LitElement {
 
   /** The same steps for several PDFs: one prompt with their names and page counts, one answer for all. */
   #several(pdfs: readonly AskedPdf[]): TemplateResult {
+    const of = this.added === pdfs.length ? 'these PDFs' : `${this.added} of these ${pdfs.length} PDFs`;
     return html`
-      <p>Chapters and sections for these PDFs: a table of contents, and sections you can collapse.</p>
+      ${this.added === 0 ? html`<p>Chapters and sections for these PDFs: a table of contents, and sections you can collapse.</p>` : html`
+        <p data-testid="sections-replace">The sections of ${of} were added, they are not in the PDFs. A new answer replaces those of the PDFs it names.</p>
+        <div class="actions"><button data-testid="sections-remove" @click=${() => this.#tell('remove', null)}>Remove the added sections</button></div>`}
       <p class="quiet">An AI assistant writes them. sectile does not contact one itself: you copy a prompt, give it to a chat assistant you use, and bring its answer back. The PDFs are not changed.</p>
       <sectile-ask .prompt=${sectionsPrompt(pdfs.map(({ name, pages }) => ({ name, facts: { pages } })))} .pdfs=${pdfs} .text=${this.#text}
         @copied=${(event: CustomEvent<boolean>) => this.#tell('asked', event.detail)}
