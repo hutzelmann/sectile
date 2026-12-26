@@ -54,6 +54,7 @@ exports[`exports > of sectile 1`] = `
   "type Target",
   "type Thumbnail",
   "type ThumbnailSource",
+  "type ToolPart",
   "type ViewerContext",
 ]
 `;

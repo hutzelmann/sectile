@@ -185,7 +185,7 @@ export const tagStyles = `
   gap: 6px;
   padding: 2px 6px 8px 28px;
 }
-.tag-acts button, .tag-foot-row button, .tag-ask button {
+.tag-acts button, .tag-foot-row button {
   min-height: 28px;
   padding: 0 10px;
   border: 1px solid var(--_border);
@@ -212,7 +212,7 @@ export const tagStyles = `
 }
 .tag-foot-row {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
   margin-top: 10px;
   padding-top: 10px;
@@ -245,111 +245,145 @@ export const tagStyles = `
   background: var(--_hover);
   color: var(--_fg);
 }
-/* The dialog that asks an assistant. */
-dialog.tag-ask {
-  box-sizing: border-box;
-  width: min(520px, calc(100vw - 24px));
-  height: fit-content;
-  min-height: 0;
-  max-height: calc(100dvh - 24px);
-  margin: auto;
-  padding: 18px 20px;
-  overflow-y: auto;
-  border: 1px solid var(--_border);
-  border-radius: var(--_radius);
-  background: var(--_bar-bg);
-  color: var(--_fg);
-  font: 13px/1.45 var(--_font);
-  box-shadow: var(--_shadow-panel);
-}
-dialog.tag-ask[open] {
-  display: block;
-}
-dialog.tag-ask::backdrop {
-  background: rgb(0 0 0 / 0.35);
-}
-.tag-ask-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-.tag-ask h2 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 650;
-}
+/* The dialog that asks an assistant: its frame, title and cross are those of the dialog for sections. */
 .tag-ask p {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
 }
-.tag-ask .quiet {
+.tag-ask .quiet, .tag-ask summary {
   color: var(--_muted);
+  font-size: 12px;
+}
+.tag-ask ol {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.tag-ask ol > li {
+  position: relative;
+  padding: 0 0 14px 36px;
+  color: var(--_muted);
+  counter-increment: step;
+}
+.tag-ask ol > li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: -2px;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--_border);
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 22px;
+  text-align: center;
+}
+.tag-ask ol > li.now {
+  color: var(--_fg);
+}
+.tag-ask ol > li.now::before {
+  border-color: var(--_accent);
+  background: var(--_accent);
+  color: var(--_accent-fg);
+}
+.tag-ask ol > li.done::before {
+  content: '\\2713';
+  border-color: var(--_tone-success);
+  color: var(--_tone-success);
+}
+.tag-ask ol > li:last-child {
+  padding-bottom: 0;
+}
+.tag-ask ol > li > strong, .tag-ask ol > li > label {
+  display: block;
+  margin: 0 0 4px;
+  font-weight: 600;
 }
 .tag-wanted-label {
-  display: block;
-  margin-bottom: 4px;
-  font-weight: 600;
+  margin-top: 8px;
 }
 .tag-wanted-label .quiet {
   font-weight: 400;
 }
 .tag-ask fieldset {
-  margin: 12px 0;
-  padding: 8px 10px;
-  border: 1px solid var(--_border);
-  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 12px 0 8px;
+  padding: 0;
+  border: 0;
+}
+.tag-ask legend {
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--_muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 .tag-ask fieldset label {
   display: flex;
+  align-items: baseline;
   gap: 6px;
-  padding: 2px 0;
+  cursor: pointer;
+}
+.tag-ask fieldset input {
+  margin: 0;
+  accent-color: var(--_accent);
 }
 .tag-ask .recommended {
   margin-left: 4px;
-  color: var(--_muted);
-  font-size: 12px;
-}
-.tag-ask ol {
-  margin: 0;
-  padding-left: 20px;
-}
-.tag-ask ol > li {
-  margin-bottom: 12px;
-}
-.tag-ask ol > li > strong, .tag-ask ol > li > label {
-  display: block;
-}
-.tag-ask li.done > strong {
-  color: var(--_muted);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--_accent-soft);
+  color: var(--_accent);
+  font-size: 11px;
+  font-weight: 600;
 }
 .tag-ask-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin: 6px 0;
 }
-.tag-ask button.primary {
-  border-color: var(--_accent);
+.tag-ask ol button {
+  min-height: 32px;
+  padding: 6px 12px;
+  border: 1px solid var(--_border);
+  border-radius: var(--_radius-small);
+  background: var(--_hover);
+  color: var(--_fg);
+  font: inherit;
+  cursor: pointer;
+}
+.tag-ask ol button.primary {
+  border-color: transparent;
   background: var(--_accent);
   color: var(--_accent-fg);
   font-weight: 600;
 }
-.tag-ask textarea {
-  box-sizing: border-box;
-  width: 100%;
-  margin-top: 4px;
-  padding: 6px 8px;
-  border: 1px solid var(--_border);
-  border-radius: 6px;
-  background: var(--_card);
-  color: inherit;
-  font: 12px/1.4 ui-monospace, monospace;
-  resize: vertical;
+.tag-ask details {
+  margin-top: 6px;
 }
 .tag-ask summary {
-  color: var(--_muted);
   cursor: pointer;
+}
+.tag-ask textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 6px 0 8px;
+  padding: 8px;
+  border: 1px solid var(--_border);
+  border-radius: var(--_radius-small);
+  background: var(--_bg);
+  color: var(--_fg);
+  font: 12px/1.45 var(--_mono);
+  resize: vertical;
 }
 .tag-fits {
   font-weight: 600;
@@ -362,20 +396,20 @@ dialog.tag-ask::backdrop {
   color: var(--_muted);
 }
 @media (max-width: 600px) {
-  /* The field takes the width of the line, under it. */
+  /* The field is part of the line, below its buttons: the pages to select stay in view under it. */
   .edit-tagging {
-    position: static;
-  }
-  .bar-group[data-testid="edit"] {
-    position: relative;
+    display: contents;
   }
   .tag-field {
-    left: 0;
-    right: 0;
+    position: static;
+    order: 2;
+    flex: 1 0 100%;
     width: auto;
+    margin: 2px 0 4px;
+    box-shadow: var(--_ring);
   }
   .tag-offers {
-    max-height: 30vh;
+    max-height: 22vh;
   }
 }
 @media (pointer: coarse) {
@@ -393,8 +427,11 @@ dialog.tag-ask::backdrop {
     width: 44px;
     height: 44px;
   }
-  .tag-acts button, .tag-foot-row button, .tag-ask button, .tags-foot button {
+  .tag-acts button, .tag-foot-row button, .tags-foot button {
     min-height: 40px;
+  }
+  .tag-ask ol button {
+    min-height: 44px;
   }
 }
 `;

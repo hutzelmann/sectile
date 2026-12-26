@@ -55,6 +55,11 @@ status.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') status.querySelector('.close')?.click();
 });
 
+/** Ends a note that offers to take something back: the work was changed elsewhere since, and that would be lost with it. */
+export function unoffer() {
+  if (status.querySelector('[data-testid="undo"], [data-testid="redo"]')) say('');
+}
+
 /** Ends a note that only says something; one that offers to take something back stays. */
 export function hush() {
   if (!status.querySelector('button') || status.dataset.stays === 'false') say('');

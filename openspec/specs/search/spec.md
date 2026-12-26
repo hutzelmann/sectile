@@ -9,7 +9,8 @@ that match.
 
 ### Requirement: Search filters the grid
 While the search box holds a query, the grid SHALL show only frames that match. A heading with no
-remaining frame below it SHALL be hidden. Clearing the query SHALL restore the full grid. A new
+remaining frame below it SHALL be hidden. Clearing the query SHALL restore the full grid and
+SHALL keep what was found in view, among all the others again. A new
 query SHALL open folded sections and piles, so that no match is hidden in them.
 
 #### Scenario: Filtering
@@ -31,7 +32,8 @@ query SHALL open folded sections and piles, so that no match is hidden in them.
 
 #### Scenario: Clearing
 - **WHEN** the reader clears the search box
-- **THEN** all frames and headings are shown again
+- **THEN** all frames and headings are shown again, and the frame that was found is still in
+  view
 
 ### Requirement: Search syntax
 A query SHALL be read as follows. Words separated by spaces SHALL all be required. `OR` in

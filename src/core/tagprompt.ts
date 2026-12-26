@@ -233,6 +233,8 @@ export function readTagAnswer(text: string, pdfs: readonly TaggedPdf[]): TagAnsw
       if (!several || /pages/.test(chosen.why)) answer.problems.push(of(chosen.why.replace('These sections were', 'These tags were').replace(' The PDF has changed since.', '')));
       continue;
     }
+    // Taken though written for another name: said, so that an answer for another PDF is seen as one.
+    if (chosen.renamed) answer.warnings.push(of(`The answer names ${chosen.renamed}. It is taken for ${name}.`));
     const { tags, problems } = tagsOfLines(chosen.block.tags ?? [], pages);
     answer.problems.push(...problems.map(({ message }) => of(message)));
     if (tags.length > 0) answer.fits.push({ name, tags });

@@ -402,6 +402,15 @@ export class SectileLightbox extends LitElement {
     return own.length < 2 ? null : [own.indexOf(frame) + 1, own.length];
   }
 
+  /** While a search or a filter shows only some: which of those this one is, as "2 of the 3 shown". Next and Previous stay among them. */
+  get #among(): string {
+    const frame = this.#frame;
+    if (!frame || !this.model || this.#presentation.state.presenting || this.order.length >= this.model.frames.length) return '';
+    const at = this.order.indexOf(frame.index);
+    if (at < 0) return '';
+    return this.order.length === 1 ? 'the only one shown' : `${at + 1} of the ${this.order.length} shown`;
+  }
+
   /** "step 3 of 3" while the slide shown is built up, else nothing. */
   get #stepWords(): string {
     const frame = this.#frame;
@@ -419,6 +428,7 @@ export class SectileLightbox extends LitElement {
     return html`
           <div class="where" aria-live="polite">
             ${place ? html`<span class="place" data-testid="lightbox-place">${place[0]} of ${place[1]}</span>` : nothing}
+            ${this.#among ? html`<span class="among" data-testid="lightbox-among">${this.#among}</span>` : nothing}
             ${step ? html`<span class="steps">${step}</span>${partElements(this.parts, 'steps')}` : nothing}
             <span class="label" data-testid="lightbox-label" ?hidden=${place !== null && label === String(place[0])}>${label}</span>
             <span class="path" data-testid="lightbox-path">${trail}</span>

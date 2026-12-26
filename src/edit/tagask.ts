@@ -3,6 +3,7 @@
  * assistant they use, and pastes the answer, which adds tags and changes nothing else.
  */
 import { html, nothing, type TemplateResult } from 'lit';
+import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { ASK_STEP, askIntro, askSends, carryLines } from '../core/prompt.js';
 import { readTagAnswer, tagAnswerSummary, tagsPrompt, wantedTags, type TagAnswer } from '../core/tagprompt.js';
 import type { Deck } from '../viewer/extension.js';
@@ -102,7 +103,23 @@ function feedback(work: TagWork, read: TagAnswer): TemplateResult {
     ${read.fits.length > 0 ? html`<div class="tag-ask-actions"><button class="primary" data-testid="tag-answer-add" @click=${() => work.merge(read)}>Add these tags</button></div>` : nothing}`;
 }
 
-function steps(work: TagWork, deck: Deck, ask: Ask, refresh: () => void): TemplateResult {
+/** What the assistant is to look for and what it gets: said in the first step, where the prompt is made of it. */
+function wanted(deck: Deck, ask: Ask, set: (change: Partial<Ask>) => void): TemplateResult {
+  const several = deck.sources.length > 1;
+  return html`
+      <label class="tag-wanted-label" for="tag-wanted">Tags you want <span class="quiet">(leave empty and the assistant proposes a few)</span></label>
+      <input id="tag-wanted" class="tag-wanted" data-testid="tag-wanted" placeholder="example, exercise, definition" autocomplete="off" .value=${ask.wanted}
+        @input=${(event: Event) => set({ wanted: (event.target as HTMLInputElement).value })} />
+      <fieldset>
+        <legend>What the assistant gets</legend>
+        <label><input type="radio" name="tag-carry" data-testid="tag-carry-none" .checked=${ask.carry === 'none' || !ask.texts}
+          @change=${() => set({ carry: 'none' })} /> <span>Attach the ${several ? 'PDFs' : 'PDF'} yourself <span class="recommended">Recommended</span></span></label>
+        <label><input type="radio" name="tag-carry" data-testid="tag-carry-text" .checked=${ask.carry === 'text' && !!ask.texts} ?disabled=${!ask.texts}
+          @change=${() => set({ carry: 'text' })} /> <span>Only the first words of every page, in the prompt</span></label>
+      </fieldset>`;
+}
+
+function steps(work: TagWork, deck: Deck, ask: Ask, set: (change: Partial<Ask>) => void, refresh: () => void): TemplateResult {
   const prompt = promptOf(deck, ask);
   const read = readOf(deck, ask);
   const attach = !(ask.carry === 'text' && ask.texts !== null);
@@ -111,6 +128,7 @@ function steps(work: TagWork, deck: Deck, ask: Ask, refresh: () => void): Templa
   return html`<ol>
     <li class=${step(1)} data-testid="tag-step-1">
       <strong>Copy the prompt</strong>
+      ${wanted(deck, ask, set)}
       <div class="tag-ask-actions">
         <button class=${now === 1 ? 'primary' : ''} data-testid="tag-prompt-copy" @click=${(event: Event) => void copy(work, prompt, event)}>${ask.copied ? 'Copied' : 'Copy prompt'}</button>
         <span class="quiet" role="status">${ask.copied ? 'It is in the clipboard.' : ''}</span>
@@ -132,33 +150,36 @@ function steps(work: TagWork, deck: Deck, ask: Ask, refresh: () => void): Templa
   </ol>`;
 }
 
-/** The dialog; shown as a modal once it is drawn. */
+const CROSS = '<svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+
+type Sections = HTMLElement & { sectionsOffer?: string | null; openSections?(change?: boolean): boolean };
+
+/** The dialog, in the shape of the one for sections; shown as a modal once it is drawn. */
 export function askDialog(work: TagWork): TemplateResult | typeof nothing {
   const { deck, ctx } = work.edit;
   if (!deck) return nothing;
   const ask = askOf(work);
   const refresh = () => ctx?.refresh();
-  const several = deck.sources.length > 1;
   const set = (change: Partial<Ask>) => {
     Object.assign(ask, change, { copied: false });
     refresh();
   };
+  const element = ctx?.element as Sections | undefined;
+  const toSections = () => {
+    closeAsk(work);
+    element?.openSections?.(true);
+  };
   // What is typed in the dialog is not a key of the viewer.
-  return html`<dialog class="tag-ask" data-testid="tag-ask" aria-labelledby="tag-ask-title" @close=${() => closeAsk(work)}
+  return html`<dialog class="tag-ask assist-dialog" data-testid="tag-ask" aria-labelledby="tag-ask-title" @close=${() => closeAsk(work)}
+    @click=${(event: Event) => { if (event.target === event.currentTarget) closeAsk(work); }}
     @keydown=${(event: KeyboardEvent) => event.stopPropagation()}>
-    <div class="tag-ask-head"><h2 id="tag-ask-title">Tags from an assistant</h2>
-      <button class="tag-ask-close" data-testid="tag-ask-close" @click=${() => closeAsk(work)}>Close</button></div>
-    <p class="quiet">${askIntro(several)} The answer adds tags: it takes none away and changes no section.</p>
-    <label class="tag-wanted-label" for="tag-wanted">Tags you want <span class="quiet">(leave empty and the assistant proposes a few)</span></label>
-    <input id="tag-wanted" class="tag-wanted" data-testid="tag-wanted" placeholder="example, exercise, definition" autocomplete="off" .value=${ask.wanted}
-      @input=${(event: Event) => set({ wanted: (event.target as HTMLInputElement).value })} />
-    <fieldset>
-      <legend>What the assistant gets</legend>
-      <label><input type="radio" name="tag-carry" data-testid="tag-carry-none" .checked=${ask.carry === 'none' || !ask.texts}
-        @change=${() => set({ carry: 'none' })} /> <span>Attach the ${several ? 'PDFs' : 'PDF'} yourself <span class="recommended">Recommended</span></span></label>
-      <label><input type="radio" name="tag-carry" data-testid="tag-carry-text" .checked=${ask.carry === 'text' && !!ask.texts} ?disabled=${!ask.texts}
-        @change=${() => set({ carry: 'text' })} /> <span>Only the first words of every page, in the prompt</span></label>
-    </fieldset>
-    ${steps(work, deck, ask, refresh)}
+    <h2 id="tag-ask-title">Add tags</h2>
+    ${element?.sectionsOffer ? html`<div class="ask-kinds" role="group" aria-label="What the assistant writes">
+      <button aria-pressed="false" data-testid="ask-sections" @click=${toSections}>Sections</button>
+      <button aria-pressed="true" data-testid="ask-tags">Tags</button>
+    </div>` : nothing}
+    <p class="quiet">${askIntro(deck.sources.length > 1)} An answer adds tags and takes none away.</p>
+    ${steps(work, deck, ask, set, refresh)}
+    <button class="dialog-close" data-testid="tag-ask-close" aria-label="Close" title="Close" @click=${() => closeAsk(work)}>${unsafeHTML(CROSS)}</button>
   </dialog>`;
 }

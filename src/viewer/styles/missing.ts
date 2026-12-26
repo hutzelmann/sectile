@@ -32,7 +32,7 @@ export const missing = css`
     background: var(--_accent-soft);
     color: var(--_accent);
   }
-  .sections-dialog {
+  .assist-dialog {
     /* It stands among the popovers, which let the pointer through. */
     pointer-events: auto;
     box-sizing: border-box;
@@ -47,13 +47,42 @@ export const missing = css`
     font: 13px/1.45 var(--_font);
     box-shadow: var(--_shadow-panel);
   }
-  .sections-dialog::backdrop {
+  .assist-dialog::backdrop {
     background: rgb(0 0 0 / 0.35);
   }
-  .sections-dialog h2 {
+  .assist-dialog h2 {
     margin: 0 32px 8px 0;
     font-size: 16px;
     font-weight: 650;
+  }
+  /* Sections or tags: what the assistant is asked for. */
+  .ask-kinds {
+    display: inline-flex;
+    margin: 0 0 10px;
+    padding: 2px;
+    border-radius: var(--_radius-small);
+    background: var(--_hover);
+  }
+  .ask-kinds button {
+    min-height: 28px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: calc(var(--_radius-small) - 2px);
+    background: transparent;
+    color: var(--_muted);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .ask-kinds button[aria-pressed='true'] {
+    background: var(--_bar-bg);
+    color: var(--_fg);
+    box-shadow: 0 0 0 1px var(--_border);
+  }
+  @media (pointer: coarse) {
+    .ask-kinds button {
+      min-height: 40px;
+    }
   }
   .dialog-close {
     position: absolute;
@@ -75,7 +104,7 @@ export const missing = css`
   }
   /* A sheet as high as the screen on a phone: the box for the answer has room above the keys. */
   @media (max-width: 520px) {
-    .sections-dialog {
+    .assist-dialog {
       width: 100vw;
       max-width: 100vw;
       height: 100dvh;

@@ -19,7 +19,10 @@ While the grid scrolls, a bar at its top SHALL show the heading path of the firs
 A panel that the reader can open and close SHALL list the headings with their nesting. Activating
 an entry SHALL scroll the grid to that heading. The entry of the section in view SHALL be marked.
 Opening the panel SHALL move keyboard focus into it. Because the grid holds only the headings
-near the viewport, the panel is the complete list of headings for assistive technology.
+near the viewport, the panel is the complete list of headings for assistive technology. Its
+button in the toolbar SHALL carry the word "Contents" beside its icon where the toolbar has
+room for it on one row; the word SHALL go before the toolbar takes a second row, and in a narrow
+viewer. Its accessible name SHALL be "Table of contents" in both.
 
 #### Scenario: Jump to a chapter
 - **WHEN** the reader opens the panel and activates "5. Wrap-Up"

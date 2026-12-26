@@ -17,40 +17,58 @@ SHALL hold no code of it.
 
 #### Scenario: Not installed
 - **WHEN** a PDF with headings is shown in a viewer without the extension
-- **THEN** the table of contents holds no "Edit", a double-click and F2 on an entry rename
-  nothing, and the foot of the table of contents is as without this change
+- **THEN** the toolbar holds no "Edit", a double-click and F2 on an entry rename
+  nothing, and the foot of the table of contents is as without the extension
 
 #### Scenario: Installed later
 - **WHEN** the extension is installed after the PDF is read
-- **THEN** "Edit" stands at the foot of the table of contents
+- **THEN** "Edit" stands at the end of the toolbar
 
 ### Requirement: Reading is the normal state
-With the extension installed, the foot of the table of contents SHALL hold one button "Edit",
-with a pencil. Until it is pressed the viewer SHALL behave as for reading: a double-click, F2
+With the extension installed, the toolbar SHALL hold one button "Edit" at its end, with a
+pencil and the word, for every PDF shown; the table of contents SHALL hold no "Edit". In a
+viewer narrower than 640 px it SHALL end the last row of tools, which the name of the section
+in view shares with it. Until it is pressed the viewer SHALL behave as for reading: a double-click, F2
 and a right-click on a heading SHALL do nothing of editing, and no handle SHALL show on
 headings or cards. Every PDF and every overview SHALL open in reading.
 
 #### Scenario: Reading
 - **WHEN** a PDF with headings is opened and its table of contents is open
 - **THEN** its entries have no "…", its cards no "+ Section", no line shows under the toolbar,
-  and "Edit" is the one entry at the foot
+  "Edit" in the toolbar is not pressed, and the foot of the table of contents holds nothing of
+  editing
 
 #### Scenario: Opened again
 - **WHEN** editing was on, the reader goes to another PDF and back
 - **THEN** the PDF is shown for reading
 
 ### Requirement: Editing begins and ends in one place
-"Edit" SHALL begin editing. While editing, a line under the toolbar SHALL say "Editing" and,
-until something was changed, that the PDF itself is not changed; it SHALL hold "Undo" and
-"Done", also while the table of contents is closed. "Done" SHALL stand nowhere else and SHALL
+"Edit" SHALL begin editing, of sections and of tags alike. While editing it SHALL be drawn and
+named as pressed, and pressed again it SHALL end editing. Where the PDF has headings and the
+viewer is at least 640 px wide, beginning SHALL open the table of contents, where the headings
+to work on stand; in a narrower viewer, where it would lie over the pages, it SHALL stay as it
+is. While editing, a line under the toolbar SHALL say "Editing" (in a window up to 600 px wide
+by its pencil alone, so that its buttons keep one row) and, until something was changed, that
+the PDF itself is not changed; it SHALL hold "Tag", "Ask an assistant", "Undo" and "Done", in
+this order, also while the table of contents is closed. "Done" SHALL stand nowhere else and SHALL
 end editing; Escape SHALL end it while no name is typed and no menu or tag field is open. The toolbar SHALL
-show no button of the mode. "Done" SHALL leave every change as it is: it saves nothing and
-discards nothing. The enlarged page and the presentation SHALL be the same in both states.
+show no other button of the mode. "Done" and "Edit" pressed again SHALL leave every change as
+it is: they save nothing and discard nothing. The enlarged page and the presentation SHALL be
+the same in both states.
 
 #### Scenario: Edit and Done
 - **WHEN** the reader presses "Edit", renames a heading and presses "Done"
 - **THEN** the heading keeps its new name, the handles and the line are gone, and "Edit" has
   the focus
+
+#### Scenario: Edit pressed again
+- **WHEN** the reader presses "Edit", removes a heading and presses "Edit" again
+- **THEN** "Edit" is not pressed, the line and the handles are gone, and the heading stays
+  removed
+
+#### Scenario: The contents open
+- **WHEN** the table of contents is closed in a viewer 1000 px wide and the reader presses "Edit"
+- **THEN** the table of contents is open, with a "…" on every entry, and "Edit" is pressed
 
 #### Scenario: Contents closed
 - **WHEN** editing is on and the reader closes the table of contents
@@ -72,7 +90,7 @@ move with the arrow keys and close with Escape, with the focus back on its butto
 that is not possible SHALL be drawn as not available and SHALL say why. Every heading between
 the page previews SHALL have a small button that opens the table of contents at its entry.
 Every card of a page that does not begin a section SHALL have a button "+ Section" in its
-caption (not in a PDF without any heading, where editing is begun for tags alone), which SHALL NOT cover the picture and whose target SHALL be at least 24 px, and 44 px
+caption (also in a PDF without any heading; not in one whose bookmarks name several parts of one page), which SHALL NOT cover the picture and whose target SHALL be at least 24 px, and 44 px
 high where the pointer is a finger.
 
 #### Scenario: The menu by keyboard
@@ -147,7 +165,8 @@ heading the page stood under. It SHALL hold the pages from there to the next hea
 level or above. Where the page stands directly under a heading before the first of that
 heading's sub-headings, the new heading SHALL be a sub-heading of it, so that it keeps the
 sub-headings it has. The table of contents SHALL open with the new heading's name ready to be typed
-over: the page's title, or "New section".
+over: the page's title, or "New section". In a PDF without any heading it SHALL start the first
+section, on the first level; the pages before it SHALL stand before the first heading.
 
 #### Scenario: Before the first section of a chapter
 - **WHEN** a chapter has two pages and then two sections, and the reader starts a section at
@@ -158,6 +177,12 @@ over: the page's title, or "New section".
 - **WHEN** the reader starts a section at the fourth of six pages of the section "Layers"
 - **THEN** "Layers" holds three pages, a new section after it holds three, and its name field
   has the focus
+
+#### Scenario: The first section of a PDF without any
+- **WHEN** a PDF of five pages has no heading, and the reader presses "Edit" and then
+  "+ Section" on its third page and types a name
+- **THEN** the PDF has that one chapter from its third page on, four pages still offer
+  "+ Section", and the foot of the table of contents offers "Remove sections"
 
 ### Requirement: The heading of a PDF in a joined overview
 In an overview of several PDFs, renaming the heading of a PDF SHALL change what that PDF is
@@ -210,13 +235,23 @@ back the changes made before. Showing another PDF SHALL forget what could be tak
 ### Requirement: The PDF is not changed, and its own bookmarks come back
 A change SHALL never alter the PDF. A PDF whose headings come from its own bookmarks SHALL be
 editable all the same; its headings are then sections that were added. After the first
-such change the line SHALL say that the PDF is not changed and that "Remove sections" brings its own
-bookmarks back, and "Remove sections" SHALL do so.
+such change the line SHALL say that the PDF file stays as it is, and SHALL name the button
+below the table of contents that brings back what it had. For one PDF that button SHALL read
+"Restore the PDF’s own sections", in the place of "Remove sections", and SHALL do so; for
+several PDFs it SHALL read "Remove sections…" and open the dialog, which removes them. A PDF
+that had no sections has nothing to bring back: its line SHALL NOT say so, and its button SHALL
+read "Remove sections".
 
 #### Scenario: Own bookmarks
 - **WHEN** the reader renames a heading of a PDF that shows its own bookmarks
-- **THEN** the line says that the PDF is not changed and how its bookmarks come back; after
-  "Remove sections" the heading has the name the PDF gives it
+- **THEN** the line says that the PDF file stays as it is and that "Restore the PDF’s own
+  sections" below the table of contents brings back what it had; after a press on that button
+  the heading has the name the PDF gives it
+
+#### Scenario: Several PDFs
+- **WHEN** the reader moves a heading of an overview of several PDFs, each with its own bookmarks
+- **THEN** the line names "Remove sections…", and that button opens the dialog that offers to
+  remove the added sections
 
 ### Requirement: The page is told of every change
 After every change and every undo the element SHALL fire one event for each PDF it touched that names the PDF by file
@@ -243,13 +278,18 @@ read again, give the same headings over the same pages, with the same titles of 
 - **WHEN** "one level down" is asked for a heading with no heading before it on its level
 - **THEN** the list is unchanged and a reason is given
 
-### Requirement: Where editing is not offered
-"Edit" SHALL NOT be offered for a PDF without any heading, for which "Add sections" stays the
-way, nor for a PDF whose bookmarks name several parts of one page. Editing SHALL still begin
-there through "Add tags" or "Edit tags" of the tag panel (see `reader-tags`): it then holds the
-line with "Tag", "Undo" and "Done", and nothing that changes headings.
+### Requirement: Where sections cannot be edited
+"Edit" SHALL stand for every PDF shown. A PDF without any heading SHALL be editable: its first
+section is started at a page, and "Add sections" stays in the toolbar as the way to an
+assistant's answer. In a PDF whose bookmarks name several parts of one page, editing SHALL hold
+the line with "Tag", "Ask an assistant", "Undo" and "Done", for its tags (see `reader-tags`),
+and nothing that changes headings.
 
 #### Scenario: No headings
 - **WHEN** a PDF without sections is shown with the extension installed
-- **THEN** the toolbar offers "Add sections" as before, and nothing offers "Edit"; the tag panel
-  offers "Add tags"
+- **THEN** the toolbar offers "Add sections" as before, and "Edit"; after "Edit" every page has
+  "+ Section", and the tag panel offered "Add tags"
+
+#### Scenario: Several parts of one page
+- **WHEN** "Edit" is pressed for a PDF whose bookmarks name several parts of one page
+- **THEN** the line shows with "Tag", no heading has a "…", and no page has "+ Section"

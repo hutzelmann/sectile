@@ -12,7 +12,7 @@
 | `4:19` | exactly the page with this label; a label is never matched loosely |
 | `#exam`, `-#homework` | in a PDF with [tags](tags.md): pages tagged `exam`; pages not tagged `homework` |
 
-`/` goes to the search box, `Esc` clears it.
+`/` goes to the search box, `Esc` clears it; the pages that were found stay in view.
 
 ## Grid
 
@@ -62,7 +62,8 @@ selection the arrows scroll.
 | `Ctrl+A` | select the text of the enlarged page |
 | `B` | a changed page before and after, under [`sectile watch`](watch.md) |
 
-On touch, swipe to step. Under a search, stepping goes through the pages found.
+On touch, swipe to step. Under a search, stepping goes through the pages found, and the header
+says which of them is shown.
 
 While presenting, a click steps forward too, and:
 

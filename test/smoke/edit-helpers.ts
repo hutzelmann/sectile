@@ -11,7 +11,7 @@ export const headings = (page: Page) => page.evaluate(() =>
 /** The viewer shown: the web page may keep others beside it, hidden, and they hold the same controls. */
 const shown = (page: Page) => page.locator('sectile-viewer:not([hidden])');
 
-export const edit = (page: Page) => shown(page).getByTestId('edit-start');
+export const edit = (page: Page) => shown(page).getByTestId('edit-tool');
 export const line = (page: Page) => shown(page).getByTestId('edit-said');
 export const undo = (page: Page) => shown(page).getByTestId('edit-undo');
 export const done = (page: Page) => shown(page).getByTestId('edit-done');
@@ -21,9 +21,9 @@ export const row = (page: Page, title: string) => shown(page).locator('.edit-row
 export const more = (page: Page, title: string) => row(page, title).getByTestId('edit-more');
 export const item = (page: Page, action: 'rename' | 'up' | 'down' | 'remove'): Locator => shown(page).locator(`[data-testid="edit-menu"] [data-action="${action}"]`);
 
-/** Opens the table of contents and begins editing. */
+/** Begins editing with "Edit" in the toolbar, which is pressed for as long as it lasts. */
 export async function startEditing(page: Page): Promise<void> {
-  if (!await edit(page).isVisible()) await shown(page).getByTestId('toc-toggle').click();
   await edit(page).click();
   await expect(done(page)).toBeVisible();
+  await expect(edit(page)).toHaveAttribute('aria-pressed', 'true');
 }

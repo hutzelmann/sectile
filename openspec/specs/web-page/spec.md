@@ -27,7 +27,9 @@ lecture, not for files added later. The visitor SHALL stay on the list, which SH
 files are being read and when all are ready, in view and as a message for a screen reader, and
 never with the word "upload". Where the list holds one PDF, one button "Open" SHALL stand for
 it; a lecture has its own. After files were added to the empty page and all are read, the focus
-SHALL be on the first of these buttons, unless the visitor has moved it meanwhile.
+SHALL be on the first of these buttons, unless the visitor has moved it meanwhile. Where a
+sections file comes with the PDFs and the list is drawn anew for it, the focus SHALL stay on
+what opens the PDFs.
 
 #### Scenario: Ready
 - **WHEN** four PDFs are added to the empty page
@@ -40,6 +42,10 @@ SHALL be on the first of these buttons, unless the visitor has moved it meanwhil
 #### Scenario: Added later
 - **WHEN** a PDF is added to a list that holds others
 - **THEN** the list stays, with the focus on the card of the PDF added
+
+#### Scenario: With a sections file
+- **WHEN** PDFs are added to the empty page together with the sections file that groups them
+- **THEN** once all are read, the focus is on the button that opens the group, and Enter opens it
 
 ### Requirement: One bar for the whole list
 The list SHALL have one bar on the line of its heading "Your PDFs": the heading at its start,
@@ -69,7 +75,8 @@ its place, and one line of facts that does not wrap: what it is, where an answer
 page count, and the date of the file where names alone do not tell two PDFs apart. That sections
 were added SHALL be shown only where the PDFs of the list differ in it, as a small mark with
 its words in a tooltip, and with the words beside it where a card is a row; the name of the card
-for a screen reader SHALL say it always.
+for a screen reader SHALL say it always. The words SHALL be "Sections changed" where the PDF
+has sections of its own, and "Sections added" where it has none.
 
 #### Scenario: Every PDF got sections
 - **WHEN** an answer brought sections for every PDF of the list
@@ -78,6 +85,12 @@ for a screen reader SHALL say it always.
 #### Scenario: Some with, some without
 - **WHEN** an answer brought sections for two of five PDFs
 - **THEN** those two cards show the mark, and the offer to get sections stays for the others
+
+#### Scenario: Its own sections changed
+- **WHEN** the reader removes a heading of a PDF that has bookmarks of its own, and starts a
+  section by hand in a PDF without any
+- **THEN** the name of the first card says "sections changed", and that of the second
+  "sections added"
 
 ### Requirement: Save shows what is not saved, and the browser asks before leaving
 "Save" SHALL write everything the list knows beyond the PDFs as one sections file, and its
@@ -113,7 +126,8 @@ never after saving, and not once the work was taken back or all PDFs were remove
 The empty page SHALL be one composition around one area to put PDFs in: a heading, one line on
 what the page does, and the area with a button that opens the file picker. A click anywhere in
 the area SHALL open the picker too. In one sentence at the area it SHALL say that several PDFs
-can be added at once and that those of one lecture become one overview; a drawing MAY show the
+can be added at once and that those of one lecture become one overview, and after it that a
+file saved here before is added together with its PDFs; a drawing MAY show the
 same and SHALL be hidden from a screen reader. That files stay on the device SHALL be said
 once on the page. It SHALL use plain words for lecturers and students and give no list of tips.
 A hint to drag files SHALL show only where a pointer that can drag is present.
@@ -122,6 +136,10 @@ A hint to drag files SHALL show only where a pointer that can drag is present.
 - **WHEN** the page is opened
 - **THEN** a heading, the area with a button "Choose PDFs" and the sentence that nothing is
   uploaded, once, are shown, and the button has the focus order's first place in the main part
+
+#### Scenario: How saved work comes back
+- **WHEN** the page is opened
+- **THEN** the area says "A file you saved here before goes in with its PDFs."
 
 #### Scenario: Phone
 - **WHEN** the page is opened in a phone-sized browser with touch and no hover
@@ -436,7 +454,7 @@ it is left SHALL NOT be kept.
 What changed in the list or in another viewer while a viewer was kept SHALL show when it is
 opened again. Sections and tags added, changed or removed for a PDF, another name of a group,
 and other names, titles, sections or tags of the PDFs of an overview SHALL be taken in place,
-without drawing a page again. An
+without drawing a page again; sections that were folded there SHALL stay folded. An
 overview whose PDFs stand in another order SHALL be read anew: every page has another number
 there. A viewer SHALL NOT be kept of a PDF that was removed, nor of an overview whose PDFs are
 no longer one group, as after one was added, taken out or removed.
@@ -450,6 +468,12 @@ no longer one group, as after one was added, taken out or removed.
 - **WHEN** a PDF was open, the reader adds sections for it in the list and opens it again
 - **THEN** it shows these sections and has drawn no page again; removed in the list, they are
   gone when it is opened once more
+
+#### Scenario: Folded, then edited elsewhere
+- **WHEN** the reader folds a section in an overview, renames a heading of one of its PDFs
+  opened alone, and opens the overview again
+- **THEN** the overview shows the new name, the folded section is still folded, and no other
+  section is
 
 #### Scenario: A group renamed
 - **WHEN** an overview was open, its group is renamed in the list and opened again
@@ -506,10 +530,15 @@ SHALL publish the page's folder from the main branch only when they pass.
 - **THEN** nothing is published
 
 ### Requirement: Sections are edited on the web page
-The web page SHALL install editing of sections on its viewer, so that "Edit" stands at the foot
-of the table of contents of every PDF and overview with headings. What the reader changes there
+The web page SHALL install editing of sections on its viewer, so that "Edit" stands at the end
+of the toolbar of every PDF and overview, also of a PDF without sections, whose first section
+is started by hand. What the reader changes there
 SHALL be kept for the PDF as its sections are: it SHALL show when the PDF is opened again, alone
-or in an overview, and in the list where the name of a PDF changed.
+or in an overview, and in the list where the name of a PDF changed. The page SHALL tell the
+viewer that it keeps what is added there (`host-saves`): the dialog for sections and the note
+after an answer SHALL say that "Save" in the list of the PDFs keeps them as a file, and the
+dialog SHALL offer no "Save as file". The viewer's quiet "Sections" button SHALL NOT show:
+"Edit" and then "Ask an assistant" lead to the dialog.
 
 #### Scenario: Opened again
 - **WHEN** the reader renames a heading of a PDF, goes back to the list and opens the PDF again
@@ -519,13 +548,23 @@ or in an overview, and in the list where the name of a PDF changed.
 - **WHEN** the reader moves a heading one level up in an overview and then opens that PDF alone
 - **THEN** the heading stands on the new level there too
 
+#### Scenario: Where they are kept
+- **WHEN** sections were added to a PDF, and the reader presses "Edit" and "Ask an assistant"
+- **THEN** the dialog says "They are not in the PDF. “Save” in the list of your PDFs keeps them
+  as a file.", and holds no "Save as file"
+
+#### Scenario: A PDF without sections
+- **WHEN** the reader starts a section by hand in a PDF without any and goes back to the list
+- **THEN** "Save" shows work not saved, and the name of the card says "sections added"
+
 ### Requirement: Changes by hand are work not saved
 A change to sections or to the name of a PDF SHALL count as work that only the file keeps:
 "Save" SHALL show that it is not saved, the browser SHALL ask before the page is left, and the
 file written SHALL hold the change in the format of the sections file. Adding that file with
 the PDFs SHALL bring the change back. When every change was taken back, there SHALL be nothing
 to save again. When the reader ends editing after a change that is not saved, a note SHALL say
-so and name "Save" in the list.
+so and name "Save" in the list. A line of the list that offers "Undo" or "Redo" SHALL end with
+the first change by hand: it would bring back the list as it was before that change.
 
 #### Scenario: Saved and added again
 - **WHEN** the reader renames a heading, moves another one level up, saves, reloads, and adds
@@ -535,6 +574,10 @@ so and name "Save" in the list.
 #### Scenario: Taken back
 - **WHEN** the reader renames a heading of a PDF that was merely added, and takes it back
 - **THEN** "Save" says that there is nothing to save, and the browser does not ask on a reload
+
+#### Scenario: After an answer
+- **WHEN** an answer was taken in the list, and the reader opens a PDF and renames a heading
+- **THEN** the line of the list with "Undo" is gone
 
 ### Requirement: Rename on a card
 The "…" menu of a card SHALL offer "Rename", without any mode, also where the list holds one

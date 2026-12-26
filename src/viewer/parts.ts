@@ -44,6 +44,8 @@ export interface ViewerParts {
     tapSelects(): boolean;
     allTags(): boolean;
     tags(): ReturnType<ExtensionHost['tags']>;
+    /** Their buttons at the end of the toolbar, as they stand now. */
+    tools(): ReturnType<ExtensionHost['tools']>;
     /** Offers a key to the extensions; true when one took it. */
     key(event: KeyboardEvent, where: 'grid' | 'lightbox'): boolean;
     /** Lifts their filters that hide this slide. */

@@ -49,4 +49,5 @@ export interface Choices {
 }
 export function memberTitle(name: string): string;
 export function lecturesOf<E extends Listed>(entries: readonly E[], choices?: Choices): (LectureBlock<E> | ShelfBlock<E>)[];
-export function lectureNote(block: LectureBlock): string;
+/** `name`: what the list calls the group, where it is drawn there. */
+export function lectureNote(block: LectureBlock & { name?: string }): string;

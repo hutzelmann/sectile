@@ -5,7 +5,7 @@ import { parseSections } from './sectile.js';
 import { sectionsFor, stemOf, tagsFor } from './collection.js';
 import { $, element } from './dom.js';
 import { entryById, state, touch } from './state.js';
-import { say } from './status.js';
+import { say, unoffer } from './status.js';
 
 /** The block kept for a PDF, with what a change by hand says of it now. */
 function blockAfter({ name, title, outline, text }) {
@@ -46,6 +46,8 @@ export function editIn(viewer) {
       touch();
     }
     given(viewer);
+    // "Undo" of the list would bring back the list as it was before this change.
+    unoffer();
     // "Save" and the question on leaving follow.
     document.dispatchEvent(new CustomEvent('sectile-work'));
   });

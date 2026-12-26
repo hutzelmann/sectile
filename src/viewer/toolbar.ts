@@ -7,6 +7,7 @@ import type { BarToggleDetail } from './details.js';
 import { downloadControl } from './download.js';
 import { icons } from './icons.js';
 import { drawn, type ViewerParts } from './parts.js';
+import { iconOf } from './pieces.js';
 import { barName, renderBarButton } from './surfaces.js';
 import { readStoredFlag, storeFlag } from './util.js';
 
@@ -59,15 +60,23 @@ export class Toolbar {
             @click=${() => this.#parts.panels.toggleInfo()}>${icons.info}</button>
           ${downloadControl(this.#parts)}
           ${narrow ? this.#parts.missing.addButton() : nothing}
+          ${model ? this.#tools() : nothing}
         </div>`;
+  }
+
+  /** The buttons with words that extensions put at the end, such as "Edit". */
+  #tools(): TemplateResult[] {
+    return this.#parts.extensions.tools().map(({ id, tool, pressed, press }) => html`
+          <button class="tool worded ext" data-testid="${id}-tool" aria-pressed=${pressed ? 'true' : 'false'} title=${tool.title ?? tool.label}
+            @click=${press}>${iconOf(tool.icon)}<span>${tool.label}</span></button>`);
   }
 
   #contentsButton(): TemplateResult {
     return html`
-            <button class="tool" aria-label="Table of contents" title="Table of contents"
+            <button class="tool worded brief" aria-label="Table of contents" title="Table of contents"
               aria-expanded=${this.#parts.panels.state.contents ? 'true' : 'false'} data-testid="toc-toggle"
               @click=${() => this.#parts.panels.toggleContents()}>
-              ${icons.toc}
+              ${icons.toc}<span>Contents</span>
             </button>`;
   }
 
@@ -186,9 +195,13 @@ export class Toolbar {
     const zoom = bar?.querySelector<HTMLElement>('.zoom');
     if (!bar) return;
     // Measured as one row: the zoom control gives way first, and shows that room is short.
+    const short = () => bar.scrollWidth > bar.clientWidth + 1 || (zoom ? zoom.scrollWidth > zoom.clientWidth + 1 : false);
     bar.removeAttribute('data-tight');
-    const short = bar.scrollWidth > bar.clientWidth + 1 || (zoom ? zoom.scrollWidth > zoom.clientWidth + 1 : false);
-    bar.toggleAttribute('data-tight', short);
+    bar.removeAttribute('data-brief');
+    // The words that only repeat an icon go first; a second row comes when that is not enough.
+    if (!short()) return;
+    bar.setAttribute('data-brief', '');
+    bar.toggleAttribute('data-tight', short());
   }
 
   /**

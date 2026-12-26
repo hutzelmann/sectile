@@ -9,15 +9,17 @@ const ALL_PDFS = '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>
 // A page with a plus: adding PDFs is told apart from the plus that zooms in.
 const PLUS = '<path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7z"/><path d="M12 10.5v6M9 13.5h6"/>';
 
-function toolButton(testId, label, icon) {
+function toolButton(testId, label, icon, word = false) {
   const button = element('button', { type: 'button', slot: 'toolbar-start', 'data-testid': testId, 'aria-label': label, title: label });
   button.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
     `stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg>`;
+  // The way back says where it leads, where the window is wide enough for words.
+  if (word) button.append(element('span', { class: 'tool-word' }, label));
   return button;
 }
 
 /** The page's controls in the viewer's toolbar; they move to the viewer of the PDF shown. */
-export const allButton = toolButton('all-pdfs', 'All PDFs', ALL_PDFS);
+export const allButton = toolButton('all-pdfs', 'All PDFs', ALL_PDFS, true);
 export const deckAdd = toolButton('deck-add', 'Add PDFs', PLUS);
 
 const whereName = element('span', { class: 'where-name' });
@@ -26,7 +28,7 @@ whereButton.insertAdjacentHTML('beforeend', '<svg width="14" height="14" viewBox
 const panel = element('div', { class: 'where-panel', id: 'where-panel', 'data-testid': 'deck-tree', hidden: '' });
 /**
  * What is open, by name, and behind it everything there is: each group with its PDFs below
- * it, the other PDFs, and at the foot what can be done with what is shown.
+ * it, the other PDFs, and at the foot the way to arrange them.
  */
 export const where = element('div', { class: 'where', slot: 'toolbar-start' }, whereButton, panel);
 
@@ -52,7 +54,7 @@ const quiet = (text) => element('small', {}, text);
 const pdfs = (count) => (count === 1 ? '1 PDF' : `${count} PDFs`);
 
 /** What the page does when something is chosen: set by the page. */
-const act = { open: () => {}, sections: () => {}, arrange: () => {} };
+const act = { open: () => {}, arrange: () => {} };
 export function armWhere(actions) {
   Object.assign(act, actions);
 }
@@ -73,19 +75,11 @@ function choice(value, attributes, ...children) {
   return button;
 }
 
-/** The foot: sections of what is shown, where they can be added or changed, and the way to the list. */
+/** The foot: the way to the list, where the PDFs are arranged. Sections and tags are changed with "Edit" in the toolbar. */
 function foot() {
-  const offer = viewerElement()?.sectionsOffer ?? null;
-  const words = { add: 'Add sections', answer: 'Paste the answer', change: 'Change or remove sections' }[offer];
-  const buttons = [];
-  if (words) {
-    const sections = element('button', { type: 'button', 'data-testid': 'tree-sections' }, words);
-    sections.addEventListener('click', () => { setOpen(false); act.sections(); });
-    buttons.push(sections);
-  }
-  const arrange = element('button', { type: 'button', 'data-testid': 'tree-arrange' }, 'Arrange in the list');
+  const arrange = element('button', { type: 'button', 'data-testid': 'tree-arrange' }, 'All PDFs: arrange and save');
   arrange.addEventListener('click', () => { setOpen(false); act.arrange(); });
-  return element('div', { class: 'where-foot' }, ...buttons, arrange);
+  return element('div', { class: 'where-foot' }, arrange);
 }
 
 /**
@@ -127,9 +121,6 @@ export function fillWhere(keepOpen = false) {
   whereButton.title = entryById(state.open)?.name ?? shown;
   whereButton.setAttribute('aria-label', `${shown}: choose another PDF`);
   where.hidden = state.entries.length < 2;
-  // The page offers the sections of what is shown in this list; the viewer then keeps its quiet button back.
-  const viewer = viewerElement();
-  if (viewer) viewer.hostSections = !where.hidden;
 }
 
 whereButton.addEventListener('click', () => {

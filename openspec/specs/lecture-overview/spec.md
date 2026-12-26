@@ -63,6 +63,8 @@ those words. The order of the cards says where a PDF stands: a card SHALL say it
 its title only where the titles of the group are missing or alike, and never a number alone.
 A lecture SHALL never open by itself: files that are exactly one lecture stand in the list as
 it, and the control that opens it has the focus once all of them are read.
+Under its title a lecture SHALL say the count of its PDFs and of their pages, with "1 PDF" for
+one; where it is called by its count alone ("7 PDFs"), the count SHALL NOT be said a second time.
 
 #### Scenario: Chapters and exams added
 - **WHEN** the four chapter PDFs and the two exams are added
@@ -74,15 +76,22 @@ it, and the control that opens it has the focus once all of them are read.
 - **THEN** the list shows the lecture and says that all 4 PDFs are ready, nothing opens by
   itself, and Enter on the focused control opens the lecture as one overview
 
+#### Scenario: Called by its count
+- **WHEN** a lecture of two PDFs with 29 pages has no name but "2 PDFs"
+- **THEN** the line under its title reads "29 pages"
+
 ### Requirement: Separating and combining
 The visitor SHALL be able to separate a lecture with one action and to combine it again with
 one action. A shelf of two or more landscape PDFs that was not proposed SHALL offer to combine
-them. The web page SHALL not store the choice.
+them. The web page SHALL not store the choice. "Show separately" SHALL say what it did, as the
+heading stays over the PDFs: that they are shown separately, each opening alone, and that they
+stay together under their heading.
 
 #### Scenario: Separate
-- **WHEN** "Show separately" is chosen on a lecture
-- **THEN** its PDFs stand as a shelf above the other shelves under the same title, and the shelf
-  offers to combine them
+- **WHEN** "Show separately" is chosen on a lecture of four PDFs
+- **THEN** its PDFs stand as a shelf above the other shelves under the same title, the shelf
+  offers to combine them, and the status line says "4 PDFs are shown separately: each opens
+  alone. They stay together under their heading."
 
 #### Scenario: Combine again
 - **WHEN** "Combine" is chosen on that shelf
@@ -212,14 +221,20 @@ made.
 - **THEN** it lists four downloads named as the files
 
 ### Requirement: Missing sections in a lecture
-In a deck of several PDFs the viewer SHALL mention missing sections only when no PDF has
-headings of its own, SHALL keep contents and folding usable, on the PDFs, and SHALL offer to
-copy the prompt that asks for a sections file for all of them.
+In a deck of several PDFs the viewer SHALL offer sections where at least one PDF shows none
+below its own heading, SHALL keep contents and folding usable, on the PDFs, and SHALL offer to
+copy the prompt that asks for a sections file for all of them. A PDF that has its sections
+SHALL keep them: the prompt asks for its header lines only.
 
 #### Scenario: No PDF has sections
 - **WHEN** a lecture of two PDFs without outline is open
 - **THEN** "About this PDF" says how sections are added and offers the prompt with both file
   names, and the contents button is not dimmed
+
+#### Scenario: One PDF has sections, one has none
+- **WHEN** a lecture of one PDF with sections and one without is open
+- **THEN** the toolbar offers "Add sections", and the prompt asks for the sections of the second
+  PDF and for the header lines alone of the first
 
 ### Requirement: No comparison of a lecture
 The comparison with an earlier version SHALL offer nothing in a deck of several PDFs.
@@ -287,15 +302,16 @@ Where the web page holds two PDFs or more, the toolbar of the viewer SHALL hold 
 text is the name of what is open, with an arrow. It SHALL open a list of everything there is: a
 group as a whole, with the count of its PDFs, above its PDFs, each with its number and the
 count of its sections; the PDFs of no group below. What is open SHALL be marked. At its foot it
-SHALL offer the sections of what is shown, where they can be added or changed, and the way
-to arrange the PDFs in the list. It SHALL work with the keyboard (Enter or the arrow down opens
+SHALL offer one thing, the way to the list: "All PDFs: arrange and save". Sections and tags of
+what is shown are changed with "Edit" in the toolbar. The button that leads back to the list
+SHALL carry its words "All PDFs" beside its icon in a window at least 1000 px wide. It SHALL work with the keyboard (Enter or the arrow down opens
 it, the arrows move, Escape closes it and returns the focus), SHALL close with a press beside
 it, and SHALL hold long names and its foot within a screen 320 px wide.
 
 #### Scenario: A PDF of a group is open
 - **WHEN** the second PDF of a group of four is open and the visitor presses the button
 - **THEN** the list shows the group with "4 PDFs", its four PDFs below it with the second
-  marked, and at the foot "Arrange in the list"
+  marked, and at the foot "All PDFs: arrange and save" alone
 
 ### Requirement: A group is called by what its PDFs say
 A group SHALL be called, in this order of what there is: what the visitor typed; the title a

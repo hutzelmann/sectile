@@ -3,7 +3,7 @@
  * headings and starts sections, where they see them. Installed with `viewer.use(editing())`;
  * a viewer without it has nothing of this.
  *
- * Reading is the normal state: "Edit" at the foot of the table of contents begins editing,
+ * Reading is the normal state: "Edit" in the toolbar begins editing of sections and tags alike,
  * "Done" in the line under the toolbar ends it. The PDF is never changed: its headings become
  * sections given from outside. After every change and every undo the element fires
  * `sectionsedit` (`SectionsEditDetail`), so that the page can keep the change.
@@ -13,6 +13,7 @@ import { EditState } from './state.js';
 import { editStyles } from './styles.js';
 import { tagStyles } from './tagstyles.js';
 import { TagWork } from './tags.js';
+import { showAsk } from './tagask.js';
 import { drawTagFoot, toggleField } from './tagview.js';
 import { PENCIL, PLUS, begin, drawEntries, drawFoot, drawLine, end } from './view.js';
 
@@ -21,7 +22,7 @@ export type { SectionsEditDetail } from './state.js';
 export interface EditingExtension extends Extension {
   /** True while the reader edits. */
   readonly active: boolean;
-  /** Begins editing, as "Edit" does; nothing where there is nothing to edit. */
+  /** Begins editing, as "Edit" does; nothing while no PDF is shown. */
   start(): void;
   /** Ends editing, as "Done" does. Changes stay. */
   stop(): void;
@@ -121,8 +122,13 @@ export function editing(options: EditingOptions = {}): EditingExtension {
     decorate: (target) => decorate(state, target),
     key: (event, where) => where === 'grid' && key(state, work, event),
     // Said with what else the PDF cannot give: tags can be made here.
-    missing: (deck) => (deck.model.tags.length === 0 ? [{ name: 'tags of your own', why: 'The tag button beside the search box has “Add tags”.' }] : []),
+    missing: (deck) => (deck.model.tags.length === 0 ? [{ name: 'tags of your own', why: '“Edit” in the toolbar adds them.' }] : []),
     tapSelects: () => state.on,
+    tool: {
+      label: 'Edit', icon: PENCIL, title: 'Edit sections and tags. The PDF itself is not changed.',
+      pressed: () => state.on,
+      press: () => { if (state.on) end(state); else if (state.deck) begin(state); },
+    },
     bar: {
       label: 'Editing', icon: PENCIL, always: true,
       present: () => state.on,
@@ -143,9 +149,15 @@ export function editing(options: EditingOptions = {}): EditingExtension {
         state.focus = null;
         toggleField(work, true);
       }),
+      // From the dialog for sections: editing begins, and the dialog for tags opens in its line.
+      ask: () => {
+        if (!state.on) begin(state);
+        state.focus = null;
+        showAsk(work);
+      },
     },
     get active() { return state.on; },
-    start() { if (state.offered && !state.on) begin(state); },
+    start() { if (state.deck && !state.on) begin(state); },
     stop() { end(state, false); },
     undo: () => state.undo(),
   };

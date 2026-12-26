@@ -128,10 +128,13 @@ export class Search implements ReactiveController {
     const typed = this.state.query.trim() !== this.#lastQuery;
     this.#lastQuery = this.state.query.trim();
     if (same) return;
-    if (typed) {
+    if (typed && matches === null) {
+      // The search is emptied: what was found stays in view, among all the others again.
+      this.#parts.scroll.keepPlace();
+    } else if (typed) {
       // A new query starts at the top with every section open: a folded section must not
       // hide a match. Results that only grow as slide text arrives keep the reader's place.
-      if (matches !== null) this.#parts.folds.openAll();
+      this.#parts.folds.openAll();
       this.#parts.scroll.show(null);
       this.#parts.scroll.toTop();
     } else {

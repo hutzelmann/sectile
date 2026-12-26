@@ -23,14 +23,19 @@ test('reading is the normal state: nothing to edit shows until "Edit", and "Done
   const handles = page.locator('sectile-viewer:not([hidden]) .edit-more, sectile-viewer .edit-at-heading, sectile-viewer .edit-start-here');
   await expect(handles).toHaveCount(0);
   await expect(page.getByTestId('changes')).toBeHidden();
-  await page.getByTestId('toc-toggle').click();
   await expect(edit(page)).toHaveText('Edit');
+  await expect(edit(page)).toHaveAttribute('aria-pressed', 'false');
   // The one way to change sections here: no second entry beside it.
+  await page.getByTestId('toc-toggle').click();
   await expect(page.getByTestId('toc-sections')).toHaveCount(0);
+  await expect(page.getByTestId('toc').getByRole('button', { name: 'Edit' })).toHaveCount(0);
+  await page.getByTestId('toc-toggle').click();
+  // "Edit" opens the contents, where the headings to work on stand.
   await edit(page).click();
+  await expect(page.getByTestId('toc')).toBeVisible();
   await expect(page.getByTestId('edit')).toContainText('Editing');
   await expect(line(page)).toHaveText('The PDF itself is not changed.');
-  await expect(edit(page)).toHaveCount(0);
+  await expect(edit(page)).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('edit-ask')).toHaveText('Ask an assistant');
   await expect(page.getByTestId('edit-remove-sections')).toHaveText('Remove sections');
   expect(await handles.count()).toBeGreaterThan(4);
@@ -50,6 +55,21 @@ test('reading is the normal state: nothing to edit shows until "Edit", and "Done
   await expect(done(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(done(page)).toHaveCount(0);
+  await expect(edit(page)).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('"Edit" in the toolbar toggles: pressed while editing, and pressed again it ends editing with every change kept', async ({ page }) => {
+  await edit(page).click();
+  await expect(edit(page)).toHaveAttribute('aria-pressed', 'true');
+  await expect(done(page)).toBeVisible();
+  await more(page, 'Rigging').click();
+  await item(page, 'remove').click();
+  await expect.poll(() => headings(page)).toEqual(['1 Networks', '2 Switching', '1 Storage']);
+  await edit(page).click();
+  await expect(edit(page)).toHaveAttribute('aria-pressed', 'false');
+  await expect(done(page)).toHaveCount(0);
+  await expect(page.locator('sectile-viewer:not([hidden]) .edit-more')).toHaveCount(0);
+  expect(await headings(page)).toEqual(['1 Networks', '2 Switching', '1 Storage']);
 });
 
 test('by pointer: the menu of a heading renames it, moves it a level and removes it; the line says what happened, with the one "Undo"', async ({ page }) => {

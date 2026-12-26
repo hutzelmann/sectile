@@ -1,10 +1,11 @@
 // Sections for the PDFs of the list through an AI assistant: the offer above the PDFs, the
 // dialog with the steps, what an answer brought with the way to take it back, and the way to
 // change or remove sections that were added.
-import { buildModel, nameKey, sectionsPrompt } from './sectile.js';
+import { nameKey, sectionsPrompt } from './sectile.js';
 import { snapshot } from './arrange.js';
 import { keepSections, stemOf } from './collection.js';
 import { $, byTest } from './dom.js';
+import { ownSections } from './headings.js';
 import { drawShelves } from './list.js';
 import { takeSections } from './sections.js';
 import { drawSave } from './save.js';
@@ -14,27 +15,19 @@ import { hush, say, toNote } from './status.js';
 const dialog = $('#ask');
 const ask = dialog.querySelector('sectile-ask');
 
-const hasHeadings = new WeakMap();
-/** Whether a PDF brings sections of its own, as far as its first reading tells. */
-function sectioned(entry) {
-  if (!entry.heading) return true;
-  if (!hasHeadings.has(entry)) hasHeadings.set(entry, buildModel(entry.heading.raw).headings.length > 0);
-  return hasHeadings.get(entry);
-}
-
 /** Whether sections were added for a PDF: they are not in it, and can be changed or removed. */
 export const hasAdded = (entry) => (state.sections.get(stemOf(entry.name))?.lines.length ?? 0) > 0;
 
 /** The PDFs that have no sections: none of their own, and none added. */
 const lacking = () => state.entries.filter((entry) => entry.probed && canOpen(entry) && entry.pages
-  && !sectioned(entry) && !hasAdded(entry));
+  && !ownSections(entry) && !hasAdded(entry));
 
 /** The ids of the PDFs whose added sections the dialog changes; null where it adds sections. */
 let changing = null;
 
 /**
  * The line above the PDFs: the offer where something can be gained, saying where the visitor
- * is in it; where every PDF has sections and some were added, the quiet way to change them.
+ * is in it; where sections were added, the quiet way to change them.
  */
 export function drawOffer() {
   const gain = lacking().length > 0 || (state.asked && !changing);
@@ -45,6 +38,10 @@ export function drawOffer() {
   button.classList.toggle('quiet', !gain);
   button.textContent = state.asked ? 'Paste the answer' : gain ? 'Get sections with an AI assistant' : 'Change sections';
   button.onclick = () => open(state.asked ? changing : gain ? null : have.map((entry) => entry.id));
+  // Some PDFs lack sections and others had theirs added: the way to change those stays beside the offer.
+  const change = byTest('ask-change');
+  change.hidden = !gain || have.length === 0 || state.asked;
+  change.onclick = () => open(have.map((entry) => entry.id));
   drawSave();
 }
 
@@ -75,6 +72,15 @@ function saidOf({ fits, named }) {
   return `Added ${parts.join(', ')}.`;
 }
 
+/** What the dialog says first: what is gained, and for which PDFs where not all of the list are asked about. */
+function leadOf(pdfs) {
+  const GAIN = 'chapters, a table of contents, and sections you can collapse.';
+  const lack = pdfs.filter((pdf) => !pdf.sectioned);
+  const all = state.entries.filter((entry) => canOpen(entry)).length;
+  if (lack.length === all || lack.length === 0) return `Your PDFs get ${GAIN}`;
+  return lack.length === 1 ? `${lack[0].name} has no sections yet: it gets ${GAIN}` : `${lack.length} of your ${all} PDFs have no sections yet: they get ${GAIN}`;
+}
+
 /** The dialog for these PDFs: `ids` of those whose added sections are changed, or null to add sections. */
 function open(ids = null) {
   // A note about what was added has been read by now, and would lie over the steps.
@@ -96,6 +102,7 @@ function prepare(ids) {
   ask.pdfs = pdfs;
   $('#ask-title').textContent = ids ? 'Change sections' : 'Add sections';
   $('#ask-lead').hidden = Boolean(ids);
+  $('#ask-lead').textContent = leadOf(pdfs);
   $('#ask-change').hidden = !ids;
   $('#ask-several').hidden = Boolean(ids) || pdfs.length < 2;
   if (ids) {
@@ -162,6 +169,9 @@ async function take(text, before) {
     const block = kept.get(stemOf(name));
     if (sectioned && block && !before.has(stemOf(name))) kept.set(stemOf(name), { ...block, lines: [] });
   }
+  // What the answer says of a PDF it was not asked about is not taken either: its sections stay as they were.
+  const asked = new Set(ask.pdfs.map(({ name }) => stemOf(name)));
+  for (const [stem, block] of before) if (!asked.has(stem)) kept.set(stem, block);
   state.sections = kept;
 }
 

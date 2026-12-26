@@ -44,7 +44,7 @@ test('a PDF without tags offers "Add tags" behind the tag button; pages selected
   await shown(page).getByTestId('tags-edit').click();
   await expect(shown(page).getByTestId('edit')).toContainText('Editing');
   await expect(typed(page)).toBeFocused();
-  await expect(shown(page).getByTestId('tag-for')).toHaveText(/^\s*Select pages to tag them\.\s*Ctrl\+click adds a page, Shift\+click a range\.\s*$/);
+  await expect(shown(page).getByTestId('tag-for')).toHaveText(/^\s*Select pages to tag them\.\s*Ctrl\+click or Space adds a page, Shift\+click a range\.\s*$/);
   await expect(shown(page).getByTestId('tag-pick')).toHaveCount(0);
   // A name without pages says what is missing and makes nothing.
   await typed(page).fill('Example');
@@ -170,6 +170,26 @@ test('the box of a tag says all, some or none of the selected; a press puts it o
   await expect.poll(() => tagsOfPages(page)).toEqual(['example', 'example', '', '', '']);
 });
 
+test('a search for a tag follows its new name and ends with the tag: the grid is not left empty', async ({ page }) => {
+  await startTagging(page);
+  await thumbs(page).nth(0).click();
+  await typed(page).fill('Example');
+  await page.keyboard.press('Enter');
+  const search = shown(page).getByTestId('search');
+  await search.fill('#example');
+  await expect(thumbs(page)).toHaveCount(1);
+  await shown(page).getByTestId('tag-more').click();
+  await shown(page).getByTestId('tag-rename').click();
+  await shown(page).getByTestId('tag-name').fill('Proof');
+  await page.keyboard.press('Enter');
+  await expect(search).toHaveValue('#proof');
+  await expect(thumbs(page)).toHaveCount(1);
+  await shown(page).getByTestId('tag-more').click();
+  await shown(page).getByTestId('tag-remove').click();
+  await expect(search).toHaveValue('');
+  await expect(thumbs(page)).toHaveCount(5);
+});
+
 test('tags are work that "Save" keeps as lines of the sections file, and the file added again brings them back; the PDF keeps its own headings', async ({ page }) => {
   await expect(save(page)).toHaveAttribute('data-state', 'none');
   await startTagging(page);
@@ -202,6 +222,52 @@ test('tags are work that "Save" keeps as lines of the sections file, and the fil
   expect(await page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.model!.headings.length)).toBe(0);
 });
 
+test('"Ask an assistant" in the line asks for sections; "Sections | Tags" in either dialog leads to the other', async ({ page }) => {
+  const sections = shown(page).getByTestId('structure');
+  const tags = shown(page).getByTestId('tag-ask');
+  await shown(page).getByTestId('edit-tool').click();
+  await shown(page).getByTestId('edit-ask').click();
+  await expect(sections).toHaveJSProperty('open', true);
+  await expect(sections.getByRole('heading')).toHaveText('Add sections');
+  await expect(sections.getByTestId('ask-sections')).toHaveAttribute('aria-pressed', 'true');
+  await expect(sections.getByTestId('ask-tags')).toHaveAttribute('aria-pressed', 'false');
+  await sections.getByTestId('ask-tags').click();
+  await expect(tags).toBeVisible();
+  await expect(sections).toHaveJSProperty('open', false);
+  await expect(tags.getByRole('heading')).toHaveText('Add tags');
+  await expect(tags.getByTestId('ask-tags')).toHaveAttribute('aria-pressed', 'true');
+  await expect(tags.getByTestId('ask-sections')).toHaveAttribute('aria-pressed', 'false');
+  await tags.getByTestId('ask-sections').click();
+  await expect(tags).toHaveCount(0);
+  await expect(sections).toHaveJSProperty('open', true);
+  // Back at the tags, the cross closes the dialog and editing goes on.
+  await sections.getByTestId('ask-tags').click();
+  await tags.getByTestId('tag-ask-close').click();
+  await expect(tags).toHaveCount(0);
+  await expect(sections).toHaveJSProperty('open', false);
+  await expect(done(page)).toBeVisible();
+});
+
+test('pages selected while the tag field was used are selected no longer after "Done"; a selection made without it stays', async ({ page }) => {
+  const selection = () => page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.selection);
+  await startTagging(page);
+  await thumbs(page).nth(0).click();
+  await thumbs(page).nth(2).click({ modifiers: ['ControlOrMeta'] });
+  await typed(page).fill('Example');
+  await page.keyboard.press('Enter');
+  expect(await selection()).toBe('1, 3');
+  await done(page).click();
+  await expect.poll(selection).toBe('');
+  await expect.poll(() => tagsOfPages(page)).toEqual(['example', '', 'example', '', '']);
+  // Editing without the tag field: what is selected is the reader's own selection.
+  await shown(page).getByTestId('edit-tool').click();
+  await thumbs(page).nth(1).click();
+  expect(await selection()).toBe('2');
+  await done(page).click();
+  await expect(done(page)).toHaveCount(0);
+  expect(await selection()).toBe('2');
+});
+
 const ANSWER = '```\nsectile: 1\nfile: plain.pdf\npages: 5\ntag Example: 1, 3\ntag Exercise: 2-3\n```\n';
 
 test.describe('asking an assistant', () => {
@@ -210,14 +276,20 @@ test.describe('asking an assistant', () => {
     await thumbs(page).nth(1).click();
     await typed(page).fill('Example');
     await page.keyboard.press('Enter');
-    await shown(page).getByTestId('tag-ask-open').click();
+    // While the tag field is open, "Ask an assistant" in the line asks for tags.
+    await expect(shown(page).getByTestId('tag-ask-open')).toHaveCount(0);
+    await shown(page).getByTestId('edit-ask').click();
     await expect(shown(page).getByTestId('tag-ask')).toBeVisible();
+    await expect(shown(page).getByTestId('tag-ask').getByRole('heading')).toHaveText('Add tags');
   });
 
   test('the dialog says what happens and what is sent, in the sentences of the sections dialog, and that an answer may miss pages', async ({ page }) => {
     const dialog = shown(page).getByTestId('tag-ask');
     await expect(shown(page).getByTestId('tag-wanted')).toBeFocused();
-    await expect(dialog).toContainText('An AI assistant writes them: you copy a prompt, give it to a chat assistant you use, and paste its answer here. The PDF is not changed. The answer adds tags: it takes none away and changes no section.');
+    await expect(dialog).toContainText('An AI assistant writes them. The PDF is not changed. An answer adds tags and takes none away.');
+    // What is wanted and what the assistant gets stand in the first step, where the prompt is made of them.
+    await expect(shown(page).getByTestId('tag-step-1').getByTestId('tag-wanted')).toBeVisible();
+    await expect(shown(page).getByTestId('tag-step-1').getByTestId('tag-carry-none')).toBeChecked();
     await expect(shown(page).getByTestId('tag-step-2')).toContainText('Paste it into an AI chat assistant you use');
     await expect(shown(page).getByTestId('tag-step-attach')).toHaveText('Attach the PDF there too. It is sent to the assistant and may leave your device.');
     await expect(shown(page).getByTestId('tag-may-miss')).toHaveText('An answer may miss pages. Add them by hand.');

@@ -44,7 +44,6 @@ allButton.addEventListener('click', toList);
 deckAdd.addEventListener('click', () => picker.click());
 armWhere({
   open: (value) => (value.startsWith('lecture:') ? openLecture(value.slice('lecture:'.length), false) : openEntry(Number(value), false)),
-  sections: () => document.querySelector('main sectile-viewer:not([hidden])')?.openSections(),
   arrange: toList,
 });
 

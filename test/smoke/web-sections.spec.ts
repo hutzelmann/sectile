@@ -56,17 +56,25 @@ test.describe('a sections file on the web page', () => {
     await expect(page.getByTestId('toc-toggle')).toHaveAttribute('data-missing');
   });
 
-  test('brings back what was saved from the panel (scenario: Saved and added again)', async ({ page }) => {
+  test('brings back what was saved with the one "Save" of the list; the dialog has no "Save as file" (scenario: Saved and added again)', async ({ page }) => {
     await page.getByTestId('picker').setInputFiles([pdf('talk_part1.pdf')]);
     await openOnly(page);
+    const viewer = page.locator('sectile-viewer:not([hidden])');
     await page.getByTestId('toc-toggle').click();
     await page.getByTestId('sections-text').fill(TEXT);
     await page.getByTestId('sections-show').click();
-    await page.getByTestId('sections-add').click();
-    const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('sections-save').click()]);
+    // The dialog says where the sections are kept: the page saves them, not the viewer.
+    await expect(page.getByTestId('sections-add')).toHaveCount(0);
+    await viewer.getByTestId('edit-tool').click();
+    await viewer.getByTestId('edit-ask').click();
+    await expect(page.getByTestId('sections-kept')).toContainText('They are not in the PDF. “Save” in the list of your PDFs keeps them as a file.');
+    await expect(page.getByTestId('sections-save')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await page.getByTestId('all-pdfs').click();
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('save-all').click()]);
     const saved = readFileSync(await download.path(), 'utf8');
     await page.reload();
-    await page.getByTestId('picker').setInputFiles([pdf('talk_part1.pdf'), file(saved, 'talk_part1.sections.txt')]);
+    await page.getByTestId('picker').setInputFiles([pdf('talk_part1.pdf'), file(saved, 'sectile.sections.txt')]);
     await openOnly(page);
     await expect.poll(() => headings(page)).toBeGreaterThan(1);
   });

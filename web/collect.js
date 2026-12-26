@@ -102,8 +102,12 @@ async function recount(entries, { refused, ignored, about, note }) {
 
 /** Sections came: they may make or fill a lecture, in the list or in the one shown. */
 function showSections() {
-  if (state.view === 'list') drawShelves();
-  else if (state.view === 'deck' && String(state.open).startsWith('lecture:')) openLecture(state.open.slice('lecture:'.length), false);
+  if (state.view === 'list') {
+    // Drawn anew, the list has new buttons: the focus that was on one of the old goes to what opens the result.
+    const held = document.activeElement?.closest('#shelves') ? document.activeElement : null;
+    drawShelves();
+    if (held && !held.isConnected) primaryButton()?.focus({ preventScroll: true });
+  } else if (state.view === 'deck' && String(state.open).startsWith('lecture:')) openLecture(state.open.slice('lecture:'.length), false);
 }
 
 /** The list after adding: the focus on the first file added, the page at its top. */
@@ -111,6 +115,9 @@ function listFromTop(id) {
   showList(id);
   window.scrollTo(0, 0);
 }
+
+/** What opens the result of adding: the one PDF, or the first group. */
+const primaryButton = () => [byTest('open-only'), byTest('lecture-open')].find((button) => button && !button.hidden);
 
 /**
  * Adding never opens a PDF: the visitor sees in the list what came of it. Once all first pages
@@ -124,8 +131,7 @@ async function toPrimary(added) {
   const now = document.activeElement;
   const moved = now !== first && now !== document.body && now?.closest('li')?.dataset.id !== String(added[0].id);
   if (moved) return;
-  const primary = [byTest('open-only'), byTest('lecture-open')].find((button) => button && !button.hidden);
-  primary?.focus({ preventScroll: true });
+  primaryButton()?.focus({ preventScroll: true });
 }
 
 /** Where the page goes after files were added. */

@@ -288,9 +288,8 @@ export function carryLines(
   });
 }
 
-/** How asking an assistant goes, as every dialog that does so begins. */
-export const askIntro = (several = false): string =>
-  `An AI assistant writes them: you copy a prompt, give it to a chat assistant you use, and paste its answer here. The ${several ? 'PDFs are' : 'PDF is'} not changed.`;
+/** Who writes them and what stays as it is, as every dialog that asks an assistant begins; the steps say the rest. */
+export const askIntro = (several = false): string => `An AI assistant writes them. The ${several ? 'PDFs are' : 'PDF is'} not changed.`;
 
 /** What the second step of such a dialog is called. */
 export const ASK_STEP = 'Paste it into an AI chat assistant you use';

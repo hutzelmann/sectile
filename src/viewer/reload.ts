@@ -66,6 +66,24 @@ function atHeading(old: DocumentModel, model: DocumentModel, anchor: Exclude<Pen
   return { kind: 'frame', id: frameIndex, align: 'anchor', fraction: 0, offset: anchor.offset };
 }
 
+/**
+ * Where the headings of a model are in another model of the same slides: the same one by its
+ * turn among the headings before its slide; -1 where there is none.
+ */
+function sameHeadings(old: DocumentModel, model: DocumentModel): (id: number) => number {
+  const turns = (each: DocumentModel) => {
+    const seen = new Map<number, number>();
+    return each.headings.map((heading) => {
+      const turn = seen.get(heading.frameIndex) ?? 0;
+      seen.set(heading.frameIndex, turn + 1);
+      return `${heading.frameIndex}:${turn}`;
+    });
+  };
+  const now = new Map(turns(model).map((turn, i) => [turn, model.headings[i].id]));
+  const moved = new Map(turns(old).map((turn, i) => [old.headings[i].id, now.get(turn) ?? -1]));
+  return (id) => moved.get(id) ?? -1;
+}
+
 export class Reload {
   readonly #parts: ViewerParts;
   /** Counts the reloads: only the latest one swaps in. */
@@ -163,7 +181,7 @@ export class Reload {
     void text.read(id, document.pages!, model);
   }
 
-  /** The same pages under another outline: the model changes in place, the headings are new. */
+  /** The same pages under another outline: the model changes in place, the headings are new, and what was folded stays so. */
   remodel(model: DocumentModel): void {
     const { document, scroll, folds, text, view, search, previews, navigate } = this.#parts;
     const old = document.model!;
@@ -176,9 +194,11 @@ export class Reload {
     scroll.show(pending);
     scroll.unfollow();
     navigate.unmark();
-    folds.reset();
+    // What was folded stays folded: a name or a level that changed is no reason to open everything.
+    const foldAgain = folds.carry(sameHeadings(old, model), (frames) => new Set(frames));
     view.adopt(model);
     folds.adopt(model);
+    foldAgain();
     previews.forgetCovers();
     search.use(index);
     search.requery();

@@ -2,27 +2,69 @@
 
 ## Unreleased
 
-- Tags of your own, on the web page: **Add tags** behind the tag button begins editing; select
-  pages, then **Tag** in the line under the toolbar (or `T`) puts a tag on them. Tags in use
+- One **Edit** at the end of the toolbar begins editing of sections and tags alike, is drawn as
+  pressed while you edit, and ends editing when pressed again; it takes the place of "Edit" at
+  the foot of the table of contents, and opens the contents where there is room. The line under
+  the toolbar reads "Editing", what was done, then **Tag**, **Ask an assistant**, **Undo** and
+  **Done**. "Ask an assistant" opens the dialog for sections, or the one for tags while the tag
+  field is open. Below the table of contents only "Remove sections" is left, which reads
+  "Restore the PDF’s own sections" after a PDF's own were changed and, for several PDFs, opens
+  the dialog.
+- A PDF without sections can be edited: "+ Section" on a page starts its first section by hand.
+- The two dialogs that ask an assistant, for sections and for tags, have one frame and a switch
+  "Sections | Tags" between them, and say less: "An AI assistant writes them. The PDF is not
+  changed." The dialog for tags is titled "Add tags" and holds what you want in its first step.
+  The words about what the prompt carries show only where it carries titles or text.
+- An answer written for another PDF, for sections or for tags, is taken where it fits and now
+  gives a warning that names both PDFs.
+- On the web page the dialog for sections has no "Save as file" any more: it says that "Save" in
+  the list keeps them. For pages that embed the element this is the attribute `host-saves`
+  ([embedding](docs/embedding.md#attributes)).
+- The list of the web page: the start page says that a file you saved goes in together with its
+  PDFs. Where some PDFs lack sections and others had theirs added, "Change sections" stays
+  beside the offer, the offer is for the PDFs without and its dialog names them, and what an
+  answer says of a PDF that was not asked about is not taken. A card says "Sections changed"
+  where the PDF has sections of its own, else "Sections added". A group that is called by its
+  count does not repeat it, and one PDF is "1 PDF". "Show separately" says what it did. The
+  note with "Undo" ends with the first change by hand, which it would have taken away too. The
+  focus stays on what opens the PDFs when a sections file comes with them.
+- In the toolbar, "Contents" and, on the web page, "All PDFs" carry their words where there is
+  room, and the tag button is named "Tags". The list behind the name of what is open ends in
+  one entry, "All PDFs: arrange and save". In a narrow viewer the name of the section in view
+  shares the last row of tools.
+- Sections you folded stay folded when headings are built anew in place: after a change by
+  hand, and when a kept overview shows what was changed elsewhere. Before, everything opened.
+- Under a search or a filter the enlarged page says which of the pages shown it is, "2 of the 3
+  shown" or "the only one shown". Emptying the search keeps what was found in view. Panels
+  opened from the toolbar come before the grid in the Tab order. The note after copying a
+  selection says "Copied the page numbers: …".
+- Tags: a search for a tag follows its new name and ends with the tag, so that the grid is not
+  left empty. Pages selected while the tag field was used are selected no longer after "Done".
+  The field names Space beside Ctrl+click, and in a narrow window it is part of the line of
+  editing, above the pages.
+- Tags of your own, on the web page: **Edit**, or **Add tags** behind the tag button, begins
+  editing; select pages, then **Tag** in the line under the toolbar (or `T`) puts a tag on them. Tags in use
   come first in its list and Enter takes the first, so "ex" never stands beside "Example". A tag
   is renamed or removed from all pages there, tags the PDF brings are held, and the one "Undo"
   takes every step back. "Save" keeps them in the sections file as lines `tag example: 4, 9-11`.
-  **Ask an assistant…** gives a prompt for tags you name, or for a few the assistant proposes;
+  **Ask an assistant** gives a prompt for tags you name, or for a few the assistant proposes;
   its answer only adds tags and may miss pages ([tags](docs/tags.md#add-your-own-tags)).
 - For pages that embed the element: the property `pageTags` (and `pageTags` of an entry of
   `sources`) gives a PDF tags from outside, without any extension. With `editing()` installed
   the tag button stands in every PDF, `sectionsedit` tells `tags` and `change: 'tags'`, and a
-  tap selects while the reader edits. The extension contract grew by `tags`, `tapSelects()` and
-  `tags` in `viewer.restructure()`. A sections file beside a PDF of a packed or static page
+  tap selects while the reader edits. The extension contract grew by `tags`, `tapSelects()`,
+  `tags` in `viewer.restructure()`, and `tool` (the type `ToolPart`): a button with words at the
+  end of the toolbar, with the test id `<id>-tool`
+  ([extensions](docs/extensions.md#the-contract)). A sections file beside a PDF of a packed or static page
   tags its pages too.
-- Sections are corrected where you see them, on the web page: **Edit** at the foot of the table
-  of contents, for one PDF and for several shown as one. While editing, every heading has a "…"
+- Sections are corrected where you see them, on the web page: **Edit** at the end of the
+  toolbar, for one PDF and for several shown as one. While editing, every heading has a "…"
   menu (rename, one level up, one level down, remove), a double click or F2 renames in place,
   and a page has "+ Section" beside its title. A line under the toolbar says "Editing" and what
   was done, with the one "Undo" (also Ctrl+Z) and "Done". The PDF is never changed; the changes
   are saved with "Save" like an answer's sections. "Rename" in the "…" menu of a PDF in the
-  list says what it is called. "Change sections" at that foot moved into editing, as "Ask an
-  assistant".
+  list says what it is called. "Change sections" at the foot of the table of contents moved
+  into editing, as "Ask an assistant".
 - For pages that embed the element, editing is an extension that is off unless installed:
   `editing()` from `edit.js` (`sectile/edit`), with the event `sectionsedit`
   ([embedding](docs/embedding.md#let-readers-correct-the-sections)). The extension contract grew

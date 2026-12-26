@@ -66,7 +66,7 @@ export class Tags {
   button(model: DocumentModel): TemplateResult {
     const parsed = this.#parts.search.index?.parse(this.#parts.search.query) ?? null;
     const active = model.tags.filter((tag) => this.state.pins.has(tag.key) || (parsed !== null && tagState(parsed, tag.key) !== null)).length;
-    const name = `Tags of the slides${active > 0 ? `: ${active} in use` : ''}`;
+    const name = `Tags${active > 0 ? `: ${active} in use` : ''}`;
     return html`
       <button class="tool ${active > 0 ? 'counted' : ''}" data-testid="tags-toggle" aria-label=${name} title=${name}
         aria-expanded=${this.state.open ? 'true' : 'false'}

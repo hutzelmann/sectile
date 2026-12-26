@@ -230,6 +230,8 @@ only the slides shown.
 The selection SHALL be available as text: the page labels in document order, three or more
 neighbouring slides written as a range, for example `0:02-0:05, 1:03`. A panel SHALL show this
 text with the number of slides, a button that copies it and one that clears the selection.
+After copying, the note SHALL say what the text is: "Copied the slide numbers: …", or "page
+numbers" where no card is built up over several pages.
 
 #### Scenario: Range in the panel
 - **WHEN** the reader selects `0:02` to `0:04` and adds `1:02`
@@ -240,7 +242,9 @@ The selection panel SHALL sit at the top right of the grid, below the toolbar an
 It SHALL be closed until the reader opens it: selecting slides SHALL NOT open it. While slides
 are selected, the toolbar SHALL hold a button with their number that opens the panel and hides
 it again; hiding the panel SHALL NOT change the selection, and the choice SHALL be remembered
-for the next visit in the same browser.
+for the next visit in the same browser. This panel and the others that open from the toolbar
+SHALL come before the grid in the Tab order, so that Tab reaches them from the toolbar and not
+after every page.
 
 #### Scenario: Closed after a click
 - **WHEN** the reader opens the fixture deck in a browser that has not seen it and clicks `0:02`
@@ -270,7 +274,8 @@ for the next visit in the same browser.
 
 #### Scenario: Copying the range
 - **WHEN** the reader presses "Copy" in the panel
-- **THEN** the clipboard holds `0:02-0:04, 1:02`
+- **THEN** the clipboard holds `0:02-0:04, 1:02`, and the note says "Copied the slide numbers:
+  0:02-0:04, 1:02"
 
 ### Requirement: Selection in the address
 With deep links on, the page address SHALL carry the selection as `sel=<ranges>` beside the slide

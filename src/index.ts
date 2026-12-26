@@ -14,5 +14,5 @@ export {
 export { SectileLightbox, type LightboxPosition } from './viewer/lightbox/lightbox.js';
 export {
   type BarSection, type ContentsPart, type Deck, type DeckSource, type Decoration, type Extension, type Filter, type LightboxPart, type MissingFeature, type OpenedDeck, type Piece,
-  type Position, type ShownPage, type Surface, type Target, type ViewerContext,
+  type Position, type ShownPage, type Surface, type Target, type ToolPart, type ViewerContext,
 } from './viewer/extension.js';

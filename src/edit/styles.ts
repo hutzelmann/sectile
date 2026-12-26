@@ -29,8 +29,12 @@ export const editStyles = `
   .edit-undo {
     margin-left: auto;
   }
+  /* The pencil alone says it, with "Edit" pressed above: the buttons keep one row. */
+  .edit-what span {
+    display: none;
+  }
 }
-.edit-undo, .edit-done {
+.edit-ask, .edit-undo, .edit-done {
   flex: none;
   min-height: 28px;
   padding: 0 12px;

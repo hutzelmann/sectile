@@ -63,6 +63,7 @@ export class SectileStructure extends LitElement {
     added: { attribute: false },
     only: { attribute: false },
     byHand: { attribute: false },
+    keeps: { attribute: false },
     changing: { state: true },
     saved: { state: true },
   };
@@ -101,6 +102,8 @@ export class SectileStructure extends LitElement {
   declare only: 'all' | 'others';
   /** The reader can change sections by hand here: a new answer replaces that too, and says so. */
   declare byHand: boolean;
+  /** The page around the viewer keeps the sections, and this sentence says how; null: they are saved here, as a file. */
+  declare keeps: string | null;
   /** The reader asked to replace the sections shown. */
   declare changing: boolean;
   /** The pasted text, kept while the panel stays. */
@@ -126,6 +129,7 @@ export class SectileStructure extends LitElement {
     this.added = 0;
     this.only = 'all';
     this.byHand = false;
+    this.keeps = null;
     this.changing = false;
   }
 
@@ -201,8 +205,8 @@ export class SectileStructure extends LitElement {
                 @change=${() => { this.carry = value; }} /> <span>${CHOICES[value]}${value === 'titles' && ready ? ` (${this.#titled} of ${facts.slides} have one)` : ''}${value === 'none'
                   ? html` <span class="recommended">Recommended</span>` : nothing}</span></label>`)}
           </fieldset>
-          <p class="quiet" data-testid="names-from">${NAMES_FROM[choice === 'none' ? 'pdfs' : choice]}</p>
-          <p class="quiet" data-testid="prompt-carries">${holds}</p>
+          ${choice === 'none' ? nothing : html`<p class="quiet" data-testid="names-from">${NAMES_FROM[choice]}</p>
+          <p class="quiet" data-testid="prompt-carries">${holds}</p>`}
         </div>
       </sectile-ask>`;
   }
@@ -215,7 +219,7 @@ export class SectileStructure extends LitElement {
         <p data-testid="sections-replace">The sections of ${of} were added, they are not in the PDFs. A new answer replaces those of the PDFs it names${this.byHand ? ', with everything you changed in them' : ''}.</p>
         <div class="actions"><button data-testid="sections-remove" @click=${() => this.#tell('remove', null)}>Remove the added sections</button></div>`}
       <p class="quiet">${askIntro(true)}</p>
-      <sectile-ask .prompt=${sectionsPrompt(pdfs.map(({ name, pages }) => ({ name, facts: { pages } })))} .pdfs=${pdfs} .text=${this.#text}
+      <sectile-ask .prompt=${sectionsPrompt(pdfs.map(({ name, pages, sectioned }) => ({ name, facts: { pages }, sectioned })))} .pdfs=${pdfs} .text=${this.#text}
         @copied=${(event: CustomEvent<boolean>) => this.#tell('asked', event.detail)}
         @show=${(event: CustomEvent<ShownAnswer>) => {
           this.#text = event.detail.text;
@@ -254,13 +258,13 @@ export class SectileStructure extends LitElement {
       ${this.note === null ? nothing : html`<p data-testid="sections-note">${this.note}</p>`}
       ${this.#warnings()}
       ${this.#misfit()}
-      <p class="quiet">These sections ${from}. They are not in the PDF and sectile keeps nothing: save them as a file and add
-        that file next time, together with the PDF.</p>
+      <p class="quiet" data-testid="sections-kept">These sections ${from}. They are not in the PDF${this.keeps === null
+        ? ' and sectile keeps nothing: save them as a file and add that file next time, together with the PDF.' : `. ${this.keeps}`}</p>
       <div class="actions">
-        <button class="primary" data-testid="sections-save" @click=${() => this.#save()}>Save as file</button>
+        ${this.keeps === null ? html`<button class="primary" data-testid="sections-save" @click=${() => this.#save()}>Save as file</button>` : nothing}
         <button data-testid="sections-remove" @click=${() => this.#tell('remove', null)}>Remove sections</button>
       </div>
-      <p class="quiet" role="status" data-testid="sections-saved">${this.saved ? `Saved as “${this.saved}”. Add it next time together with the PDF.` : ''}</p>`;
+      ${this.keeps === null ? html`<p class="quiet" role="status" data-testid="sections-saved">${this.saved ? `Saved as “${this.saved}”. Add it next time together with the PDF.` : ''}</p>` : nothing}`;
   }
 
   /** Downloads the outline shown as a sections file, named after the PDF. */

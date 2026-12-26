@@ -61,7 +61,9 @@ interface Step { undone: string; back(): void }
 export type Action = 'rename' | 'up' | 'down' | 'remove';
 
 const HINT = 'The PDF itself is not changed.';
-const OWN = ' The PDF file stays as it is. To get its own headings back, use “Remove sections”.';
+/** Said with the first change of sections a PDF brought itself: how they come back. `RESTORE` is the button for it where one PDF is shown. */
+export const RESTORE = 'Restore the PDF’s own sections';
+const OWN = (one: boolean) => ` The PDF file stays as it is. “${one ? RESTORE : 'Remove sections…'}” below the table of contents brings back what it had.`;
 
 function pdfOf(deck: Deck, source: number): Pdf {
   const several = deck.sources.length > 1;
@@ -88,11 +90,13 @@ export class EditState {
   /** What gets the focus once the rows are drawn anew: a row's key and which of its controls. */
   focus: { key: string; what: 'entry' | 'more' | 'name' } | null = null;
   /** The tag field of this editing, which closes with it. */
-  tagging: { open: boolean; asking: boolean } | null = null;
+  tagging: { open: boolean; asking: boolean; used: boolean } | null = null;
   /** What the page says once editing ends, given by the page; null: nothing. */
   afterDone: (() => string | null) | null = null;
   /** Changes and changes taken back since editing began. */
   acts = 0;
+  /** The one PDF shown brought sections of its own, which were changed here: removing the changed ones restores them. */
+  restores = false;
   readonly #steps: Step[] = [];
   #pdfs: { model: DocumentModel; list: Pdf[] } | null = null;
   #urls = '';
@@ -129,6 +133,7 @@ export class EditState {
     if (urls === this.#urls) return;
     this.#urls = urls;
     this.#read = [];
+    this.restores = false;
     this.forget();
     this.on = false;
     this.menu = this.renaming = this.said = null;
@@ -147,10 +152,10 @@ export class EditState {
     return this.#pdfs.list[source] ?? null;
   }
 
-  /** Whether there is anything to edit: headings, in a PDF that can be edited. */
+  /** Whether sections can be edited: in a PDF that can be edited, also where it has none yet and the first is started at a page. */
   get offered(): boolean {
     const { deck } = this;
-    return !!deck && deck.model.headings.length > 0 && deck.sources.some((_, i) => this.#pdf(i)?.entries);
+    return !!deck && deck.sources.some((_, i) => this.#pdf(i)?.entries);
   }
 
   /** The headings in the order of the table of contents. */
@@ -304,11 +309,13 @@ export class EditState {
     const { deck, ctx } = this;
     if (!deck || !ctx) return;
     const back = this.#now(source, change);
-    const first = 'outline' in change && change.outline !== null && !deck.sources[source].given;
+    // The first change of sections the PDF brought itself; one that had none has nothing to bring back.
+    const first = 'outline' in change && change.outline !== null && !deck.sources[source].given && deck.sources[source].model.headings.length > 0;
     this.#steps.push({ undone, back: () => this.#give(source, back, 'undo') });
     this.menu = null;
     this.acts++;
-    this.said = first ? said + OWN : said;
+    this.said = first ? said + OWN(deck.sources.length === 1) : said;
+    if (first) this.restores = true;
     this.focus = focus === null ? null : { key: focus, what };
     this.#give(source, change, kind);
   }

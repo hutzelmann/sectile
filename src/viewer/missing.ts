@@ -185,7 +185,8 @@ export class Missing implements ReactiveController {
     const { document, host } = this.#parts;
     const { model } = document;
     if (host.missingFeatures === 'hide' || document.status !== 'ready' || document.structure < 1 || !model) return null;
-    const lacking = model.sources.length > 1 ? !model.headings.some((heading) => heading.rank > 1) : model.headings.length === 0;
+    // Of several PDFs one without sections is enough: those that have theirs keep them.
+    const lacking = model.sources.length > 1 ? this.#sectioned(model).includes(false) : model.headings.length === 0;
     if (lacking) return this.#copied ? 'paste' : 'ask';
     return this.given || this.#given > 0 || this.#odd || this.misfit ? 'have' : null;
   }
@@ -270,11 +271,25 @@ export class Missing implements ReactiveController {
     return fileName ?? fileNameOf(src);
   }
 
-  /** The PDFs shown, where they are several: what the prompt names of them. */
+  /** Of several PDFs: whether each shows sections below its own heading. */
+  #sectioned(model: DocumentModel): boolean[] {
+    const has = model.sources.map(() => false);
+    for (const heading of model.headings) {
+      const source = model.frames[heading.frameIndex]?.source;
+      if (heading.rank > 1 && source !== undefined) has[source] = true;
+    }
+    return has;
+  }
+
+  /** The PDFs shown, where they are several: what the prompt names of them. One that has sections of its own is asked for its header lines only. */
   get #several(): AskedPdf[] | null {
     const { host, document: { model, files } } = this.#parts;
     if (!model || model.sources.length < 2) return null;
-    return model.sources.map((source, i) => ({ name: files[i].name, pages: source.numPages, added: Boolean(host.sources?.[i]?.outline) }));
+    const has = this.#sectioned(model);
+    return model.sources.map((source, i) => {
+      const added = Boolean(host.sources?.[i]?.outline);
+      return { name: files[i].name, pages: source.numPages, added, ...(has[i] && !added ? { sectioned: true } : {}) };
+    });
   }
 
   /** Opens and closes the dialog as `state.open` says; the browser keeps the focus within it. */
@@ -300,12 +315,18 @@ export class Missing implements ReactiveController {
     const title = (asked ? this.#given === 0 : !this.given) ? 'Add sections' : 'Sections';
     const byHand = this.#parts.surfaces.contents().some(({ part }) => part.sections);
     const copied = (event: CustomEvent<boolean>) => { this.#copied = event.detail; this.#parts.host.requestUpdate(); };
-    return html`<dialog class="sections-dialog" data-testid="structure" aria-labelledby="sections-title"
+    // Where an extension asks an assistant for tags too, the dialog leads there.
+    const tags = this.#parts.extensions.tags().find(({ part }) => part.ask)?.part;
+    return html`<dialog class="sections-dialog assist-dialog" data-testid="structure" aria-labelledby="sections-title"
       @close=${() => { this.close(); }}
       @click=${(event: Event) => { if (event.target === event.currentTarget) this.close(); }}>
       <h2 id="sections-title">${title}</h2>
+      ${tags ? html`<div class="ask-kinds" role="group" aria-label="What the assistant writes">
+        <button aria-pressed="true" data-testid="ask-sections">Sections</button>
+        <button aria-pressed="false" data-testid="ask-tags" @click=${() => { this.close(false); tags.ask!(); }}>Tags</button>
+      </div>` : nothing}
       ${asked ? html`<sectile-structure .pdfs=${asked} .byHand=${byHand} .added=${this.#given} @asked=${copied} @answers=${this.#onAnswers} @remove=${this.#removeAll}></sectile-structure>`
-        : html`<sectile-structure .facts=${facts} .byHand=${byHand}
+        : html`<sectile-structure .facts=${facts} .byHand=${byHand} .keeps=${this.#parts.host.hostSaves}
           .name=${this.#name} .model=${this.#parts.document.model} .texts=${this.#parts.search.progress === 1 ? this.#parts.text.texts : null}
           .titles=${this.#parts.text.titles} .coming=${this.#titlesMayCome} .given=${this.given} .outline=${this.#parts.host.outline} .judged=${this.judged} .note=${this.given === 'pasted' ? this.#pasted!.note : null} .misfit=${this.misfit} @shift=${this.#shift}
           @asked=${copied} @outline=${this.#onOutline} @remove=${this.#remove}></sectile-structure>`}
@@ -344,7 +365,7 @@ export class Missing implements ReactiveController {
     this.#answered(text, fits.map(({ name }) => name));
     this.close(false);
     this.#undo = { label: 'Undo', run: () => { this.#undo = null; this.read(before); this.#answered(text, [], true); } };
-    this.#added(`${headingsWords(fits.map((fit) => fit.items))} added to ${fits.length} ${fits.length === 1 ? 'PDF' : 'PDFs'}.`);
+    this.#added(`${headingsWords(fits.map((fit) => fit.items))} added to ${fits.length} ${fits.length === 1 ? 'PDF' : 'PDFs'}.${host.hostSaves ? ` ${host.hostSaves}` : ''}`);
   };
 
   /** Another outline for the one PDF shown, from an extension; null brings its own bookmarks back. */
@@ -354,15 +375,21 @@ export class Missing implements ReactiveController {
     this.#parts.host.outline = outline;
   }
 
-  /** Reads the PDFs anew as this list gives them; the dialog keeps what it holds. */
+  /**
+   * Shows the PDFs as this list gives them: in place where what was read of them is enough, so
+   * that the reader keeps place and folded sections; else they are read anew. The dialog keeps what it holds.
+   */
   read(sources: SourceInput[]): void {
     const { host, document } = this.#parts;
-    this.#stay = true;
-    // The reader stays where they are: the place is set again for the PDFs as they are read anew.
     const { place } = host;
+    const { model } = document;
     host.sources = sources;
     void host.updateComplete.then(() => {
+      // Taken in place, the model is another one by now.
+      if (model !== null && document.model !== model) return undefined;
+      this.#stay = true;
       const read = document.load();
+      // The reader stays where they are: the place is set again for the PDFs as they are read anew.
       if (place) host.place = place;
       return read;
     });
@@ -391,7 +418,7 @@ export class Missing implements ReactiveController {
         this.#answered(event.detail.text, [], true);
       },
     };
-    this.#added(`${headingsWords([event.detail.items])} added. A reload forgets them unless you save them as a file.`);
+    this.#added(`${headingsWords([event.detail.items])} added. ${host.hostSaves ?? 'A reload forgets them unless you save them as a file.'}`);
   };
 
   /** Sections were added: they are said with the way back, and the table of contents shows them. */

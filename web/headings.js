@@ -4,6 +4,14 @@ import { sectionsFor, stemOf } from './collection.js';
 
 const made = new Map();
 
+const own = new WeakMap();
+/** Whether a PDF brings sections of its own, as far as its first reading tells; true while that is not known. */
+export function ownSections(entry) {
+  if (!entry.heading) return true;
+  if (!own.has(entry)) own.set(entry, buildModel(entry.heading.raw).headings.length > 0);
+  return own.get(entry);
+}
+
 /** How the viewer takes one PDF of a lecture into its model. */
 function sourceOf({ entry, key, title }, kept) {
   const { raw, firstTitle } = entry.heading;

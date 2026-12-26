@@ -5,6 +5,7 @@ import { $, byTest, element } from './dom.js';
 import { cardTool, renameButton } from './move.js';
 import { setApart } from './arrange.js';
 import { blocks, canOpen, state, touch } from './state.js';
+import { say } from './status.js';
 
 /** The date a file was last changed, where the names alone do not tell two PDFs apart. */
 function dateOf(entry) {
@@ -17,14 +18,18 @@ function dateOf(entry) {
 /** A small list with a tick: sections that are not in the PDF were added. */
 const SECTIONS_MARK = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h7M2 8h5M2 12h4M9 11l2 2 3.5-4.5"/></svg>';
 
+/** What a card says of sections that are not in its PDF: added, or changed where the PDF has its own. */
+const sectionsWords = (changed) => (changed ? 'Sections changed' : 'Sections added');
+
 /** The lines of a card below its title: the file where the title does not name it, and one line of what it is. */
-function cardLines(entry, { read, kind, marked }, date) {
+function cardLines(entry, { read, kind, marked, changed }, date) {
   const pages = entry.pages === null ? null : `${entry.pages} ${entry.pages === 1 ? 'page' : 'pages'}`;
   const facts = element('span', { class: 'facts' }, element('span', { class: 'meta' }, [kind, pages, date].filter(Boolean).join(' · ')));
   if (marked) {
     // Said only where the PDFs differ in it: a mark, with its words for the pointer; the name of the card says it too.
-    const mark = element('span', { class: 'added', 'data-testid': 'card-sections', title: 'Sections added' });
-    mark.innerHTML = `${SECTIONS_MARK}<span>Sections added</span>`;
+    const words = sectionsWords(changed);
+    const mark = element('span', { class: 'added', 'data-testid': 'card-sections', title: words });
+    mark.innerHTML = `${SECTIONS_MARK}<span>${words}</span>`;
     facts.append(mark);
   }
   return [
@@ -41,17 +46,17 @@ function differ(all = blocks()) {
 }
 
 function fillCard(button, entry, label, said = {}) {
-  const { read = false, kind = null, sectioned = false, marked = sectioned && differ() } = said;
+  const { read = false, kind = null, sectioned = false, changed = false, marked = sectioned && differ() } = said;
   const size = formatSize(entry.size);
   // A page in portrait stands in the frame with room around it; one in landscape fills its width.
   const cover = element('span', { class: entry.cover && entry.cover.height > entry.cover.width ? 'cover tall' : 'cover' });
   if (entry.cover) cover.append(entry.cover);
   const date = dateOf(entry);
   const name = [label, ...(read ? [entry.name] : []), ...(kind ? [kind] : [])].join(', ');
-  button.setAttribute('aria-label', [cardName(name, entry.pages, size), ...(sectioned ? ['sections added'] : []), ...(date === null ? [] : [date])].join(', '));
+  button.setAttribute('aria-label', [cardName(name, entry.pages, size), ...(sectioned ? [sectionsWords(changed).toLowerCase()] : []), ...(date === null ? [] : [date])].join(', '));
   // A long name is cut on the card: the whole of it is the tooltip, with the size of the file.
   button.title = `${entry.name} · ${size}`;
-  button.replaceChildren(cover, element('span', { class: 'card-text' }, element('span', { class: 'label' }, label), ...cardLines(entry, { read, kind, marked }, date)));
+  button.replaceChildren(cover, element('span', { class: 'card-text' }, element('span', { class: 'label' }, label), ...cardLines(entry, { read, kind, marked, changed }, date)));
 }
 
 /** A PDF that cannot be read: it says why, and is not a button. */
@@ -130,10 +135,12 @@ function actionsOf(block, open, several) {
   const separate = own ? apart(true, inBlock(at, 'lecture-combine')) : () => (block.shelf
     ? change(state.joined, block.shelf.key, false, inBlock(at, 'lecture-combine'))
     : change(state.apart, block.key, true, inBlock(at, 'lecture-combine')));
+  // The heading stays over them: said, so that the group is not taken for gone or for unchanged.
+  const apartNote = () => { separate(); say(`${block.entries.length} PDFs are shown separately: each opens alone. They stay together under their heading.`); };
   return [
     // One blue button on the page: where several groups can be opened, each is drawn as strong as the others, and none filled.
     actionButton('lecture-open', 'Open as one overview', () => open(block.key), several ? 'main' : 'primary'),
-    actionButton('lecture-separate', 'Show separately', separate),
+    actionButton('lecture-separate', 'Show separately', apartNote),
   ];
 }
 

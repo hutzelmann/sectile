@@ -74,6 +74,12 @@ describe('reading an answer with tags', () => {
     expect(tagAnswerSummary(read)).toBe('2 tags on 6 pages: example 4, exercise 2');
   });
 
+  it('says so where the answer names another PDF and is taken all the same', () => {
+    const read = readTagAnswer(answer('tag example: 4').replace('talk.pdf', 'other.pdf'), [PDF]);
+    expect(read.fits).toHaveLength(1);
+    expect(read.warnings).toEqual(['The answer names other.pdf. It is taken for talk.pdf.']);
+  });
+
   it('takes nothing with a page the PDF does not have', () => {
     const read = readTagAnswer(answer('tag example: 4, 40'), [PDF]);
     expect(read.fits).toEqual([]);

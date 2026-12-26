@@ -240,7 +240,9 @@ test.describe('the prompt in the panel', () => {
     await panelOf(page, 'flat-deck.pdf');
     await expect(page.getByTestId('carry-none')).toBeChecked();
     await expect(page.getByTestId('structure').locator('label', { has: page.getByTestId('carry-none') })).toContainText('Attach the PDF yourself Recommended');
-    await expect(carries(page)).toHaveText('The prompt contains the file name and no text of the pages.');
+    // The recommended choice needs no word about what the prompt holds; the other choices say it.
+    await expect(carries(page)).toHaveCount(0);
+    await expect(page.getByTestId('names-from')).toHaveCount(0);
     const text = await prompt(page).inputValue();
     expect(text).toContain('file: flat-deck.pdf\npages: 36');
     expect(text).toContain('36 bookmarks on one level');
@@ -335,7 +337,11 @@ test.describe('sections from a pasted text', () => {
     await open(page, 'repeats-deck.pdf');
     await page.getByTestId('toc-toggle').click();
     // What the assistant can do for the names is said with the choice made.
-    await expect(page.getByTestId('names-from')).toContainText('The assistant sees every page');
+    await expect(page.getByTestId('names-from')).toHaveCount(0);
+    await page.getByTestId('carry-titles').check();
+    await expect(page.getByTestId('names-from')).toContainText('pages with the same title stay the same');
+    await page.getByTestId('carry-none').check();
+    await expect(page.getByTestId('names-from')).toHaveCount(0);
     const lines = ['1 Dough', '  1 Dough', '  2 Ingredients', '5 Kneading', '  5 Kneading', '  6 Kneading', '  7 Kneading', '10 Resting', '  10 Resting', '  11 Resting', '15 The oven', '  15 The oven', '  16 The oven', '  29 Questions'];
     await box(page).fill(`sectile: 1\nfile: repeats-deck.pdf\npages: 29\n${lines.join('\n')}\n`);
     await expect(page.getByTestId('answer-names')).toContainText('4 of 4 headings are named exactly like the first page below');
@@ -376,6 +382,21 @@ test.describe('sections from a pasted text', () => {
     const pasted = parseSections(sectionsText('flat-deck'));
     expect(saved.files[0]).toMatchObject({ file: 'flat-deck.pdf', pages: 36 });
     expect(saved.files[0].lines.map(({ page: at, title }) => [at, title])).toEqual(pasted.files[0].lines.map(({ page: at, title }) => [at, title]));
+  });
+
+  test('are kept by the host page where it says so: with host-saves the dialog has no "Save as file" and says the page\'s sentence', async ({ page }) => {
+    await open(page, 'flat-deck.pdf');
+    await page.evaluate(() => document.querySelector('sectile-viewer')!.setAttribute('host-saves', 'This page keeps them with the PDF.'));
+    await page.getByTestId('toc-toggle').click();
+    await box(page).fill(sectionsText('flat-deck'));
+    await page.getByTestId('sections-show').click();
+    await expect(page.getByTestId('note')).toContainText('added. This page keeps them with the PDF.');
+    await expect(page.getByTestId('note')).not.toContainText('A reload forgets them');
+    await page.getByTestId('sections-add').click();
+    await expect(page.getByTestId('sections-kept')).toContainText('They are not in the PDF. This page keeps them with the PDF.');
+    await expect(page.getByTestId('sections-save')).toHaveCount(0);
+    await expect(page.getByTestId('sections-saved')).toHaveCount(0);
+    await expect(page.getByTestId('sections-remove')).toBeVisible();
   });
 
   test('are taken back with one press (scenario: Undo)', async ({ page }) => {

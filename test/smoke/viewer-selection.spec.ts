@@ -96,7 +96,7 @@ test.describe('selecting slides', () => {
     if (browserName === 'chromium') {
       await context.grantPermissions(['clipboard-read', 'clipboard-write']);
       await page.getByTestId('selection-copy').click();
-      await expect(page.getByTestId('note')).toHaveText('Copied: 0:02-0:04, 0:08');
+      await expect(page.getByTestId('note')).toHaveText('Copied the slide numbers: 0:02-0:04, 0:08');
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('0:02-0:04, 0:08');
     }
     await page.getByTestId('selection-clear').click();

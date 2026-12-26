@@ -40,6 +40,8 @@ export interface Extension {
   readonly contents?: ContentsPart;
   /** What it adds to the tags. */
   readonly tags?: TagsPart;
+  /** Its button with words at the end of the toolbar, such as the way into a mode of its own. */
+  readonly tool?: ToolPart;
   /** True: for as long as it says so, a tap with a finger on a card selects or deselects it
    *  instead of enlarging the page. */
   tapSelects?(): boolean;
@@ -69,6 +71,17 @@ export interface ContentsPart {
   readonly sections?: boolean;
 }
 
+/** A button with words in the toolbar. Its test id is `<id>-tool`. */
+export interface ToolPart {
+  label: string;
+  /** Name of one of the viewer's icons, or SVG markup. */
+  icon: string;
+  /** Said to a pointer that rests on it; default: the label. */
+  title?: string;
+  /** True: it is drawn as pressed, such as while its mode is on. */
+  pressed?(): boolean;
+  press(): void;
+}
 /** What an extension adds to the tags: a way to make them. */
 export interface TagsPart {
   /** True: tags can be added, so the tag button stands also for a PDF without tags. */
@@ -77,6 +90,8 @@ export interface TagsPart {
   foot?: Surface;
   /** True: every card shows the edge of all its tags, as if each were pinned. */
   all?(): boolean;
+  /** Opens its own way to get tags from an assistant: the dialog for sections then offers to go there. */
+  ask?(): void;
 }
 
 /** A feature an extension could give with another PDF. */

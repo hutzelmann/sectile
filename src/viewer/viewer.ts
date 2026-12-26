@@ -78,6 +78,7 @@ export class SectileViewer extends LitElement {
     workerSrc: { type: String, attribute: 'worker-src' },
     noDownload: { type: Boolean, attribute: 'no-download' },
     hostSections: { type: Boolean, attribute: 'host-sections' },
+    hostSaves: { attribute: 'host-saves' },
     emptySections: { type: String, attribute: 'empty-sections' },
     tocNumbers: { type: String, attribute: 'toc-numbers' },
     plainPreviews: { type: Boolean, attribute: 'plain-previews' },
@@ -138,6 +139,8 @@ export class SectileViewer extends LitElement {
   declare noDownload: boolean;
   /** The host page offers the way to change sections (see `sectionsOffer`): the quiet "Sections" button is not shown. */
   declare hostSections: boolean;
+  /** The host page keeps sections that were added, and this sentence says how: the dialog offers no "Save as file" of its own. */
+  declare hostSaves: string | null;
   /**
    * What a search does with sections that hold no match: `hide` (default) removes them,
    * `keep` leaves their headings and puts a placeholder where their slides were.
@@ -201,7 +204,7 @@ export class SectileViewer extends LitElement {
     get opening() { return element.#opening; },
     extensions: {
       closePanel: (focus) => element.#surfaces.closePanel(focus),
-      tapSelects: () => element.#extensions.tapSelects(), allTags: () => element.#extensions.allTags(), tags: () => element.#extensions.tags(),
+      tapSelects: () => element.#extensions.tapSelects(), allTags: () => element.#extensions.allTags(), tags: () => element.#extensions.tags(), tools: () => element.#extensions.tools(),
       key: (event, where) => element.#extensions.key(event, where),
       lift: (frame) => element.#extensions.lift(frame),
       filters: () => element.#extensions.filters(),
@@ -271,6 +274,7 @@ export class SectileViewer extends LitElement {
     this.fileName = null;
     this.noDownload = false;
     this.hostSections = false;
+    this.hostSaves = null;
     this.emptySections = 'hide';
     this.tocNumbers = 'slides';
     this.plainPreviews = false;
@@ -410,13 +414,8 @@ export class SectileViewer extends LitElement {
    * and has something to hold. Writing it opens or closes the bar as its toolbar button does,
    * but is not kept as the reader's choice; it can be written before the PDF is read.
    */
-  get barOpen(): boolean {
-    return this.#toolbar.state.changes;
-  }
-
-  set barOpen(open: boolean) {
-    this.#toolbar.setOpen(Boolean(open));
-  }
+  get barOpen(): boolean { return this.#toolbar.state.changes; }
+  set barOpen(open: boolean) { this.#toolbar.setOpen(Boolean(open)); }
 
   /** What the dialog for sections offers now: to add them, to paste a waited-for answer, to change them; null when nothing. */
   get sectionsOffer(): 'add' | 'answer' | 'change' | null { return this.#missing.offer; }
@@ -553,12 +552,12 @@ export class SectileViewer extends LitElement {
         ${this.#toolbar.changesBar()}
 
         <div class="body">
+          ${renderPopovers(this.#parts, model)}
           ${this.#panels.state.contents && model
             ? guard([model, current, this.#view.shown, this.tocNumbers, this.sectionsOffer, this._extRevision], () => this.#panels.contents(model, current))
             : nothing}
           ${this.#grid.render()}
           ${this.#map.render()}
-          ${renderPopovers(this.#parts, model)}
         </div>
 
         ${this.#panels.note()}

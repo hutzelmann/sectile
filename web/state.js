@@ -1,7 +1,7 @@
 // What the page knows of the PDFs it was given: in memory only, gone with the page.
 import { groupTitle } from './sectile.js';
 import { lecturesOf, stemOf } from './collection.js';
-import { headed } from './headings.js';
+import { headed, ownSections } from './headings.js';
 
 /** @typedef {{ id: number, file: File, name: string, size: number, modified: number,
  *   key: string | null, url: string | null, pages: number | null,
@@ -59,8 +59,12 @@ function nameOf(block) {
 export function blocks() {
   const kept = (entry) => state.sections.get(stemOf(entry.name));
   const titles = new Map(state.entries.flatMap((entry) => (kept(entry)?.title ? [[entry.name, kept(entry).title]] : [])));
-  // What a PDF is, where a sections file says so: shown on its card.
-  const kinds = (block) => ({ ...block, entries: block.entries.map((item) => ({ ...item, kind: kept(item.entry)?.kind ?? null, sectioned: (kept(item.entry)?.lines.length ?? 0) > 0 })) });
+  // What a PDF is, where a sections file says so: shown on its card. `sectioned`: it shows sections
+  // that are not in it; `changed`: in the place of sections of its own.
+  const kinds = (block) => ({ ...block, entries: block.entries.map((item) => {
+    const sectioned = (kept(item.entry)?.lines.length ?? 0) > 0;
+    return { ...item, kind: kept(item.entry)?.kind ?? null, sectioned, changed: sectioned && item.entry.probed && ownSections(item.entry) };
+  }) });
   return lecturesOf(state.entries, { apart: state.apart, joined: state.joined, sections: state.lectureFile, pinned: state.pinned, alone: state.alone, titles }).map((block) => kinds(block.kind === 'lecture'
     ? { ...headed(block, state.sections), key: block.lecture.key, name: nameOf(block) }
     : block));

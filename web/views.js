@@ -12,6 +12,9 @@ import { hush } from './status.js';
 import { drawTab } from './tab.js';
 import { allButton, closeViewer, deckAdd, fillWhere, places, where } from './viewer.js';
 
+/** Where the viewer's dialog and notes send the reader to keep what was added. */
+const SAVES = '“Save” in the list of your PDFs keeps them as a file.';
+
 /** Draws the view the state names. */
 export function render() {
   // The title of the tab says what is open (tab.js): a browser keeps titles in its history, so the
@@ -113,6 +116,10 @@ function newViewer(place) {
   const viewer = document.createElement('sectile-viewer');
   viewer.workerSrc = workerSrc;
   viewer.noDownload = true;
+  // The one "Save" of the list keeps what is added here.
+  viewer.hostSaves = SAVES;
+  // "Edit" in the toolbar leads to sections that were added: the viewer keeps its quiet "Sections" button back.
+  viewer.hostSections = true;
   if (place) viewer.place = place;
   viewer.addEventListener('largeview', (event) => {
     viewer.dataset.large = event.detail.open ? 'open' : '';

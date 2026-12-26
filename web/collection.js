@@ -292,12 +292,13 @@ export function lecturesOf(entries, { apart = new Set(), joined = new Set(), sec
 }
 
 /** What stands under a lecture's title, or under its place in the list once separated. */
-export function lectureNote({ lecture, combined, entries }) {
+export function lectureNote({ lecture, combined, entries, name }) {
   const count = entries.length;
   if (!combined) return `${count} separate PDFs`;
   // Pages, not slides: overlay steps are not known before a PDF is opened.
   const pages = entries.reduce((sum, { entry }) => sum + (entry.pages ?? 0), 0);
-  const parts = [`${count} PDFs`, ...(pages > 0 ? [`${pages} pages`] : [])];
+  // A group without a name is called by its count already: said once.
+  const parts = [...(/^\d+ PDFs?$/.test(name ?? '') ? [] : [count === 1 ? '1 PDF' : `${count} PDFs`]), ...(pages > 0 ? [`${pages} pages`] : [])];
   const missing = lecture.missing ?? 0;
   if (missing > 0) parts.push(missing === 1 ? '1 more PDF is not here' : `${missing} more PDFs are not here`);
   return parts.join(' · ');

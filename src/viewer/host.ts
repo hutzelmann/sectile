@@ -1,7 +1,7 @@
 import type { DocumentModel } from '../core/model.js';
 import type { MinimapGeometry } from './minimap.js';
 import type {
-  BarSection, ContentsPart, Deck, Decoration, Extension, Filter, LightboxPart, MissingFeature, Surface, TagsPart, Target, ViewerContext,
+  BarSection, ContentsPart, Deck, Decoration, Extension, Filter, LightboxPart, MissingFeature, Surface, TagsPart, Target, ToolPart, ViewerContext,
 } from './extension.js';
 
 type Kept = ViewerContext['kept'];
@@ -190,6 +190,11 @@ export class ExtensionHost {
   /** The sections of the bar that have something to show. */
   sections(): { ext: Extension; bar: BarSection }[] {
     return this.bars().filter(({ ext, bar }) => this.guard(ext, () => bar.present(), false));
+  }
+
+  /** The buttons extensions put at the end of the toolbar, as they stand now. */
+  tools(): { id: string; tool: ToolPart; pressed: boolean; press(): void }[] {
+    return this.#collect((ext) => (ext.tool ? { id: ext.id, tool: ext.tool, pressed: ext.tool.pressed?.() === true, press: () => this.guard(ext, () => ext.tool!.press(), undefined) } : null));
   }
 
   /** The extensions that add to the tags. */

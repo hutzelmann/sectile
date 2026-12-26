@@ -50,7 +50,8 @@ move when it opens or closes.
 A tag button in the toolbar, beside the search box and looking like the other tools, SHALL open
 and close the panel. The panel SHALL start closed, on every screen. It SHALL close on Escape and
 on a click into the grid, and stay open while the reader uses its chips. The button SHALL show
-how many tags are in the query or pinned, when there are any.
+how many tags are in the query or pinned, when there are any. Its name SHALL be "Tags", and
+"Tags: 3 in use" with such a count.
 
 #### Scenario: Closed at first
 - **WHEN** the tagged fixture deck is shown, wide or at 390 pixels

@@ -89,11 +89,19 @@ the grid behind SHALL NOT react to them.
 
 ### Requirement: Stepping follows the search filter
 While a search filter is active, stepping SHALL move through the frames shown in the grid only.
+Outside the presentation the lightbox SHALL then say, after the place in the PDF, which of the
+frames shown this one is: "2 of the 3 shown", or "the only one shown". While every frame is
+shown it SHALL say nothing of the kind.
 
 #### Scenario: Filtered grid
 - **WHEN** a query leaves the frames `1:04` and `3:02` in the grid, `1:04` is open and the reader
   presses Shift+Down
-- **THEN** `3:02` is shown
+- **THEN** `3:02` is shown, and the lightbox says "2 of the 2 shown"
+
+#### Scenario: The only one
+- **WHEN** a query leaves one frame in the grid and it is opened
+- **THEN** the lightbox says "the only one shown"; once the query is cleared and a frame is
+  opened, it says nothing of the kind
 
 ### Requirement: Closing
 Escape or a click outside the slide SHALL close the lightbox, and the grid SHALL then show the

@@ -24,7 +24,8 @@ contents, the map or the window change its width.
 
 Double-click a page to enlarge it. Links on it work, and its text can be selected and copied.
 
-- The header says where you are, such as "5 of 54".
+- The header says where you are, such as "5 of 54"; under a search also which of the pages
+  found, such as "2 of the 3 shown".
 - Step with the keys, a swipe, or the Previous and Next buttons.
 - **Present:** the button in the corner, or `F`, shows the page alone on the full screen. The
   button is missing where the browser allows no full screen: on an iPhone, and in an `<iframe>`

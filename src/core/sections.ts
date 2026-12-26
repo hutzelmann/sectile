@@ -339,6 +339,8 @@ function readFor(file: SectionsFile, { name, pages, slides = pages, sectioned = 
     return;
   }
   answer.fits.push({ name, items, note: chosen.note });
+  // Taken though written for another name: said, so that an answer for another PDF is seen as one.
+  if (chosen.renamed && !chosen.note) answer.warnings.push(of(`The answer names ${chosen.renamed}. It is taken for ${name}.`));
   const short = endsEarly(chosen.block, pages);
   if (short) answer.warnings.push(of(short));
 }

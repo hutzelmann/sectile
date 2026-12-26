@@ -333,6 +333,28 @@ test.describe('edited by hand meanwhile', () => {
     expect((await done(page)).drawn).toBe(whole);
   });
 
+  test('a section folded in the kept overview stays folded when a PDF of it was edited meanwhile', async ({ page }) => {
+    await both(page);
+    await toList(page);
+    await page.getByTestId('lecture-open').click();
+    const ends = viewer(page).locator('.row.heading', { hasText: 'End' }).locator('.heading-button');
+    await ends.first().click();
+    await expect(ends.first()).toHaveAttribute('aria-expanded', 'false');
+    const tiles = await viewer(page).locator('.thumb').count();
+    await toList(page);
+    await card(page, 'Module_1.pdf').click();
+    await rename(page, 'Start', 'Opening');
+    await toList(page);
+    await page.getByTestId('lecture-open').click();
+    await expect.poll(() => chapters(page)).toEqual(['Opening', 'End', 'Start', 'End']);
+    expect(await marked(page)).toBe('whole');
+    // Built anew in place under the new name: what was folded is folded, and nothing else.
+    await expect(ends).toHaveCount(2);
+    await expect(ends.first()).toHaveAttribute('aria-expanded', 'false');
+    await expect(ends.last()).toHaveAttribute('aria-expanded', 'true');
+    await expect(viewer(page).locator('.thumb')).toHaveCount(tiles);
+  });
+
   test('a PDF renamed in the list is called so in its kept viewer and in the kept overview: in place', async ({ page }) => {
     const before = await both(page);
     await toList(page);
@@ -425,8 +447,8 @@ test.describe('edited by hand meanwhile', () => {
     await expect(viewer(page).getByTestId('changes')).toBeHidden();
     expect(await headings(page)).toEqual(['1 Networks', '2 Paths', '2 Switching', '1 Storage']);
     // Editing is offered again, as in a viewer that was never left.
-    if (!await edit(page).isVisible()) await viewer(page).getByTestId('toc-toggle').click();
     await expect(edit(page)).toHaveText('Edit');
+    await expect(edit(page)).toHaveAttribute('aria-pressed', 'false');
     // The same when it is left for another PDF in the toolbar.
     await startEditing(page);
     await choose(page, 'small.pdf');

@@ -12,8 +12,8 @@ Add the PDFs. They are listed as cards with their first page; adding opens nothi
   number, such as `bread-1-ingredients.pdf` and `bread-2-dough.pdf`, in the order of the
   numbers. Portrait documents are listed below.
 - **Open as one overview** opens the group; a card opens that PDF alone.
-- **Show separately** takes a group apart, **Combine … PDFs into one overview** puts landscape
-  PDFs together.
+- **Show separately** takes a group apart: each PDF then opens alone, and they stay together
+  under their heading. **Combine … PDFs into one overview** puts landscape PDFs together.
 - The "…" menu of a card moves it within its group, into another group, out of its group, or to
   the start of a new one. Dragging does the same, and a note offers **Undo**. The order of the
   cards is the order of the chapters.
@@ -24,7 +24,8 @@ Add the PDFs. They are listed as cards with their first page; adding opens nothi
   and the browser then asks before you leave or reload the page.
 
 In the viewer, the button at the start of the toolbar switches between the group and its PDFs,
-and **All PDFs** leads back to the list.
+and **All PDFs** leads back to the list, where the PDFs are arranged and saved. **Edit** at the
+end of the toolbar changes the sections and tags of what is shown.
 
 ### What a group is called
 

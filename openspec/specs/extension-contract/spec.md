@@ -180,12 +180,22 @@ installed.
 The element SHALL say through a read-only property what its dialog for sections offers at the
 moment (to add sections, to paste a waited-for answer, to change them, or nothing), and SHALL
 open that dialog through a method. With the attribute `host-sections` the element SHALL NOT
-show its quiet "Sections" button; the button that says sections are missing SHALL stay.
+show its quiet "Sections" button; the button that says sections are missing SHALL stay. With
+the attribute `host-saves`, or the property `hostSaves`, the page SHALL be able to give one
+sentence that says how it keeps sections that were added: the dialog SHALL then say this
+sentence in the place of its own words about saving, SHALL offer no "Save as file", and the
+note after sections were added SHALL end with it.
 
 #### Scenario: Opened by the host
 - **WHEN** a PDF with pasted sections is shown with `host-sections` and the page calls
   `openSections()`
 - **THEN** the toolbar has no "Sections" button, the dialog opens, and the method returns true
+
+#### Scenario: Kept by the host
+- **WHEN** a PDF with pasted sections is shown with `host-saves="This page keeps them with the
+  PDF."`
+- **THEN** the dialog says that sentence after "They are not in the PDF.", and holds no "Save
+  as file"
 
 ### Requirement: Contributions to the table of contents
 An extension SHALL be able to draw at the foot of the table of contents, and to draw the
@@ -203,6 +213,21 @@ contents. Without such an extension the table of contents SHALL be as before.
 - **WHEN** the extension says that it draws the entries
 - **THEN** its entries stand in the place of the viewer's, and the viewer's come back when it
   says so no longer
+
+### Requirement: A button with words at the end of the toolbar
+An extension SHALL be able to put one button with an icon and a word at the end of the toolbar,
+such as the way into a mode of its own. It SHALL give the word, the icon, optionally what a
+resting pointer is told (else the word), optionally whether the button is drawn as pressed now,
+and what a press does. The viewer SHALL draw it after its own tools while a PDF is shown, SHALL
+say with `aria-pressed` what the extension says, and SHALL give it the test id `<id>-tool`. In
+a narrow viewer it SHALL keep its word and end the last row of tools. Without such an extension
+the toolbar SHALL be as before.
+
+#### Scenario: A mode
+- **WHEN** an extension with the id `edit` gives such a button "Edit" that says it is pressed
+  while its mode is on, and the reader presses it
+- **THEN** the toolbar ends with "Edit", found by the test id `edit-tool`, and it is marked as
+  pressed until it is pressed again
 
 ### Requirement: A button on a heading row
 A piece that an extension gives for a heading row at the row's edge SHALL be drawn at the end
@@ -227,8 +252,9 @@ bar SHALL be named by it.
 ### Requirement: Another outline for a PDF shown, in place
 An extension SHALL be able to give one of the PDFs shown another outline, and in an overview of
 several another title, or to give it its own bookmarks back. The viewer SHALL build its
-headings anew from what it has read, SHALL keep the pages in view, and SHALL NOT open a PDF
-again. The element's properties SHALL then say the new state. For each PDF shown an extension
+headings anew from what it has read, SHALL keep the pages in view, SHALL keep folded the
+sections that were folded (a heading is the same one by its turn among the headings of its
+slide, whatever it is called now), and SHALL NOT open a PDF again. The element's properties SHALL then say the new state. For each PDF shown an extension
 SHALL be able to read its file name, its page count, whether its headings were given from
 outside the PDF, and its model as when it is shown alone.
 
@@ -242,7 +268,9 @@ An extension SHALL be able to say that tags can be added; the viewer SHALL then 
 button also for a PDF without tags, whose panel says that there are none. It SHALL be able to
 draw at the foot of the tag panel; a press there SHALL close the panel, as what stands at its
 foot leads out of it. It SHALL be able to say that, for as long as it says so, every card shows
-the edge of all its tags, as for pinned ones.
+the edge of all its tags, as for pinned ones. It SHALL be able to give its own way to ask an
+assistant for tags: the viewer's dialog for sections SHALL then hold the switch "Sections |
+Tags", whose "Tags" closes that dialog and calls the extension.
 Without such an extension the tag button and the panel SHALL be as before.
 
 #### Scenario: A foot

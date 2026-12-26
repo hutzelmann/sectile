@@ -150,7 +150,7 @@ test.describe('moving the selection by key', () => {
     await press(page, 'Shift+ArrowRight', '0:02, 0:03');
     await press(page, 'Shift+ArrowRight', '0:02-0:04');
     await page.keyboard.press('Control+c');
-    await expect(page.getByTestId('note')).toHaveText('Copied: 0:02-0:04');
+    await expect(page.getByTestId('note')).toHaveText('Copied the slide numbers: 0:02-0:04');
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('0:02-0:04');
   });
 

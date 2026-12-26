@@ -232,7 +232,7 @@ test.describe('a lecture and missing sections', () => {
     // Where the reader sees the sections, the way to change them; the dialog says what a new answer does.
     await expect(page.getByTestId('toc-sections')).toHaveText('Change sections');
     // A viewer without the editing extension has nothing of it: no "Edit", no handles, no line.
-    await expect(page.locator('[data-testid="edit-start"], .edit-more, .edit-at-heading, .edit-start-here, [data-testid="edit"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="edit-tool"], .edit-more, .edit-at-heading, .edit-start-here, [data-testid="edit"]')).toHaveCount(0);
     await page.getByTestId('toc-sections').click();
     await expect(page.getByTestId('structure').getByRole('heading')).toHaveText('Sections');
     await expect(page.getByTestId('sections-replace')).toHaveText('The sections of these PDFs were added, they are not in the PDFs. A new answer replaces those of the PDFs it names.');

@@ -51,6 +51,7 @@ Name the PDF.js worker script in `worker-src` (`pdfjs-dist/build/pdf.worker.min.
 | `related-only` | flag | Show only the selected pages and those linked with them. |
 | `missing-features` | `show` (default), `hide` | Whether the viewer offers to [add sections](sections.md) to a PDF without them. |
 | `host-sections` | flag | Hide the "Sections" button: your page offers it. |
+| `host-saves` | text | Your page keeps sections that were added: the sentence that says how. The dialog then has no "Save as file", and says this sentence instead. |
 | `no-download` | flag | Hide the download button. |
 
 ## Properties
@@ -124,8 +125,9 @@ const edit = viewer.use(editing());
 viewer.addEventListener('sectionsedit', ({ detail }) => keep(detail.name, detail.text));
 ```
 
-The reader then finds **Edit** at the foot of the table of contents
-([what it offers](sections.md#correct-a-heading-yourself)); "Change sections" moves into it.
+The reader then finds **Edit** at the end of the toolbar
+([what it offers](sections.md#correct-a-heading-yourself)), for every PDF; "Change sections"
+moves into the line of editing, as **Ask an assistant**.
 The tag button stands in every PDF, with **Add tags** or **Edit tags** at the foot of its panel
 ([tags of the reader's own](tags.md#add-your-own-tags)); while they edit, a tap on a touch
 screen selects a page.

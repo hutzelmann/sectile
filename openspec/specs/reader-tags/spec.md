@@ -97,7 +97,7 @@ button for tags SHALL be drawn on the cards.
 
 ### Requirement: The tag field
 The tag field SHALL say how many pages are selected, or that pages are to be selected, and how
-several are selected: by Ctrl+click and Shift+click, or, where the pointer is a finger, by a
+several are selected: by Ctrl+click or Space and by Shift+click, or, where the pointer is a finger, by a
 tap, with the word that a page is enlarged after "Done". Beside the count it SHALL offer
 "Clear", which selects none. It
 SHALL list every tag shown with the number of its pages, and before each a box that says
@@ -110,7 +110,10 @@ the first entry: a tag in use where one matches, the new tag only where none doe
 SHALL stay open while the reader selects other pages. It
 SHALL be usable by pointer, by keyboard and by touch: `T` opens it while editing, the arrow
 keys move in the list, Space presses the box of the entry they are on while no name is typed,
-Escape closes it with the focus on "Tag".
+Escape closes it with the focus on "Tag". In a window up to 600 px wide the field SHALL be
+part of the line, below its buttons and as wide as it, so that the pages to select stay in view
+under it; where the table of contents lies over the pages (a viewer narrower than 640 px), it
+SHALL close when the field opens.
 
 #### Scenario: Three pages, a new tag
 - **WHEN** no tag exists, and the reader selects three pages, presses "Tag", types "example"
@@ -133,7 +136,12 @@ Escape closes it with the focus on "Tag".
 
 #### Scenario: Nothing selected
 - **WHEN** the tag field is opened without a selection
-- **THEN** it says "Select pages to tag them", lists the tags, and no box can be pressed
+- **THEN** it says "Select pages to tag them." and "Ctrl+click or Space adds a page,
+  Shift+click a range.", lists the tags, and no box can be pressed
+
+#### Scenario: A narrow window
+- **WHEN** the field is opened in a window 390 px wide while the table of contents is open
+- **THEN** the table of contents is closed, and the field stands in the line, above the pages
 
 #### Scenario: Keyboard only
 - **WHEN** the reader selects pages with Space and Shift+arrow, presses `T`, moves to
@@ -144,12 +152,20 @@ Escape closes it with the focus on "Tag".
 Every tag of the list that the reader made SHALL have a menu with "Rename" and "Remove from all
 pages". Renaming SHALL change the name on every page of every PDF shown; a name whose key
 another tag has SHALL make one tag of the two, and the line SHALL say so. An empty name SHALL
-change nothing.
+change nothing. A search that asks for a tag SHALL follow it: renamed, the search SHALL ask for
+the new name; removed from all pages, where the PDF does not bring it, the search SHALL ask for
+it no longer, so that the grid is not left empty.
 
 #### Scenario: Renamed
 - **WHEN** the reader renames "example" to "worked example"
 - **THEN** the chip, the count and `#worked-example` are those of the same pages, and
   `#example` finds nothing as a tag
+
+#### Scenario: Searched for meanwhile
+- **WHEN** the search holds `#example`, and the reader renames "example" to "proof" and then
+  removes "proof" from all pages
+- **THEN** the search holds `#proof` with the same pages shown, and then nothing, with every
+  page shown
 
 #### Scenario: Two become one
 - **WHEN** the reader renames "sample" to "example", which exists
@@ -175,8 +191,8 @@ SHALL take it from those pages alone; the line SHALL say that it stays where the
 While the extension is installed, the tag button SHALL stand beside the search box in every
 PDF, also in one without tags, whose panel SHALL say "No tags yet." The foot of the panel SHALL
 hold one button that begins editing and opens the tag field: "Add tags" while the PDF has no
-tags, "Edit tags" otherwise. This SHALL work in a PDF without headings, where the table of
-contents offers no "Edit".
+tags, "Edit tags" otherwise. It SHALL lead where "Edit" in the toolbar and then "Tag" lead, in
+every PDF, also in one without headings.
 
 #### Scenario: A PDF without headings
 - **WHEN** a PDF without bookmarks is shown with the extension installed
@@ -199,6 +215,19 @@ SHALL deselect it. Outside editing a tap SHALL enlarge the page, as before.
 #### Scenario: Done
 - **WHEN** the reader presses "Done" and taps a page
 - **THEN** the page is enlarged
+
+### Requirement: A selection made for tagging ends with editing
+Where the tag field was open since editing began, the end of editing SHALL leave no page
+selected: the pages were selected to tag them, and reading begins with none. A selection made
+while editing without the tag field SHALL stay.
+
+#### Scenario: Tagged, then Done
+- **WHEN** the reader selects the first and the third page, tags them and presses "Done"
+- **THEN** both carry the tag and no page is selected
+
+#### Scenario: Without the tag field
+- **WHEN** the reader presses "Edit", selects the second page and presses "Done"
+- **THEN** the second page is still selected
 
 ### Requirement: What is tagged shows while editing
 While editing, every card SHALL carry the edge of its tags, as for pinned tags. After "Done"
@@ -256,12 +285,25 @@ back. It SHALL ask for an answer of header lines and tag lines in the form of th
 - **THEN** it is the text it was before this change
 
 ### Requirement: The dialog says what is sent
-The dialog for tags SHALL say in its introduction that an AI assistant writes the tags: the
-reader copies a prompt, gives it to a chat assistant they use, and pastes its answer. Where the
+The dialog for tags SHALL be titled "Add tags" and SHALL have the frame of the dialog for
+sections: the title, a cross that closes it, Escape and a press beside it, and the switch
+"Sections | Tags" that leads to the other one where sections can be asked for (see
+`missing-structure`). "Ask an assistant" in the line of editing SHALL open it while the tag
+field is open and where the dialog for sections offers nothing; the tag field itself SHALL hold
+no way to it. Its introduction SHALL say in few words that an AI assistant writes them, that
+the PDF is not changed, and that an answer adds tags and takes none away; the three steps say
+how. The tags wanted and what the assistant gets SHALL be chosen in the first step, where the
+prompt is made of them. Where the
 reader chooses to attach the PDF, it SHALL say that the PDF is sent to the assistant and may
 leave the device; where the prompt carries words of the pages, that these are sent with it. It
 SHALL NOT say that sectile contacts no service or that nothing leaves through sectile. Its
 sentences about what is sent SHALL be those of the sections dialog.
+
+#### Scenario: Opened from the line
+- **WHEN** the tag field is open and the reader presses "Ask an assistant" in the line
+- **THEN** the dialog "Add tags" opens and reads "An AI assistant writes them. The PDF is not
+  changed. An answer adds tags and takes none away."; its first step holds the field for the
+  tags wanted and "Attach the PDF yourself", chosen
 
 #### Scenario: Attaching
 - **WHEN** the dialog is open with "Attach the PDF yourself" chosen
@@ -282,7 +324,8 @@ the answer. What fits SHALL be added: pages to tags of the same key, new tags af
 there; no page SHALL lose a tag, and no section SHALL change. It SHALL be one step: the line
 SHALL say how many tags on how many pages came, and "Undo" SHALL take it back. The dialog SHALL
 say, where the answer is pasted, that an answer may miss pages and that the reader can add them
-by hand.
+by hand. An answer that names another PDF and is taken all the same SHALL give a warning that
+names both, so that an answer written for another PDF is seen as one.
 
 #### Scenario: Added
 - **WHEN** a PDF has "example" by hand on page 4 and added sections, and an answer gives
@@ -296,6 +339,11 @@ by hand.
 #### Scenario: May miss pages
 - **WHEN** the dialog is open
 - **THEN** it says in one sentence that an answer may miss pages, which can be tagged by hand
+
+#### Scenario: Written for another PDF
+- **WHEN** the answer for the one PDF shown, `talk.pdf`, names `other.pdf`
+- **THEN** its tags are offered, and the dialog says "The answer names other.pdf. It is taken
+  for talk.pdf."
 
 #### Scenario: No tags
 - **WHEN** the answer holds the header lines of the PDF and no tag line

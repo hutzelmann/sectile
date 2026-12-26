@@ -61,7 +61,8 @@
               <button type="button" class="primary" data-testid="choose">Choose PDFs</button>
               <span class="drag-hint" data-testid="drag-hint">or drag them here</span>
             </p>
-            <p class="together">Add several at once: PDFs that belong together become one overview.</p>
+            <p class="together">Add several at once: PDFs that belong together become one overview.
+              <span class="again" data-testid="again">A file you saved here before goes in with its PDFs.</span></p>
           </div>
           <!-- The words of the veil, in the place the files are dragged to. -->
           <p class="drop-now" data-testid="drop-now" aria-hidden="true">Drop to add PDFs</p>
@@ -88,6 +89,7 @@
           <div id="gain" data-testid="gain" hidden>
             <p>Give your PDFs chapters and a table of contents.</p>
             <button type="button" data-testid="ask-open" aria-haspopup="dialog">Get sections with an AI assistant</button>
+            <button type="button" class="quiet" data-testid="ask-change" aria-haspopup="dialog" hidden>Change sections</button>
           </div>
         </div>
         <section id="refused" data-testid="refused" aria-label="Files not added" hidden>
@@ -118,8 +120,7 @@
         <p></p>
         <button type="button" data-testid="ask-remove">Remove sections</button>
       </div>
-      <p class="quiet-text" id="ask-several" hidden>For several PDFs the assistant also says what each is called, what it is, and which belong together. A PDF that has its sections keeps them.</p>
-      <p class="quiet-text">An AI assistant writes them: you copy a prompt, give it to a chat assistant you use, and paste its answer here. The PDFs are not changed.</p>
+      <p class="quiet-text">An AI assistant writes them<span id="ask-several" hidden>, and says what each PDF is called and which belong together</span>. The PDFs are not changed.</p>
       <sectile-ask></sectile-ask>
       <button type="button" class="dialog-close" data-testid="ask-close" aria-label="Close" title="Close">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>

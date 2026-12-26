@@ -13,9 +13,16 @@ test.describe('search', () => {
     const filters = await page.evaluate(() => (window as unknown as { __filters: { count: number }[] }).__filters);
     expect(filters[filters.length - 1]).toEqual({ query: 'keelbaot', count: 1, total: 54 });
 
+    // Large, the slide says that it is the only one shown: "Next" has nowhere to go.
+    await tile(page, '2:03').locator('.thumb').dblclick();
+    await expect(page.getByTestId('lightbox-among')).toHaveText('the only one shown');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('lightbox-among')).toHaveCount(0);
+
+    // Emptied, the search shows all slides again, and what was found stays in view among them.
     await page.getByTestId('search').fill('');
-    await expect(tile(page, '0:02')).toBeVisible();
-    await expect(page.locator('h1').first()).toHaveText('0. Organization');
+    await expect(tile(page, '2:02')).toBeVisible();
+    await expect(tile(page, '2:03')).toBeInViewport();
   });
 
   test('keeps a whole section when its heading matches', async ({ page }) => {

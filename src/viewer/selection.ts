@@ -358,7 +358,7 @@ export class SlideSelection {
     } catch {
       copied = legacyCopy(text, document.body);
     }
-    this.#parts.panels.say(copied ? `Copied: ${text}` : text);
+    this.#parts.panels.say(copied ? `Copied the ${cardWord(this.#parts.host.model)} numbers: ${text}` : text);
   }
 
   /** Escape drops the selection; false when there is none or for any other key. */

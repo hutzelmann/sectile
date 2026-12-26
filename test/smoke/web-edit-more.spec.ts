@@ -49,7 +49,7 @@ test.describe('a joined overview', () => {
     await item(page, 'down').click();
     await expect.poll(() => headings(page)).toEqual(['1 Networks', '2 Layers', '2 Rigging', '2 Names', '1 Storage', '2 Disks', '3 File systems', '2 Object stores']);
     // The first change of a PDF's own bookmarks says where they went and how they come back.
-    await expect(line(page)).toHaveText('“File systems” is one level down. The PDF file stays as it is. To get its own headings back, use “Remove sections”.');
+    await expect(line(page)).toHaveText('“File systems” is one level down. The PDF file stays as it is. “Remove sections…” below the table of contents brings back what it had.');
     // In the second PDF too, a page that begins a heading offers no second one; the page after it does.
     const tile = (label: string) => page.locator(`sectile-viewer:not([hidden]) .tile[data-label="${label}"]`).last();
     await expect(tile('6').locator('.edit-start-here')).toHaveCount(0);
@@ -57,7 +57,12 @@ test.describe('a joined overview', () => {
     // The reader stays at the heading they changed: nothing is read anew, nothing jumps to the top.
     expect(await top()).not.toBe('1/1');
     await page.setViewportSize({ width: 1280, height: 800 });
-    await expect(page.getByTestId('edit-ask')).toHaveText('Ask an assistant, or remove sections');
+    // The line asks an assistant; of several PDFs the dialog removes sections, where it says of which.
+    await expect(page.getByTestId('edit-ask')).toHaveText('Ask an assistant');
+    await expect(page.getByTestId('edit-remove-sections')).toHaveText('Remove sections…');
+    await page.getByTestId('edit-remove-sections').click();
+    await expect(page.getByTestId('sections-remove')).toBeVisible();
+    await page.keyboard.press('Escape');
     await more(page, 'Rigging').click();
     await item(page, 'remove').click();
     await expect.poll(() => headings(page)).toEqual(['1 Networks', '2 Layers', '2 Names', '1 Storage', '2 Disks', '3 File systems', '2 Object stores']);
@@ -86,7 +91,8 @@ test.describe('a PDF with its own bookmarks', () => {
     await name(page).fill('1. First steps');
     await page.keyboard.press('Enter');
     await expect.poll(() => headings(page)).toEqual([...OWN.slice(0, 3), '1 1. First steps', ...OWN.slice(4)]);
-    await expect(line(page)).toHaveText('“1. Introduction” is called “1. First steps”. The PDF file stays as it is. To get its own headings back, use “Remove sections”.');
+    await expect(line(page)).toHaveText('“1. Introduction” is called “1. First steps”. The PDF file stays as it is. “Restore the PDF’s own sections” below the table of contents brings back what it had.');
+    await expect(page.getByTestId('edit-remove-sections')).toHaveText('Restore the PDF’s own sections');
     // Every page keeps its place and its title.
     expect(await page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.model!.frames.length)).toBe(20);
     await expect(save(page)).toHaveAttribute('data-state', 'unsaved');
@@ -111,6 +117,43 @@ test.describe('a PDF with its own bookmarks', () => {
   });
 });
 
+test('a PDF without sections is edited too: "Start a section at page N" starts the first one by hand, and the list says "Sections added"', async ({ page }) => {
+  await pick(page, 'plain.pdf', 'sections.pdf');
+  await covered(page, 2);
+  await card(page, 'plain.pdf').click();
+  await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')?.model?.frames.length)).toBe(5);
+  expect(await headings(page)).toEqual([]);
+  await startEditing(page);
+  const start = page.locator('sectile-viewer:not([hidden]) .edit-start-here');
+  await expect(start).toHaveCount(5);
+  await expect(start.nth(2)).toHaveAccessibleName('Start a section at page 3');
+  await start.nth(2).click();
+  await expect(name(page)).toBeFocused();
+  await name(page).fill('Middle');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => headings(page)).toEqual(['1 Middle']);
+  // The PDF had no sections of its own: nothing is said of bringing them back, and the button removes.
+  await expect(line(page)).not.toContainText('brings back what it had');
+  await expect(page.getByTestId('edit-remove-sections')).toHaveText('Remove sections');
+  await expect(start).toHaveCount(4);
+  await done(page).click();
+  await page.getByTestId('all-pdfs').click();
+  await expect(save(page)).toHaveAttribute('data-state', 'unsaved');
+  await expect(card(page, 'plain.pdf')).toHaveAccessibleName(/sections added/);
+  await expect(card(page, 'plain.pdf').getByTestId('card-sections')).toHaveAttribute('title', 'Sections added');
+  // A PDF that has sections of its own says that they were changed.
+  await card(page, 'sections.pdf').click();
+  await expect.poll(() => headings(page)).toEqual(OWN);
+  await startEditing(page);
+  await more(page, '1. Introduction').click();
+  await item(page, 'remove').click();
+  await done(page).click();
+  await page.getByTestId('all-pdfs').click();
+  await expect(card(page, 'sections.pdf')).toHaveAccessibleName(/sections changed/);
+  // The mark shows where the PDFs differ in it: both show sections that are not in them now.
+  await expect(page.getByTestId('card-sections')).toHaveCount(0);
+});
+
 test('in the list, "Rename" in the menu of a card calls the PDF anew without any mode, with "Undo" in the line', async ({ page }) => {
   await pick(page, ...OS);
   await covered(page, 2);
@@ -125,7 +168,8 @@ test('in the list, "Rename" in the menu of a card calls the PDF anew without any
   // The overview calls it the same.
   await page.getByTestId('lecture-open').click();
   await expect.poll(() => headings(page)).toEqual(['1 Nets and wires', ...JOINED.slice(1)]);
-  await expect(edit(page)).toHaveCount(0);
+  await expect(edit(page)).toHaveAttribute('aria-pressed', 'false');
+  await expect(done(page)).toHaveCount(0);
   await page.getByTestId('all-pdfs').click();
   // Escape leaves the name as it is; "Undo" takes the new one back.
   await page.locator('#shelves li', { has: card(page, OS[0]) }).getByTestId('move').click();

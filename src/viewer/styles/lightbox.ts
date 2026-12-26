@@ -48,7 +48,7 @@ export const lightbox = css`
       font-weight: 600;
       font-variant-numeric: tabular-nums;
     }
-    .steps {
+    .steps, .among {
       flex: none;
       opacity: 0.7;
       font-variant-numeric: tabular-nums;

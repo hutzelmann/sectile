@@ -5,11 +5,14 @@
 import { html, nothing, render, type TemplateResult } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { tagColor } from '../core/tags.js';
-import { askDialog, showAsk } from './tagask.js';
+import { askDialog } from './tagask.js';
 import type { TagRow, TagWork } from './tags.js';
 
 const TAG = '<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3" fill="currentColor"/></svg>';
 const DOTS = '<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
+
+/** Below this width the viewer is as narrow as a phone, as the viewer itself takes it. */
+const NARROW = 640;
 
 /** The colour of a tag as the viewer gives it, unless the host page sets one. */
 function colour(key: string): string {
@@ -20,11 +23,15 @@ function colour(key: string): string {
 /** Opens or closes the field. */
 export function toggleField(work: TagWork, open = !work.open): void {
   work.open = open;
+  if (open) work.used = true;
   work.typed = '';
   work.at = 0;
   work.more = work.renaming = work.problem = null;
   work.focus = open ? 'field' : 'button';
-  work.edit.ctx?.refresh();
+  const { ctx } = work.edit;
+  // In a viewer as narrow as a phone the table of contents lies over the pages and the field: it gives way.
+  if (open && ctx && ctx.element.clientWidth < NARROW) ctx.contents(false);
+  ctx?.refresh();
 }
 
 function typedKey(work: TagWork, event: KeyboardEvent): void {
@@ -55,7 +62,7 @@ function nameKey(work: TagWork, row: TagRow, event: KeyboardEvent): void {
 
 /** How several pages are selected, said in the field: a plain click selects one alone. */
 const HOW = (word: string) => (globalThis.matchMedia?.('(pointer: coarse)').matches
-  ? `Tap a ${word} to select it, tap again to take it out. To enlarge a ${word}, press “Done” first.` : `Ctrl+click adds a ${word}, Shift+click a range.`);
+  ? `Tap a ${word} to select it, tap again to take it out. To enlarge a ${word}, press “Done” first.` : `Ctrl+click or Space adds a ${word}, Shift+click a range.`);
 
 const STATE_WORDS = { all: 'on all selected', some: 'on some selected', none: 'on none selected' } as const;
 
@@ -136,7 +143,6 @@ function field(work: TagWork): TemplateResult {
     </ul>
     ${work.refused ? html`<p class="tag-problem" role="alert" data-testid="tag-problem">${work.refused}</p>` : nothing}
     <div class="tag-foot-row">
-      <button data-testid="tag-ask-open" aria-haspopup="dialog" @click=${() => showAsk(work)}>Ask an assistant…</button>
       <button data-testid="tag-close" @click=${() => toggleField(work, false)}>Close</button>
     </div>
   </div>`;

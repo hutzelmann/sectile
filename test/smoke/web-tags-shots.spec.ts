@@ -31,7 +31,7 @@ for (const [name, width, scheme] of [['1280', 1280, 'light'], ['1280-dark', 1280
       await page.screenshot({ path: `${SHOT}/field-${name}.png` });
       await shown(page).getByTestId('tag-more').click();
       await page.screenshot({ path: `${SHOT}/more-${name}.png` });
-      await shown(page).getByTestId('tag-ask-open').click();
+      await shown(page).getByTestId('edit-ask').click();
       await shown(page).getByTestId('tag-wanted').fill('example, exercise');
       await shown(page).getByTestId('tag-answer').fill('sectile: 1\nfile: tags.pdf\npages: 90\ntag example: 3, 9-11\ntag exercise: 20-22\n');
       await page.screenshot({ path: `${SHOT}/ask-${name}.png` });

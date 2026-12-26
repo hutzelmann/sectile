@@ -55,6 +55,14 @@ export const toolbar = css`
     text-decoration: none;
     transition: background-color 0.12s, color 0.12s;
   }
+  /* A word beside an icon that says the same: shown where the bar has room for it on one row. */
+  .narrow .tool.brief span, .bar[data-brief] .tool.brief span {
+    display: none;
+  }
+  .narrow .tool.worded.brief, .bar[data-brief] .tool.worded.brief {
+    width: 34px;
+    padding: 0;
+  }
   .tool:hover:not(:disabled) {
     background: var(--_hover);
     color: var(--_fg);
@@ -129,11 +137,19 @@ export const toolbar = css`
     overflow: hidden;
     white-space: nowrap;
   }
+  /* In a narrow viewer the section shown takes what the last row of tools leaves; the tools of extensions end that row. */
   .narrow .crumbs {
     order: 10;
-    flex-basis: 100%;
+    flex: 1 1 4em;
     min-height: 26px;
     margin: 0 2px;
+  }
+  .narrow .crumbs:has(.doc-title:empty) {
+    display: none;
+  }
+  .narrow .tool.ext {
+    order: 11;
+    margin-left: auto;
   }
   .crumb {
     border: 0;
@@ -185,8 +201,10 @@ export const toolbar = css`
     flex: 0 1 300px;
     min-width: 250px;
   }
+  /* It gives way to the tools beside it, down to the width its placeholder needs. */
   .narrow .search {
-    flex: 1 1 120px;
+    flex: 1 1 160px;
+    min-width: 160px;
   }
   .search > input {
     width: 100%;

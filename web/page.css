@@ -69,6 +69,7 @@ h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 1rem; text-wrap: balance;
 .choose { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; justify-content: center; margin: 0; }
 .choose button { min-width: 11rem; font-size: 1.0625rem; }
 .together { margin: 1rem 0 0; color: var(--muted); font-size: 0.9375rem; text-wrap: balance; }
+.again { display: block; margin-top: 0.25rem; }
 .private { margin: 1.25rem 0 0; color: var(--muted); font-size: 0.9375rem; }
 /* While files are dragged over the page, the area says what the veil says, and stands above it. */
 .drop-now {
@@ -197,8 +198,11 @@ button.card:hover { border-color: var(--accent); box-shadow: 0 2px 10px rgb(0 0 
 .meta { color: var(--muted); font-size: 0.875rem; }
 /* One line of facts: it does not wrap, and what does not fit is cut. */
 .facts { display: flex; align-items: center; gap: 0.375rem; min-width: 0; }
-.facts .meta { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.added { display: inline-flex; flex: none; align-items: center; gap: 0.25rem; color: var(--good); font-size: 0.875rem; }
+.facts .meta { flex: 0 2 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.facts:has(.added) .meta { flex-shrink: 0.001; }
+/* The mark keeps its place; its words give way before the page count is cut. */
+.added { display: inline-flex; flex: 0 1 auto; min-width: 0.875rem; align-items: center; gap: 0.25rem; color: var(--good); font-size: 0.875rem; overflow: hidden; white-space: nowrap; }
+.added svg { flex: none; }
 /* The words of the mark: where a card is a row, there is room for them. */
 .added span { display: none; }
 .card .file { overflow: hidden; color: var(--muted); font-size: 0.8125rem; white-space: nowrap; text-overflow: ellipsis; }
@@ -269,7 +273,7 @@ section.drop-into { outline: 2px dashed var(--accent); outline-offset: 0.25rem; 
   .cover { width: 6rem; margin: 0.5rem 0 0.5rem 0.5rem; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
   .cover.tall canvas { inset: 0.125rem 0; height: calc(100% - 0.25rem); }
   .card-text { flex: 1; padding: 0.5rem 0.25rem 0.5rem 0.75rem; }
-  .added span { display: inline; }
+  .added span { display: inline; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .block-head .actions { width: 100%; margin-inline-start: 0; }
   .card-tool { top: 50%; translate: 0 -50%; }
   .move-menu { top: calc(50% + 1.25rem); }
@@ -283,7 +287,7 @@ section.drop-into { outline: 2px dashed var(--accent); outline-offset: 0.25rem; 
 #gain p { flex: 0 1 auto; min-width: min(12rem, 100%); margin: 0; color: var(--muted); }
 #gain button { flex: none; max-width: 100%; white-space: normal; text-align: start; }
 /* Where there is only the way to change sections, it follows the line that says the PDFs are ready. */
-#gain:has(button.quiet) { flex: 0 1 auto; }
+#gain:has([data-testid="ask-open"].quiet) { flex: 0 1 auto; }
 #ask-change { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-bottom: 0.75rem; }
 #ask-change p { flex: 1 1 14rem; margin: 0; overflow-wrap: anywhere; }
 
@@ -377,7 +381,7 @@ sectile-viewer[hidden] { display: none; }
 sectile-viewer::part(doc-title) { display: none; }
 /* What is open, by name; behind it the groups with their PDFs. */
 /* The name gives way after the search box and the path: the tag button beside them took its room. */
-.where { position: relative; flex-shrink: 0.01; min-width: 0; max-width: min(22rem, 34vw); }
+.where { position: relative; flex-shrink: 0.0001; min-width: 0; max-width: min(22rem, 34vw); }
 .where[hidden] { display: none; }
 .where > button {
   display: flex;
@@ -437,6 +441,12 @@ sectile-viewer::part(doc-title) { display: none; }
 /* The foot wraps: long words in other languages must not push a button out. */
 .where-foot { position: sticky; bottom: -0.375rem; background: var(--card); padding-bottom: 0.375rem; margin-bottom: -0.375rem; display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 0.375rem; padding-top: 0.375rem; border-top: 1px solid var(--border); }
 .where-foot button { flex: 1 1 auto; min-width: 0; max-width: 100%; min-height: 2.25rem; padding: 0.25rem 0.625rem; font-size: 0.8125rem; white-space: normal; overflow-wrap: anywhere; }
+/* The word of a button of the page in the viewer's toolbar: in a wide window only. */
+.tool-word { display: none; font-weight: 600; white-space: nowrap; }
+@media (min-width: 1000px) {
+  sectile-viewer > button:has(.tool-word) { width: auto; gap: 6px; padding: 0 10px; }
+  .tool-word { display: inline; }
+}
 /* On a phone a row of its own, above the tools: the name then has room. */
 @media (max-width: 480px) {
   .where { order: -1; flex: 1 0 100%; max-width: 100%; }

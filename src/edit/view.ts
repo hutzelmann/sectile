@@ -1,12 +1,13 @@
 /*
- * What editing draws: "Edit" at the foot of the table of contents, the headings to work on with
- * their menus and name fields, and the line under the toolbar.
+ * What editing draws: the headings to work on with their menus and name fields, the way to
+ * remove sections at the foot of the table of contents, and the line under the toolbar.
  */
 import { html, nothing, render, type TemplateResult } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { chapterOf } from '../core/model.js';
-import type { Action, EditState, Row } from './state.js';
+import { RESTORE, type Action, type EditState, type Row } from './state.js';
 import type { TagWork } from './tags.js';
+import { showAsk } from './tagask.js';
 import { afterLine, tagTool } from './tagview.js';
 
 const PENCIL = '<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
@@ -14,6 +15,9 @@ const DOTS = '<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill=
 export const PLUS = '<svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 export { PENCIL };
 const TICK = '<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+
+/** Below this width the viewer is as narrow as a phone, and the table of contents lies over the pages. */
+const NARROW = 640;
 
 /** The colours a chapter can have; they go round. */
 const CHAPTER_COLOURS = 6;
@@ -25,16 +29,22 @@ export function begin(state: EditState): void {
   state.on = true;
   state.said = null;
   state.acts = 0;
+  if (state.tagging) state.tagging.used = false;
   const first = state.rows()[0];
   state.focus = first ? { key: first.key, what: 'entry' } : null;
-  state.ctx?.refresh({ keepPlace: true });
+  const { ctx } = state;
+  // The headings to work on stand in the table of contents: it opens, unless it would lie over the pages.
+  if (ctx && first && ctx.element.clientWidth >= NARROW) ctx.contents(true);
+  ctx?.refresh({ keepPlace: true });
 }
 
-/** Ends editing; every change stays. With `focus` it goes to "Edit", where that is in view. */
+/** Ends editing; every change stays. With `focus` it goes to "Edit". */
 export function end(state: EditState, focus = true): void {
   if (!state.on) return;
   state.on = false;
   state.menu = state.renaming = state.focus = null;
+  // Pages selected for tagging were selected for that: reading begins with none.
+  if (state.tagging?.used) state.ctx?.select([]);
   if (state.tagging) state.tagging.open = state.tagging.asking = false;
   const { ctx } = state;
   ctx?.refresh({ keepPlace: true });
@@ -44,20 +54,25 @@ export function end(state: EditState, focus = true): void {
   if (!focus || !ctx) return;
   const root = ctx.element.shadowRoot;
   // Once the foot is drawn anew.
-  requestAnimationFrame(() => (root?.querySelector<HTMLElement>('[data-testid="edit-start"], [data-testid="tags-edit"]') ?? ctx.element).focus({ preventScroll: true }));
+  requestAnimationFrame(() => (root?.querySelector<HTMLElement>('[data-testid="edit-tool"]') ?? ctx.element).focus({ preventScroll: true }));
 }
 
-/** The foot of the table of contents: "Edit" while reading; while editing, the other ways to change sections. */
+/** The foot of the table of contents while editing: the way to remove sections that are not in the PDF. */
 export function drawFoot(state: EditState, host: HTMLElement): void {
   const element = state.ctx?.element as Sections | undefined;
   const one = state.deck?.sources.length === 1;
-  const ask = element?.sectionsOffer === 'change';
-  const reading = html`<button data-testid="edit-start" @click=${() => begin(state)}>${unsafeHTML(PENCIL)}<span>Edit</span></button>`;
-  const editing = html`
-    ${ask ? html`<button data-testid="edit-ask" aria-haspopup="dialog" @click=${() => element?.openSections?.(true)}>
-      <span>${one ? 'Ask an assistant' : 'Ask an assistant, or remove sections'}</span></button>` : nothing}
-    ${one && state.given.length > 0 ? html`<button data-testid="edit-remove-sections" @click=${() => state.removeSections()}><span>Remove sections</span></button>` : nothing}`;
-  render(state.offered ? (state.on ? editing : reading) : nothing, host);
+  // Of several PDFs the dialog removes them, where it says of which.
+  // Where the PDF's own sections were changed here, removing the changed ones brings them back: the button says that.
+  const editing = one
+    ? (state.given.length > 0 ? html`<button data-testid="edit-remove-sections" @click=${() => state.removeSections()}><span>${state.restores ? RESTORE : 'Remove sections'}</span></button>` : nothing)
+    : (state.given.length > 0 && element?.sectionsOffer ? html`<button data-testid="edit-remove-sections" aria-haspopup="dialog" @click=${() => element.openSections?.(true)}><span>Remove sections…</span></button>` : nothing);
+  render(state.on ? editing : nothing, host);
+}
+
+/** "Ask an assistant" in the line: for tags while their field is open or where sections cannot be asked for, else for sections. */
+function ask(state: EditState, work: TagWork): void {
+  const element = state.ctx?.element as Sections | undefined;
+  if (work.open || !element?.sectionsOffer || !element.openSections?.(true)) showAsk(work);
 }
 
 const ACTIONS: readonly { action: Action; words: string }[] = [
@@ -121,6 +136,14 @@ function nameKey(state: EditState, row: Row, event: KeyboardEvent): void {
   event.preventDefault();
 }
 
+/** Goes to a heading's pages; a table of contents that lies over them gives way. */
+function go(state: EditState, frame: number): void {
+  const { ctx } = state;
+  if (!ctx) return;
+  if (ctx.element.clientWidth < NARROW) ctx.contents(false);
+  ctx.reveal(frame);
+}
+
 function entry(state: EditState, row: Row, colour: string): TemplateResult {
   const { heading, key } = row;
   const rank = Math.min(4, Math.max(1, heading.rank));
@@ -139,7 +162,7 @@ function entry(state: EditState, row: Row, colour: string): TemplateResult {
       <button class="edit-keep" data-testid="edit-keep" aria-label="Keep this name" title="Keep this name (Enter)"
         @click=${(event: Event) => { if (state.renaming === key) state.rename(row, ((event.currentTarget as HTMLElement).previousElementSibling as HTMLInputElement).value); }}>${unsafeHTML(TICK)}</button>`
       : html`<button class="edit-entry" title=${row.editable ? 'Double-click or F2 to rename' : heading.title}
-        @click=${() => state.ctx?.reveal(heading.frameIndex)} @dblclick=${row.editable ? rename : null}
+        @click=${() => go(state, heading.frameIndex)} @dblclick=${row.editable ? rename : null}
         @keydown=${(event: KeyboardEvent) => { if (event.key === 'F2' && row.editable) { event.preventDefault(); rename(); } }}>${heading.title}</button>`}
     ${row.editable && state.renaming !== key ? html`<button class="edit-more" data-testid="edit-more" aria-haspopup="menu" aria-expanded=${open ? 'true' : 'false'}
       aria-label="Change “${heading.title}”" title="Change “${heading.title}”" @click=${toggle}>${unsafeHTML(DOTS)}</button>` : nothing}
@@ -191,6 +214,7 @@ export function drawLine(state: EditState, host: HTMLElement, work: TagWork): vo
     <span class="edit-what">${unsafeHTML(PENCIL)}<span>Editing</span></span>
     <span class="edit-said" role="status" aria-live="polite" data-testid="edit-said">${state.line}</span>
     ${tagTool(work)}
+    <button class="edit-ask" data-testid="edit-ask" aria-haspopup="dialog" title="Sections or tags from an AI assistant" @click=${() => ask(state, work)}>Ask an assistant</button>
     <button class="edit-undo" data-testid="edit-undo" aria-disabled=${none ? 'true' : 'false'} title=${none ? 'Nothing to take back yet' : 'Take back the last change'}
       @click=${() => { state.undo(); }}>Undo</button>
     <button class="edit-done" data-testid="edit-done" title="Leave editing. Nothing is discarded." @click=${() => end(state)}>Done</button>`, host);

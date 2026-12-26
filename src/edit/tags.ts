@@ -4,6 +4,7 @@
  */
 import { cardWord, type Frame } from '../core/model.js';
 import { addTag, dropTag, mergeTags, nameProblem, offerTags, removeTag, renameTag, tagKey, tagName, type PageTag, type TagOffer } from '../core/pagetags.js';
+import { addTagTerm, removeTagTerms } from '../core/query.js';
 import type { TagAnswer } from '../core/tagprompt.js';
 import type { EditState } from './state.js';
 
@@ -36,6 +37,8 @@ export class TagWork {
   renaming: string | null = null;
   /** The dialog that asks an assistant is open. */
   asking = false;
+  /** The field was open since editing began: the pages selected were selected for it. */
+  used = false;
   /** What gets the focus once the field is drawn. */
   focus: 'field' | 'button' | 'name' | 'ask' | null = null;
   /** Why the last thing asked for was not done, and for how many selected that was said. */
@@ -178,6 +181,14 @@ export class TagWork {
     return changes;
   }
 
+  /** A search for a tag that is renamed asks for its new name; for one that is gone it asks no longer: the grid is not left empty. */
+  #follow(key: string, into: string | null): void {
+    const element = this.edit.ctx?.element as (HTMLElement & { search?(query: string): void }) | undefined;
+    const typed = element?.shadowRoot?.querySelector<HTMLInputElement>('.search > input')?.value ?? '';
+    const rest = removeTagTerms(typed, key);
+    if (rest !== typed) element?.search?.(into === null ? rest : addTagTerm(rest, into));
+  }
+
   /** Calls a tag anew on every page. A name another tag has makes the two one. */
   rename(row: TagRow, typed: string): void {
     const name = tagName(typed);
@@ -190,6 +201,7 @@ export class TagWork {
     this.edit.tagStep(this.#everywhere(row.key, (tags) => renameTag(tags, row.key, into?.label ?? name)),
       into ? `“${row.label}” is now part of “${into.label}”.` : `“${row.label}” is called “${name}”.`,
       into ? `“${row.label}” is a tag of its own again.` : `“${name}” is called “${row.label}” again.`);
+    this.#follow(row.key, into?.key ?? tagKey(name));
   }
 
   /** Takes a tag off every page the reader put it on. */
@@ -200,6 +212,7 @@ export class TagWork {
     this.edit.tagStep(this.#everywhere(row.key, (tags) => dropTag(tags, row.key)),
       `“${row.label}” is removed from ${plural(added, this.word)}.${row.held ? ' Where the PDF brings it, it stays.' : ''}`,
       `“${row.label}” is back on ${plural(added, this.word)}.`);
+    if (!row.held) this.#follow(row.key, null);
   }
 
   /** Adds what an answer gives: no page loses a tag, no section changes. One step. */

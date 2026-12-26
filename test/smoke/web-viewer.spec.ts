@@ -228,7 +228,8 @@ test.describe('adding while a PDF is open', () => {
     // The page's own button style stays out of the toolbar: the icons are drawn.
     for (const id of ['all-pdfs', 'deck-add']) {
       const icon = (await page.getByTestId(id).locator('svg').boundingBox())!;
-      expect([icon.width, icon.height]).toEqual([18, 18]);
+      // Beside the word of a button Firefox measures a fraction below the whole pixel.
+      expect([icon.width, icon.height].map(Math.round)).toEqual([18, 18]);
     }
     await chooseAfter(page, () => page.getByTestId('deck-add').click(), fixture('plain.pdf'));
     await expect(status(page)).toHaveText('1 PDF added.');
@@ -326,7 +327,7 @@ test.describe('the PDF.js worker', () => {
 });
 
 test.describe('the tree behind the name of what is open', () => {
-  test('shows each group above its PDFs with counts, and leads to the sections and to the list', async ({ page }) => {
+  test('shows each group above its PDFs with counts, and leads to the list; sections are reached with "Edit"', async ({ page }) => {
     await open(page);
     await pick(page, 'Module_1.pdf', 'Module_2.pdf', 'untitled-deck.pdf', 'marp.pdf');
     await covered(page, 4);
@@ -342,19 +343,25 @@ test.describe('the tree behind the name of what is open', () => {
     await expect(tree.locator('[data-name="untitled-deck.pdf"]')).toHaveAttribute('aria-current', 'true');
     await expect(tree.locator('[data-name="untitled-deck.pdf"] small')).toHaveText('no sections');
     await expect(tree.locator('[data-name="marp.pdf"] small')).toHaveText(/^\d+ sections$/);
-    // The foot: sections of what is shown, and the way to arrange.
-    await expect(tree.locator('.where-foot button')).toHaveText(['Add sections', 'Arrange in the list']);
-    await page.getByTestId('tree-sections').click();
+    // The foot: the way to arrange. Sections of what is shown are added with "Edit" in the toolbar.
+    await expect(tree.locator('.where-foot button')).toHaveText(['All PDFs: arrange and save']);
+    await expect(page.getByTestId('tree-sections')).toHaveCount(0);
+    await page.keyboard.press('Escape');
     await expect(tree).toBeHidden();
+    const viewer = page.locator('sectile-viewer:not([hidden])');
+    await viewer.getByTestId('edit-tool').click();
+    await viewer.getByTestId('edit-ask').click();
     await expect(page.getByTestId('structure')).toHaveJSProperty('open', true);
     await page.getByTestId('sections-text').fill('sectile: 1\nfile: untitled-deck.pdf\npages: 36\n1 Start\n  1 First\n20 End\n  20 Last\n');
     await page.getByTestId('sections-show').click();
-    // With sections there, the viewer keeps its quiet button back: the tree has it.
+    // With sections there, the viewer keeps its quiet button back: "Ask an assistant" in the line of editing leads to them.
     await expect(page.getByTestId('sections-add')).toHaveCount(0);
     await deckSelect(page).click();
     await expect(tree.locator('[data-name="untitled-deck.pdf"] small')).toHaveText(/^[1-9]\d* sections$/);
-    await expect(tree.locator('.where-foot button')).toHaveText(['Change or remove sections', 'Arrange in the list']);
-    await page.getByTestId('tree-sections').click();
+    await expect(tree.locator('.where-foot button')).toHaveText(['All PDFs: arrange and save']);
+    await page.keyboard.press('Escape');
+    if (await viewer.getByTestId('edit-tool').getAttribute('aria-pressed') !== 'true') await viewer.getByTestId('edit-tool').click();
+    await viewer.getByTestId('edit-ask').click();
     await expect(page.getByTestId('sections-remove')).toBeVisible();
     await page.keyboard.press('Escape');
     await deckSelect(page).click();
