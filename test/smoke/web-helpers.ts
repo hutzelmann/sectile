@@ -67,9 +67,13 @@ export const test = base.extend<{ errors: string[]; violations: string[] }>({
   }, { auto: true }],
 });
 
-export const viewer = (page: Page) => page.locator('sectile-viewer');
+/** The viewer shown. Others may be kept beside it, hidden, for when their PDF is opened again. */
+const SHOWN = 'sectile-viewer:not([hidden])';
+export const viewer = (page: Page) => page.locator(SHOWN);
+/** The viewers kept hidden. */
+export const keptViewers = (page: Page) => page.locator('sectile-viewer[hidden]');
 
-const previews = (page: Page) => page.locator('sectile-viewer canvas.preview[data-ready]');
+const previews = (page: Page) => page.locator(`${SHOWN} canvas.preview[data-ready]`);
 
 /** The button in the toolbar that names what is open; behind it the tree of everything there is. */
 export const deckSelect = (page: Page) => page.getByTestId('deck-select');

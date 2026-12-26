@@ -3,6 +3,7 @@ import { stowAsk } from './ask.js';
 import { workerSrc } from './covers.js';
 import { editIn } from './byhand.js';
 import { $ } from './dom.js';
+import { freeGone, keepable, keptFor, keptOverview, wake, withoutRemoved } from './kept.js';
 import { drawRefused, drawShelves } from './list.js';
 import { drawSave } from './save.js';
 import { answerInViewer, applySections, sectionsOfPart, tagsOfPart } from './sections.js';
@@ -16,6 +17,7 @@ export function render() {
   // The title of the tab says what is open (tab.js): a browser keeps titles in its history, so the
   // names stay there. The address and the state of the history still name nothing.
   const { view } = state;
+  freeGone();
   $('#empty').hidden = view !== 'empty';
   $('#deck-title').hidden = view !== 'deck';
   $('#list').hidden = view !== 'list';
@@ -99,7 +101,7 @@ window.addEventListener('popstate', (event) => {
   else if (state.entries.length > 0) showList(state.open);
 });
 
-const viewerShown = () => $('main sectile-viewer');
+const viewerShown = () => $('main sectile-viewer:not([hidden])');
 
 /** The viewer takes the focus once its PDF is read, unless the reader is in the list of what there is by then. */
 function focusViewer(viewer) {
@@ -117,11 +119,11 @@ function newViewer(place) {
     largeView(event.detail.open);
   });
   viewer.addEventListener('sectionsanswer', (event) => answerInViewer(viewer, event.detail));
-  editIn(viewer);
   // The tab is called by the page shown enlarged or presented, and by the overview again once it is closed.
   viewer.addEventListener('pagechange', (event) => drawTab(event.detail));
   viewer.addEventListener('loaded', () => drawTab(viewer.current));
   viewer.append(allButton, where, deckAdd);
+  keepable(viewer, editIn(viewer));
   return viewer;
 }
 
@@ -129,7 +131,11 @@ function newViewer(place) {
 function showViewer(viewer, push, step) {
   state.view = 'deck';
   render();
-  $('main').append(viewer);
+  // A viewer that was kept is in the page: it is shown as it was left, and has the focus again.
+  if (viewer.isConnected) {
+    wake(viewer, allButton, where, deckAdd);
+    focusViewer(viewer);
+  } else $('main').append(viewer);
   fillWhere();
   if (push) history.pushState(step, '');
   else if (history.state?.deck !== undefined || history.state?.lecture !== undefined) history.replaceState(step, '');
@@ -140,22 +146,28 @@ export function openLecture(key, push) {
   const lecture = lectureByKey(key);
   if (!lecture) return;
   closeViewer();
-  const viewer = newViewer(places.get(key));
-  viewer.dataset.lecture = key;
-  viewer.deckTitle = lecture.name;
   const titles = new Map(lecture.lecture.sources.map((source) => [source.name, source]));
   const why = [];
-  viewer.sources = lecture.entries.filter(({ entry }) => canOpen(entry)).map(({ entry }) => {
+  const sources = lecture.entries.filter(({ entry }) => canOpen(entry)).map(({ entry }) => {
     const { key: own, title } = titles.get(entry.name);
     const found = sectionsOfPart(entry);
     if (found?.why) why.push(`${entry.name}: ${found.why}`);
     const tags = tagsOfPart(entry);
     return { url: urlOf(entry), name: entry.name, key: own, title, outline: found?.items ?? null, pageTags: tags.length > 0 ? tags : null };
   });
-  viewer.addEventListener('loaded', () => {
-    focusViewer(viewer);
-    if (why.length > 0) viewer.notify(why.join(' '));
-  });
+  // Kept, it holds the same PDFs in the same order: what they are called now it takes in place.
+  let viewer = keptOverview(sources);
+  if (!viewer) {
+    viewer = newViewer(places.get(key));
+    viewer.addEventListener('loaded', () => {
+      focusViewer(viewer);
+      if (viewer.dataset.why) viewer.notify(viewer.dataset.why);
+    });
+  }
+  viewer.dataset.lecture = key;
+  viewer.dataset.why = why.join(' ');
+  viewer.deckTitle = lecture.name;
+  viewer.sources = sources;
   state.open = `lecture:${key}`;
   showViewer(viewer, push, { lecture: lectureNumber(key) });
 }
@@ -164,15 +176,19 @@ export function openEntry(id, push) {
   const entry = entryById(id);
   if (!canOpen(entry)) return;
   closeViewer();
-  const viewer = newViewer(entry.place);
-  viewer.dataset.entry = String(id);
-  viewer.fileName = entry.name;
-  viewer.addEventListener('loaded', () => {
-    focusViewer(viewer);
-    applySections(viewer);
-  });
+  let viewer = keptFor(id);
+  if (viewer) withoutRemoved(viewer, entry);
+  else {
+    viewer = newViewer(entry.place);
+    viewer.dataset.entry = String(id);
+    viewer.fileName = entry.name;
+    viewer.addEventListener('loaded', () => {
+      focusViewer(viewer);
+      applySections(viewer);
+    });
+    viewer.src = urlOf(entry);
+  }
   state.open = id;
-  viewer.src = urlOf(entry);
   // With the page count known, the sections are there from the first look.
   applySections(viewer);
   // The state holds a number, never a name.

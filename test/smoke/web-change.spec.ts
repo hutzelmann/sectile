@@ -10,7 +10,7 @@ const note = (page: Page) => page.getByTestId('status');
 const menu = (page: Page, name: string) => page.locator('#shelves li', { has: card(page, name) }).getByTestId('move');
 /** The chapters the viewer shows, by name. */
 const chapters = (page: Page) => page.evaluate(() => {
-  const model = document.querySelector('sectile-viewer')?.model;
+  const model = document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')?.model;
   const several = (model?.sources.length ?? 0) > 1;
   return model?.headings.filter((heading) => heading.rank === (several ? 2 : 1)).map((heading) => heading.title) ?? [];
 });
@@ -151,14 +151,14 @@ test('a joined overview: sections added for its PDFs are changed and removed the
   // The reader is at the second PDF, and stays there.
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 1280, height: 330 });
-  await page.locator('sectile-viewer .edit-entry', { hasText: 'Volumes' }).click();
-  const at = () => page.evaluate(() => document.querySelector('sectile-viewer')!.place?.slide ?? '');
+  await page.locator('sectile-viewer:not([hidden]) .edit-entry', { hasText: 'Volumes' }).click();
+  const at = () => page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.place?.slide ?? '');
   await expect.poll(at).not.toBe('1/1');
   const place = await at();
   await changeSections(page);
   await page.getByTestId('sections-show').click();
   await expect.poll(() => chapters(page)).toEqual(['Start', 'End', 'Fresh', 'End']);
-  await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer')!.place?.slide)).toBe(place);
+  await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.place?.slide)).toBe(place);
   await page.setViewportSize({ width: 1280, height: 800 });
   // "Undo" there brings the sections of before; the answer given again stays.
   await page.getByTestId('note-action').click();
@@ -174,8 +174,9 @@ test('a joined overview: sections added for its PDFs are changed and removed the
   await expect(page.getByTestId('save-all')).toHaveAttribute('data-state', 'unsaved');
   await page.getByTestId('lecture-open').click();
   await expect.poll(() => chapters(page)).toEqual(['Start', 'End', 'Fresh', 'End']);
-  // Removed for all there: back in the list they are without sections again.
-  await page.getByTestId('toc-toggle').click();
+  // Removed for all there: back in the list they are without sections again. The overview is
+  // the one that was left, so its table of contents is still open.
+  await expect(page.getByTestId('edit-start')).toBeVisible();
   await changeSections(page);
   await page.getByTestId('sections-remove').click();
   await expect(page.getByTestId('note')).toContainText('Sections removed from 2 PDFs.');

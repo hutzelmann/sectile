@@ -318,7 +318,8 @@ The page SHALL work when its folder is served under a sub-path of a site, such a
 ### Requirement: Nothing is kept
 A reload SHALL start the page empty, and the files SHALL have to be added again. The page SHALL
 keep nothing of a PDF in the browser beyond its own lifetime: no file, no preview, no text and
-no file name, in no storage of the browser. Settings of the reader that name no PDF, such as
+no file name, in no storage of the browser. What it keeps to show a PDF again at once is in
+memory only. Settings of the reader that name no PDF, such as
 the zoom, may be kept.
 
 #### Scenario: Reload with two PDFs
@@ -369,6 +370,15 @@ address SHALL not change.
 - **WHEN** the visitor chooses one PDF on the empty page, opens it from the list and goes back
 - **THEN** the list is shown with its card, and the PDF can be opened again
 
+### Requirement: A press in the list of PDFs is not lost
+The toolbar's list of PDFs SHALL stay as it is while it is open, also when a PDF is added or the
+first page of one is read meanwhile; it SHALL be drawn anew whenever it opens.
+
+#### Scenario: A PDF is read between press and release
+- **WHEN** the reader presses a PDF in the open list, another PDF is added and read, and the
+  reader lets go
+- **THEN** the PDF pressed is shown
+
 ### Requirement: Keyboard and screen readers
 Every action of the page SHALL be possible with the keyboard alone. Buttons and cards SHALL
 have names that say what they act on. What was added, refused or removed SHALL be announced in
@@ -393,12 +403,99 @@ one status line. After each action the focus SHALL be on what the visitor acts o
 - **THEN** the focus is in the viewer, so its keys work without a click
 
 ### Requirement: Many PDFs
-The page SHALL hold one PDF open in a viewer at a time and SHALL read the first pages for the
-cards one after the other.
+The page SHALL show one PDF in a viewer at a time and SHALL read the first pages for the cards
+one after the other. Viewers that are not shown are kept hidden only as "Opened again" allows.
 
 #### Scenario: Seven PDFs
 - **WHEN** seven PDFs are added and each is opened in turn
-- **THEN** the page holds one viewer at every moment
+- **THEN** the page shows one viewer at every moment
+
+### Requirement: Opened again, shown at once
+A PDF or an overview that was open SHALL be shown again as it was left when it is opened again,
+from the list, from the toolbar's list of PDFs or with the browser's Back and Forward: no page
+is drawn and none is read a second time, and place, zoom, search and selection are the same. The
+page SHALL keep the viewer for it, hidden, in memory only: nothing of it is written to any
+storage of the browser, and a reload starts empty. A viewer that is still reading its PDFs when
+it is left SHALL NOT be kept.
+
+#### Scenario: Back to the list and in again
+- **WHEN** an overview of several PDFs is read through, the reader zooms, scrolls and selects
+  pages, goes to the list and opens the overview again
+- **THEN** its previews are there with the first look, the viewer has drawn and read no page
+  more than before, and place, zoom and selection are as they were left
+
+#### Scenario: A search
+- **WHEN** the reader searches, goes back with the browser and forward again
+- **THEN** the same pages are found and shown
+
+#### Scenario: A reload
+- **WHEN** the page is reloaded after an overview was open
+- **THEN** the empty page is shown, and no storage of the browser holds anything of the PDFs
+
+### Requirement: Opened again, never out of date
+What changed in the list or in another viewer while a viewer was kept SHALL show when it is
+opened again. Sections and tags added, changed or removed for a PDF, another name of a group,
+and other names, titles, sections or tags of the PDFs of an overview SHALL be taken in place,
+without drawing a page again. An
+overview whose PDFs stand in another order SHALL be read anew: every page has another number
+there. A viewer SHALL NOT be kept of a PDF that was removed, nor of an overview whose PDFs are
+no longer one group, as after one was added, taken out or removed.
+
+#### Scenario: Tags added in another viewer
+- **WHEN** a PDF and the overview of its group were open, and the reader tags a page in one of them
+- **THEN** the other shows the tag when it is opened again and has drawn no page again; a tag
+  called otherwise meanwhile is called so there
+
+#### Scenario: Sections added in the list
+- **WHEN** a PDF was open, the reader adds sections for it in the list and opens it again
+- **THEN** it shows these sections and has drawn no page again; removed in the list, they are
+  gone when it is opened once more
+
+#### Scenario: A group renamed
+- **WHEN** an overview was open, its group is renamed in the list and opened again
+- **THEN** the overview, the toolbar and the tab have the new name, and no page was drawn again
+
+#### Scenario: Another order
+- **WHEN** the reader moves the second PDF of a group to its start and opens the overview again
+- **THEN** the overview numbers the PDFs as they stand now, and no overview of the old order
+  is kept
+
+#### Scenario: A PDF removed
+- **WHEN** two PDFs were open and one of them is removed from the list
+- **THEN** only the viewer of the other one is kept
+
+### Requirement: What is kept is bounded
+The hidden viewers together SHALL hold no more than a bound, counted in bytes by what each
+holds, as measured: its previews at 10 bytes a pixel, the bytes of its PDFs, and 16 MB with
+0.15 MB for each page for what it holds beside them. The bound SHALL be 512 MB, 128 MB on a phone or
+a device of little memory, and never more than a sixteenth of the memory the browser says the
+device has. Beyond it the viewer used longest ago SHALL be taken away first; a viewer that
+alone holds more SHALL NOT be kept.
+
+#### Scenario: More than fits
+- **WHEN** the bound holds one PDF and three are opened one after the other
+- **THEN** only the one opened last before the one shown is kept, and it is shown again as it
+  was left
+
+#### Scenario: A phone
+- **WHEN** ten small PDFs are opened in turn on a desktop and on a phone
+- **THEN** the desktop keeps all ten, the phone fewer, and its count stays where it is
+
+### Requirement: A hidden viewer is silent
+A viewer that is kept hidden SHALL do nothing: it draws no preview and reads no text, also
+where it was left in the middle of either; it starts no timer; it takes no key; it cannot have
+the focus; and no screen reader reads it. What it had begun it SHALL finish when it is shown
+again. The title of the tab and the browser's Back SHALL behave as without it.
+
+#### Scenario: Left while reading
+- **WHEN** an overview is left as soon as its first previews are drawn
+- **THEN** the hidden viewer draws and reads nothing more and starts no timer, also while the
+  window is resized and keys are pressed; opened again, it draws and reads the rest
+
+#### Scenario: Keyboard and screen reader
+- **WHEN** a viewer is kept hidden and the reader presses Tab through the list
+- **THEN** the focus never enters it, and none of its buttons has a role or a name for a
+  screen reader
 
 ### Requirement: Tested and deployed by a workflow
 A workflow SHALL run the unit tests and the smoke tests on every push and pull request, and

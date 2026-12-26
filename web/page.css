@@ -371,6 +371,8 @@ body.deck .note:has(button) { display: none; }
 body.deck { height: 100vh; height: 100dvh; overflow: hidden; }
 body.deck main { flex: 1 1 0; min-height: 0; }
 sectile-viewer { display: block; height: 100%; }
+/* Kept for when it is opened again (kept.js): out of sight, out of the keyboard's order, not read out. */
+sectile-viewer[hidden] { display: none; }
 /* The title a PDF gives itself is not the name it has here: the menu beside it says what is open. */
 sectile-viewer::part(doc-title) { display: none; }
 /* What is open, by name; behind it the groups with their PDFs. */

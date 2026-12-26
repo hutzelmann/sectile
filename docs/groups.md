@@ -83,3 +83,6 @@ viewer.sources = [
 - An entry may also have `name` (the file name), `cacheKey` and `outline`, as the element has
   them for one PDF.
 - A PDF that cannot be opened is left out and named in a note.
+- Another `deck-title`, or `sources` with the same addresses and keys but other titles or
+  outlines, is shown in place: no PDF is loaded and no preview is made again. Other addresses,
+  keys or another order load anew.

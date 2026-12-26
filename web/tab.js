@@ -69,5 +69,5 @@ export function drawTab(page = null) {
 // A tab that is closed or left leaves the plain name; one that comes back says again what it shows.
 window.addEventListener('pagehide', () => { document.title = PLAIN; });
 window.addEventListener('pageshow', (event) => {
-  if (event.persisted) drawTab(document.querySelector('main sectile-viewer')?.current ?? null);
+  if (event.persisted) drawTab(document.querySelector('main sectile-viewer:not([hidden])')?.current ?? null);
 });

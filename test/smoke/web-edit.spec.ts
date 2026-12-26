@@ -20,7 +20,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('reading is the normal state: nothing to edit shows until "Edit", and "Done" or Escape leaves again', async ({ page }) => {
-  const handles = page.locator('sectile-viewer .edit-more, sectile-viewer .edit-at-heading, sectile-viewer .edit-start-here');
+  const handles = page.locator('sectile-viewer:not([hidden]) .edit-more, sectile-viewer .edit-at-heading, sectile-viewer .edit-start-here');
   await expect(handles).toHaveCount(0);
   await expect(page.getByTestId('changes')).toBeHidden();
   await page.getByTestId('toc-toggle').click();
@@ -44,7 +44,7 @@ test('reading is the normal state: nothing to edit shows until "Edit", and "Done
   await expect(edit(page)).toBeFocused();
   // Escape leaves too, and an enlarged page is for reading whatever the state.
   await edit(page).click();
-  await page.locator('sectile-viewer .thumb').first().dblclick();
+  await page.locator('sectile-viewer:not([hidden]) .thumb').first().dblclick();
   await expect(page.locator('sectile-lightbox dialog')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(done(page)).toBeVisible();
@@ -68,14 +68,14 @@ test('by pointer: the menu of a heading renames it, moves it a level and removes
   await expect.poll(() => headings(page)).toEqual(['1 Networks', '2 Paths and routes', '2 Switching', '1 Storage']);
   await expect(line(page)).toHaveText('“Rigging” is called “Paths and routes”.');
   await expect(page.getByTestId('note')).toBeHidden();
-  await expect(page.locator('sectile-viewer').getByRole('button', { name: 'Undo' })).toHaveCount(1);
+  await expect(page.locator('sectile-viewer:not([hidden])').getByRole('button', { name: 'Undo' })).toHaveCount(1);
   // A heading with one before it on its level goes below that one.
   await more(page, 'Switching').click();
   await item(page, 'down').click();
   await expect.poll(() => headings(page)).toEqual(['1 Networks', '2 Paths and routes', '3 Switching', '1 Storage']);
   await expect(line(page)).toHaveText('“Switching” is one level down.');
   // The heading between the pages counts its pages anew at once.
-  await expect(page.locator('sectile-viewer .heading-button', { hasText: 'Paths and routes' })).toHaveAttribute('data-count', '2');
+  await expect(page.locator('sectile-viewer:not([hidden]) .heading-button', { hasText: 'Paths and routes' })).toHaveAttribute('data-count', '2');
   await more(page, 'Switching').click();
   await item(page, 'up').click();
   await more(page, 'Switching').click();
@@ -85,7 +85,7 @@ test('by pointer: the menu of a heading renames it, moves it a level and removes
   await item(page, 'remove').click();
   await expect.poll(() => headings(page)).toEqual(['1 Networks', '1 Switching', '1 Storage']);
   await expect(line(page)).toHaveText('“Paths and routes” is removed. Its pages stay.');
-  expect(await page.evaluate(() => document.querySelector('sectile-viewer')!.model!.frames.length)).toBe(5);
+  expect(await page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.model!.frames.length)).toBe(5);
   // "Undo" takes back step by step, down to what was given.
   for (const _ of [1, 2, 3, 4]) await undo(page).click();
   await expect.poll(() => headings(page)).toEqual(['1 Networks', '2 Paths and routes', '2 Switching', '1 Storage']);
@@ -134,7 +134,7 @@ test('by keyboard: F2 renames, Enter keeps and Escape leaves; the menu opens wit
   await page.keyboard.press('Escape');
   await expect(done(page)).toHaveCount(0);
   // In reading, the same key takes back, and the usual note says so.
-  await page.locator('sectile-viewer').focus();
+  await page.locator('sectile-viewer:not([hidden])').focus();
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => headings(page)).toEqual(GIVEN);
   await expect(page.getByTestId('note')).toHaveText('Taken back: “Nets” is called “Networks” again.');
@@ -158,11 +158,11 @@ test('between the previews: the pencil of a heading leads to its entry, and "+ S
   await startEditing(page);
   await page.getByTestId('toc-toggle').click();
   // With the contents closed, the pencil opens them at the heading.
-  await page.locator('sectile-viewer .edit-at-heading').nth(2).click();
+  await page.locator('sectile-viewer:not([hidden]) .edit-at-heading').nth(2).click();
   await expect(page.getByTestId('edit-menu')).toHaveAccessibleName('Change “Switching”');
   await page.keyboard.press('Escape');
   // A page that begins a heading already has no "+ Section"; the last page has.
-  const start = page.locator('sectile-viewer .edit-start-here');
+  const start = page.locator('sectile-viewer:not([hidden]) .edit-start-here');
   await expect(start).toHaveCount(1);
   await expect(start).toHaveAccessibleName('Start a section at page 5');
   const box = (await start.boundingBox())!;
@@ -227,7 +227,7 @@ test('"Undo" works across "Done": after "Edit" again, the line still takes back 
   await item(page, 'down').click();
   await done(page).click();
   // While reading no button offers it.
-  await expect(page.locator('sectile-viewer').getByRole('button', { name: 'Undo' })).toHaveCount(0);
+  await expect(page.locator('sectile-viewer:not([hidden])').getByRole('button', { name: 'Undo' })).toHaveCount(0);
   await edit(page).click();
   await expect(line(page)).toHaveText('The PDF itself is not changed.');
   await expect(undo(page)).toHaveAttribute('aria-disabled', 'false');
@@ -250,7 +250,7 @@ test.describe('on touch', () => {
     for (const control of [undo(page), done(page)]) await expect(control).toBeInViewport({ ratio: 1 });
     // No scrolling sideways, and what happened is said in the line, not beside a second button.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await expect(page.locator('sectile-viewer').getByRole('button', { name: 'Undo' })).toHaveCount(1);
+    await expect(page.locator('sectile-viewer:not([hidden])').getByRole('button', { name: 'Undo' })).toHaveCount(1);
     await undo(page).tap();
     await expect.poll(() => headings(page)).toEqual(GIVEN);
     await done(page).tap();

@@ -9,9 +9,9 @@ import { say } from './status.js';
 import { openLecture, render, showList } from './views.js';
 import { fillWhere } from './viewer.js';
 
-/** A first page was read: the card or the choice it belongs to is drawn anew. */
+/** A first page was read: the card or the choice it belongs to is drawn anew; not a list of choices the reader has open. */
 function probed(entry) {
-  if (state.view === 'deck') return fillWhere();
+  if (state.view === 'deck') return fillWhere(true);
   updateCard(entry);
   drawReady();
   // What can be gained shows once the PDFs are read, also where nothing is drawn anew.
@@ -135,7 +135,7 @@ async function show(added) {
     if (state.view === 'list') drawRefused();
     return;
   }
-  if (state.view === 'deck') return fillWhere();
+  if (state.view === 'deck') return fillWhere(true);
   const first = state.view === 'empty';
   listFromTop(added[0].id);
   // Added to a list, the focus stays on what came.

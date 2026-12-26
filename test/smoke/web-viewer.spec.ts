@@ -84,6 +84,27 @@ test.describe('one PDF in the viewer', () => {
     await expect(treeChosen(page)).toHaveText('Fair-tide Defaults');
   });
 
+  test('a press in the open list of PDFs is not lost when another PDF is read meanwhile', async ({ page }) => {
+    await pick(page, 'talk_part1.pdf', 'talk_part2.pdf');
+    await covered(page, 2);
+    await card(page, 'talk_part1.pdf').click();
+    await shown(page, 'talk_part1.pdf');
+    await deckSelect(page).click();
+    const choice = page.locator('[data-testid="deck-tree"] [data-name="talk_part2.pdf"]');
+    await choice.hover();
+    await page.mouse.down();
+    // Between the press and its release a PDF is added and its first page read: both used to
+    // draw the list anew, and the release then met another button than the press.
+    await page.getByTestId('picker').setInputFiles(fixture('plain.pdf'));
+    await expect(status(page)).toContainText('1 PDF added');
+    await page.waitForFunction(async () => (await import(String('./state.js')) as { state: { entries: { probed: boolean }[] } }).state.entries.every((entry) => entry.probed));
+    await page.mouse.up();
+    await shown(page, 'talk_part2.pdf');
+    // Opened again, the list holds the PDF that came.
+    await deckSelect(page).click();
+    await expect(page.locator('[data-testid="deck-tree"] [data-name="plain.pdf"]')).toBeVisible();
+  });
+
   test('returns to a PDF at the slide where it was left (scenario: Back to a PDF)', async ({ page }) => {
     await pick(page, 'deck.pdf', 'plain.pdf');
     await card(page, 'deck.pdf').click();
@@ -130,13 +151,14 @@ test.describe('one PDF in the viewer', () => {
     await shown(page, 'talk_part1.pdf');
   });
 
-  test('holds one viewer at a time for seven PDFs (scenario: Seven PDFs)', async ({ page }) => {
+  test('shows one viewer at a time for seven PDFs (scenario: Seven PDFs)', async ({ page }) => {
     const names = ['talk_part1.pdf', 'talk_part2.pdf', 'talk_notes.pdf', 'plain.pdf', 'small.pdf', 'groups.pdf', 'sheet.pdf'];
     await page.evaluate(() => {
       const w = window as unknown as { __most: number };
       w.__most = 0;
-      new MutationObserver(() => { w.__most = Math.max(w.__most, document.querySelectorAll('sectile-viewer').length); })
-        .observe(document.body, { childList: true, subtree: true });
+      // Those kept for later are hidden: at no moment two are shown.
+      new MutationObserver(() => { w.__most = Math.max(w.__most, document.querySelectorAll('sectile-viewer:not([hidden])').length); })
+        .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
     });
     await pick(page, ...names);
     await covered(page, 7);
@@ -284,7 +306,7 @@ test.describe('the PDF.js worker', () => {
     await check(cover);
     await card(page, 'decoders.pdf').click();
     await shown(page, 'decoders.pdf');
-    await check('sectile-viewer canvas.preview[data-ready]');
+    await check('sectile-viewer:not([hidden]) canvas.preview[data-ready]');
 
     expect(workers.length).toBeGreaterThanOrEqual(3);
     expect(workers.filter((url) => !url.startsWith('blob:'))).toEqual([]);
@@ -347,7 +369,7 @@ test.describe('the tree behind the name of what is open', () => {
     await page.getByTestId('picker').setInputFiles(long.map((name, i) => asFile(name, readFileSync(fixture(`Module_${i + 1}.pdf`)))));
     await covered(page, 2);
     await page.getByTestId('lecture-open').click();
-    await expect(page.locator('sectile-viewer canvas.preview[data-ready]').first()).toBeVisible();
+    await expect(page.locator('sectile-viewer:not([hidden]) canvas.preview[data-ready]').first()).toBeVisible();
     await deckSelect(page).click();
     const panel = (await page.getByTestId('deck-tree').boundingBox())!;
     expect(panel.x).toBeGreaterThanOrEqual(0);

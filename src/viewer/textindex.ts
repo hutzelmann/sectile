@@ -106,6 +106,8 @@ export class SlideText {
     // Several slides are asked for at a time: one by one, each waits for its turn in the worker
     // and on the page, which for a few hundred slides is most of the time.
     for (let first = 0; first < model.frames.length; first += AT_ONCE) {
+      // At rest nothing is read: the reading goes on when the element is shown again.
+      if (this.#parts.view.rest.on) await this.#parts.view.rest.over();
       if (stale()) return;
       const batch = model.frames.slice(first, first + AT_ONCE);
       const texts = await Promise.all(batch.map((frame) => this.#readFrame(heads, facts, pages, model, frame, linkCache)));

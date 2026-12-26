@@ -225,6 +225,8 @@ export class Scrolling implements ReactiveController {
    * action right after a scroll (a key press after focus moved) must not use the old value.
    */
   sync(): void {
+    // At rest the grid may have no box and then says 0: the place it had holds.
+    if (this.#parts.view.rest.on) return;
     const scroller = this.#parts.view.scroller;
     if (scroller && Math.abs(scroller.scrollTop - this.state.top) > 0.5) this.state.top = scroller.scrollTop;
   }
@@ -330,8 +332,7 @@ export class Scrolling implements ReactiveController {
     if (this.#frame) return;
     this.#frame = requestAnimationFrame(() => {
       this.#frame = 0;
-      const scroller = this.#parts.view.scroller;
-      if (scroller && Math.abs(scroller.scrollTop - this.state.top) > 0.5) this.state.top = scroller.scrollTop;
+      this.sync();
     });
   };
 }

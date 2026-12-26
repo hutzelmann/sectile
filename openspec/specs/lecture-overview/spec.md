@@ -100,6 +100,27 @@ single PDF given by `src` SHALL behave as before, including the names of its sli
 - **WHEN** the second of three PDFs cannot be opened
 - **THEN** the slides of the first and third are shown and a note names the second
 
+### Requirement: Several PDFs called otherwise
+Where the element shows several PDFs and is given another `deck-title`, or `sources` with the
+same addresses and keys but other names, titles or outlines, it SHALL show the same pages
+under the new headings without loading a PDF and without drawing a preview again. The reader
+SHALL keep place, zoom, search and selection, and `loaded` and `ready` SHALL fire.
+
+#### Scenario: Another title of the whole
+- **WHEN** an overview of four PDFs is read through and `deckTitle` is set to another text
+- **THEN** the model has the new title, `ready` fires, and `previews.rendered` is as before
+
+### Requirement: The element at rest
+The element SHALL have a property `paused`. While it is true the element draws no preview,
+reads no text, starts nothing new, and keeps its layout and its place also where it has no box,
+as under `display: none`. Set to false after the element is shown again, it SHALL stand as it
+was left and go on with what it had begun. A page that never sets it notices nothing.
+
+#### Scenario: Hidden and shown
+- **WHEN** a page sets `paused`, hides the element with `display: none`, resizes the window,
+  shows the element and sets `paused` to false
+- **THEN** the grid stands at the same slide, and no preview that was made is made again
+
 ### Requirement: Each PDF is a chapter
 In a deck of several PDFs every PDF SHALL have one heading of the first level, and its own
 headings SHALL stand one level deeper than when it is shown alone. A PDF whose outline is one

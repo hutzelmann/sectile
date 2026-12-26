@@ -3,10 +3,9 @@
  * other PDFs opened beside it.
  */
 import type { PropertyValues, ReactiveController } from 'lit';
-import { GlobalWorkerOptions, getDocument, type PDFDocumentLoadingTask, type PDFDocumentProxy } from 'pdfjs-dist';
+import { getDocument, type PDFDocumentLoadingTask, type PDFDocumentProxy } from 'pdfjs-dist';
 import {
   buildDeckModel, buildModel, outlinePrefix, resolveLeafMode, type DocumentModel, type LeafBookmarks, type ModelSettings, type RawDocument,
-  type RawOutlineItem, type SourceRaw,
 } from '../core/model.js';
 import { SearchIndex } from '../core/search.js';
 import type { DeckFacts, PageFacts } from '../pdf/facts.js';
@@ -21,15 +20,12 @@ import type { OutlineDetail, ReadyDetail, SourceInput } from './details.js';
 import type { PageTag } from '../core/pagetags.js';
 import type { Deck, OpenedDeck, ViewerContext } from './extension.js';
 import { drawn, type ViewerParts } from './parts.js';
-import { GIVEN, inputOf, keptFor, listed, modelOfOne, readSource, withFirstTitles, withOutline, type Input } from './sources.js';
-import { fileNameOf, resolveAsset } from './util.js';
+import { loadParams } from './pdfjs.js';
+import { GIVEN, inputOf, keptFor, listed, loadedFrom, modelOfOne, readSource, retold, withFirstTitles, withOutline, type Input, type ReadPdf } from './sources.js';
+import { fileNameOf } from './util.js';
 
 type Skeleton = Awaited<ReturnType<typeof readSkeleton>>;
-
-/** Folder of the running script; the worker and decoder files lie beside it. */
-function scriptBase(): string {
-  return import.meta.url;
-}
+const anyOf = (changed: PropertyValues, ...names: string[]): boolean => names.some((name) => changed.has(name));
 
 export class PdfDocument implements ReactiveController {
   readonly #parts: ViewerParts;
@@ -55,8 +51,9 @@ export class PdfDocument implements ReactiveController {
   #listed = '';
   /** The PDFs of a list that are shown, without those that could not be opened. */
   #inputs: Input[] = [];
-  /** Of several PDFs, what was read of each; `own`: its own bookmarks, where they were read. */
-  #perPdf: { source: SourceRaw; own: RawOutlineItem[] | null }[] = [];
+  /** Of several PDFs, what was read of each, and the title of the whole that their model has. */
+  #perPdf: ReadPdf[] = [];
+  #titled: string | null = null;
   /** Where the PDF is loaded from: `src`, or the address last given to `reload()`. */
   #url: string | null = null;
   /** Absolute URLs of the PDFs that are shown, in order. */
@@ -206,15 +203,33 @@ export class PdfDocument implements ReactiveController {
       this.#listed = list;
       this.#parts.missing.drop();
       this.#untold = false;
-      this.#url = list ? (sources!.length === 1 ? sources![0].url : null) : src;
+      this.#url = loadedFrom(sources, src);
     }
     this.#noteOutline(changed);
-    const anew = this.#pages !== null && (['plainPreviews', 'noReadTitles', 'deckTitle'] as const).some((name) => changed.has(name));
+    const anew = !this.#retell(changed, another) && this.#pages !== null && anyOf(changed, 'plainPreviews', 'noReadTitles', 'deckTitle');
     if (another || anew || changed.has('workerSrc')) void this.load();
     if (!this.#pages || another) return;
-    if ((['leafBookmarks', 'structure'] as const).some((name) => changed.has(name))) void this.load();
+    if (anyOf(changed, 'leafBookmarks', 'structure')) void this.load();
     // An outline for the element is one of one PDF; each of several brings its own.
     else if (!this.#several && GIVEN.some((name) => changed.has(name))) this.#outlineChanged(changed.has('outline'));
+  }
+
+  /** Several PDFs called otherwise (the whole, or their names, keys, titles, outlines): the model is built anew in place from
+   *  what was read. Nothing is loaded, no preview made again, the reader keeps place and selection. False: to be read anew. */
+  #retell(changed: PropertyValues, another: boolean): boolean {
+    const { host, reload } = this.#parts;
+    if (another || !anyOf(changed, 'sources', 'deckTitle') || anyOf(changed, 'plainPreviews', 'noReadTitles', 'workerSrc')) return false;
+    if (!this.#several || !this.#pages || this.state.status !== 'ready') return false;
+    const open = new Set(this.#inputs.map((input) => input.url));
+    const inputs = this.#several.map(inputOf).filter((input) => open.has(input.url));
+    if (host.deckTitle === this.#titled && JSON.stringify(inputs) === JSON.stringify(this.#inputs)) return true;
+    const told = retold(this.#perPdf, inputs, host.leafBookmarks);
+    if (!told) return false;
+    [this.#inputs, this.#perPdf, this.#titled] = [inputs, told, host.deckTitle];
+    const model = buildDeckModel(told.map(({ source }) => source), { title: host.deckTitle });
+    reload.remodel(model);
+    for (const name of ['loaded', 'ready'] as const) this.#announce(name, { title: model.title, frames: model.frames.length, pages: model.numPages, model });
+    return true;
   }
 
   /** The PDF shown, where it is one: what it is read with. */
@@ -488,7 +503,7 @@ export class PdfDocument implements ReactiveController {
       return;
     }
     this.#inputs = opened.map(({ input }) => input);
-    this.#perPdf = sources.map((source, i) => ({ source, own: opened[i].input.outline ? null : [...source.raw.outline] }));
+    [this.#perPdf, this.#titled] = [sources.map((source, i) => ({ source, own: opened[i].input.outline ? null : [...source.raw.outline] })), host.deckTitle];
     this.#take(pages, thumbs, this.#inputs.map((input) => input.url));
     const model = buildDeckModel(sources, { title: host.deckTitle });
     scroll.startHold();
@@ -561,21 +576,7 @@ export class PdfDocument implements ReactiveController {
 
   /** What PDF.js needs to load a PDF from this address. */
   params(url: string) {
-    const base = scriptBase();
-    const { workerSrc } = this.#parts.host;
-    if (workerSrc) GlobalWorkerOptions.workerSrc = workerSrc;
-    else if (!GlobalWorkerOptions.workerSrc) GlobalWorkerOptions.workerSrc = resolveAsset(base, 'pdf.worker.js');
-    return {
-      url: this.#resolve(url),
-      wasmUrl: resolveAsset(base, 'wasm/'),
-      standardFontDataUrl: resolveAsset(base, 'standard_fonts/'),
-      iccUrl: resolveAsset(base, 'iccs/'),
-      cMapUrl: resolveAsset(base, 'cmaps/'),
-      cMapPacked: true,
-      // 64 KiB ranges. Measured through Moodle on a slow line: larger ranges fetch much that
-      // the running download delivers anyway and delay the headings.
-      rangeChunkSize: 65536,
-    };
+    return loadParams(this.#resolve(url), this.#parts.host.workerSrc);
   }
 
   #resolve(url: string): string {

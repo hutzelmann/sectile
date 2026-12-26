@@ -11,7 +11,7 @@ const move = (page: Page, name: string) => item(page, name).getByTestId('move');
 const names = (block: Locator) => block.getByTestId('card').evaluateAll((all) => all.map((one) => (one as HTMLElement).dataset.name));
 const group = (page: Page) => page.getByTestId('lecture');
 /** What the viewer shows, as file names with their numbers. */
-const shown = (page: Page) => page.evaluate(() => document.querySelector('sectile-viewer')!.sources!.map((source) => `${source.key} ${source.name}`));
+const shown = (page: Page) => page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.sources!.map((source) => `${source.key} ${source.name}`));
 
 /** Many PDFs that differ from one fixture by a comment at their end, named as the parts of one thing. */
 function parts(count: number) {
@@ -161,8 +161,8 @@ test('a group is called what the visitor types, in the list and in the viewer, u
   await expect(status(page)).toHaveText('The group is called “Distributed Systems”.');
   await group(page).getByTestId('lecture-open').click();
   await expect(page.locator('#deck-title')).toHaveText('Distributed Systems');
-  await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer')!.deckTitle)).toBe('Distributed Systems');
-  await expect(page.locator('sectile-viewer canvas.preview[data-ready]').first()).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.deckTitle)).toBe('Distributed Systems');
+  await expect(page.locator('sectile-viewer:not([hidden]) canvas.preview[data-ready]').first()).toBeVisible();
   await page.reload();
   await pick(page, 'Module_1.pdf', 'Module_2.pdf');
   await covered(page, 2);

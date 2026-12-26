@@ -68,6 +68,7 @@ is addressed by its [page label](any-pdf.md#pages-and-page-labels), such as `12`
 | `current` (read only) | [The page shown](#the-page-shown) enlarged, or `null`. |
 | `selection` | The selected pages as range text: `'0:02-0:05, 1:03'`. |
 | `place` | The card at the top of the grid, `{ slide, fraction, offset }`. Set it before `src`, and the grid opens there. |
+| `paused` | `true` puts the viewer to rest while your page hides it: it draws and reads nothing and keeps its layout, also without a box (`display: none`). Set it to `false` after you show it again; it stands as it was left. |
 | `barOpen` | Whether the bar under the toolbar, where extensions such as marks put their controls, is open. |
 | `sectionsOffer` (read only) | What the sections dialog offers: `'add'`, `'answer'`, `'change'` or `null`. |
 | `previews`, `readings` (read only) | Counts of what was rendered and read, for diagnostics. |

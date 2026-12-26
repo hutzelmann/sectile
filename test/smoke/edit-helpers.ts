@@ -6,21 +6,24 @@ export const answer = (...blocks: string[]) => `\`\`\`\nsectile: 1\n${blocks.joi
 
 /** The headings the viewer shows: level and name. */
 export const headings = (page: Page) => page.evaluate(() =>
-  (document.querySelector('sectile-viewer')?.model?.headings ?? []).map((heading) => `${heading.rank} ${heading.title}`));
+  (document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')?.model?.headings ?? []).map((heading) => `${heading.rank} ${heading.title}`));
 
-export const edit = (page: Page) => page.getByTestId('edit-start');
-export const line = (page: Page) => page.getByTestId('edit-said');
-export const undo = (page: Page) => page.getByTestId('edit-undo');
-export const done = (page: Page) => page.getByTestId('edit-done');
-export const name = (page: Page) => page.getByTestId('edit-name');
+/** The viewer shown: the web page may keep others beside it, hidden, and they hold the same controls. */
+const shown = (page: Page) => page.locator('sectile-viewer:not([hidden])');
+
+export const edit = (page: Page) => shown(page).getByTestId('edit-start');
+export const line = (page: Page) => shown(page).getByTestId('edit-said');
+export const undo = (page: Page) => shown(page).getByTestId('edit-undo');
+export const done = (page: Page) => shown(page).getByTestId('edit-done');
+export const name = (page: Page) => shown(page).getByTestId('edit-name');
 /** The row of a heading in the table of contents while editing. */
-export const row = (page: Page, title: string) => page.locator('.edit-row', { has: page.locator('.edit-entry', { hasText: new RegExp(`^${title}$`) }) });
+export const row = (page: Page, title: string) => shown(page).locator('.edit-row', { has: page.locator('.edit-entry', { hasText: new RegExp(`^${title}$`) }) });
 export const more = (page: Page, title: string) => row(page, title).getByTestId('edit-more');
-export const item = (page: Page, action: 'rename' | 'up' | 'down' | 'remove'): Locator => page.locator(`[data-testid="edit-menu"] [data-action="${action}"]`);
+export const item = (page: Page, action: 'rename' | 'up' | 'down' | 'remove'): Locator => shown(page).locator(`[data-testid="edit-menu"] [data-action="${action}"]`);
 
 /** Opens the table of contents and begins editing. */
 export async function startEditing(page: Page): Promise<void> {
-  if (!await edit(page).isVisible()) await page.getByTestId('toc-toggle').click();
+  if (!await edit(page).isVisible()) await shown(page).getByTestId('toc-toggle').click();
   await edit(page).click();
   await expect(done(page)).toBeVisible();
 }

@@ -7,11 +7,11 @@ const TEXT = readFileSync(new URL('../fixtures/static/talk.sections.txt', import
 const file = (text = TEXT, name = 'talk.sections.txt') => asFile(name, text, 'text/plain');
 const pdf = (name: string) => ({ name, mimeType: 'application/pdf', buffer: readFileSync(fixture(name)) });
 
-const headings = (page: Page) => page.evaluate(() => document.querySelector<Element & { model: { headings: unknown[] } | null }>('sectile-viewer')?.model?.headings.length ?? -1);
+const headings = (page: Page) => page.evaluate(() => document.querySelector<Element & { model: { headings: unknown[] } | null }>('sectile-viewer:not([hidden])')?.model?.headings.length ?? -1);
 
 async function show(page: Page, name: string): Promise<void> {
   await card(page, name).click();
-  await expect(page.locator('sectile-viewer [data-frame]').first()).toBeVisible();
+  await expect(page.locator('sectile-viewer:not([hidden]) [data-frame]').first()).toBeVisible();
 }
 
 test.describe('a sections file on the web page', () => {
@@ -46,13 +46,13 @@ test.describe('a sections file on the web page', () => {
     await covered(page, 2);
     await show(page, 'plain.pdf');
     await expect(page.getByTestId('toc-toggle')).toHaveAttribute('data-missing');
-    await expect(page.locator('sectile-viewer').getByTestId('note')).toBeHidden();
+    await expect(page.locator('sectile-viewer:not([hidden])').getByTestId('note')).toBeHidden();
   });
 
   test('is not used for another number of pages, and that is said', async ({ page }) => {
     await page.getByTestId('picker').setInputFiles([pdf('talk_part1.pdf'), file(TEXT.replace('pages: 12', 'pages: 11'))]);
     await openOnly(page);
-    await expect(page.locator('sectile-viewer').getByTestId('note')).toContainText('These sections were made for 11 pages; this PDF has 12.');
+    await expect(page.locator('sectile-viewer:not([hidden])').getByTestId('note')).toContainText('These sections were made for 11 pages; this PDF has 12.');
     await expect(page.getByTestId('toc-toggle')).toHaveAttribute('data-missing');
   });
 

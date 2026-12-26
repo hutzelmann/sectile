@@ -82,7 +82,7 @@ export class Previews implements ReactiveController {
   request(): void {
     const layout = this.#parts.view.layout;
     const thumbs = this.#source;
-    if (!layout || !thumbs) return;
+    if (!layout || !thumbs || this.#parts.view.rest.on) return;
     const { rows } = this.#parts.view.visibleRows();
     const width = Math.round(this.#parts.zoom.renderWidth * pixelRatio());
     const top = this.#parts.scroll.top - this.#parts.view.padding;
@@ -218,7 +218,7 @@ export class Previews implements ReactiveController {
 
   /** Asks for the covers of the folded groups near the view that have none yet. */
   wantCovers(): void {
-    if (this.#parts.document.structure < 1 || !this.#parts.document.pages) return;
+    if (this.#parts.document.structure < 1 || !this.#parts.document.pages || this.#parts.view.rest.on) return;
     for (const row of this.#parts.view.visibleRows().rows) {
       if (row.kind !== 'tiles') continue;
       for (const cell of row.cells) {
@@ -252,6 +252,8 @@ export class Previews implements ReactiveController {
           const page = lastPage(model, frame);
           let share = this.#shares.get(page);
           if (share === undefined) {
+            if (this.#parts.view.rest.on) await this.#parts.view.rest.over();
+            if (stale()) return;
             const signature = await this.#parts.document.picture(page);
             if (stale()) return;
             share = pictureShare(signature);

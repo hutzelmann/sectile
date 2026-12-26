@@ -52,9 +52,9 @@ test('a page shown enlarged is the title, with its number as on its card, and th
   await covered(page, 5);
   await card(page, OS[0]).click();
   await expect(page).toHaveTitle('Networks - 16 pages - sectile');
-  const shown = () => page.evaluate(() => document.querySelector('sectile-viewer')!.current);
-  await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer')!.model !== null)).toBe(true);
-  await page.evaluate(() => document.querySelector('sectile-viewer')!.open('3', 0));
+  const shown = () => page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.current);
+  await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.model !== null)).toBe(true);
+  await page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.open('3', 0));
   await expect.poll(shown).not.toBeNull();
   // The title of a page may be read from it a moment after it is shown.
   const named = async () => {

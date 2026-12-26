@@ -25,6 +25,10 @@ export function listed(sources: readonly SourceInput[] | null): string {
   return sources?.length ? JSON.stringify(sources.map(({ url, key }) => [url, key ?? null])) : '';
 }
 
+/** Where the one PDF shown is loaded from: the only one of a list, else `src`; null for several. */
+export const loadedFrom = (sources: readonly SourceInput[] | null, src: string | null): string | null =>
+  (sources?.length ? (sources.length === 1 ? sources[0].url : null) : src);
+
 /** The model of one PDF, under the key and title it is given. */
 export function modelOfOne(
   { key, title, pageTags }: Pick<Input, 'key' | 'title' | 'pageTags'>, raw: RawDocument, settings: ModelSettings, deckTitle: string | null,
@@ -54,6 +58,23 @@ export function withOutline(source: SourceRaw, outline: readonly RawOutlineItem[
   const { structure } = source.settings ?? {};
   const frames = buildModel({ ...raw, outline: [] }, { structure }).frames.length;
   return { ...source, raw, title, settings: { structure, leafBookmarks: resolveLeafMode(raw, frames, leafBookmarks) } };
+}
+
+/** What was read of one of several PDFs; `own`: its own bookmarks, where they were looked up. */
+export interface ReadPdf { source: SourceRaw; own: RawOutlineItem[] | null }
+
+/**
+ * The PDFs read, as the list calls them now: the same documents under other names, keys, titles,
+ * outlines or tags. Null where one is to show its own bookmarks and they were never looked up.
+ */
+export function retold(read: readonly ReadPdf[], inputs: readonly Input[], leafBookmarks: LeafBookmarks): ReadPdf[] | null {
+  const told: ReadPdf[] = [];
+  for (const [i, input] of inputs.entries()) {
+    const shown = input.outline ?? read[i].own;
+    if (!shown) return null;
+    told.push({ ...read[i], source: { ...withOutline(read[i].source, shown, input, leafBookmarks), key: input.key, name: input.name } });
+  }
+  return told;
 }
 
 /** Reads the first page's title of the PDFs whose headings do not tell them apart. */

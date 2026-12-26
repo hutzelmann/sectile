@@ -6,7 +6,7 @@ const CHAPTERS = ['1-Networks', '2-Storage', '3-Passages', '4-Backups'].map((par
 const EXAMS = ['Exam-2025-Winter.pdf', 'Exam-2026-Summer.pdf'];
 
 const lecture = (page: Page) => page.getByTestId('lecture');
-const slides = (page: Page) => page.evaluate(() => document.querySelector('sectile-viewer')?.model?.frames.length ?? 0);
+const slides = (page: Page) => page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')?.model?.frames.length ?? 0);
 
 test.describe('lectures in the list', () => {
   test.beforeEach(async ({ page }) => {
@@ -129,8 +129,8 @@ test('a sections file makes the lecture, with its order, its titles and its sect
   await expect(block.locator('.label')).toHaveText(['Keeping data', 'Moving data']);
   await block.getByTestId('lecture-open').click();
   await expect.poll(() => slides(page)).toBe(29);
-  await expect(page.locator('sectile-viewer .row.heading.rank-1').first()).toHaveText('Keeping data');
-  await expect(page.locator('sectile-viewer .row.heading.rank-2').first()).toHaveText('Disks and more');
+  await expect(page.locator('sectile-viewer:not([hidden]) .row.heading.rank-1').first()).toHaveText('Keeping data');
+  await expect(page.locator('sectile-viewer:not([hidden]) .row.heading.rank-2').first()).toHaveText('Disks and more');
 });
 
 test.describe('Back and the large view', () => {
@@ -146,7 +146,7 @@ test.describe('Back and the large view', () => {
     const own = await stepOf(page);
     expect(own).not.toMatch(/[A-Za-z]{2,}-|Offshore|names/);
     // A slide of the second PDF, far below the start.
-    await page.evaluate(() => document.querySelector('sectile-viewer')!.goTo('2/7'));
+    await page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.goTo('2/7'));
     await expect(page.locator('.tile[data-frame="22"]')).toBeInViewport();
     await enlarge(page);
     await expect(enlarged(page)).toBeVisible();

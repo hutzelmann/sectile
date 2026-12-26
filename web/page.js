@@ -5,6 +5,7 @@ import { changeSections, drawOffer, hasAdded } from './ask.js';
 import { addFiles, removeEntries } from './collect.js';
 import { $, byTest } from './dom.js';
 import './drop.js';
+import { freeGone } from './kept.js';
 import { drawRefused, drawShelves, onlyPdf } from './list.js';
 import { armMoves } from './move.js';
 import { state } from './state.js';
@@ -29,6 +30,8 @@ drawShelves.after = () => {
   drawOffer();
   // A group renamed or newly formed is what the tab is called.
   drawTab();
+  // An overview kept of a group that is no longer one is given up.
+  freeGone();
 };
 armMoves(() => drawShelves(), (id) => removeEntries([id]), { has: hasAdded, change: (entry) => changeSections([entry.id]) });
 byTest('remove-all').addEventListener('click', () => removeEntries(state.entries.map((entry) => entry.id)));
@@ -41,7 +44,7 @@ allButton.addEventListener('click', toList);
 deckAdd.addEventListener('click', () => picker.click());
 armWhere({
   open: (value) => (value.startsWith('lecture:') ? openLecture(value.slice('lecture:'.length), false) : openEntry(Number(value), false)),
-  sections: () => document.querySelector('main sectile-viewer')?.openSections(),
+  sections: () => document.querySelector('main sectile-viewer:not([hidden])')?.openSections(),
   arrange: toList,
 });
 

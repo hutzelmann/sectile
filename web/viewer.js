@@ -2,6 +2,7 @@
 import { buildModel, countSections } from './sectile.js';
 import { choiceTexts, sectionsFor } from './collection.js';
 import { $, element } from './dom.js';
+import { stow } from './kept.js';
 import { blocks, canOpen, entryById, state } from './state.js';
 
 const ALL_PDFS = '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>';
@@ -29,7 +30,7 @@ const panel = element('div', { class: 'where-panel', id: 'where-panel', 'data-te
  */
 export const where = element('div', { class: 'where', slot: 'toolbar-start' }, whereButton, panel);
 
-const viewerElement = () => $('main sectile-viewer');
+const viewerElement = () => $('main sectile-viewer:not([hidden])');
 
 /** Where the reader was in each lecture, by its key. */
 export const places = new Map();
@@ -87,8 +88,13 @@ function foot() {
   return element('div', { class: 'where-foot' }, ...buttons, arrange);
 }
 
-/** The readable PDFs by group, each called by what tells it apart; the button says what is open. */
-export function fillWhere() {
+/**
+ * The readable PDFs by group, each called by what tells it apart; the button says what is open.
+ * With `keepOpen`, a list that is open stays as it is: drawn anew under the pointer, the button
+ * pressed would be another one when it is let go, and the press lost; the focus in it would be
+ * lost too. It is drawn anew whenever it opens.
+ */
+export function fillWhere(keepOpen = false) {
   const groups = blocks().map((block) => ({ ...block, entries: block.entries.filter(({ entry }) => canOpen(entry)) }))
     .filter((group) => group.entries.length > 0);
   const texts = choiceTexts(groups.flatMap((group) =>
@@ -114,7 +120,8 @@ export function fillWhere() {
       : element('span', { class: 'where-label' }, group.name);
     return element('li', { class: 'where-group', 'data-group': group.name }, head, element('ul', {}, ...group.entries.map(itemOf)));
   };
-  panel.replaceChildren(element('ul', {}, ...groups.map(groupOf)), foot());
+  const list = element('ul', {}, ...groups.map(groupOf));
+  if (panel.hidden || !keepOpen) panel.replaceChildren(list, foot());
   whereName.textContent = shown;
   // The whole name, for a pointer that rests on it.
   whereButton.title = entryById(state.open)?.name ?? shown;
@@ -154,13 +161,13 @@ where.addEventListener('focusout', (event) => {
   if (!panel.hidden && event.relatedTarget && !where.contains(event.relatedTarget)) setOpen(false);
 });
 
-/** Takes the viewer away, keeping the place in its PDF. */
+/** Takes the viewer from the screen, keeping the place in its PDF. */
 export function closeViewer() {
   const viewer = viewerElement();
   if (!viewer) return;
   const entry = entryById(Number(viewer.dataset.entry));
   if (entry) entry.place = viewer.place ?? entry.place;
   else if (viewer.dataset.lecture) places.set(viewer.dataset.lecture, viewer.place ?? places.get(viewer.dataset.lecture));
-  // Removed, not hidden: its document, previews and worker task are freed.
-  viewer.remove();
+  // Hidden and at rest where it can be kept (kept.js), so that it is shown again at once; else removed.
+  stow(viewer);
 }

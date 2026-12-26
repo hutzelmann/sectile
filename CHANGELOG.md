@@ -32,6 +32,25 @@
   problem report that names the build, and to what is new; the commit is in the tooltip.
 - The dialog for sections from an AI assistant says plainly that the PDFs, or the text in the
   prompt, are sent to the assistant and may leave your device.
+- On the web page, what was open is shown again at once. Going from a PDF or an overview to the
+  list, or to another PDF, no longer takes its viewer away: it is kept, hidden and at rest, and
+  opening it again shows it as it was left, with the same place, zoom, search and selection. No
+  page is drawn or read a second time; an overview of 360 pages took half a second to show its
+  previews again and then drew all 360 anew, now it is there in the next frame. What changed in
+  the list meanwhile shows: sections, the name of a group and the names of its PDFs in place; an
+  overview of another order or of other PDFs is read anew. Kept in memory only, never in the
+  browser's storage, so a reload starts empty; at most 512 MB, 128 MB on a phone, the one used
+  longest ago goes first, and a PDF that is removed is freed.
+- The element has a property `paused` for a page that hides it for a while: at rest it draws
+  and reads nothing and keeps its layout, also under `display: none`
+  ([embedding](docs/embedding.md#properties)). Another `deck-title`, or `sources` with the same
+  addresses and keys but other titles or outlines, is shown in place: nothing is loaded and no
+  preview is made again. Before, another `deck-title` loaded everything anew, and other titles
+  of the same list did not show.
+- A press in the toolbar's list of PDFs is no longer lost. The list was drawn anew when the
+  first page of another PDF was read or a PDF was added, also while it was open: between a press
+  and its release the button was then another one, and nothing opened. Now an open list stays as
+  it is.
 - The prompt for several PDFs asks for a title that tells each PDF from the others: where the
   first page of a PDF is the title page of the whole course, its title is the name of its own
   part from the next page. Before, such a PDF could get the course's title and stand above its

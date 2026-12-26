@@ -39,8 +39,6 @@ import { Opening } from './opening.js';
 import type { ViewerParts } from './parts.js';
 import { isTextField } from './util.js';
 
-
-
 /**
  * `<sectile-viewer src="deck.pdf">` shows a PDF as a zoomable grid of slide previews with
  * the PDF's sections as headings.
@@ -403,6 +401,9 @@ export class SectileViewer extends LitElement {
     return this.#document.reload(url);
   }
 
+  /** At rest, for a page that hides the element for a while: it makes and reads nothing and keeps its layout; false after it is shown again. */
+  get paused(): boolean { return this.#view.rest.on; }
+  set paused(on: boolean) { this.#view.rest.set(Boolean(on)); }
 
   /**
    * Whether the bar under the toolbar (changes, and the sections of extensions) is open. It is drawn when it is open
@@ -429,7 +430,6 @@ export class SectileViewer extends LitElement {
   }
 
   // ---------------------------------------------------------------- lifecycle
-
   /** Installs an extension (see `Extension`), before or after the PDF is read; returns it. */
   use<E extends Extension>(extension: E): E {
     this.#extensions.use(extension);

@@ -5,20 +5,22 @@ import { asFile, card, covered, open, pick, test } from './web-helpers.js';
 import { done, line, undo } from './edit-helpers.js';
 
 const save = (page: Page) => page.getByTestId('save-all');
-const thumbs = (page: Page) => page.locator('sectile-viewer .thumb');
-const field = (page: Page) => page.getByTestId('tag-field');
-const typed = (page: Page) => page.getByTestId('tag-typed');
-const pickOf = (page: Page, key: string) => page.locator(`.tag-offer[data-tag="${key}"] [data-testid="tag-pick"]`);
-const chips = (page: Page) => page.getByTestId('tag-chip');
+/** The viewer shown: the page may keep others beside it, hidden, with the same controls. */
+const shown = (page: Page) => page.locator('sectile-viewer:not([hidden])');
+const thumbs = (page: Page) => shown(page).locator('.thumb');
+const field = (page: Page) => shown(page).getByTestId('tag-field');
+const typed = (page: Page) => shown(page).getByTestId('tag-typed');
+const pickOf = (page: Page, key: string) => shown(page).locator(`.tag-offer[data-tag="${key}"] [data-testid="tag-pick"]`);
+const chips = (page: Page) => shown(page).getByTestId('tag-chip');
 
 /** The tags of every page, as the viewer's model has them. */
 const tagsOfPages = (page: Page) => page.evaluate(() =>
-  (document.querySelector('sectile-viewer')?.model?.frames ?? []).map((frame) => frame.tags.join(' ')));
+  (document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')?.model?.frames ?? []).map((frame) => frame.tags.join(' ')));
 
 /** Opens the tag panel and begins tagging from its foot. */
 async function startTagging(page: Page): Promise<void> {
-  await page.getByTestId('tags-toggle').click();
-  await page.getByTestId('tags-edit').click();
+  await shown(page).getByTestId('tags-toggle').click();
+  await shown(page).getByTestId('tags-edit').click();
   await expect(field(page)).toBeVisible();
 }
 
@@ -36,46 +38,46 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('a PDF without tags offers "Add tags" behind the tag button; pages selected get a tag, and the line says so with the one "Undo"', async ({ page }) => {
-  await page.getByTestId('tags-toggle').click();
-  await expect(page.getByTestId('tags-none')).toHaveText('No tags yet.');
-  await expect(page.getByTestId('tags-edit')).toHaveText('Add tags');
-  await page.getByTestId('tags-edit').click();
-  await expect(page.getByTestId('edit')).toContainText('Editing');
+  await shown(page).getByTestId('tags-toggle').click();
+  await expect(shown(page).getByTestId('tags-none')).toHaveText('No tags yet.');
+  await expect(shown(page).getByTestId('tags-edit')).toHaveText('Add tags');
+  await shown(page).getByTestId('tags-edit').click();
+  await expect(shown(page).getByTestId('edit')).toContainText('Editing');
   await expect(typed(page)).toBeFocused();
-  await expect(page.getByTestId('tag-for')).toHaveText(/^\s*Select pages to tag them\.\s*Ctrl\+click adds a page, Shift\+click a range\.\s*$/);
-  await expect(page.getByTestId('tag-pick')).toHaveCount(0);
+  await expect(shown(page).getByTestId('tag-for')).toHaveText(/^\s*Select pages to tag them\.\s*Ctrl\+click adds a page, Shift\+click a range\.\s*$/);
+  await expect(shown(page).getByTestId('tag-pick')).toHaveCount(0);
   // A name without pages says what is missing and makes nothing.
   await typed(page).fill('Example');
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('tag-problem')).toHaveText('Select pages first.');
+  await expect(shown(page).getByTestId('tag-problem')).toHaveText('Select pages first.');
   await expect(undo(page)).toHaveAttribute('aria-disabled', 'true');
   // The tag panel gave way to the field.
-  await expect(page.getByTestId('tag-panel')).toHaveCount(0);
+  await expect(shown(page).getByTestId('tag-panel')).toHaveCount(0);
   await thumbs(page).nth(0).click();
   await thumbs(page).nth(2).click({ modifiers: ['ControlOrMeta'] });
-  await expect(page.getByTestId('tag-problem')).toHaveCount(0);
-  await expect(page.getByTestId('tag-for')).toContainText('2 pages selected');
+  await expect(shown(page).getByTestId('tag-problem')).toHaveCount(0);
+  await expect(shown(page).getByTestId('tag-for')).toContainText('2 pages selected');
   await page.evaluate(() => {
-    document.querySelector('sectile-viewer')!.addEventListener('sectionsedit', (event) => { (window as unknown as { __told: unknown[] }).__told = [...((window as unknown as { __told?: unknown[] }).__told ?? []), (event as CustomEvent).detail]; });
+    document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.addEventListener('sectionsedit', (event) => { (window as unknown as { __told: unknown[] }).__told = [...((window as unknown as { __told?: unknown[] }).__told ?? []), (event as CustomEvent).detail]; });
   });
-  await page.getByTestId('tag-add').click();
+  await shown(page).getByTestId('tag-add').click();
   await expect(line(page)).toHaveText('Tagged 2 pages “Example”.');
   // The page is told: the tags as a list, and as lines of the sections file.
   expect(await page.evaluate(() => (window as unknown as { __told: unknown[] }).__told)).toEqual([{
     change: 'tags', name: 'plain.pdf', pages: 5, title: null, outline: null, tags: [{ name: 'Example', pages: [0, 2] }],
     text: 'sectile: 1\n\nfile: plain.pdf\npages: 5\ntag Example: 1, 3\n', undoable: 1,
   }]);
-  await expect(page.locator('sectile-viewer').getByRole('button', { name: 'Undo' })).toHaveCount(1);
+  await expect(page.locator('sectile-viewer:not([hidden])').getByRole('button', { name: 'Undo' })).toHaveCount(1);
   await expect.poll(() => tagsOfPages(page)).toEqual(['example', '', 'example', '', '']);
   await expect(pickOf(page, 'example')).toHaveAttribute('aria-checked', 'true');
   // The tag panel and the field never lie on each other: opening one closes the other.
-  await page.getByTestId('tags-toggle').click();
-  await expect(page.getByTestId('tag-panel')).toBeVisible();
+  await shown(page).getByTestId('tags-toggle').click();
+  await expect(shown(page).getByTestId('tag-panel')).toBeVisible();
   await expect(field(page)).toHaveCount(0);
-  await page.getByTestId('tags-toggle').click();
-  await page.getByTestId('edit-tag').click();
+  await shown(page).getByTestId('tags-toggle').click();
+  await shown(page).getByTestId('edit-tag').click();
   // While editing every card shows the edge of its tags.
-  await expect(page.locator('sectile-viewer [data-testid="pin-edge"]')).toHaveCount(2);
+  await expect(page.locator('sectile-viewer:not([hidden]) [data-testid="pin-edge"]')).toHaveCount(2);
   await page.screenshot({ path: 'test-results/look-field.png' });
   await undo(page).click();
   await expect(line(page)).toHaveText('Taken back: 2 pages are no longer tagged “Example”.');
@@ -86,7 +88,7 @@ test('by keyboard: T opens the field, Enter takes the first tag in use and never
   await startTagging(page);
   await page.keyboard.press('Escape');
   await expect(field(page)).toHaveCount(0);
-  await expect(page.getByTestId('edit-tag')).toBeFocused();
+  await expect(shown(page).getByTestId('edit-tag')).toBeFocused();
   await thumbs(page).nth(0).click();
   await page.keyboard.press('t');
   await expect(typed(page)).toBeFocused();
@@ -99,23 +101,23 @@ test('by keyboard: T opens the field, Enter takes the first tag in use and never
   await thumbs(page).nth(1).click();
   await page.keyboard.press('t');
   await page.keyboard.type('ex');
-  await expect(page.locator('.tag-offer')).toHaveText([/^\s*Exercise/, /^\s*Add “ex”\s*$/]);
-  await expect(page.locator('.tag-offer.active')).toContainText('Exercise');
+  await expect(shown(page).locator('.tag-offer')).toHaveText([/^\s*Exercise/, /^\s*Add “ex”\s*$/]);
+  await expect(shown(page).locator('.tag-offer.active')).toContainText('Exercise');
   await page.keyboard.press('Enter');
   await expect.poll(() => tagsOfPages(page)).toEqual(['exercise', 'exercise', '', '', '']);
   // The same name in other capitals is the same tag: no second one is offered.
   await page.keyboard.type('EXERCISE');
-  await expect(page.getByTestId('tag-add')).toHaveCount(0);
+  await expect(shown(page).getByTestId('tag-add')).toHaveCount(0);
   await typed(page).fill('ex');
   await page.keyboard.press('ArrowDown');
-  await expect(page.locator('.tag-offer.active')).toContainText('Add “ex”');
+  await expect(shown(page).locator('.tag-offer.active')).toContainText('Add “ex”');
   await page.keyboard.press('Enter');
   await expect.poll(() => tagsOfPages(page)).toEqual(['exercise', 'exercise ex', '', '', '']);
   // Space presses the box of the entry the arrows are on, while no name is typed.
   await thumbs(page).nth(2).click();
   await typed(page).focus();
   await page.keyboard.press('ArrowDown');
-  await expect(page.locator('.tag-offer.active')).toContainText('ex');
+  await expect(shown(page).locator('.tag-offer.active')).toContainText('ex');
   await page.keyboard.press('Space');
   await expect.poll(() => tagsOfPages(page)).toEqual(['exercise', 'exercise ex', 'ex', '', '']);
   await undo(page).click();
@@ -152,15 +154,15 @@ test('the box of a tag says all, some or none of the selected; a press puts it o
   await undo(page).click();
   await expect.poll(() => tagsOfPages(page)).toEqual(['example', 'example', '', '', '']);
   await page.keyboard.press('t');
-  await page.getByTestId('tag-more').click();
-  await page.getByTestId('tag-rename').click();
-  await expect(page.getByTestId('tag-name')).toBeFocused();
-  await page.getByTestId('tag-name').fill('Worked example');
+  await shown(page).getByTestId('tag-more').click();
+  await shown(page).getByTestId('tag-rename').click();
+  await expect(shown(page).getByTestId('tag-name')).toBeFocused();
+  await shown(page).getByTestId('tag-name').fill('Worked example');
   await page.keyboard.press('Enter');
   await expect(line(page)).toHaveText('“Example” is called “Worked example”.');
   await expect.poll(() => tagsOfPages(page)).toEqual(['worked-example', 'worked-example', '', '', '']);
-  await page.getByTestId('tag-more').click();
-  await page.getByTestId('tag-remove').click();
+  await shown(page).getByTestId('tag-more').click();
+  await shown(page).getByTestId('tag-remove').click();
   await expect(line(page)).toHaveText('“Worked example” is removed from 2 pages.');
   await expect.poll(() => tagsOfPages(page)).toEqual(['', '', '', '', '']);
   await undo(page).click();
@@ -178,12 +180,12 @@ test('tags are work that "Save" keeps as lines of the sections file, and the fil
   await expect(save(page)).toHaveAttribute('data-state', 'unsaved');
   await done(page).click();
   // After "Done" the tags are there for reading: chips, search, and the entry says "Edit tags".
-  await page.getByTestId('tags-toggle').click();
+  await shown(page).getByTestId('tags-toggle').click();
   await expect(chips(page)).toHaveText([/Worked example\s*3/]);
-  await expect(page.getByTestId('tags-edit')).toHaveText('Edit tags');
-  await page.getByTestId('search').fill('#worked-example');
+  await expect(shown(page).getByTestId('tags-edit')).toHaveText('Edit tags');
+  await shown(page).getByTestId('search').fill('#worked-example');
   await expect(thumbs(page)).toHaveCount(3);
-  await page.getByTestId('search').fill('');
+  await shown(page).getByTestId('search').fill('');
   await page.getByTestId('all-pdfs').click();
   const text = await saved(page);
   expect(text).toBe('sectile: 1\n\nfile: plain.pdf\npages: 5\ntag Worked example: 1-3\n');
@@ -197,7 +199,7 @@ test('tags are work that "Save" keeps as lines of the sections file, and the fil
   await expect(page.getByTestId('status')).not.toContainText('Sections');
   await card(page, 'plain.pdf').click();
   await expect.poll(() => tagsOfPages(page)).toEqual(['worked-example', 'worked-example', 'worked-example', '', '']);
-  expect(await page.evaluate(() => document.querySelector('sectile-viewer')!.model!.headings.length)).toBe(0);
+  expect(await page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.model!.headings.length)).toBe(0);
 });
 
 const ANSWER = '```\nsectile: 1\nfile: plain.pdf\npages: 5\ntag Example: 1, 3\ntag Exercise: 2-3\n```\n';
@@ -208,52 +210,52 @@ test.describe('asking an assistant', () => {
     await thumbs(page).nth(1).click();
     await typed(page).fill('Example');
     await page.keyboard.press('Enter');
-    await page.getByTestId('tag-ask-open').click();
-    await expect(page.getByTestId('tag-ask')).toBeVisible();
+    await shown(page).getByTestId('tag-ask-open').click();
+    await expect(shown(page).getByTestId('tag-ask')).toBeVisible();
   });
 
   test('the dialog says what happens and what is sent, in the sentences of the sections dialog, and that an answer may miss pages', async ({ page }) => {
-    const dialog = page.getByTestId('tag-ask');
-    await expect(page.getByTestId('tag-wanted')).toBeFocused();
+    const dialog = shown(page).getByTestId('tag-ask');
+    await expect(shown(page).getByTestId('tag-wanted')).toBeFocused();
     await expect(dialog).toContainText('An AI assistant writes them: you copy a prompt, give it to a chat assistant you use, and paste its answer here. The PDF is not changed. The answer adds tags: it takes none away and changes no section.');
-    await expect(page.getByTestId('tag-step-2')).toContainText('Paste it into an AI chat assistant you use');
-    await expect(page.getByTestId('tag-step-attach')).toHaveText('Attach the PDF there too. It is sent to the assistant and may leave your device.');
-    await expect(page.getByTestId('tag-may-miss')).toHaveText('An answer may miss pages. Add them by hand.');
+    await expect(shown(page).getByTestId('tag-step-2')).toContainText('Paste it into an AI chat assistant you use');
+    await expect(shown(page).getByTestId('tag-step-attach')).toHaveText('Attach the PDF there too. It is sent to the assistant and may leave your device.');
+    await expect(shown(page).getByTestId('tag-may-miss')).toHaveText('An answer may miss pages. Add them by hand.');
     await expect(dialog).not.toContainText(/no service|does not leave/);
     // Without names the assistant proposes; with names it keeps to them. Tags in use are named either way.
-    await expect(page.getByTestId('tag-prompt')).toHaveValue(/Propose the tags yourself: 2 to 6/);
-    await expect(page.getByTestId('tag-prompt')).toHaveValue(/has these tags already: "Example"/);
-    await page.getByTestId('tag-wanted').fill('Definition, Exercise');
-    await expect(page.getByTestId('tag-prompt')).toHaveValue(/Use these tags and no others: "Definition", "Exercise"\./);
-    await expect(page.getByTestId('tag-prompt')).not.toHaveValue(/Propose the tags yourself/);
+    await expect(shown(page).getByTestId('tag-prompt')).toHaveValue(/Propose the tags yourself: 2 to 6/);
+    await expect(shown(page).getByTestId('tag-prompt')).toHaveValue(/has these tags already: "Example"/);
+    await shown(page).getByTestId('tag-wanted').fill('Definition, Exercise');
+    await expect(shown(page).getByTestId('tag-prompt')).toHaveValue(/Use these tags and no others: "Definition", "Exercise"\./);
+    await expect(shown(page).getByTestId('tag-prompt')).not.toHaveValue(/Propose the tags yourself/);
     // The first words of the pages go into the prompt on request, and the step says that they are sent.
-    await expect(page.getByTestId('tag-carry-text')).toBeEnabled();
-    await page.getByTestId('tag-carry-text').check();
-    await expect(page.getByTestId('tag-prompt')).toHaveValue(/\n1 Plain page 1\n2 Plain page 2\n/);
-    await expect(page.getByTestId('tag-step-attach')).toHaveText('Do not attach the PDF: the prompt holds what the assistant needs. That text is sent to the assistant and may leave your device.');
+    await expect(shown(page).getByTestId('tag-carry-text')).toBeEnabled();
+    await shown(page).getByTestId('tag-carry-text').check();
+    await expect(shown(page).getByTestId('tag-prompt')).toHaveValue(/\n1 Plain page 1\n2 Plain page 2\n/);
+    await expect(shown(page).getByTestId('tag-step-attach')).toHaveText('Do not attach the PDF: the prompt holds what the assistant needs. That text is sent to the assistant and may leave your device.');
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByTestId('edit-tag')).toBeFocused();
+    await expect(shown(page).getByTestId('edit-tag')).toBeFocused();
   });
 
   test('the prompt is copied; an answer is checked at once and adds its tags as one step, which takes nothing away', async ({ page, context, browserName }) => {
     if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     else await page.evaluate(() => { navigator.clipboard.writeText = async () => {}; });
-    await page.getByTestId('tag-prompt-copy').click();
-    await expect(page.getByTestId('tag-prompt-copy')).toHaveText('Copied');
+    await shown(page).getByTestId('tag-prompt-copy').click();
+    await expect(shown(page).getByTestId('tag-prompt-copy')).toHaveText('Copied');
     if (browserName === 'chromium') expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('plain.pdf: 5 pages');
     // What does not fit is said, and nothing of it can be added.
-    await page.getByTestId('tag-answer').fill('sectile: 1\nfile: plain.pdf\npages: 5\ntag Example: 9\n');
-    await expect(page.getByTestId('tag-answer-problems')).toContainText('9');
-    await expect(page.getByTestId('tag-answer-add')).toHaveCount(0);
+    await shown(page).getByTestId('tag-answer').fill('sectile: 1\nfile: plain.pdf\npages: 5\ntag Example: 9\n');
+    await expect(shown(page).getByTestId('tag-answer-problems')).toContainText('9');
+    await expect(shown(page).getByTestId('tag-answer-add')).toHaveCount(0);
     // Header lines alone are an answer too: no tags.
-    await page.getByTestId('tag-answer').fill('sectile: 1\nfile: plain.pdf\npages: 5\n');
-    await expect(page.getByTestId('tag-answer-fits')).toHaveText('The answer gives no tags: the assistant found no kind of page that comes back.');
-    await expect(page.getByTestId('tag-answer-add')).toHaveCount(0);
-    await page.getByTestId('tag-answer').fill(ANSWER);
-    await expect(page.getByTestId('tag-answer-fits')).toHaveText('2 tags on 3 pages: Example 2, Exercise 2');
-    await page.getByTestId('tag-answer-add').click();
-    await expect(page.getByTestId('tag-ask')).toHaveCount(0);
+    await shown(page).getByTestId('tag-answer').fill('sectile: 1\nfile: plain.pdf\npages: 5\n');
+    await expect(shown(page).getByTestId('tag-answer-fits')).toHaveText('The answer gives no tags: the assistant found no kind of page that comes back.');
+    await expect(shown(page).getByTestId('tag-answer-add')).toHaveCount(0);
+    await shown(page).getByTestId('tag-answer').fill(ANSWER);
+    await expect(shown(page).getByTestId('tag-answer-fits')).toHaveText('2 tags on 3 pages: Example 2, Exercise 2');
+    await shown(page).getByTestId('tag-answer-add').click();
+    await expect(shown(page).getByTestId('tag-ask')).toHaveCount(0);
     await expect(line(page)).toHaveText('2 tags on 3 pages added.');
     // The page tagged by hand keeps its tag.
     await expect.poll(() => tagsOfPages(page)).toEqual(['example', 'example exercise', 'example exercise', '', '']);
@@ -270,42 +272,42 @@ test.describe('a PDF with tags of its own', () => {
     await pick(page, 'tags.pdf');
     await covered(page, 2);
     await card(page, 'tags.pdf').click();
-    await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer')?.model?.tags.length)).toBe(5);
+    await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')?.model?.tags.length)).toBe(5);
   });
 
   test('its tags are held: the reader adds pages to them and takes only those off again; a tag of the PDF keeps its name', async ({ page }) => {
-    const carrying = (key: string) => page.evaluate((tag) => document.querySelector('sectile-viewer')!.model!.frames.filter((frame) => frame.tags.includes(tag)).map((frame) => frame.index), key);
+    const carrying = (key: string) => page.evaluate((tag) => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.model!.frames.filter((frame) => frame.tags.includes(tag)).map((frame) => frame.index), key);
     const own = await carrying('grapnel');
-    await page.getByTestId('tags-toggle').click();
-    await expect(page.getByTestId('tags-edit')).toHaveText('Edit tags');
-    await page.getByTestId('tags-edit').click();
+    await shown(page).getByTestId('tags-toggle').click();
+    await expect(shown(page).getByTestId('tags-edit')).toHaveText('Edit tags');
+    await shown(page).getByTestId('tags-edit').click();
     // Nothing of the PDF's own tags can be renamed or removed.
-    await expect(page.getByTestId('tag-more')).toHaveCount(0);
+    await expect(shown(page).getByTestId('tag-more')).toHaveCount(0);
     // A page that has the tag from the PDF keeps it.
     await page.evaluate((at) => {
-      const viewer = document.querySelector('sectile-viewer')!;
+      const viewer = document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!;
       viewer.selection = viewer.model!.frames[at].name;
     }, own[0]);
-    await expect(page.getByTestId('tag-for')).toContainText('1 slide selected');
+    await expect(shown(page).getByTestId('tag-for')).toContainText('1 slide selected');
     await expect(pickOf(page, 'grapnel')).toHaveAttribute('aria-checked', 'true');
     await expect(pickOf(page, 'grapnel')).toHaveAccessibleName(/from the PDF$/);
     await expect(pickOf(page, 'grapnel')).toHaveAttribute('aria-disabled', 'true');
     await pickOf(page, 'grapnel').click({ force: true });
-    await expect(page.getByTestId('tag-problem')).toContainText('comes from the PDF and stays on this');
+    await expect(shown(page).getByTestId('tag-problem')).toContainText('comes from the PDF and stays on this');
     await expect(undo(page)).toHaveAttribute('aria-disabled', 'true');
     // Another page gets it under the PDF's name, whatever the capitals typed, and loses it again.
     await page.keyboard.press('Escape');
     await thumbs(page).nth(0).click();
     await page.keyboard.press('t');
     await typed(page).fill('GRAPNEL');
-    await expect(page.getByTestId('tag-add')).toHaveCount(0);
+    await expect(shown(page).getByTestId('tag-add')).toHaveCount(0);
     await page.keyboard.press('Enter');
     await expect.poll(() => carrying('grapnel')).toEqual([0, ...own]);
-    await expect(page.locator('.tag-offer[data-tag="grapnel"]')).toContainText('from the PDF and added');
-    await expect(page.locator('.tag-offer[data-tag="grapnel"] [data-testid="tag-more"]')).toHaveCount(1);
-    await page.locator('.tag-offer[data-tag="grapnel"] [data-testid="tag-more"]').click();
-    await expect(page.getByTestId('tag-rename')).toBeDisabled();
-    await page.getByTestId('tag-remove').click();
+    await expect(shown(page).locator('.tag-offer[data-tag="grapnel"]')).toContainText('from the PDF and added');
+    await expect(shown(page).locator('.tag-offer[data-tag="grapnel"] [data-testid="tag-more"]')).toHaveCount(1);
+    await shown(page).locator('.tag-offer[data-tag="grapnel"] [data-testid="tag-more"]').click();
+    await expect(shown(page).getByTestId('tag-rename')).toBeDisabled();
+    await shown(page).getByTestId('tag-remove').click();
     await expect(line(page)).toContainText('Where the PDF brings it, it stays.');
     await expect.poll(() => carrying('grapnel')).toEqual(own);
   });
@@ -319,15 +321,15 @@ test.describe('a joined overview', () => {
     await pick(page, ...OS);
     await covered(page, 3);
     await page.getByTestId('lecture-open').click();
-    await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer')?.model?.sources.length)).toBe(2);
-    const first = await page.evaluate(() => document.querySelector('sectile-viewer')!.model!.frames.findIndex((frame) => frame.source === 1));
+    await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')?.model?.sources.length)).toBe(2);
+    const first = await page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.model!.frames.findIndex((frame) => frame.source === 1));
     await thumbs(page).nth(0).click();
     await thumbs(page).nth(first).click({ modifiers: ['ControlOrMeta'] });
-    await page.getByTestId('tags-toggle').click();
-    await page.getByTestId('tags-edit').click();
+    await shown(page).getByTestId('tags-toggle').click();
+    await shown(page).getByTestId('tags-edit').click();
     await typed(page).fill('Overview');
     await page.keyboard.press('Enter');
-    const tagged = () => page.evaluate(() => document.querySelector('sectile-viewer')!.model!.frames.filter((frame) => frame.tags.includes('overview')).map((frame) => frame.source));
+    const tagged = () => page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.model!.frames.filter((frame) => frame.tags.includes('overview')).map((frame) => frame.source));
     await expect.poll(tagged).toEqual([0, 1]);
     await undo(page).click();
     await expect.poll(tagged).toEqual([]);
@@ -348,32 +350,32 @@ test.describe('on touch', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 780 } });
 
   test('while editing a tap selects a page; after "Done" a tap enlarges it again; the field fits 390 px', async ({ page }) => {
-    await page.getByTestId('tags-toggle').tap();
-    await page.getByTestId('tags-edit').tap();
-    await page.getByTestId('tag-close').tap();
+    await shown(page).getByTestId('tags-toggle').tap();
+    await shown(page).getByTestId('tags-edit').tap();
+    await shown(page).getByTestId('tag-close').tap();
     await thumbs(page).nth(0).tap();
     await thumbs(page).nth(1).tap();
     await expect(page.locator('sectile-lightbox dialog')).toBeHidden();
-    await page.getByTestId('edit-tag').tap();
-    await expect(page.getByTestId('tag-for')).toContainText('2 pages selected');
+    await shown(page).getByTestId('edit-tag').tap();
+    await expect(shown(page).getByTestId('tag-for')).toContainText('2 pages selected');
     await typed(page).fill('Example');
-    await page.getByTestId('tag-add').tap();
+    await shown(page).getByTestId('tag-add').tap();
     await expect.poll(() => tagsOfPages(page)).toEqual(['example', 'example', '', '', '']);
     await expect(field(page)).toBeInViewport({ ratio: 1 });
-    await expect(page.getByTestId('tag-for')).toContainText('Tap a page to select it');
+    await expect(shown(page).getByTestId('tag-for')).toContainText('Tap a page to select it');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     // The pages stay selected for a second tag; "Clear" begins with others.
-    await page.getByTestId('tag-clear').tap();
-    await expect(page.getByTestId('tag-for')).toContainText('Select pages to tag them.');
-    await expect(page.getByTestId('tag-for')).toContainText('To enlarge a page, press “Done” first.');
-    await page.getByTestId('tag-close').tap();
+    await shown(page).getByTestId('tag-clear').tap();
+    await expect(shown(page).getByTestId('tag-for')).toContainText('Select pages to tag them.');
+    await expect(shown(page).getByTestId('tag-for')).toContainText('To enlarge a page, press “Done” first.');
+    await shown(page).getByTestId('tag-close').tap();
     await thumbs(page).nth(0).tap();
     await thumbs(page).nth(1).tap();
     // A second tap takes a page out of the selection.
     await thumbs(page).nth(1).tap();
-    await page.getByTestId('edit-tag').tap();
-    await expect(page.getByTestId('tag-for')).toContainText('1 page selected');
-    await page.getByTestId('tag-close').tap();
+    await shown(page).getByTestId('edit-tag').tap();
+    await expect(shown(page).getByTestId('tag-for')).toContainText('1 page selected');
+    await shown(page).getByTestId('tag-close').tap();
     await done(page).tap();
     await thumbs(page).nth(0).tap();
     await expect(page.locator('sectile-lightbox dialog')).toBeVisible();

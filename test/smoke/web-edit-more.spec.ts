@@ -41,7 +41,7 @@ test.describe('a joined overview', () => {
   test('the headings of one PDF change without the other, the place stays, and "Undo" brings all back', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 420 });
     await row(page, 'File systems').locator('.edit-entry').click();
-    const top = () => page.evaluate(() => document.querySelector('sectile-viewer')!.place?.slide ?? '');
+    const top = () => page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.place?.slide ?? '');
     await expect.poll(top).not.toBe('1/1');
     await more(page, 'File systems').click();
     // The first level of a PDF lies below the PDF.
@@ -51,7 +51,7 @@ test.describe('a joined overview', () => {
     // The first change of a PDF's own bookmarks says where they went and how they come back.
     await expect(line(page)).toHaveText('“File systems” is one level down. The PDF file stays as it is. To get its own headings back, use “Remove sections”.');
     // In the second PDF too, a page that begins a heading offers no second one; the page after it does.
-    const tile = (label: string) => page.locator(`sectile-viewer .tile[data-label="${label}"]`).last();
+    const tile = (label: string) => page.locator(`sectile-viewer:not([hidden]) .tile[data-label="${label}"]`).last();
     await expect(tile('6').locator('.edit-start-here')).toHaveCount(0);
     await expect(tile('7').locator('.edit-start-here')).toHaveCount(1);
     // The reader stays at the heading they changed: nothing is read anew, nothing jumps to the top.
@@ -88,7 +88,7 @@ test.describe('a PDF with its own bookmarks', () => {
     await expect.poll(() => headings(page)).toEqual([...OWN.slice(0, 3), '1 1. First steps', ...OWN.slice(4)]);
     await expect(line(page)).toHaveText('“1. Introduction” is called “1. First steps”. The PDF file stays as it is. To get its own headings back, use “Remove sections”.');
     // Every page keeps its place and its title.
-    expect(await page.evaluate(() => document.querySelector('sectile-viewer')!.model!.frames.length)).toBe(20);
+    expect(await page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.model!.frames.length)).toBe(20);
     await expect(save(page)).toHaveAttribute('data-state', 'unsaved');
     await page.getByTestId('edit-remove-sections').click();
     await expect.poll(() => headings(page)).toEqual(OWN);
@@ -101,7 +101,7 @@ test.describe('a PDF with its own bookmarks', () => {
   });
 
   test('"+ Section" on a page takes the title of the page as the name, selected to be typed over', async ({ page }) => {
-    const start = page.locator('sectile-viewer .edit-start-here[aria-label="Start a section at page 0:03"]');
+    const start = page.locator('sectile-viewer:not([hidden]) .edit-start-here[aria-label="Start a section at page 0:03"]');
     const title = 'Anchorage Models 0.1.2';
     await start.click();
     await expect(name(page)).toHaveValue(title);

@@ -8,7 +8,7 @@ const answer = (...blocks: string[]) => `Here are the sections.\n\n\`\`\`\nsecti
 
 const dialog = (page: Page) => page.getByTestId('ask-dialog');
 const box = (page: Page) => page.getByTestId('sections-text');
-const sections = (page: Page) => page.evaluate(() => document.querySelector('sectile-viewer')?.model?.headings.filter((heading) => heading.children.length > 0 || heading.rank > 0).length ?? -1);
+const sections = (page: Page) => page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')?.model?.headings.filter((heading) => heading.children.length > 0 || heading.rank > 0).length ?? -1);
 
 /** Presses Tab until the element has the focus. */
 async function tabTo(page: Page, testId: string): Promise<void> {
@@ -224,7 +224,7 @@ test('leads by keyboard through a lecture opened from the list', async ({ page }
   await expect(page.getByTestId('prompt-copy')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('prompt-copy')).toHaveText('Copied');
-  const pages = await page.evaluate(() => document.querySelector('sectile-viewer')!.model!.sources.map((source) => source.numPages));
+  const pages = await page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.model!.sources.map((source) => source.numPages));
   expect(await page.evaluate(() => (window as unknown as { __copied: string }).__copied)).toContain(`file: Module_2.pdf\npages: ${pages[1]}`);
   await tabTo(page, 'sections-text');
   await page.keyboard.insertText(answer(`file: Module_1.pdf\npages: ${pages[0]}\n1 Opening\n  1 Welcome\n`, `file: Module_2.pdf\npages: ${pages[1]}\n1 Closing\n  1 Goodbye\n`));
@@ -233,11 +233,11 @@ test('leads by keyboard through a lecture opened from the list', async ({ page }
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('structure')).toBeHidden();
   await expect(page.getByTestId('note')).toContainText('2 chapters added to 2 PDFs.');
-  await expect(page.locator('sectile-viewer .row.heading.rank-2').first()).toBeAttached();
+  await expect(page.locator('sectile-viewer:not([hidden]) .row.heading.rank-2').first()).toBeAttached();
   // The list keeps them for the next time the lecture is opened.
   await page.goBack();
   await page.getByTestId('lecture-open').click();
-  await expect(page.locator('sectile-viewer .row.heading.rank-2').first()).toBeAttached();
+  await expect(page.locator('sectile-viewer:not([hidden]) .row.heading.rank-2').first()).toBeAttached();
 });
 
 test('leads by touch through one PDF on a phone, in a sheet as high as the screen', async ({ browser, browserName, baseURL }) => {

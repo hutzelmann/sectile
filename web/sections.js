@@ -5,7 +5,7 @@ import { entryById, state, touch } from './state.js';
 import { say } from './status.js';
 import { yieldTo } from './arrange.js';
 
-const viewerElement = () => $('main sectile-viewer');
+const viewerElement = () => $('main sectile-viewer:not([hidden])');
 
 /** Keeps the blocks of the sections files given; returns what is said of them. */
 export async function takeSections(files) {

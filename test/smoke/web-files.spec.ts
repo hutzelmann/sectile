@@ -275,7 +275,7 @@ test.describe('dropping files', () => {
     await pickOpen(page, 'talk_part1.pdf');
     await shown(page, 'talk_part1.pdf');
     const address = page.url();
-    expect(await drag(page, DROP, ['plain.pdf'], 'sectile-viewer canvas.preview')).toEqual([true, true, true]);
+    expect(await drag(page, DROP, ['plain.pdf'], 'sectile-viewer:not([hidden]) canvas.preview')).toEqual([true, true, true]);
     await expect(treePdfs(page)).toHaveText(['plain.pdf', 'talk_part1.pdf']);
     await shown(page, 'talk_part1.pdf');
     expect(page.url()).toBe(address);

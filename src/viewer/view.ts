@@ -8,6 +8,7 @@ import { headingPath, type DocumentModel, type Heading } from '../core/model.js'
 import { visibleHeadings } from '../core/search.js';
 import { BREAK_HEIGHT, HEADING_HEIGHTS, captionHeightFor, nameHeightFor } from './measures.js';
 import { drawn, type ViewerParts } from './parts.js';
+import { Rest } from './rest.js';
 import { contentRow, pixelRatio } from './util.js';
 
 export class GridView implements ReactiveController {
@@ -26,9 +27,12 @@ export class GridView implements ReactiveController {
   #resize: ResizeObserver | null = null;
   /** Distance of the grid from the top of the element, as last measured. */
   #gridOffset: number | null = null;
+  /** Whether the host page has put the element to rest; the grid then keeps the measures it has. */
+  readonly rest: Rest;
 
   constructor(parts: ViewerParts) {
     this.#parts = parts;
+    this.rest = new Rest(parts);
     this.state = drawn(parts, { rowWidth: 0, viewHeight: 0, narrow: false });
     parts.host.addController(this);
   }
@@ -88,7 +92,8 @@ export class GridView implements ReactiveController {
 
   measure(): void {
     const scroller = this.scroller;
-    if (!scroller) return;
+    // At rest the element may have no box: what it measured before holds.
+    if (!scroller || this.rest.on) return;
     const narrow = this.#parts.host.clientWidth < 640;
     if (narrow !== this.state.narrow) this.state.narrow = narrow;
     // Measure again once the map is gone; the width of the rows depends on it.
