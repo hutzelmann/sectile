@@ -6,6 +6,7 @@ import type { PropertyValues, ReactiveController } from 'lit';
 import { GlobalWorkerOptions, getDocument, type PDFDocumentLoadingTask, type PDFDocumentProxy } from 'pdfjs-dist';
 import {
   buildDeckModel, buildModel, outlinePrefix, resolveLeafMode, type DocumentModel, type LeafBookmarks, type ModelSettings, type RawDocument,
+  type RawOutlineItem, type SourceRaw,
 } from '../core/model.js';
 import { SearchIndex } from '../core/search.js';
 import type { DeckFacts, PageFacts } from '../pdf/facts.js';
@@ -19,7 +20,7 @@ import { OtherDecks, Reading, deckOf, keptUnder, type OtherDeck } from './deck.j
 import type { OutlineDetail, ReadyDetail, SourceInput } from './details.js';
 import type { Deck, OpenedDeck } from './extension.js';
 import { drawn, type ViewerParts } from './parts.js';
-import { inputOf, keptFor, listed, modelOfOne, readSource, withFirstTitles, type Input } from './sources.js';
+import { inputOf, keptFor, listed, modelOfOne, readSource, withFirstTitles, withOutline, type Input } from './sources.js';
 import { fileNameOf, resolveAsset } from './util.js';
 
 type Skeleton = Awaited<ReturnType<typeof readSkeleton>>;
@@ -53,6 +54,8 @@ export class PdfDocument implements ReactiveController {
   #listed = '';
   /** The PDFs of a list that are shown, without those that could not be opened. */
   #inputs: Input[] = [];
+  /** Of several PDFs, what was read of each; `own`: its own bookmarks, where they were read. */
+  #perPdf: { source: SourceRaw; own: RawOutlineItem[] | null }[] = [];
   /** Where the PDF is loaded from: `src`, or the address last given to `reload()`. */
   #url: string | null = null;
   /** Absolute URLs of the PDFs that are shown, in order. */
@@ -283,9 +286,39 @@ export class PdfDocument implements ReactiveController {
     this.#deckPages = pages;
     this.#deck = model && pages ? deckOf({
       urls: this.#shownUrls, model, pages, thumbs: this.#parts.previews.source!, reading: this.#reading,
-      facts: () => (this.#pages === pages ? this.facts : null),
+      facts: () => (this.#pages === pages ? this.facts : null), parts: this.#deckParts(model),
     }) : null;
     if (was || this.#deck) this.#parts.extensions.document(this.#deck, was);
+  }
+
+  /** What a deck says of each of its PDFs beyond the model. */
+  #deckParts(model: DocumentModel): { name: string; given: boolean; alone(): DocumentModel }[] {
+    if (model.sources.length < 2) return [{ name: this.name, given: this.#one.outline !== null, alone: () => model }];
+    return this.#perPdf.map(({ source }, i) => ({
+      name: this.#inputs[i].name, given: this.#inputs[i].outline !== null, alone: () => buildModel(source.raw, source.settings),
+    }));
+  }
+
+  /** See `ViewerContext.restructure`. */
+  restructure(at: number, change: { outline?: RawOutlineItem[] | null; title?: string | null }): void {
+    const { host, missing, reload } = this.#parts;
+    const several = this.#several;
+    if (!several) {
+      if (change.outline !== undefined) missing.adopt(change.outline);
+      return;
+    }
+    const input = this.#inputs[at];
+    const read = this.#perPdf[at];
+    const index = several.findIndex((source) => source.url === input?.url && inputOf(source).key === input.key);
+    if (index < 0 || !read || this.state.status !== 'ready') return;
+    const sources = several.map((source, i) => (i === index ? { ...source, ...change } : source));
+    const outline = change.outline === null ? read.own : change.outline ?? read.source.raw.outline;
+    // Its own bookmarks were never looked up: the PDFs are read anew.
+    if (!outline) return missing.read(sources);
+    this.#inputs[at] = inputOf(sources[index]);
+    this.#perPdf[at] = { ...read, source: withOutline(read.source, outline, this.#inputs[at].title, host.leafBookmarks) };
+    host.sources = sources;
+    reload.remodel(buildDeckModel(this.#perPdf.map(({ source }) => source), { title: host.deckTitle }));
   }
 
   #unload(): void {
@@ -453,6 +486,7 @@ export class PdfDocument implements ReactiveController {
       return;
     }
     this.#inputs = opened.map(({ input }) => input);
+    this.#perPdf = sources.map((source, i) => ({ source, own: opened[i].input.outline ? null : [...source.raw.outline] }));
     this.#take(pages, thumbs, this.#inputs.map((input) => input.url));
     const model = buildDeckModel(sources, { title: host.deckTitle });
     scroll.startHold();

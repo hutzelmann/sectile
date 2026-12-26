@@ -70,7 +70,7 @@ export class Grid {
           ${deco.at('caption')}
         </button>`;
       const style = `top:${top}px;height:${row.height}px;left:${this.#parts.view.padding}px;right:${this.#parts.view.padding}px`;
-      return headingElement(elementLevel(this.#parts.document.model, heading), `row heading rank-${Math.min(6, heading.rank)}`, style, heading.id, button);
+      return headingElement(elementLevel(this.#parts.document.model, heading), `row heading rank-${Math.min(6, heading.rank)}`, style, heading.id, html`${button}${deco.at('edge')}`);
     }
     if (row.kind === 'ghost') {
       const width = this.#parts.zoom.width;

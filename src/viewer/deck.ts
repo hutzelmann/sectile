@@ -14,6 +14,7 @@ import { RenderStore } from '../pdf/store.js';
 import { PdfThumbnailSource, type ThumbnailSource } from '../pdf/thumbs.js';
 import type { Deck, OpenedDeck } from './extension.js';
 import { lastPage, pageIfAny } from './pages.js';
+import { fileNameOf } from './util.js';
 
 /** A PDF beside the one shown: its document, slides and their text. */
 export interface OtherDeck {
@@ -114,9 +115,11 @@ export interface Shown {
   /** What is kept of its pages, once that is opened; null before and after. */
   facts(): DeckFacts | null;
   reading: Reading;
+  /** Of each PDF: its file name, whether its headings were given, and its model as when shown alone. */
+  parts: readonly { name: string; given: boolean; alone(): DocumentModel }[];
 }
 
-export function deckOf({ urls, model, pages, thumbs, facts, reading }: Shown): Deck {
+export function deckOf({ urls, model, pages, thumbs, facts, reading, parts }: Shown): Deck {
   /** As `pictureOf`, for a deck page. */
   const signatureOf = async (page: number): Promise<Uint8Array | null> => {
     const kept = facts();
@@ -129,7 +132,14 @@ export function deckOf({ urls, model, pages, thumbs, facts, reading }: Shown): D
     return found;
   };
   return {
-    sources: model.sources.map((source, i) => ({ key: source.key, url: urls[i], title: model.sources.length > 1 ? source.title : model.title })),
+    sources: model.sources.map((source, i) => {
+      let alone: DocumentModel | null = null;
+      return {
+        key: source.key, url: urls[i], title: model.sources.length > 1 ? source.title : model.title,
+        name: parts[i]?.name ?? '', pages: source.numPages, given: parts[i]?.given ?? false,
+        get model() { return alone ??= parts[i]?.alone() ?? model; },
+      };
+    }),
     model,
     texts: (progress) => reading.texts(progress),
     readTitles: () => reading.titles(),
@@ -275,7 +285,7 @@ export class OtherDecks {
       reading.done(deck.texts);
     };
     const opened: OpenedDeck = {
-      sources: [{ key: opening.cacheKey ?? '', url: deck.url, title: deck.model.title }],
+      sources: [{ key: opening.cacheKey ?? '', url: deck.url, title: deck.model.title, name: fileNameOf(deck.url), pages: deck.model.numPages, given: false, model: deck.model }],
       model: deck.model,
       texts: (progress) => {
         if (!started) {

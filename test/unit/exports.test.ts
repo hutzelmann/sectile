@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as core from '../../src/core/index.js';
+import * as edit from '../../src/edit/index.js';
 import * as marks from '../../src/marks/index.js';
 import * as reader from '../../src/reader.js';
 import * as watch from '../../src/watch/index.js';
@@ -17,6 +18,7 @@ function indexNames(): string[] {
 
 describe('exports', () => {
   it('of sectile/core', () => expect(Object.keys(core).sort()).toMatchSnapshot());
+  it('of sectile/edit', () => expect(Object.keys(edit).sort()).toMatchSnapshot());
   it('of sectile/marks', () => expect(Object.keys(marks).sort()).toMatchSnapshot());
   it('of sectile/watch', () => expect(Object.keys(watch).sort()).toMatchSnapshot());
   it('of sectile/reader', () => expect(Object.keys(reader).sort()).toMatchSnapshot());

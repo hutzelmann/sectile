@@ -160,12 +160,15 @@ export class Toolbar {
    */
   changesBar(): TemplateResult {
     const entries = this.#parts.surfaces.entries();
+    const open = this.state.changes && entries.length > 0;
+    // A section that shows always needs no open bar; alone, it names the bar.
+    const always = this.#parts.surfaces.always();
     return html`
-      <div class="changes" data-testid="changes" role="group" aria-label=${barName(entries)}
-        ?hidden=${!this.state.changes || entries.length === 0}>
-      ${this.#parts.surfaces.renderSections()}
+      <div class="changes" data-testid="changes" role="group" aria-label=${open || always === null ? barName(entries) : always}
+        ?hidden=${!open && always === null}>
+      ${this.#parts.surfaces.renderSections(open)}
         <span class="grow"></span>
-      ${this.#parts.surfaces.renderActions()}
+      ${open ? this.#parts.surfaces.renderActions() : nothing}
       </div>`;
   }
 

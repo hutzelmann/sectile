@@ -259,7 +259,7 @@ test.describe('the prompt in the panel', () => {
     await expect(page.getByTestId('prompt-copy')).toHaveText('Copied');
     await expect(page.getByTestId('step-2')).toHaveAttribute('aria-current', 'step');
     await expect(page.getByTestId('step-1')).toHaveClass(/done/);
-    await expect(page.getByTestId('step-attach')).toContainText('It then leaves your device through you, not through sectile.');
+    await expect(page.getByTestId('step-attach')).toContainText('It is sent to the assistant and may leave your device.');
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('sections-add')).toHaveText('Paste the answer');
     await page.getByTestId('sections-add').click();
@@ -274,7 +274,7 @@ test.describe('the prompt in the panel', () => {
     await page.getByTestId('carry-titles').check();
     await expect(carries(page)).toContainText('the titles of 36 pages');
     await expect(prompt(page)).toHaveValue(/You do not get the PDF/);
-    await expect(page.getByTestId('step-attach')).toContainText('Do not attach the PDF');
+    await expect(page.getByTestId('step-attach')).toContainText('Do not attach the PDF: the prompt holds what the assistant needs. That text is sent to the assistant and may leave your device.');
     await page.getByTestId('carry-text').check();
     await expect(carries(page)).toContainText('the first words of 36 pages');
   });

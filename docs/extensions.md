@@ -64,9 +64,10 @@ up over several pages), a `deck` is what is open.
 | `setup(viewer)` | Called once, with what it may ask of the viewer. May return what undoes it. |
 | `document(deck, was)` | The pages are known, the headings grew, the PDF was reloaded, or it went (`null`). |
 | `filter()` | The pages it lets through, or `null` for all. The grid shows what search and every extension let through. |
-| `decorate(target)` | What it draws on a card, or on a pile, a folder's tab, a subsection's name or a heading row: class names, `data-*` attributes, words for the accessible name, and pieces. A piece is a strip, something over the picture, in the caption or along the bottom; with `press` it is a button. |
+| `decorate(target)` | What it draws on a card, or on a pile, a folder's tab, a subsection's name or a heading row: class names, `data-*` attributes, words for the accessible name, and pieces. A piece is a strip, something over the picture, in the caption or along the bottom (of a heading row: at its end, after the button that folds it); with `press` it is a button. |
 | `mapColour(target)` | Its colour for a page or pile on the map, or `null`. |
-| `bar` | Its section of the bar under the toolbar: a label and icon, whether it has something to show, a number and words for the bar's button, and `render`. |
+| `bar` | Its section of the bar under the toolbar: a label and icon, whether it has something to show, a number and words for the bar's button, and `render`. With `always` it shows while it has something to show, whether or not the bar is open, and has no share in the bar's button. |
+| `contents` | What it adds to the table of contents: `foot`, an element below the entries; `entries` with `replaces()`, to draw the entries itself for as long as that says so; `sections`, when it offers the way to change sections itself. |
 | `panels` | Panels by name, opened with `viewer.panel(name)`. |
 | `lightbox` | For the enlarged page: beside the step count, in the header, a layer over the page, another page to show in its place, a class for the page, and when it closed. |
 | `moved(by)` | The viewer went to a page, or the visitor turned the wheel or pointed into the map. |
@@ -75,9 +76,12 @@ up over several pages), a `deck` is what is open.
 
 `setup` receives the element; `deck` (the model, the texts and the titles read from the pages);
 `current`, `shown`, `selection` and `top`; `select`, `reveal`, `open`, `lightbox`; `refresh`,
-to call after the extension's data changed; `icon`, `panel`, `openPanel`, `say`; `emit` for
-events on the element; `openDeck` for another PDF; and `kept`, small values kept in the
-browser.
+to call after the extension's data changed; `icon`, `panel`, `openPanel`, `say`; `contents`,
+to ask whether the table of contents is open, or to open or close it; `restructure`, to give one
+of the PDFs shown another outline or title in place; `emit` for events on the element;
+`openDeck` for another PDF; and `kept`, small values kept in the browser. `deck.sources` names
+each PDF shown: its file name, its page count, whether its headings were given from outside,
+and its model as when shown alone.
 
 ## Styling
 

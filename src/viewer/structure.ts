@@ -62,6 +62,7 @@ export class SectileStructure extends LitElement {
     pdfs: { attribute: false },
     added: { attribute: false },
     only: { attribute: false },
+    byHand: { attribute: false },
     changing: { state: true },
     saved: { state: true },
   };
@@ -98,6 +99,8 @@ export class SectileStructure extends LitElement {
   declare added: number;
   /** `others`: only what else a PDF can carry, for "About this PDF". */
   declare only: 'all' | 'others';
+  /** The reader can change sections by hand here: a new answer replaces that too, and says so. */
+  declare byHand: boolean;
   /** The reader asked to replace the sections shown. */
   declare changing: boolean;
   /** The pasted text, kept while the panel stays. */
@@ -122,6 +125,7 @@ export class SectileStructure extends LitElement {
     this.pdfs = null;
     this.added = 0;
     this.only = 'all';
+    this.byHand = false;
     this.changing = false;
   }
 
@@ -134,7 +138,7 @@ export class SectileStructure extends LitElement {
       return html`${this.#result()}
         <details data-testid="sections-change" ?open=${this.changing} @toggle=${(event: Event) => { this.changing = (event.target as HTMLDetailsElement).open; }}>
           <summary>Change sections</summary>
-          ${this.changing ? html`<p data-testid="sections-replace">A new answer replaces these sections.</p>${this.#prompt(facts)}` : nothing}
+          ${this.changing ? html`<p data-testid="sections-replace">A new answer replaces these sections${this.byHand ? ', with everything you changed in them' : ''}.</p>${this.#prompt(facts)}` : nothing}
         </details>`;
     }
     const lacking = missingNeeds(facts).includes('sections');
@@ -185,7 +189,7 @@ export class SectileStructure extends LitElement {
     const choice = choices.some(({ value, ready }) => ready && value === this.carry) ? this.carry : 'none';
     const { prompt, holds } = this.#asked(facts, choice);
     return html`
-      <p class="quiet">An AI assistant writes them. sectile does not contact one itself: you copy a prompt, give it to a chat assistant you use, and bring its answer back. The PDF is not changed.</p>
+      <p class="quiet">An AI assistant writes them: you copy a prompt, give it to a chat assistant you use, and paste its answer here. The PDF is not changed.</p>
       <sectile-ask .prompt=${prompt} .pdfs=${[{ name: this.name, pages: facts.pages, slides: facts.slides, added: this.given !== null }]} .attach=${choice === 'none'} .choice=${choices.length > 1} .text=${this.#text}
         @copied=${(event: CustomEvent<boolean>) => this.#tell('asked', event.detail)}
         @show=${(event: CustomEvent<ShownAnswer>) => this.#show(facts, event.detail)}>
@@ -208,9 +212,9 @@ export class SectileStructure extends LitElement {
     const of = this.added === pdfs.length ? 'these PDFs' : `${this.added} of these ${pdfs.length} PDFs`;
     return html`
       ${this.added === 0 ? html`<p>Chapters and sections for these PDFs: a table of contents, and sections you can collapse.</p>` : html`
-        <p data-testid="sections-replace">The sections of ${of} were added, they are not in the PDFs. A new answer replaces those of the PDFs it names.</p>
+        <p data-testid="sections-replace">The sections of ${of} were added, they are not in the PDFs. A new answer replaces those of the PDFs it names${this.byHand ? ', with everything you changed in them' : ''}.</p>
         <div class="actions"><button data-testid="sections-remove" @click=${() => this.#tell('remove', null)}>Remove the added sections</button></div>`}
-      <p class="quiet">An AI assistant writes them. sectile does not contact one itself: you copy a prompt, give it to a chat assistant you use, and bring its answer back. The PDFs are not changed.</p>
+      <p class="quiet">An AI assistant writes them: you copy a prompt, give it to a chat assistant you use, and paste its answer here. The PDFs are not changed.</p>
       <sectile-ask .prompt=${sectionsPrompt(pdfs.map(({ name, pages }) => ({ name, facts: { pages } })))} .pdfs=${pdfs} .text=${this.#text}
         @copied=${(event: CustomEvent<boolean>) => this.#tell('asked', event.detail)}
         @show=${(event: CustomEvent<ShownAnswer>) => {
@@ -243,13 +247,14 @@ export class SectileStructure extends LitElement {
 
   /** What the given outline holds, what looks wrong in it, and the ways on from it. */
   #result(): TemplateResult {
-    const from = this.given === 'pasted' ? 'from the text you pasted' : 'from a sections file';
+    // Where the reader can change them by hand, a file is not the only place they come from.
+    const from = this.given === 'pasted' ? 'come from the text you pasted' : this.byHand ? 'were added or changed here' : 'come from a sections file';
     return html`
       <p data-testid="sections-result" role="status">${this.judged?.summary}</p>
       ${this.note === null ? nothing : html`<p data-testid="sections-note">${this.note}</p>`}
       ${this.#warnings()}
       ${this.#misfit()}
-      <p class="quiet">These sections come ${from}. They are not in the PDF and sectile keeps nothing: save them as a file and add
+      <p class="quiet">These sections ${from}. They are not in the PDF and sectile keeps nothing: save them as a file and add
         that file next time, together with the PDF.</p>
       <div class="actions">
         <button class="primary" data-testid="sections-save" @click=${() => this.#save()}>Save as file</button>

@@ -65,7 +65,7 @@ test.describe('sectile embed', () => {
     expect(readdirSync(join(work, 'sectile')).sort()).toEqual([...built, 'sectile-embed.json'].sort());
     const licences = readFileSync(join(work, 'sectile/LICENSES.txt'), 'utf8');
     for (const words of ['sectile', 'PDF.js', 'Lit', 'MiniSearch', 'OpenJPEG', 'JBIG2', 'qcms']) expect(licences).toContain(words);
-    for (const script of ['sectile.js', 'marks.js', 'watch.js']) {
+    for (const script of ['sectile.js', 'marks.js', 'edit.js', 'watch.js']) {
       expect(readFileSync(join(work, 'sectile', script), 'utf8').slice(0, 300)).toContain('LICENSES.txt');
     }
     // The same file goes with the web page.

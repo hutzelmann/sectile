@@ -54,6 +54,18 @@ function placeAfter(anchor: Pending | null, old: DocumentModel, move: Moves): Pe
   return frame >= 0 ? { kind: 'frame', id: frame, align: 'anchor', fraction: 0, offset: anchor.offset } : null;
 }
 
+/** Where a place at a heading is in another model of the same slides. */
+function atHeading(old: DocumentModel, model: DocumentModel, anchor: Exclude<Pending, { kind: 'frame' }>): Pending {
+  const { frameIndex } = old.headings[anchor.id];
+  const at = (each: DocumentModel) => each.headings.filter((heading) => heading.frameIndex === frameIndex);
+  const [before, after] = [at(old), at(model)];
+  // As many headings before that slide as there were: the same one by its turn. Else by its name.
+  const same = before.length === after.length ? after[before.indexOf(old.headings[anchor.id])]
+    : after.find((heading) => heading.title === old.headings[anchor.id].title);
+  if (same && anchor.kind === 'heading') return { ...anchor, id: same.id };
+  return { kind: 'frame', id: frameIndex, align: 'anchor', fraction: 0, offset: anchor.offset };
+}
+
 export class Reload {
   readonly #parts: ViewerParts;
   /** Counts the reloads: only the latest one swaps in. */
@@ -155,11 +167,10 @@ export class Reload {
   remodel(model: DocumentModel): void {
     const { document, scroll, folds, text, view, search, previews, navigate } = this.#parts;
     const old = document.model!;
-    // The slides are the same ones; what stood at a heading stays at its first slide.
+    // The slides are the same ones; what stood at a heading stays there where the heading still
+    // stands before the same slide, else at its first slide.
     const anchor = scroll.anchorAt(0);
-    const pending: Pending | null = anchor && anchor.kind !== 'frame'
-      ? { kind: 'frame', id: old.headings[anchor.id].frameIndex, align: 'anchor', fraction: 0, offset: anchor.offset }
-      : anchor;
+    const pending: Pending | null = anchor && anchor.kind !== 'frame' ? atHeading(old, model, anchor) : anchor;
     const index = new SearchIndex(model);
     text.carried((frame) => frame, index);
     scroll.show(pending);

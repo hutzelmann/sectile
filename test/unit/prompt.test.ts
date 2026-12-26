@@ -176,7 +176,7 @@ describe('the prompt that carries lines of the slides', () => {
     const lines = carryLines('titles', model, [], read);
     expect(lines[4]).toBe('5 Read from the slide');
     expect(lines[3]).toBe('4 The layer model');
-    expect(carried('titles', lines, true)).toBe('The prompt contains the titles of 36 pages, read from the pages. Whoever gets the prompt gets that text.');
+    expect(carried('titles', lines, true)).toBe('The prompt contains the titles of 36 pages, read from the pages.');
   });
 
   it('takes the first 160 characters, cut at a word', async () => {
@@ -200,8 +200,8 @@ describe('the prompt that carries lines of the slides', () => {
   it('says what it contains, and how much', () => {
     expect(carried('none')).toBe('The prompt contains the file name and no text of the pages.');
     expect(carried('titles', Array.from({ length: 62 }, (_, i) => `${i + 1} ${'t'.repeat(30)}`)))
-      .toBe('The prompt contains the titles of 62 pages (1 860 characters). Whoever gets the prompt gets that text.');
-    expect(carried('text', ['1 abc'])).toBe('The prompt contains the first words of 1 page (3 characters). Whoever gets the prompt gets that text.');
+      .toBe('The prompt contains the titles of 62 pages (1 860 characters).');
+    expect(carried('text', ['1 abc'])).toBe('The prompt contains the first words of 1 page (3 characters).');
   });
 });
 

@@ -5,7 +5,8 @@ contents, no colour per chapter, nothing to fold. The viewer then offers **Add s
 
 ## Add sections with an AI assistant
 
-sectile contacts no service. It writes a prompt; you carry it to an assistant of your choice and
+sectile writes a prompt. You give it to an assistant of your choice, with the PDF or with text
+from its pages in the prompt; either is sent to the assistant and may leave your device. You
 bring the answer back, in three steps:
 
 1. **Copy the prompt.** First choose what the assistant gets:
@@ -27,11 +28,51 @@ file**, which gives you `<name>.sections.txt` to add next time, **Change section
 for every page.
 
 Sections that were added can be changed wherever you see them: **Change sections** stands at
-the foot of the table of contents. A new answer replaces the sections it is for, and **Undo**
+the foot of the table of contents (on the web page: **Edit**, then **Ask an assistant**). A new answer replaces the sections it is for, and **Undo**
 brings the ones before back. A PDF with good bookmarks of its own has no such entry.
 
 For a text document (a thesis, a report, an exam) the assistant lists the headings only; for
 slides, every slide under its chapter and section.
+
+### Correct a heading yourself
+
+On the web page you put a wrong name or level right where you see it, without another answer.
+Open the table of contents and press **Edit** at its foot. A line under the toolbar says
+**Editing**, and then:
+
+- every heading has a **…** menu: **Rename**, **One level up**, **One level down**, **Remove
+  heading**. What is not possible says why;
+- a double click on a heading, or `F2`, renames it in place: `Enter` keeps the name, `Esc`
+  leaves it as it was;
+- a heading between the pages has a pencil that leads to its entry, and a page that begins no
+  section has **+ Section** beside its title: a section starts there, named by the page until
+  you type another name.
+
+The line says what you did, and **Undo** there takes it back, step by step (`Ctrl+Z`, on a Mac
+`Cmd+Z`). **Done** ends editing, and so does `Esc`; nothing is discarded, and a note says once that the
+changes are not saved yet.
+
+- One level down puts a heading below the heading before it; one level up puts it beside the
+  heading it was under. Its sub-headings go with it.
+- A removed heading leaves its pages: they join what stands before.
+- The PDF itself is never changed. Its headings become sections that you added, also where
+  they came from its own bookmarks; **Remove sections** brings those back.
+- In several PDFs shown as one, the heading of a PDF is what the PDF is called: rename it
+  there. Its level is fixed. Where one chapter holds the whole PDF, its menu also has **Remove
+  heading**, and the PDF is then called like that chapter.
+- **+ Section** starts a heading on the level of the heading the page lies under; before the
+  first section of a chapter it starts a section of that chapter. **One level down** does the
+  rest.
+- **Ask an assistant** at the foot leads to the steps for a new answer. A new answer
+  replaces the sections with everything you changed in them, and says so before.
+- Not yet: a PDF without any heading (add sections first), and a PDF whose bookmarks name
+  several parts of one page.
+
+In the list, **Rename** in the **…** menu of a PDF says what the PDF is called, there and in an
+overview.
+
+What you change is not saved by itself: **Save** at the top of the list writes it into the
+sections file, as it does for an answer.
 
 ### Several PDFs
 

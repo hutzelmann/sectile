@@ -118,9 +118,19 @@ interface Contents {
   goPart(frame: number): void;
   /** What stands below the entries. */
   foot: TemplateResult | typeof nothing;
+  /** The id of the extension that draws the entries itself; null where the viewer does. */
+  by: string | null;
+  /** The ids of the extensions that draw at the foot. */
+  feet: readonly string[];
 }
 
-function renderToc({ model, current, shown, matches, counts, pages, go, goPart, foot }: Contents): TemplateResult {
+/** The foot of the table of contents: the viewer's own entry, and an element for each extension that draws there. */
+function renderFoot(foot: Contents['foot'], feet: readonly string[]): TemplateResult | typeof nothing {
+  if (feet.length === 0) return foot;
+  return html`<div class="toc-feet">${foot}${feet.map((id) => html`<div class="toc-foot" data-contents-foot=${id}></div>`)}</div>`;
+}
+
+function renderToc({ model, current, shown, matches, counts, pages, go, goPart, foot, by, feet }: Contents): TemplateResult {
   // What the number beside a heading is: the tooltip, which is also the accessible description
   // beside the name. A count is of slides only where a slide is built up over several pages.
   const unit = cardWord(model);
@@ -131,7 +141,8 @@ function renderToc({ model, current, shown, matches, counts, pages, go, goPart, 
   };
   return html`
     <nav class="toc" aria-label="Table of contents" data-testid="toc">
-      <ul>
+      ${by === null ? nothing : html`<div class="toc-entries" data-contents=${by}></div>`}
+      <ul ?hidden=${by !== null}>
         ${model.headings.map((heading) => html`
           <li>
             <button class="toc-entry rank-${Math.min(4, heading.rank)} ${shown && !shown.has(heading.id) ? 'dim' : ''}"
@@ -151,7 +162,7 @@ function renderToc({ model, current, shown, matches, counts, pages, go, goPart, 
                 <span class="part-title">${part}</span><span class="part-page">${frame.label}</span></button>
             </li>`)) : nothing}`)}
       </ul>
-      ${foot}
+      ${renderFoot(foot, feet)}
     </nav>`;
 }
 
@@ -310,10 +321,18 @@ export class Panels implements ReactiveController {
     });
   }
 
+  /** For an extension: whether the contents are open, after opening or closing them where asked. */
+  openContents(open?: boolean): boolean {
+    if (open !== undefined && open !== this.state.contents) this.toggleContents();
+    return this.state.contents;
+  }
+
   contents(model: DocumentModel, current: Heading | null): TemplateResult {
+    const added = this.#parts.surfaces.contents();
     return renderToc({
       model, current, shown: this.#parts.view.shown, matches: this.#parts.search.matches, counts: this.#parts.folds.counts, pages: this.#parts.host.tocNumbers === 'pages',
-      foot: this.#parts.missing.tocFoot(),
+      foot: added.some(({ part }) => part.sections) ? nothing : this.#parts.missing.tocFoot(),
+      by: this.#parts.surfaces.contentsBy()?.id ?? null, feet: added.filter(({ part }) => part.foot).map(({ ext }) => ext.id),
       go: (heading) => this.#parts.navigate.scrollToHeading(heading),
       goPart: (frame) => {
         this.#parts.navigate.reveal(frame, { mark: true });

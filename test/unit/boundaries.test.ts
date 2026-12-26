@@ -12,6 +12,7 @@ const PDFJS = /^pdfjs-dist($|\/)/;
 const LIT = /^lit($|\/)/;
 const MARKS = /^src\/marks\//;
 const WATCH = /^src\/watch\//;
+const EDIT = /^src\/edit\//;
 const CONTRACT = /^src\/viewer\/extension\.js$/;
 
 const RULES: readonly Rule[] = [
@@ -22,6 +23,8 @@ const RULES: readonly Rule[] = [
   { files: /^src\/viewer\/extension\.ts$/, allow: [], typeOnly: [/^src\/core\/model\.js$/] },
   // An extension: the pure logic, itself, and only the types of what it plugs into.
   { files: MARKS, allow: [CORE, MARKS, LIT], typeOnly: [CONTRACT] },
+  // Editing sections: an extension.
+  { files: EDIT, allow: [CORE, EDIT, LIT], typeOnly: [CONTRACT] },
   // The watch part: as an extension.
   { files: WATCH, allow: [CORE, WATCH, LIT], typeOnly: [CONTRACT] },
   { files: /^src\/viewer\//, allow: [CORE, PDF, /^src\/viewer\//, LIT, PDFJS] },

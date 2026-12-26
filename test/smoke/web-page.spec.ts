@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { chooseAfter } from './chooser.js';
 import { card, cards, choose, covered, deckSelect, fixture, open, pick, removeCard, shown, TALK, test, viewer } from './web-helpers.js';
 
@@ -21,6 +22,38 @@ test.describe('the page under /sectile/', () => {
     await page.waitForLoadState('networkidle');
     expect(paths.filter((path) => !path.startsWith('/sectile/'))).toEqual([]);
     expect(paths).toContain('/sectile/sectile.js');
+  });
+
+  test('ends with what it is and where its code is, in new tabs (scenario: Footer)', async ({ page }) => {
+    const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
+    await open(page);
+    const footer = page.getByRole('contentinfo');
+    await expect(footer).toContainText('Like the Roman opus sectile: one picture made of many pieces.');
+    await expect(footer.locator('i[lang="la"]')).toHaveText('opus sectile');
+    await expect(footer).toContainText('Free and open source.');
+    const links = footer.getByRole('link');
+    await expect(links).toHaveText([/^See the code/, /^Report a problem/, new RegExp(`^What's new in ${version}`)]);
+    for (const link of await links.all()) {
+      await expect(link).toHaveAttribute('target', '_blank');
+      await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+      await expect(link).toHaveAccessibleName(/\(opens in a new tab\)$/);
+      await expect(link).toHaveCSS('text-decoration-line', 'underline');
+      expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+    }
+    // The commit is not on the page: the tooltip holds it, and a report takes it along.
+    const newest = page.getByTestId('version');
+    await expect(newest).toHaveAttribute('title', new RegExp(`^Version ${version} \\([0-9a-f]{7,}\\)$`));
+    const commit = (await newest.getAttribute('title'))!.match(/\((.*)\)/)![1]!;
+    await expect(footer).not.toContainText(commit);
+    const report = new URL((await links.nth(1).getAttribute('href'))!);
+    expect(report.searchParams.get('body')).toBe(`\n\nsectile ${version}, commit ${commit}`);
+    await expect(newest).toHaveAttribute('href', /\/blob\/HEAD\/CHANGELOG\.md$/);
+    // The list ends the same way, and the viewer has no footer.
+    await pick(page, 'plain.pdf');
+    await expect(links).toHaveCount(3);
+    await card(page, 'plain.pdf').click();
+    await shown(page, 'plain.pdf');
+    await expect(footer).toBeHidden();
   });
 });
 

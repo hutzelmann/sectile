@@ -120,8 +120,8 @@ export class SectileAsk extends LitElement {
         <li class=${step(2)} data-testid="step-2" aria-current=${now === 2 ? 'step' : nothing}>
           <strong>Paste it into an AI chat assistant you use</strong>
           <span data-testid="step-attach">${this.attach
-            ? `Attach ${pdfs} there too. ${several ? 'They then leave' : 'It then leaves'} your device through you, not through sectile.`
-            : `Do not attach ${pdfs}: the prompt holds what the assistant needs, and that text goes to it.`}</span>
+            ? `Attach ${pdfs} there too. ${several ? 'They are' : 'It is'} sent to the assistant and may leave your device.`
+            : `Do not attach ${pdfs}: the prompt holds what the assistant needs. That text is sent to the assistant and may leave your device.`}</span>
         </li>
         <li class=${step(3)} data-testid="step-3" aria-current=${now === 3 ? 'step' : nothing}>
           <label for="pasted">Paste the answer here</label>

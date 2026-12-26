@@ -128,6 +128,22 @@ A hint to drag files SHALL show only where a pointer that can drag is present.
 - **THEN** the button is shown, the hint to drag is not, and a PDF chosen with the picker
   stands in the list, where "Open" shows its slides; at a width of 320 px nothing reaches beyond the screen
 
+### Requirement: A footer that says what the page is
+The empty page and the list SHALL end in two calm lines: "Like the Roman opus sectile: one
+picture made of many pieces.", with "opus sectile" marked as Latin, and "Free and open source."
+followed by the links "See the code", "Report a problem" and "What's new in" with the version.
+The viewer SHALL have no footer. The commit the page is built from SHALL NOT be visible: the
+tooltip of "What's new" SHALL hold it, and "Report a problem" SHALL open a new issue whose text
+names version and commit and nothing of the reader. "What's new" SHALL lead to the changelog in
+the repository. Every address SHALL come from the repository that `package.json` names; without
+one the second line SHALL name the version and have no link. Each link SHALL open a new tab, so
+that the list is not lost, say so to a screen reader, be underlined and be at least 24 px high.
+
+#### Scenario: Footer
+- **WHEN** the page is opened and a PDF added
+- **THEN** both show the two lines with three links that open new tabs, and the commit stands in
+  no visible text
+
 ### Requirement: The picker is a full equivalent of dropping
 Everything the page does with dropped files SHALL be possible with the file picker alone, in
 every view: the first PDFs, more PDFs later, several at once.

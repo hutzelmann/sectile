@@ -46,7 +46,7 @@ const lit = (name: string): Component => ({
 
 export const COMPONENTS: readonly Component[] = [
   {
-    name: 'sectile', licence: 'MIT', holds: ['sectile.js', 'marks.js', 'watch.js', 'index.html', 'page.js', LICENCES_FILE],
+    name: 'sectile', licence: 'MIT', holds: ['sectile.js', 'marks.js', 'edit.js', 'watch.js', 'index.html', 'page.js', LICENCES_FILE],
     texts: ['LICENSE'],
   },
   {

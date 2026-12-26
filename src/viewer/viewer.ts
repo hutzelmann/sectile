@@ -181,13 +181,13 @@ export class SectileViewer extends LitElement {
     select: (frames) => this.#selection.set(frames, null),
     reveal: (frame, options) => this.#navigate.reveal(frame, options),
     open: (frame, step) => { this.#opening.open(frame, step); },
-    lightbox: () => this.#opening.state.position,
-    current: () => this.#opening.current,
+    lightbox: () => this.#opening.state.position, current: () => this.#opening.current,
     refresh: (keepPlace, show) => this.#refresh(keepPlace, show),
     icon: iconMarkup,
     say: (note) => this.#panels.say(note),
-    panel: (extension, name) => this.#surfaces.panel(extension, name),
-    openPanel: (extension) => this.#surfaces.openPanel(extension),
+    panel: (extension, name) => this.#surfaces.panel(extension, name), openPanel: (extension) => this.#surfaces.openPanel(extension),
+    contents: (open) => this.#panels.openContents(open),
+    restructure: (source, change) => this.#document.restructure(source, change),
     openDeck: (url, cacheKey) => this.#document.openDeck(url, cacheKey),
   };
   readonly #extensions = new ExtensionHost((extension, kept) => createContext(this.#source, extension, kept));
@@ -420,8 +420,8 @@ export class SectileViewer extends LitElement {
   /** What the dialog for sections offers now: to add them, to paste a waited-for answer, to change them; null when nothing. */
   get sectionsOffer(): 'add' | 'answer' | 'change' | null { return this.#missing.offer; }
 
-  /** Opens the dialog for sections; false where it has nothing to offer. */
-  openSections(): boolean { return this.#missing.open(); }
+  /** Opens the dialog for sections, with `change` at the steps for a new answer; false where it has nothing to offer. */
+  openSections(change = false): boolean { return this.#missing.open(change); }
 
   /** Shows a short note at the bottom of the viewer for a few seconds. */
   notify(note: string): void {
@@ -554,7 +554,7 @@ export class SectileViewer extends LitElement {
 
         <div class="body">
           ${this.#panels.state.contents && model
-            ? guard([model, current, this.#view.shown, this.tocNumbers, this.sectionsOffer], () => this.#panels.contents(model, current))
+            ? guard([model, current, this.#view.shown, this.tocNumbers, this.sectionsOffer, this._extRevision], () => this.#panels.contents(model, current))
             : nothing}
           ${this.#grid.render()}
           ${this.#map.render()}

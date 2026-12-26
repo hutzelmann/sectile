@@ -1,6 +1,7 @@
 // Which view the page shows: nothing yet, the list, or one PDF in the viewer.
 import { stowAsk } from './ask.js';
 import { workerSrc } from './covers.js';
+import { editIn } from './byhand.js';
 import { $ } from './dom.js';
 import { drawRefused, drawShelves } from './list.js';
 import { drawSave } from './save.js';
@@ -38,6 +39,9 @@ export function render() {
   // Of a PDF the title is written once its step is in the history: the step left keeps its own.
   if (view !== 'deck') drawTab();
 }
+
+// Work was changed while a PDF is shown: "Save" and the question on leaving follow.
+document.addEventListener('sectile-work', () => drawSave());
 
 export function showList(focusId) {
   closeViewer();
@@ -113,6 +117,7 @@ function newViewer(place) {
     largeView(event.detail.open);
   });
   viewer.addEventListener('sectionsanswer', (event) => answerInViewer(viewer, event.detail));
+  editIn(viewer);
   // The tab is called by the page shown enlarged or presented, and by the overview again once it is closed.
   viewer.addEventListener('pagechange', (event) => drawTab(event.detail));
   viewer.addEventListener('loaded', () => drawTab(viewer.current));

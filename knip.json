@@ -6,5 +6,5 @@
   // A throwaway probe that is zipped and uploaded as it is, and the types of web/collection.js.
   "ignore": ["test/moodle/probe/**", "web/collection.d.ts"],
   // Exist only beside the built viewer.
-  "ignoreUnresolved": ["./sectile.js", "./watch.js"]
+  "ignoreUnresolved": ["./sectile.js", "./edit.js", "./watch.js"]
 }

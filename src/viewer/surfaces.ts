@@ -75,7 +75,7 @@ export class Surfaces {
   /** The shares of the extensions in the bar: those with something to show or with the page's content. */
   entries(): BarEntry[] {
     const present = new Set(this.#host.sections().map(({ ext }) => ext));
-    return this.#host.bars().filter(({ ext }) => present.has(ext) || this.#filled(ext.id))
+    return this.#host.bars().filter(({ ext, bar }) => !bar.always && (present.has(ext) || this.#filled(ext.id)))
       .map(({ ext, bar }) => this.#host.guard(ext, () => entryOf(ext, bar, present.has(ext)), {
         label: ext.id, name: ext.id, icon: nothing, count: null,
       }));
@@ -93,8 +93,9 @@ export class Surfaces {
    * Each extension's section, its start slot first in it; while it has nothing to show, the
    * slot alone. Each section is a group, apart by a line from the one before it.
    */
-  renderSections(): unknown {
-    const present = new Set(this.#host.sections().map(({ ext }) => ext));
+  renderSections(open: boolean): unknown {
+    // With the bar closed, only what shows always.
+    const present = new Set(this.#host.sections().filter(({ bar }) => open || bar.always).map(({ ext }) => ext));
     let grouped = false;
     return repeat(this.#host.bars(), ({ ext }) => ext, ({ ext, bar }) => {
       const slot = this.#slot(`${ext.id}-start`);
@@ -107,6 +108,15 @@ export class Surfaces {
         role=${loose ? nothing : 'group'} aria-label=${loose ? nothing : bar.label}>${slot}
         <div class="bar-contents" data-section=${ext.id}></div></div>`;
     });
+  }
+
+  /** The extensions that add to the table of contents, and the one that draws its entries now. */
+  contents(): ReturnType<ExtensionHost['contents']> { return this.#host.contents(); }
+  contentsBy(): Extension | null { return this.#host.contentsBy(); }
+
+  /** The label of the first section that shows whether or not the bar is open; null without one. */
+  always(): string | null {
+    return this.#host.sections().find(({ bar }) => bar.always)?.bar.label ?? null;
   }
 
   renderActions(): unknown {
@@ -172,6 +182,10 @@ export class Surfaces {
     }
     for (const { ext, bar } of this.#host.sections()) {
       this.#fill(ext, (element) => bar.render(element), root?.querySelector<HTMLElement>(`[data-section="${ext.id}"]`));
+    }
+    for (const { ext, part } of this.#host.contents()) {
+      if (part.foot) this.#fill(ext, part.foot, root?.querySelector<HTMLElement>(`[data-contents-foot="${ext.id}"]`));
+      if (part.entries) this.#fill(ext, part.entries, root?.querySelector<HTMLElement>(`[data-contents="${ext.id}"]`));
     }
     const panel = this.#panel;
     if (!panel) return;

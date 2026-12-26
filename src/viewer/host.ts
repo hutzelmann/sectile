@@ -1,7 +1,7 @@
 import type { DocumentModel } from '../core/model.js';
 import type { MinimapGeometry } from './minimap.js';
 import type {
-  BarSection, Deck, Decoration, Extension, Filter, LightboxPart, MissingFeature, Surface, Target, ViewerContext,
+  BarSection, ContentsPart, Deck, Decoration, Extension, Filter, LightboxPart, MissingFeature, Surface, Target, ViewerContext,
 } from './extension.js';
 
 type Kept = ViewerContext['kept'];
@@ -190,6 +190,16 @@ export class ExtensionHost {
   /** The sections of the bar that have something to show. */
   sections(): { ext: Extension; bar: BarSection }[] {
     return this.bars().filter(({ ext, bar }) => this.guard(ext, () => bar.present(), false));
+  }
+
+  /** The extensions that add to the table of contents. */
+  contents(): { ext: Extension; part: ContentsPart }[] {
+    return this.#collect((ext) => (ext.contents ? { ext, part: ext.contents } : null));
+  }
+
+  /** The extension that draws the entries of the table of contents itself now, if one does. */
+  contentsBy(): Extension | null {
+    return this.contents().find(({ ext, part }) => part.entries && this.guard(ext, () => part.replaces?.() === true, false))?.ext ?? null;
   }
 
   /** Lets an extension draw into an element of the viewer. */

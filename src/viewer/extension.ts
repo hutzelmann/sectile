@@ -3,7 +3,7 @@
  * what exists many times on screen it describes as data, which the viewer draws, and for what
  * exists once it gets an empty element to fill. Types only, and no type of a UI library.
  */
-import type { DocumentModel, Frame, Heading } from '../core/model.js';
+import type { DocumentModel, Frame, Heading, RawOutlineItem } from '../core/model.js';
 
 /** Draws into an element of the viewer. Called on every update of the viewer while the place
  *  is shown; it must be cheap when nothing changed. The viewer empties the element when the
@@ -36,6 +36,8 @@ export interface Extension {
   readonly panels?: Readonly<Record<string, Surface>>;
   /** What it adds to the lightbox. */
   readonly lightbox?: LightboxPart;
+  /** What it adds to the table of contents. */
+  readonly contents?: ContentsPart;
   /** The viewer went to a slide (`goTo`, a link, the contents, an extension's `reveal`), or
    *  the reader turned the wheel or pointed into the map. For an extension that steps through slides:
    *  where it was no
@@ -47,6 +49,19 @@ export interface Extension {
   /** What of its features the PDF shown cannot give, listed in the panel that says what is
    *  missing. Asked when the document changes. */
   missing?(deck: Deck): readonly MissingFeature[];
+}
+
+/** What an extension adds to the table of contents. */
+export interface ContentsPart {
+  /** Drawn at the foot of the table of contents, below the entries and in view while they scroll. */
+  foot?: Surface;
+  /** Drawn in the place of the viewer's entries, for as long as `replaces` says so. */
+  entries?: Surface;
+  /** True: the extension draws the entries itself. */
+  replaces?(): boolean;
+  /** True: it offers the way to change sections itself; the viewer's own entry for that at the
+   *  foot is not drawn. */
+  readonly sections?: boolean;
 }
 
 /** A feature an extension could give with another PDF. */
@@ -82,7 +97,8 @@ export interface Decoration {
 /** One element the core draws for the extension. */
 export interface Piece {
   /** `strip`: along the left edge of the picture. `picture`: over the picture. `caption`: in
-   *  the caption, after the title. `edge`: along the bottom of the card. */
+   *  the caption, after the title. `edge`: along the bottom of the card; of a heading row, at
+   *  the end of the row and outside the button that folds its section. */
   at: 'strip' | 'picture' | 'caption' | 'edge';
   class: string;
   text?: string;
@@ -124,6 +140,9 @@ export interface BarSection {
   icon: string;
   /** False: the section has nothing to show. */
   present(): boolean;
+  /** True: while it has something to show, the section shows whether or not the reader has
+   *  the bar open, and it has no share in the bar's button. */
+  readonly always?: boolean;
   /** The number on the bar's button in the toolbar. */
   count?(): number | null;
   /** Words after the name of the bar's button, such as what is switched off. */
@@ -190,7 +209,7 @@ export interface LightboxPart {
  *  by their index in `model.frames` and a step, never by a page number. */
 export interface Deck {
   /** The PDFs it is made of, in order; `model.frames[i].source` indexes this list. */
-  readonly sources: readonly { key: string; url: string; title: string | null }[];
+  readonly sources: readonly DeckSource[];
   readonly model: DocumentModel;
   /** The text of every slide; resolves when all of it is read. */
   texts(progress?: (share: number) => void): Promise<readonly string[]>;
@@ -203,6 +222,21 @@ export interface Deck {
   pageSize(frame: number, step: number): Promise<{ width: number; height: number } | null>;
 }
 export interface OpenedDeck extends Deck { close(): void }
+
+/** One of the PDFs of a deck. */
+export interface DeckSource {
+  key: string;
+  url: string;
+  title: string | null;
+  /** Its file name. */
+  name: string;
+  /** How many pages it has. */
+  pages: number;
+  /** True where its headings were given from outside the PDF; false where they are its own bookmarks. */
+  given: boolean;
+  /** Its model as when it is shown alone; of the only PDF, the deck's model. */
+  readonly model: DocumentModel;
+}
 
 /** What an extension may ask of the viewer. */
 export interface ViewerContext {
@@ -235,6 +269,15 @@ export interface ViewerContext {
   readonly openPanel: string | null;
   /** A short note at the bottom of the viewer. */
   say(note: string): void;
+  /** Whether the table of contents is open; with `open` it is opened or closed first. */
+  contents(open?: boolean): boolean;
+  /**
+   * Gives one of the PDFs shown another outline (null: its own bookmarks again) and, among
+   * several PDFs, another title. The headings are built anew from what was read: the pages in
+   * view stay, and no PDF is opened again unless its own bookmarks were never read. The
+   * element's `outline` or `sources` say the new state.
+   */
+  restructure(source: number, change: { outline?: RawOutlineItem[] | null; title?: string | null }): void;
   /** Fires an event on the element. Returns false when it was cancelled. */
   emit(type: string, detail: unknown, cancelable?: boolean): boolean;
   /** Opens another PDF beside the one shown. The viewer keeps the PDF shown before the last

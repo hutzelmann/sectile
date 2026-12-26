@@ -21,7 +21,8 @@ This writes the folder `path/to/site/sectile` and prints two lines for the `<bod
   `reload('slides.pdf?v=<hash>')` and set `cache-key` to the same hash.
 - Run the command again to update the folder. It keeps files it did not write, and leaves a
   folder `sectile` alone that is not its own. `--json` prints one line for scripts.
-- The folder also holds `marks.js` for [marks](marks.md), `watch.js` for the
+- The folder also holds `marks.js` for [marks](marks.md), `edit.js` for
+  [editing sections](#let-readers-correct-the-sections), `watch.js` for the
   [comparison of versions](watch.md#compare-with-an-earlier-version) and `LICENSES.txt`.
 
 With a bundler: build sectile, run `npm pack`, install the file it writes and `import 'sectile'`.
@@ -82,7 +83,7 @@ is addressed by its [page label](any-pdf.md#pages-and-page-labels), such as `12`
 | `linksOf(pageLabel)` | `{ to, from }`: labels of the pages it links to, and of those that link to it. |
 | `reload(url?)` | Loads the PDF again and keeps zoom, place, selection, search and the enlarged page. A page is found again by label and title, and `loaded` and `ready` fire again. Resolves to `false` when the new version cannot be read; the old one then stays. |
 | `notify(text)` | Shows a short note. |
-| `openSections()` | Opens the sections dialog; `false` where it offers nothing. |
+| `openSections(change?)` | Opens the sections dialog, with `change` at the steps for a new answer; `false` where it offers nothing. |
 | `focus()` | Moves the keyboard focus into the grid. |
 | `use(extension)`, `unuse(extension)` | See [extensions](extensions.md). |
 
@@ -108,6 +109,37 @@ or `unreadable`.
 
 If your page closes the bar with `barOpen`, stop writing it once `bartoggle` fires: the visitor
 chose. Elements with `slot="toolbar-start"` appear at the start of the toolbar.
+
+## Let readers correct the sections
+
+Off unless your page asks for it. Editing is an extension in `edit.js` beside `sectile.js`
+(with a bundler: `sectile/edit`); a viewer without it shows nothing of it.
+
+```js
+import { editing } from './sectile/edit.js';
+
+const edit = viewer.use(editing());
+viewer.addEventListener('sectionsedit', ({ detail }) => keep(detail.name, detail.text));
+```
+
+The reader then finds **Edit** at the foot of the table of contents
+([what it offers](sections.md#correct-a-heading-yourself)); "Change sections" moves into it.
+The PDF is never changed, and the viewer keeps nothing: after every change and every change
+taken back it fires `sectionsedit`, once for each PDF touched, and your page keeps what it says.
+
+| Detail of `sectionsedit` | |
+|---|---|
+| `change` | `rename`, `level`, `remove`, `start`, `title`, `sections` (they were removed), or `undo` |
+| `name`, `pages` | the PDF: its file name and page count |
+| `title` | what the PDF is called among several PDFs, where that was set; else `null` |
+| `outline` | its sections now, as for the property `outline`; `null`: its own bookmarks |
+| `text` | the same as the text of a [sections file](sections.md#the-sections-file) for this PDF |
+| `undoable` | how many changes can still be taken back |
+
+Give the kept `outline` (or the block of `text`) back when the PDF is shown again. What
+`editing()` returns has `active`, `start()`, `stop()` and `undo()`. With
+`editing({ afterDone: () => 'Not saved yet.' })` the viewer says a note of yours when the reader
+ends editing after a change; return `null` for none.
 
 ## The page shown
 

@@ -100,7 +100,7 @@ function prepare(ids) {
   $('#ask-several').hidden = Boolean(ids) || pdfs.length < 2;
   if (ids) {
     const one = pdfs.length === 1;
-    $('#ask-change p').textContent = `${one ? pdfs[0].name : `${pdfs.length} PDFs`}: the sections were added here. A new answer replaces ${one ? 'them' : 'those of the PDFs it names'}.`;
+    $('#ask-change p').textContent = `${one ? pdfs[0].name : `${pdfs.length} PDFs`}: the sections were added here. A new answer replaces ${one ? 'them' : 'those of the PDFs it names'}, with everything you changed in them.`;
     byTest('ask-remove').textContent = one ? 'Remove sections' : `Remove the sections of all ${pdfs.length}`;
   }
   // Known to belong together only where the list shows all of them as one group.

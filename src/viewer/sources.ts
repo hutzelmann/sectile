@@ -2,7 +2,7 @@
  * The PDFs the element is given: what `src` or `sources` name, and how several of them are read
  * into one model.
  */
-import { buildDeckModel, buildModel, resolveLeafMode, unclearSources, type DocumentModel, type LeafBookmarks, type ModelSettings, type RawDocument, type SourceRaw } from '../core/model.js';
+import { buildDeckModel, buildModel, resolveLeafMode, unclearSources, type DocumentModel, type LeafBookmarks, type ModelSettings, type RawDocument, type RawOutlineItem, type SourceRaw } from '../core/model.js';
 import { readTitles } from '../core/titles.js';
 import { extractPage, type PdfTextSource } from '../pdf/text.js';
 import { readSkeleton, resolveOutline, type PdfDocumentLike } from '../pdf/load.js';
@@ -43,6 +43,14 @@ export async function readSource(
   const raw = input.outline ? { ...read.raw, outline: input.outline } : read.raw;
   const frames = buildModel({ ...raw, outline: [] }, { structure }).frames.length;
   return { raw, settings: { structure, leafBookmarks: resolveLeafMode(raw, frames, leafBookmarks) }, key: input.key, title: input.title, name: input.name };
+}
+
+/** One of several PDFs with another outline and title: how it goes into the model then. */
+export function withOutline(source: SourceRaw, outline: readonly RawOutlineItem[], title: string | null, leafBookmarks: LeafBookmarks): SourceRaw {
+  const raw = { ...source.raw, outline };
+  const { structure } = source.settings ?? {};
+  const frames = buildModel({ ...raw, outline: [] }, { structure }).frames.length;
+  return { ...source, raw, title, settings: { structure, leafBookmarks: resolveLeafMode(raw, frames, leafBookmarks) } };
 }
 
 /** Reads the first page's title of the PDFs whose headings do not tell them apart. */

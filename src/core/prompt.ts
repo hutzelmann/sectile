@@ -297,9 +297,9 @@ export function carried(kind: 'none' | Carried, lines: readonly string[] = [], f
   // A line of a page number alone holds nothing of the slide.
   const held = lines.filter((line) => line.includes(' '));
   if (kind === 'titles' && fromSlides) {
-    return `The prompt contains the titles of ${count(held.length, 'page')}, read from the pages. Whoever gets the prompt gets that text.`;
+    return `The prompt contains the titles of ${count(held.length, 'page')}, read from the pages.`;
   }
   const characters = held.reduce((sum, line) => sum + line.length - line.indexOf(' ') - 1, 0);
   const what = kind === 'titles' ? 'titles' : 'first words';
-  return `The prompt contains the ${what} of ${count(held.length, 'page')} (${grouped(characters)} characters). Whoever gets the prompt gets that text.`;
+  return `The prompt contains the ${what} of ${count(held.length, 'page')} (${grouped(characters)} characters).`;
 }

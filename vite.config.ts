@@ -8,7 +8,7 @@ export default defineConfig({
     sourcemap: true,
     lib: {
       entry: {
-        sectile: 'src/index.ts', core: 'src/core/index.ts', reader: 'src/reader.ts', marks: 'src/marks/index.ts',
+        sectile: 'src/index.ts', core: 'src/core/index.ts', reader: 'src/reader.ts', marks: 'src/marks/index.ts', edit: 'src/edit/index.ts',
         watch: 'src/watch/index.ts', 'watch-logic': 'src/watch/logic/index.ts',
       },
       formats: ['es'],

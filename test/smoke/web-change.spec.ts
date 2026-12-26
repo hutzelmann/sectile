@@ -15,6 +15,12 @@ const chapters = (page: Page) => page.evaluate(() => {
   return model?.headings.filter((heading) => heading.rank === (several ? 2 : 1)).map((heading) => heading.title) ?? [];
 });
 
+/** In the viewer of the page, the way to another answer leads through editing: "Edit", then "Ask an assistant again". */
+async function changeSections(page: Page): Promise<void> {
+  if (await page.getByTestId('edit-start').isVisible()) await page.getByTestId('edit-start').click();
+  await page.getByTestId('edit-ask').click();
+}
+
 async function add(page: Page, text: string): Promise<void> {
   await page.getByTestId('ask-open').click();
   await box(page).fill(text);
@@ -38,7 +44,7 @@ test.describe('in the list', () => {
     await page.getByTestId('card-change').click();
     // The dialog says what a new answer does, before it is given, and asks for the sections of this PDF again.
     await expect(page.getByTestId('ask-dialog').getByRole('heading')).toHaveText('Change sections');
-    await expect(page.locator('#ask-change p')).toHaveText('plain.pdf: the sections were added here. A new answer replaces them.');
+    await expect(page.locator('#ask-change p')).toHaveText('plain.pdf: the sections were added here. A new answer replaces them, with everything you changed in them.');
     const prompt = await page.evaluate(() => document.querySelector('sectile-ask')!.prompt);
     expect(prompt).toContain('file: plain.pdf\npages: 5');
     expect(prompt).not.toContain('untitled-deck.pdf');
@@ -66,7 +72,7 @@ test.describe('in the list', () => {
     // It does not compete with what opens the PDFs.
     await expect(change).toHaveClass(/quiet/);
     await change.click();
-    await expect(page.locator('#ask-change p')).toHaveText('2 PDFs: the sections were added here. A new answer replaces those of the PDFs it names.');
+    await expect(page.locator('#ask-change p')).toHaveText('2 PDFs: the sections were added here. A new answer replaces those of the PDFs it names, with everything you changed in them.');
     await box(page).fill(answer(block('untitled-deck.pdf', 36, 'Fresh')));
     await expect(page.getByTestId('answer-found')).toContainText('2 chapters for 1 of 2 PDFs');
     await expect(page.getByTestId('sections-problems')).toHaveCount(0);
@@ -102,16 +108,16 @@ test.describe('in the list', () => {
     await expect(page.getByTestId('tree-sections')).toHaveText('Change or remove sections');
     await page.keyboard.press('Escape');
     await page.getByTestId('toc-toggle').click();
-    await page.getByTestId('toc-sections').click();
+    await changeSections(page);
     // Asked to change them: the steps are open, under what a new answer does.
-    await expect(page.getByTestId('sections-replace')).toHaveText('A new answer replaces these sections.');
+    await expect(page.getByTestId('sections-replace')).toHaveText('A new answer replaces these sections, with everything you changed in them.');
     await box(page).fill(answer(block('plain.pdf', 5, 'Fresh')));
     await page.getByTestId('sections-show').click();
     await expect.poll(() => chapters(page)).toEqual(['Fresh', 'End']);
     // The same place afterwards: the PDF is still shown, with its contents.
-    await expect(page.getByTestId('toc-sections')).toBeVisible();
+    await expect(page.getByTestId('edit-ask')).toBeVisible();
     // Removed there, the list no longer knows of them.
-    await page.getByTestId('toc-sections').click();
+    await changeSections(page);
     await page.getByTestId('sections-remove').click();
     await expect(page.getByTestId('toc-toggle')).toHaveAttribute('data-missing');
     await page.keyboard.press('Escape');
@@ -139,17 +145,17 @@ test('a joined overview: sections added for its PDFs are changed and removed the
   await expect(page.getByTestId('tree-sections')).toHaveText('Change or remove sections');
   await page.keyboard.press('Escape');
   await page.getByTestId('toc-toggle').click();
-  await page.getByTestId('toc-sections').click();
-  await expect(page.getByTestId('sections-replace')).toContainText('A new answer replaces those of the PDFs it names.');
+  await changeSections(page);
+  await expect(page.getByTestId('sections-replace')).toContainText('A new answer replaces those of the PDFs it names, with everything you changed in them.');
   await box(page).fill(answer(block('Module_2.pdf', 3, 'Fresh')));
   // The reader is at the second PDF, and stays there.
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 1280, height: 330 });
-  await page.locator('sectile-viewer .toc-entry', { hasText: 'Volumes' }).click();
+  await page.locator('sectile-viewer .edit-entry', { hasText: 'Volumes' }).click();
   const at = () => page.evaluate(() => document.querySelector('sectile-viewer')!.place?.slide ?? '');
   await expect.poll(at).not.toBe('1/1');
   const place = await at();
-  await page.getByTestId('toc-sections').click();
+  await changeSections(page);
   await page.getByTestId('sections-show').click();
   await expect.poll(() => chapters(page)).toEqual(['Start', 'End', 'Fresh', 'End']);
   await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer')!.place?.slide)).toBe(place);
@@ -157,7 +163,7 @@ test('a joined overview: sections added for its PDFs are changed and removed the
   // "Undo" there brings the sections of before; the answer given again stays.
   await page.getByTestId('note-action').click();
   await expect.poll(() => chapters(page)).toEqual(['Start', 'End', 'Start', 'End']);
-  await page.getByTestId('toc-sections').click();
+  await changeSections(page);
   await page.getByTestId('sections-show').click();
   await expect.poll(() => chapters(page)).toEqual(['Start', 'End', 'Fresh', 'End']);
   // The list keeps the new sections for the next time, and says they are not saved. Its line about
@@ -170,7 +176,7 @@ test('a joined overview: sections added for its PDFs are changed and removed the
   await expect.poll(() => chapters(page)).toEqual(['Start', 'End', 'Fresh', 'End']);
   // Removed for all there: back in the list they are without sections again.
   await page.getByTestId('toc-toggle').click();
-  await page.getByTestId('toc-sections').click();
+  await changeSections(page);
   await page.getByTestId('sections-remove').click();
   await expect(page.getByTestId('note')).toContainText('Sections removed from 2 PDFs.');
   await expect.poll(() => chapters(page)).toEqual([]);

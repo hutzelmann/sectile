@@ -48,6 +48,10 @@
       "types": "./dist/lib/marks/index.d.ts",
       "default": "./dist/lib/marks.js"
     },
+    "./edit": {
+      "types": "./dist/lib/edit/index.d.ts",
+      "default": "./dist/lib/edit.js"
+    },
     "./watch": {
       "types": "./dist/lib/watch/index.d.ts",
       "default": "./dist/lib/watch.js"
@@ -69,7 +73,7 @@
     "limits": "node scripts/check-limits.mjs",
     "unused": "knip",
     "check": "npm run typecheck && npm run lint && npm run limits && npm run unused && vitest run test/unit/boundaries.test.ts test/unit/exports.test.ts",
-    "build": "npm run typecheck && vite build && tsc -p tsconfig.build.json && vite build --config vite.standalone.config.ts && vite build --config vite.marks.config.ts && vite build --config vite.watch.config.ts && node web/build.mjs",
+    "build": "npm run typecheck && vite build && tsc -p tsconfig.build.json && vite build --config vite.standalone.config.ts && vite build --config vite.marks.config.ts && vite build --config vite.edit.config.ts && vite build --config vite.watch.config.ts && node web/build.mjs",
     "pretest": "npm run fixtures",
     "test": "vitest run",
     "test:ui": "npm run fixtures && npm run build && playwright test",

@@ -208,7 +208,7 @@ test('go into the sections prompt where bookmarks name no slide (scenario: A dec
   await page.getByTestId('toc-toggle').click();
   await page.getByTestId('carry-titles').check();
   await expect(page.getByTestId('prompt-carries'))
-    .toHaveText('The prompt contains the titles of 11 pages, read from the pages. Whoever gets the prompt gets that text.');
+    .toHaveText('The prompt contains the titles of 11 pages, read from the pages.');
   const prompt = await page.getByTestId('prompt').inputValue();
   const lines = prompt.slice(prompt.indexOf('\nThe pages\n') + '\nThe pages\n'.length).trimEnd().split('\n');
   // One line for every slide; the three without a title hold their number alone.

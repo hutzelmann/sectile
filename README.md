@@ -20,7 +20,8 @@ It works with any PDF and runs in the browser: your files are not uploaded anywh
 - **A set of exams,** or of other short PDFs: put them into a group, and they open as one
   overview with one search through all.
 - **A report or handbook without bookmarks.** An AI assistant of your choice works out its
-  sections from a prompt you copy. sectile sends nothing itself.
+  sections: you give it a prompt you copy and the PDF, which is sent to it and may leave your
+  device.
 
 ## Try it
 

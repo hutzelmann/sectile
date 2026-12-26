@@ -30,7 +30,7 @@ test('the order within a group is changed by keyboard, and is the order of the c
   await move(page, OS[1]).focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('.move-menu [role="menuitem"]').first()).toBeFocused();
-  await expect(page.locator('.move-menu [role="menuitem"]')).toHaveText(['Move towards the start', 'Move towards the end', 'Take out of the group', 'Remove']);
+  await expect(page.locator('.move-menu [role="menuitem"]')).toHaveText(['Move towards the start', 'Move towards the end', 'Take out of the group', 'Rename', 'Remove']);
   await page.keyboard.press('Enter');
   expect(await names(group(page))).toEqual([OS[1], OS[0], OS[2], OS[3]]);
   // Said for those who do not see it, and the focus stays with the PDF.

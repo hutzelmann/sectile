@@ -197,9 +197,9 @@ export class Missing implements ReactiveController {
   }
 
   /** Opens the dialog for the host page; false where it has nothing to offer. */
-  open(): boolean {
+  open(change = false): boolean {
     if (this.#entry === null) return false;
-    if (this.state.open === null) this.#open('add');
+    if (this.state.open === null) this.#open(change && this.#entry === 'have' ? 'change' : 'add');
     return true;
   }
 
@@ -298,13 +298,14 @@ export class Missing implements ReactiveController {
     const facts = this.#used && !asked ? this.facts : null;
     if (!asked && !facts) return nothing;
     const title = (asked ? this.#given === 0 : !this.given) ? 'Add sections' : 'Sections';
+    const byHand = this.#parts.surfaces.contents().some(({ part }) => part.sections);
     const copied = (event: CustomEvent<boolean>) => { this.#copied = event.detail; this.#parts.host.requestUpdate(); };
     return html`<dialog class="sections-dialog" data-testid="structure" aria-labelledby="sections-title"
       @close=${() => { this.close(); }}
       @click=${(event: Event) => { if (event.target === event.currentTarget) this.close(); }}>
       <h2 id="sections-title">${title}</h2>
-      ${asked ? html`<sectile-structure .pdfs=${asked} .added=${this.#given} @asked=${copied} @answers=${this.#onAnswers} @remove=${this.#removeAll}></sectile-structure>`
-        : html`<sectile-structure .facts=${facts}
+      ${asked ? html`<sectile-structure .pdfs=${asked} .byHand=${byHand} .added=${this.#given} @asked=${copied} @answers=${this.#onAnswers} @remove=${this.#removeAll}></sectile-structure>`
+        : html`<sectile-structure .facts=${facts} .byHand=${byHand}
           .name=${this.#name} .model=${this.#parts.document.model} .texts=${this.#parts.search.progress === 1 ? this.#parts.text.texts : null}
           .titles=${this.#parts.text.titles} .coming=${this.#titlesMayCome} .given=${this.given} .outline=${this.#parts.host.outline} .judged=${this.judged} .note=${this.given === 'pasted' ? this.#pasted!.note : null} .misfit=${this.misfit} @shift=${this.#shift}
           @asked=${copied} @outline=${this.#onOutline} @remove=${this.#remove}></sectile-structure>`}
@@ -323,10 +324,10 @@ export class Missing implements ReactiveController {
     const before = host.sources;
     if (!before) return;
     const names = before.flatMap((source, i) => (source.outline ? [document.files[i]?.name ?? source.name ?? ''] : []));
-    this.#read(before.map((source) => ({ ...source, outline: null })));
+    this.read(before.map((source) => ({ ...source, outline: null })));
     this.#answered('', names, false, true);
     this.close(false);
-    this.#undo = { label: 'Undo', run: () => { this.#undo = null; this.#read(before); this.#answered('', [], true); } };
+    this.#undo = { label: 'Undo', run: () => { this.#undo = null; this.read(before); this.#answered('', [], true); } };
     this.#parts.panels.say(`Sections removed from ${names.length} ${names.length === 1 ? 'PDF' : 'PDFs'}.`, this.#undo);
   };
 
@@ -339,15 +340,22 @@ export class Missing implements ReactiveController {
     const before = host.sources;
     const given = new Map(fits.map(({ name, items }) => [name, items]));
     this.#copied = false;
-    this.#read(before.map((source, i) => ({ ...source, outline: given.get(asked[i]?.name) ?? source.outline })));
+    this.read(before.map((source, i) => ({ ...source, outline: given.get(asked[i]?.name) ?? source.outline })));
     this.#answered(text, fits.map(({ name }) => name));
     this.close(false);
-    this.#undo = { label: 'Undo', run: () => { this.#undo = null; this.#read(before); this.#answered(text, [], true); } };
+    this.#undo = { label: 'Undo', run: () => { this.#undo = null; this.read(before); this.#answered(text, [], true); } };
     this.#added(`${headingsWords(fits.map((fit) => fit.items))} added to ${fits.length} ${fits.length === 1 ? 'PDF' : 'PDFs'}.`);
   };
 
+  /** Another outline for the one PDF shown, from an extension; null brings its own bookmarks back. */
+  adopt(outline: RawOutlineItem[] | null): void {
+    // What was pasted stays what was pasted, changed.
+    if (outline && this.given === 'pasted') this.#pasted = { ...this.#pasted!, items: outline };
+    this.#parts.host.outline = outline;
+  }
+
   /** Reads the PDFs anew as this list gives them; the dialog keeps what it holds. */
-  #read(sources: SourceInput[]): void {
+  read(sources: SourceInput[]): void {
     const { host, document } = this.#parts;
     this.#stay = true;
     // The reader stays where they are: the place is set again for the PDFs as they are read anew.

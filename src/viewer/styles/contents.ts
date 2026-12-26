@@ -39,6 +39,17 @@ export const contents = css`
     background: var(--_bar-bg);
     box-shadow: 0 -1px 0 var(--_border);
   }
+  /* Several feet, the viewer's and those of extensions, stand as one. */
+  .toc-feet {
+    position: sticky;
+    bottom: 0;
+  }
+  .toc-feet .toc-foot {
+    position: static;
+  }
+  .toc-foot:empty {
+    display: none;
+  }
   .toc-foot button {
     display: flex;
     align-items: center;

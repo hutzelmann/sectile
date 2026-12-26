@@ -103,8 +103,8 @@ off with `missing-features="hide"`.
 The dialog SHALL lead in three numbered steps: copy the prompt, paste it into the assistant
 the reader uses, paste the answer here. The step to do next SHALL stand out and steps done SHALL
 be ticked off. Copying SHALL be confirmed on its button and SHALL move the emphasis on. The
-second step SHALL say plainly whether the PDF goes to the assistant, and that it then leaves
-the device through the reader and not through sectile. On coming back to the window with the
+second step SHALL say plainly whether the PDF goes to the assistant, and that what goes to it,
+the PDF or the text in the prompt, may leave the device. On coming back to the window with the
 dialog open, the box for the answer SHALL have the focus. The same steps SHALL serve one PDF,
 several PDFs shown as one, and the PDFs in the list of the web page.
 

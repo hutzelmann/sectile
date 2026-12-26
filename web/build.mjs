@@ -5,6 +5,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { VIEWER_FILES } from '../bin/viewer-files.mjs';
+import { footerLinks } from '../scripts/footer.mjs';
 
 const web = fileURLToPath(new URL('.', import.meta.url));
 const root = join(web, '..');
@@ -17,7 +18,7 @@ if (!existsSync(join(standalone, 'sectile.js'))) {
 }
 rmSync(site, { recursive: true, force: true });
 mkdirSync(site, { recursive: true });
-for (const name of VIEWER_FILES) {
+for (const name of [...VIEWER_FILES, 'edit.js']) {
   cpSync(join(standalone, name), join(site, name), { recursive: true });
 }
 for (const name of readdirSync(web)) {
@@ -35,17 +36,8 @@ function commit() {
   }
 }
 
-/** A link to the source, when package.json names an https address of it. */
-function sourceLink() {
-  const repository = typeof pkg.repository === 'string' ? pkg.repository : pkg.repository?.url;
-  const url = String(repository ?? '').replace(/^git\+/, '').replace(/\.git$/, '');
-  if (!/^https:\/\/[^\s"<>]+$/.test(url)) return '';
-  return `<a href="${url.replace(/&/g, '&amp;')}" rel="noopener noreferrer">Source</a>`;
-}
-
 const built = commit();
 const index = join(site, 'index.html');
 writeFileSync(index, readFileSync(index, 'utf8')
-  .replace('__VERSION__', () => `${pkg.version}${built ? ` (${built})` : ''}`)
-  .replace('<!--source-->', sourceLink));
+  .replace('<!--source-->', () => footerLinks(pkg, built)));
 console.log(`dist/site: the web page, version ${pkg.version}`);

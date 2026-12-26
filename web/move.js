@@ -1,6 +1,7 @@
 // Arranging the PDFs of the list: a menu on every card, the same by dragging, and the name of
 // a group. Whatever is done is said in the status line, and the focus stays with the PDF.
 import { alone, begin, place, rename, shift, snapshot } from './arrange.js';
+import { renameCard } from './byhand.js';
 import { $, element } from './dom.js';
 import { blocks, canOpen, entryById, state, touch } from './state.js';
 import { say } from './status.js';
@@ -85,6 +86,10 @@ function showMenu(button, entry) {
     item.addEventListener('click', () => { closeMenu(); done(entry.id, run); });
     menu.append(item);
   }
+  // After the moves: Enter on the open menu still moves, as before.
+  const name = element('button', { type: 'button', role: 'menuitem', 'data-testid': 'card-rename' }, 'Rename');
+  name.addEventListener('click', () => { closeMenu(); renameCard(entry, redraw); });
+  menu.append(name);
   if (sections.has(entry)) {
     const change = element('button', { type: 'button', role: 'menuitem', 'data-testid': 'card-change' }, 'Change sections');
     change.addEventListener('click', () => { closeMenu(); sections.change(entry); });

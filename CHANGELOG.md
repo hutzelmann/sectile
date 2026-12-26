@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Sections are corrected where you see them, on the web page: **Edit** at the foot of the table
+  of contents, for one PDF and for several shown as one. While editing, every heading has a "…"
+  menu (rename, one level up, one level down, remove), a double click or F2 renames in place,
+  and a page has "+ Section" beside its title. A line under the toolbar says "Editing" and what
+  was done, with the one "Undo" (also Ctrl+Z) and "Done". The PDF is never changed; the changes
+  are saved with "Save" like an answer's sections. "Rename" in the "…" menu of a PDF in the
+  list says what it is called. "Change sections" at that foot moved into editing, as "Ask an
+  assistant".
+- For pages that embed the element, editing is an extension that is off unless installed:
+  `editing()` from `edit.js` (`sectile/edit`), with the event `sectionsedit`
+  ([embedding](docs/embedding.md#let-readers-correct-the-sections)). The extension contract grew
+  by `contents`, `bar.always`, `viewer.contents()`, `viewer.restructure()` and more about each
+  PDF in `deck.sources`; `openSections(true)` opens the dialog at the steps for a new answer.
+- The footer of the web page says where the name comes from and links to the code, to a new
+  problem report that names the build, and to what is new; the commit is in the tooltip.
+- The dialog for sections from an AI assistant says plainly that the PDFs, or the text in the
+  prompt, are sent to the assistant and may leave your device.
 - The prompt for several PDFs asks for a title that tells each PDF from the others: where the
   first page of a PDF is the title page of the whole course, its title is the name of its own
   part from the next page. Before, such a PDF could get the course's title and stand above its

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 /** What the element needs, found beside sectile.js, and the licences of it all. */
 export const VIEWER_FILES = ['sectile.js', 'pdf.worker.js', 'wasm', 'standard_fonts', 'iccs', 'cmaps', 'LICENSES.txt'];
 /** The extensions a page may import beside sectile.js (docs/marks.md, docs/watch.md). */
-export const EXTENSION_FILES = ['marks.js', 'watch.js'];
+export const EXTENSION_FILES = ['marks.js', 'edit.js', 'watch.js'];
 /** The page of its own that a packed deck has. */
 export const PAGE_FILES = ['index.html', 'page.js'];
 
