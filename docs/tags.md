@@ -1,7 +1,7 @@
 # Tags
 
-A PDF can say what kind of page each page is: an exam task, homework, a worked example. In a PDF
-that does:
+A tag says what kind of page a page is: an exam task, homework, a worked example. A PDF can
+bring its tags, and you can [add your own](#add-your-own-tags). Where there are tags:
 
 - **Search.** `#exam` finds the pages with that tag, `-#exam` leaves them out, and `#ex` finds
   tags that begin so. It combines with words: `#exam yeast`, `#exam | #homework`. For a word
@@ -14,11 +14,61 @@ that does:
 - **Colours.** Each tag has a colour derived from its key. `--sectile-tag-<key>`, such as
   `--sectile-tag-exam`, sets another one.
 
-`model.tags` lists the PDF's tags and `frame.tags` the keys of each page's tags.
+`model.tags` lists the tags and `frame.tags` the keys of each page's tags.
+
+## Add your own tags
+
+On the web page, and wherever a page installed
+[editing](embedding.md#let-readers-correct-the-sections). The PDF is never changed.
+
+1. Open the tag button beside the search box and choose **Add tags** (**Edit tags** where there
+   are some). A line under the toolbar says "Editing".
+2. Select pages: click, Ctrl+click, Shift+click; on a touch screen a tap selects while you edit.
+3. **Tag** in that line (or `T`) opens a field. Type a name and press Enter, or pick a tag from
+   the list. Tags in use that match come first, and Enter takes the first; a new name is offered
+   last. Capitals do not count: "Example" and "example" are one tag.
+
+The box before a tag says whether all, some or none of the selected pages carry it. A press
+puts it on all of them; a press on a full box takes it off. **…** beside a tag you added has
+**Rename** and **Remove from all pages**. The line says what was done, with the one **Undo**
+(also Ctrl+Z), and **Done** ends editing. While you edit, every card shows the edge of its tags.
+
+- Tags of the PDF are held. You can put such a tag on more pages and take it off those again;
+  on the pages where the PDF has it, it stays, and it keeps its name.
+- The pages stay selected, for a second tag; **Clear** in the field begins with others.
+- To enlarge a page on a touch screen, press **Done** first.
+- The tags are kept with the sections: **Save** on the web page writes them into the
+  [sections file](sections.md#the-sections-file) as lines `tag example: 4, 9-11`, and that file,
+  added again with the PDFs, brings them back.
+
+### Let an AI assistant propose them
+
+**Ask an assistant…** in the field opens three steps, as for sections: copy a prompt, give it
+to a chat assistant you use, paste its answer. Name the tags you want, or leave the field empty
+and the assistant proposes a few kinds of page that come back in different chapters. What you
+give the assistant, the PDF or the first words of every page in the prompt, is sent to it and
+may leave your device.
+
+The answer only adds: no page loses a tag, no section changes, and one **Undo** takes it back.
+An answer may miss pages; add them by hand. In a trial on real slides, answers tagged the right
+kind of page nearly always and found about nine of ten such pages, sometimes fewer.
+
+### In your own page
+
+`viewer.pageTags = [{ name: 'Example', pages: [3, 8, 9] }]` gives a PDF tags from outside, with
+pages by position from 0; an entry of `sources` takes `pageTags` too. They add to the tags of
+the PDF. This needs no extension: only making tags does.
+
+```js
+import { blockFor, parseSections, tagsOfLines } from 'sectile';
+
+const { block } = blockFor(parseSections(text), { name: 'talk.pdf', pages: 12 });
+if (block?.tags) viewer.pageTags = tagsOfLines(block.tags, 12).tags;
+```
 
 ## The format
 
-sectile reads the tags from `/SectileTags`, a custom entry of the PDF's Info dictionary: its own
+sectile reads a PDF's own tags from `/SectileTags`, a custom entry of the PDF's Info dictionary: its own
 format, not part of the PDF standard. The entry is a text string that holds JSON. Write it in
 ASCII, with every other character as `\uXXXX`.
 

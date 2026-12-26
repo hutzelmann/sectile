@@ -186,3 +186,86 @@ show its quiet "Sections" button; the button that says sections are missing SHAL
 - **WHEN** a PDF with pasted sections is shown with `host-sections` and the page calls
   `openSections()`
 - **THEN** the toolbar has no "Sections" button, the dialog opens, and the method returns true
+
+### Requirement: Contributions to the table of contents
+An extension SHALL be able to draw at the foot of the table of contents, and to draw the
+entries of the table of contents in the place of the viewer's own for as long as it says so.
+It SHALL be able to say that it offers the way to change sections itself; the viewer SHALL then
+not draw its own entry for that at the foot. It SHALL be able to open and close the table of
+contents. Without such an extension the table of contents SHALL be as before.
+
+#### Scenario: A foot
+- **WHEN** an extension that draws a button at the foot is installed and the table of contents
+  is opened
+- **THEN** the button stands below the entries, and is gone when the extension is taken off
+
+#### Scenario: Its own entries
+- **WHEN** the extension says that it draws the entries
+- **THEN** its entries stand in the place of the viewer's, and the viewer's come back when it
+  says so no longer
+
+### Requirement: A button on a heading row
+A piece that an extension gives for a heading row at the row's edge SHALL be drawn at the end
+of the row, outside the control that folds the section, and MAY be a button. Pressing it SHALL
+NOT fold or open the section.
+
+#### Scenario: Pressed
+- **WHEN** an extension gives such a piece with an action and the reader presses it
+- **THEN** the action runs and the section stays as it was
+
+### Requirement: A section of the bar that shows always
+An extension SHALL be able to mark its section of the bar under the toolbar as one that shows
+for as long as it has something to show, whether or not the reader has the bar open. Such a
+section SHALL have no share in the toolbar button of the bar, and where it alone shows, the
+bar SHALL be named by it.
+
+#### Scenario: Bar closed
+- **WHEN** an extension has such a section with something to show and the reader has not
+  opened the bar
+- **THEN** the section shows under the toolbar, and the toolbar holds no button for it
+
+### Requirement: Another outline for a PDF shown, in place
+An extension SHALL be able to give one of the PDFs shown another outline, and in an overview of
+several another title, or to give it its own bookmarks back. The viewer SHALL build its
+headings anew from what it has read, SHALL keep the pages in view, and SHALL NOT open a PDF
+again. The element's properties SHALL then say the new state. For each PDF shown an extension
+SHALL be able to read its file name, its page count, whether its headings were given from
+outside the PDF, and its model as when it is shown alone.
+
+#### Scenario: One of three
+- **WHEN** an extension gives the second of three PDFs another outline while the third is in view
+- **THEN** the headings of the second are the new ones, the third is still in view, and no PDF
+  was fetched again
+
+### Requirement: Contributions to the tags
+An extension SHALL be able to say that tags can be added; the viewer SHALL then show the tag
+button also for a PDF without tags, whose panel says that there are none. It SHALL be able to
+draw at the foot of the tag panel; a press there SHALL close the panel, as what stands at its
+foot leads out of it. It SHALL be able to say that, for as long as it says so, every card shows
+the edge of all its tags, as for pinned ones.
+Without such an extension the tag button and the panel SHALL be as before.
+
+#### Scenario: A foot
+- **WHEN** an extension that draws a button at the foot of the tag panel is installed and the
+  panel is opened
+- **THEN** the button stands below the chips, and is gone when the extension is taken off
+
+### Requirement: Tags for a PDF shown, in place
+An extension SHALL be able to give one of the PDFs shown other tags for its pages, in the call
+that gives it another outline and title. The viewer SHALL build its model anew from what it has
+read, SHALL keep the pages in view, the pins and the query, and SHALL NOT open a PDF again. The
+element's properties SHALL then say the new state. For each PDF shown an extension SHALL be
+able to read the tags given for its pages and the tags the PDF brings.
+
+#### Scenario: One of three
+- **WHEN** an extension gives the second of three PDFs a tag while the third is in view
+- **THEN** the chip counts its pages, the third is still in view, and no PDF was fetched again
+
+### Requirement: A tap that selects
+An extension SHALL be able to say that, for as long as it says so, a tap with a finger on a
+card selects or deselects it instead of enlarging the page. When it says so no longer, and
+without such an extension, a tap SHALL enlarge.
+
+#### Scenario: While it says so
+- **WHEN** the extension says so and the reader taps two cards
+- **THEN** both are selected and no page was enlarged

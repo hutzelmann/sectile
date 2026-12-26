@@ -18,9 +18,11 @@
  * strictly. A page number alone is a slide without a title; a heading always has one. `group:`
  * says which PDFs belong together (those with the same words), `kind:` what a PDF is, in the
  * words of whoever wrote it; `group: -` is a PDF that stands alone. A block may hold header lines alone. Key lines of a later version are skipped.
+ * A line `tag example: 4, 9-11` gives pages of the PDF a tag (see `pagetags.ts`).
  */
 import type { RawOutlineItem } from './model.js';
 import { nameKey } from './namekey.js';
+import { parseTagLine, tagLines, type PageTag, type TagLine } from './pagetags.js';
 
 export interface SectionsLine {
   /** The line of the text, from 1. */
@@ -43,6 +45,8 @@ export interface SectionsBlock {
   /** What the PDF is: lecture, exercises, exam, thesis, or any other word. */
   kind?: string | null;
   lines: SectionsLine[];
+  /** The tags the block gives pages of its PDF; left out where it gives none. */
+  tags?: TagLine[];
 }
 
 export interface SectionsFile {
@@ -52,6 +56,8 @@ export interface SectionsFile {
 }
 
 const KEY = /^(sectile|title|file|pages|group|kind)[ \t]*:(.*)$/i;
+/** `tag example: 4, 9-11`; also read with a colon after `tag`. */
+const TAG = /^[ \t]*tag(?:[ \t]*:|[ \t])(.*)$/i;
 const ENTRY = /^([ \t]*)(?:[-*•][ \t]+)?(\d+)[.:)]?(?:[ \t]+(.*))?$/;
 const FENCE = /^[ \t]*```/;
 
@@ -101,6 +107,13 @@ export function parseSections(text: string): SectionsFile {
     const keyed = KEY.exec(raw);
     if (keyed) {
       key(keyed[1].toLowerCase(), keyed[2].trim());
+      continue;
+    }
+    const tagged = TAG.exec(raw);
+    if (tagged) {
+      // A line that names no pages is skipped as any other.
+      const tag = parseTagLine(tagged[1], line);
+      if (tag) (block().tags ??= []).push(tag);
       continue;
     }
     const entry = ENTRY.exec(raw);
@@ -384,7 +397,12 @@ export function mendSentence(problems: readonly string[]): string {
 
 export interface SectionsToWrite {
   title?: string | null;
-  files: readonly { file: string; pages: number; title?: string | null; group?: string | null; kind?: string | null; items: readonly RawOutlineItem[] }[];
+  files: readonly {
+    file: string; pages: number; title?: string | null; group?: string | null; kind?: string | null;
+    /** Tags added to pages of the PDF, by position from 0. */
+    tags?: readonly PageTag[];
+    items: readonly RawOutlineItem[];
+  }[];
 }
 
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
@@ -412,6 +430,7 @@ export function formatSections({ title, files }: SectionsToWrite): string {
     ...(block.title ? [`title: ${oneLine(block.title)}`] : []),
     ...(typeof block.group === 'string' ? [`group: ${oneLine(block.group) || '-'}`] : []),
     ...(block.kind ? [`kind: ${oneLine(block.kind)}`] : []),
+    ...tagLines(block.tags ?? []),
     ...entryLines(block.items, 0),
   ]);
   return `${[head, ...blocks].map((lines) => lines.join('\n')).join('\n\n')}\n`;

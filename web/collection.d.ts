@@ -1,5 +1,6 @@
 import type { Lecture } from '../src/core/lectures.js';
 import type { RawOutlineItem } from '../src/core/model.js';
+import type { PageTag } from '../src/core/pagetags.js';
 import type { SectionsBlock, SectionsFile } from '../src/core/sections.js';
 import type { Shelf } from '../src/core/shelves.js';
 
@@ -9,9 +10,10 @@ export function looksLikeSections(head: Uint8Array): boolean;
 export function stemOf(name: string): string;
 export type KeptSections = ReadonlyMap<string, SectionsBlock>;
 export function keepSections(kept: KeptSections, text: string):
-  { kept: KeptSections; named: string[]; problem: string | null; lecture?: SectionsFile | null };
+  { kept: KeptSections; named: string[]; problem: string | null; lecture?: SectionsFile | null; bare?: string[]; tagged?: string[] };
 export function sectionsFor(kept: KeptSections, pdf: { name: string; pages: number; alone: boolean }):
   { items: RawOutlineItem[] } | { why: string } | null;
+export function tagsFor(kept: KeptSections, pdf: { name: string; pages: number; alone: boolean }): PageTag[];
 export function uniqueName(name: string, taken: Iterable<string>): string;
 export interface Candidate { name: string; size: number; key: string | null; pdf: boolean; fromFolder: boolean; sections?: boolean }
 export interface Known { name: string; key: string | null }
@@ -22,7 +24,7 @@ export type Problem = 'password' | 'damaged' | 'unreadable';
 export function problemText(problem: Problem): string;
 export function intakeNote(added: number, refused: readonly Refusal[], ignored: number, unopened?: number): string;
 export function readyNote(total: number, read: number, unopened: number): string;
-export function sectionsNote(named: readonly string[], present: readonly string[]): string;
+export function sectionsNote(named: readonly string[], present: readonly string[], bare?: readonly string[], tagged?: readonly string[]): string;
 export function cardName(label: string, pages: number | null, size: string): string;
 export interface Choice { name: string; label: string; shelf: string; tail?: boolean }
 export function choiceTexts(choices: readonly Choice[]): string[];

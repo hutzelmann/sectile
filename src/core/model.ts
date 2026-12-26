@@ -5,6 +5,10 @@
 
 import { headingWords, unclearHeadings } from './headings.js';
 import { STRUCTURE_READERS, isPartTitle, type Structure, type StructureReader } from './structure.js';
+import { normalTags, tagOf, type PageTag } from './pagetags.js';
+
+/** A tag for pages by position: part of what a document is given from outside. */
+export type { PageTag };
 import { parseTagRecord, type Tag } from './tags.js';
 
 export { AUTO_TITLE_MAX_RATIO, AUTO_TITLE_MIN_RATIO, resolveLeafMode } from './structure.js';
@@ -33,6 +37,11 @@ export interface RawDocument {
    * or null (or missing) when the PDF has none. See `tags.ts`.
    */
   tagRecord?: string | null;
+  /**
+   * Tags that are not in the PDF: added by the reader or read from a sections file. They add to
+   * those of the record and take none away. See `pagetags.ts`.
+   */
+  pageTags?: readonly PageTag[] | null;
 }
 
 /**
@@ -383,19 +392,29 @@ function makeFlow(frames: readonly Frame[], headings: readonly Heading[], events
 
 /**
  * Gives each frame the tags of its page label and returns the tags some frame carries. Labels
- * of the record that name no frame are ignored, and so are tags only they carry.
+ * of the record that name no frame are ignored, and so are tags only they carry. Tags given
+ * for pages (`pageTags`) come after those of the record: a slide carries one where any of its
+ * pages does, and a tag of a key the record has is that tag, under the record's name.
  */
 function applyTags(raw: RawDocument, frames: Frame[]): Tag[] {
   const record = parseTagRecord(raw.tagRecord);
-  if (!record) return [];
   const carried = new Set<string>();
   for (const frame of frames) {
-    const keys = record.byLabel.get(frame.label);
+    const keys = record?.byLabel.get(frame.label);
     if (!keys) continue;
     frame.tags = [...keys];
     for (const key of keys) carried.add(key);
   }
-  return record.tags.filter((tag) => carried.has(tag.key));
+  const tags = (record?.tags ?? []).filter((tag) => carried.has(tag.key));
+  for (const added of normalTags(raw.pageTags ?? [])) {
+    const tag = tagOf(added);
+    const pages = new Set(added.pages);
+    const tagged = frames.filter((frame) => frame.pages.some((page) => pages.has(page)));
+    if (tagged.length === 0) continue;
+    for (const frame of tagged) if (!frame.tags.includes(tag.key)) frame.tags.push(tag.key);
+    if (!tags.some((known) => known.key === tag.key)) tags.push(tag);
+  }
+  return tags;
 }
 
 /** Whether a heading wraps chapters, by the rule of {@link isPartTitle}. */

@@ -2,7 +2,7 @@
 // and what is said about it. No DOM.
 
 import {
-  LECTURE_KINDS, OTHER_SHELF, blockFor, lecturesOfSections, nameKey, outlineOf, parseSections, proposeLectures, shelfLecture, shelve, versionProblem,
+  LECTURE_KINDS, OTHER_SHELF, blockFor, lecturesOfSections, nameKey, outlineOf, parseSections, proposeLectures, shelfLecture, shelve, tagsOfLines, versionProblem,
 } from './sectile.js';
 
 /** Files up to this size are hashed, to recognise the same file; larger ones never are "the same". */
@@ -126,9 +126,9 @@ export const stemOf = (name) => nameKey(name.replace(/\.pdf$/i, ''));
 const stem = stemOf;
 
 /** The sentences about sections just given: `named` are the PDFs they name, `present` the PDFs here. */
-export function sectionsNote(named, present, bare = []) {
-  // A block of header lines alone names its PDF: it brings no sections.
-  const only = new Set(bare.map(stem));
+export function sectionsNote(named, present, bare = [], tagged = []) {
+  // A block of header lines alone names its PDF, one of tag lines tags it: they bring no sections.
+  const only = new Set([...bare, ...tagged].map(stem));
   named = named.filter((name) => !only.has(stem(name)));
   const here = new Set(present.map(stem));
   const missing = named.filter((name) => !here.has(stem(name)));
@@ -140,6 +140,7 @@ export function sectionsNote(named, present, bare = []) {
     sentences.push(`Sections for ${listed(missing)} added; ${they} not here yet.`);
   }
   if (bare.length > 0) sentences.push(`Names for ${bare.length === 1 ? '1 PDF' : `${bare.length} PDFs`} added.`);
+  if (tagged.length > 0) sentences.push(`Tags for ${tagged.length === 1 ? '1 PDF' : `${tagged.length} PDFs`} added.`);
   return sentences.join(' ');
 }
 
@@ -316,8 +317,20 @@ export function keepSections(kept, text) {
   // With entries for two PDFs or more, the file says which are a lecture, and in which order.
   return {
     kept: next, named: file.files.flatMap((block) => block.file ?? []), problem: null, lecture: file.files.length > 1 ? file : null,
-    bare: file.files.flatMap((block) => (block.file !== null && block.lines.length === 0 ? [block.file] : [])),
+    bare: file.files.flatMap((block) => (block.file !== null && block.lines.length === 0 && !block.tags ? [block.file] : [])),
+    // Blocks that give tags and no sections: they are no sections to speak of.
+    tagged: file.files.flatMap((block) => (block.tags && block.lines.length === 0 ? [block.file ?? ''] : [])),
   };
+}
+
+/**
+ * The tags the kept blocks add to pages of a PDF, by position from 0; none where they say
+ * nothing of it. A tag line that does not fit the PDF is left out.
+ */
+export function tagsFor(kept, pdf) {
+  if (kept.size === 0) return [];
+  const { block } = blockFor({ version: 1, title: null, files: [...kept.values()] }, pdf, true);
+  return block?.tags ? tagsOfLines(block.tags, pdf.pages).tags : [];
 }
 
 /**

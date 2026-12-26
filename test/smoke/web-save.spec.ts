@@ -62,7 +62,7 @@ test('PDFs merely added are nothing to save: "Save" is there, calm, and says why
   // Reached with the keyboard, it says what it would save; no file is written.
   await save(page).focus();
   await page.keyboard.press('Enter');
-  await expect(note(page)).toHaveText('Nothing to save yet. Names, groups, order and sections you add here can be saved as one file.');
+  await expect(note(page)).toHaveText('Nothing to save yet. Names, groups, order, sections and tags you add here can be saved as one file.');
   expect(downloads).toBe(0);
 });
 
@@ -72,7 +72,7 @@ test('"Save" shows what is not saved without relying on colour, and the browser 
   await expect(save(page)).toHaveAttribute('data-state', 'unsaved');
   await expect(save(page).locator('.dot')).toBeVisible();
   await expect(save(page)).toHaveAccessibleName('Save: not saved yet');
-  await expect(save(page)).toHaveAttribute('title', /^Not saved yet\. Saves names, groups, order and added sections as one file\. Add that file next time together with the PDFs\.$/);
+  await expect(save(page)).toHaveAttribute('title', /^Not saved yet\. Saves names, groups, order, added sections and tags as one file\. Add that file next time together with the PDFs\.$/);
   await expect(save(page)).toHaveAttribute('aria-disabled', 'false');
   expect(await asks(page)).toBe(true);
   // Taken back, there is nothing to lose; brought again, there is. The list stays where it is scrolled to

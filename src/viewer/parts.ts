@@ -40,6 +40,10 @@ export interface ViewerParts {
   readonly opening: Opening;
   readonly extensions: {
     closePanel(focus: boolean): boolean;
+    /** Whether an extension says that a tap selects; that every tag shows on the cards. */
+    tapSelects(): boolean;
+    allTags(): boolean;
+    tags(): ReturnType<ExtensionHost['tags']>;
     /** Offers a key to the extensions; true when one took it. */
     key(event: KeyboardEvent, where: 'grid' | 'lightbox'): boolean;
     /** Lifts their filters that hide this slide. */

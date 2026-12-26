@@ -1,4 +1,5 @@
 /* The details of the events of `<sectile-viewer>`, and the values of its properties that are objects. */
+import type { PageTag } from '../core/pagetags.js';
 import type { DocumentModel, RawOutlineItem } from '../core/model.js';
 import type { ShownPage } from './extension.js';
 
@@ -18,6 +19,8 @@ export interface SourceInput {
   cacheKey?: string | null;
   /** As the element's `outline`, in pages of this PDF. */
   outline?: RawOutlineItem[] | null;
+  /** As the element's `pageTags`, in pages of this PDF. */
+  pageTags?: PageTag[] | null;
 }
 
 /** A place in the grid, see `SectileViewer.place`. */

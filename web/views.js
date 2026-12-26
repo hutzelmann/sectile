@@ -5,7 +5,7 @@ import { editIn } from './byhand.js';
 import { $ } from './dom.js';
 import { drawRefused, drawShelves } from './list.js';
 import { drawSave } from './save.js';
-import { answerInViewer, applySections, sectionsOfPart } from './sections.js';
+import { answerInViewer, applySections, sectionsOfPart, tagsOfPart } from './sections.js';
 import { blocks, canOpen, entryById, lectureByKey, state, urlOf } from './state.js';
 import { hush } from './status.js';
 import { drawTab } from './tab.js';
@@ -149,7 +149,8 @@ export function openLecture(key, push) {
     const { key: own, title } = titles.get(entry.name);
     const found = sectionsOfPart(entry);
     if (found?.why) why.push(`${entry.name}: ${found.why}`);
-    return { url: urlOf(entry), name: entry.name, key: own, title, outline: found?.items ?? null };
+    const tags = tagsOfPart(entry);
+    return { url: urlOf(entry), name: entry.name, key: own, title, outline: found?.items ?? null, pageTags: tags.length > 0 ? tags : null };
   });
   viewer.addEventListener('loaded', () => {
     focusViewer(viewer);

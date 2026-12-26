@@ -4,13 +4,14 @@ import {
   canStart, cleanName, entriesOf, loneTop, outlineOfEntries, ownHeadings, removeHeading, renameEntry, shiftLevel, startSection,
   type Edited, type OutlineEntry,
 } from '../core/outlineedit.js';
+import type { PageTag } from '../core/pagetags.js';
 import { formatSections } from '../core/sections.js';
 import type { Deck, ViewerContext } from '../viewer/extension.js';
 
-/** Detail of the `sectionsedit` event: one PDF's sections or title were changed, or a change was taken back. */
+/** Detail of the `sectionsedit` event: one PDF's sections, title or tags were changed, or a change was taken back. */
 export interface SectionsEditDetail {
   /** What was done; `undo` when a change was taken back. */
-  change: 'rename' | 'level' | 'remove' | 'start' | 'title' | 'sections' | 'undo';
+  change: 'rename' | 'level' | 'remove' | 'start' | 'title' | 'sections' | 'tags' | 'undo';
   /** The PDF: its file name and page count. */
   name: string;
   pages: number;
@@ -18,7 +19,9 @@ export interface SectionsEditDetail {
   title: string | null;
   /** Its sections now; null where it shows its own bookmarks. */
   outline: RawOutlineItem[] | null;
-  /** The same as the text of a sections file for this PDF. */
+  /** The tags added to its pages, by position from 0; those the PDF brings are not among them. */
+  tags: PageTag[];
+  /** Both as the text of a sections file for this PDF. */
   text: string;
   /** How many changes can still be taken back. */
   undoable: number;
@@ -50,7 +53,7 @@ export interface Row {
 }
 
 /** What a PDF is given to bring a state back. */
-interface Back { outline?: RawOutlineItem[] | null; title?: string | null }
+interface Back { outline?: RawOutlineItem[] | null; title?: string | null; tags?: PageTag[] | null }
 
 /** One step that can be taken back. `back` is anything that undoes it, not only a change of headings. */
 interface Step { undone: string; back(): void }
@@ -84,6 +87,8 @@ export class EditState {
   said: string | null = null;
   /** What gets the focus once the rows are drawn anew: a row's key and which of its controls. */
   focus: { key: string; what: 'entry' | 'more' | 'name' } | null = null;
+  /** The tag field of this editing, which closes with it. */
+  tagging: { open: boolean; asking: boolean } | null = null;
   /** What the page says once editing ends, given by the page; null: nothing. */
   afterDone: (() => string | null) | null = null;
   /** Changes and changes taken back since editing began. */
@@ -94,9 +99,9 @@ export class EditState {
   /** Titles read from the pages, for the name of a section started there. */
   #read: readonly (string | null)[] = [];
 
-  /** Editing is on; never where there is nothing to edit. */
+  /** Editing is on. Tags can be added to any PDF; headings only where `offered`. */
   get on(): boolean {
-    return this.#on && this.offered;
+    return this.#on && this.deck !== null;
   }
 
   set on(on: boolean) {
@@ -127,6 +132,7 @@ export class EditState {
     this.forget();
     this.on = false;
     this.menu = this.renaming = this.said = null;
+    if (this.tagging) this.tagging.open = this.tagging.asking = false;
   }
 
   /** Forgets what could be taken back: the sections came anew from elsewhere. */
@@ -284,6 +290,7 @@ export class EditState {
     const { deck, ctx } = this;
     const pdf = this.#pdf(source);
     const back: Back = {};
+    if ('tags' in change) back.tags = [...deck!.sources[source].tags];
     if ('outline' in change) back.outline = deck!.sources[source].given && pdf?.entries ? outlineOfEntries(pdf.entries) : null;
     if ('title' in change) {
       const given = (ctx!.element as HTMLElement & { sources?: { name?: string; url: string; title?: string | null }[] | null }).sources ?? [];
@@ -315,11 +322,23 @@ export class EditState {
     const kept = this.#now(source, { outline: null, title: null });
     const outline = 'outline' in change ? change.outline ?? null : kept.outline ?? null;
     const title = deck.sources.length > 1 ? ('title' in change ? change.title ?? null : kept.title ?? null) : null;
+    const tags = 'tags' in change ? change.tags ?? [] : [...deck.sources[source].tags];
     ctx.restructure(source, change);
-    const text = formatSections({ files: [{ file: name, pages, title, items: outline ?? [] }] });
-    ctx.emit('sectionsedit', { change: kind, name, pages, title, outline, text, undoable: this.#steps.length } satisfies SectionsEditDetail);
+    const text = formatSections({ files: [{ file: name, pages, title, tags, items: outline ?? [] }] });
+    ctx.emit('sectionsedit', { change: kind, name, pages, title, outline, tags, text, undoable: this.#steps.length } satisfies SectionsEditDetail);
     // The viewer keeps the place itself while it builds the headings anew.
     ctx.refresh();
+  }
+
+  /** Gives PDFs other tags, as one step that one "Undo" takes back in all of them. */
+  tagStep(changes: ReadonlyMap<number, PageTag[]>, said: string, undone: string): void {
+    if (!this.deck || changes.size === 0) return;
+    const backs = [...changes.keys()].map((source) => ({ source, back: this.#now(source, { tags: null }) }));
+    this.#steps.push({ undone, back: () => { for (const { source, back } of backs) this.#give(source, back, 'undo'); } });
+    this.menu = null;
+    this.acts++;
+    this.said = said;
+    for (const [source, tags] of changes) this.#give(source, { tags }, 'tags');
   }
 
   /** Takes back the last change; false where there is none. */

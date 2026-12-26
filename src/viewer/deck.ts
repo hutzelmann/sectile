@@ -4,6 +4,7 @@
  */
 import { getDocument, type PDFDocumentLoadingTask, type PDFDocumentProxy } from 'pdfjs-dist';
 import { buildModel, type DocumentModel, type ModelSettings } from '../core/model.js';
+import type { PageTag } from '../core/pagetags.js';
 import { readTitles, type PageLines } from '../core/titles.js';
 import { PageFacts, type DeckFacts } from '../pdf/facts.js';
 import type { Pages } from '../pdf/joined.js';
@@ -116,7 +117,7 @@ export interface Shown {
   facts(): DeckFacts | null;
   reading: Reading;
   /** Of each PDF: its file name, whether its headings were given, and its model as when shown alone. */
-  parts: readonly { name: string; given: boolean; alone(): DocumentModel }[];
+  parts: readonly { name: string; given: boolean; tags: readonly PageTag[]; alone(): DocumentModel }[];
 }
 
 export function deckOf({ urls, model, pages, thumbs, facts, reading, parts }: Shown): Deck {
@@ -136,7 +137,7 @@ export function deckOf({ urls, model, pages, thumbs, facts, reading, parts }: Sh
       let alone: DocumentModel | null = null;
       return {
         key: source.key, url: urls[i], title: model.sources.length > 1 ? source.title : model.title,
-        name: parts[i]?.name ?? '', pages: source.numPages, given: parts[i]?.given ?? false,
+        name: parts[i]?.name ?? '', pages: source.numPages, given: parts[i]?.given ?? false, tags: parts[i]?.tags ?? [],
         get model() { return alone ??= parts[i]?.alone() ?? model; },
       };
     }),
@@ -285,7 +286,7 @@ export class OtherDecks {
       reading.done(deck.texts);
     };
     const opened: OpenedDeck = {
-      sources: [{ key: opening.cacheKey ?? '', url: deck.url, title: deck.model.title, name: fileNameOf(deck.url), pages: deck.model.numPages, given: false, model: deck.model }],
+      sources: [{ key: opening.cacheKey ?? '', url: deck.url, title: deck.model.title, name: fileNameOf(deck.url), pages: deck.model.numPages, given: false, tags: [], model: deck.model }],
       model: deck.model,
       texts: (progress) => {
         if (!started) {

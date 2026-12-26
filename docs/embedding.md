@@ -63,6 +63,7 @@ is addressed by its [page label](any-pdf.md#pages-and-page-labels), such as `12`
 |---|---|
 | `sources` | [Several PDFs](groups.md#in-your-own-page) shown as one; wins over `src`. |
 | `outline` | Headings that replace the PDF's bookmarks, from a [sections file](sections.md#where-the-file-is-read). |
+| `pageTags` | [Tags](tags.md#in-your-own-page) added to pages of the PDF: `[{ name, pages }]`, pages by position from 0; `null` for none. |
 | `model` (read only) | Pages and headings, as in [the model](#use-the-model-without-the-viewer); `null` until `loaded`. |
 | `current` (read only) | [The page shown](#the-page-shown) enlarged, or `null`. |
 | `selection` | The selected pages as range text: `'0:02-0:05, 1:03'`. |
@@ -124,19 +125,25 @@ viewer.addEventListener('sectionsedit', ({ detail }) => keep(detail.name, detail
 
 The reader then finds **Edit** at the foot of the table of contents
 ([what it offers](sections.md#correct-a-heading-yourself)); "Change sections" moves into it.
+The tag button stands in every PDF, with **Add tags** or **Edit tags** at the foot of its panel
+([tags of the reader's own](tags.md#add-your-own-tags)); while they edit, a tap on a touch
+screen selects a page.
 The PDF is never changed, and the viewer keeps nothing: after every change and every change
 taken back it fires `sectionsedit`, once for each PDF touched, and your page keeps what it says.
 
 | Detail of `sectionsedit` | |
 |---|---|
-| `change` | `rename`, `level`, `remove`, `start`, `title`, `sections` (they were removed), or `undo` |
+| `change` | `rename`, `level`, `remove`, `start`, `title`, `sections` (they were removed), `tags`, or `undo` |
 | `name`, `pages` | the PDF: its file name and page count |
 | `title` | what the PDF is called among several PDFs, where that was set; else `null` |
 | `outline` | its sections now, as for the property `outline`; `null`: its own bookmarks |
-| `text` | the same as the text of a [sections file](sections.md#the-sections-file) for this PDF |
+| `tags` | the tags added to its pages now, as for the property `pageTags`; those the PDF brings are not among them |
+| `text` | both as the text of a [sections file](sections.md#the-sections-file) for this PDF |
 | `undoable` | how many changes can still be taken back |
 
-Give the kept `outline` (or the block of `text`) back when the PDF is shown again. What
+Give the kept `outline` and `tags` (or the block of `text`) back when the PDF is shown again.
+One step may touch several PDFs, such as a tag on pages of two: each gets its event with the
+same `undoable`. What
 `editing()` returns has `active`, `start()`, `stop()` and `undo()`. With
 `editing({ afterDone: () => 'Not saved yet.' })` the viewer says a note of yours when the reader
 ends editing after a change; return `null` for none.

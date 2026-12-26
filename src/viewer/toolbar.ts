@@ -37,7 +37,6 @@ export class Toolbar {
     const { layout } = this.#parts.view;
     const hasOverlays = model?.frames.some((frame) => frame.pages.length > 1) ?? false;
     const hasHeadings = (model?.headings.length ?? 0) > 0;
-    const tagged = (model?.tags.length ?? 0) > 0;
     // In a narrow viewer the button with words stands last, where the second row has room for it.
     const { narrow } = this.#parts.view.state;
     return html`
@@ -46,8 +45,8 @@ export class Toolbar {
           ${hasHeadings ? this.#contentsButton() : this.#parts.missing.button('toc')}
           ${narrow ? nothing : this.#parts.missing.addButton()}
           ${this.#crumbs(model)}
-          ${this.#searchBox(model, tagged)}
-          ${tagged ? this.#parts.tags.button(model!) : nothing}
+          ${this.#searchBox(model, (model?.tags.length ?? 0) > 0)}
+          ${this.#tagButton(model)}
           ${this.#parts.zoom.control(!!layout)}
           <span class="divider" aria-hidden="true"></span>
           ${hasHeadings ? this.#foldButton() : this.#parts.missing.button('fold')}
@@ -86,6 +85,12 @@ export class Toolbar {
               <span class="pending" data-testid="structure-pending">reading sections
                 ${Math.round(structure * 100)}\u00a0%</span>` : nothing}
           </nav>`;
+  }
+
+  /** The tag button: where the PDF has tags, or an extension lets the reader add some. */
+  #tagButton(model: DocumentModel | null): TemplateResult | typeof nothing {
+    if (!model) return nothing;
+    return model.tags.length > 0 || this.#parts.extensions.tags().some(({ part }) => part.adds) ? this.#parts.tags.button(model) : nothing;
   }
 
   #searchBox(model: DocumentModel | null, tagged: boolean): TemplateResult {

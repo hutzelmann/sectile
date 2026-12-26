@@ -123,6 +123,7 @@ kind: lecture
 | `pages:` | The PDF's page count. Sections made for another count are not used. |
 | `group:` (optional) | PDFs with the same words here are one group of that name; `group: -` stands alone. Without the line anywhere, all PDFs of the file are one group. |
 | `kind:` (optional) | What the PDF is, in any words. |
+| `tag <name>: <pages>` (optional) | A [tag you added](tags.md#add-your-own-tags) and its pages, as numbers and ranges: `tag example: 4, 9-11`. Before the entries. A block may hold tag lines and no entry: the PDF then keeps its own headings. |
 | an entry | The page number, a space and the title, indented by two spaces per level. |
 
 - An entry with entries below it is a heading, and needs a title. One with nothing below it is a
@@ -136,7 +137,7 @@ kind: lecture
 
 - **Web page:** add it with the PDFs or later, or paste it anywhere on the page.
 - **A packed or static page:** beside the PDF, as `<name>.sections.txt` or `sections.txt`.
-  `sectile pack` takes these files along.
+  `sectile pack` takes these files along. Its tag lines tag the pages there too.
 - **Your own page:** set the element's `outline` property:
 
   ```js

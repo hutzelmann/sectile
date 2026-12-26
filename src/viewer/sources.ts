@@ -15,9 +15,9 @@ import { fileNameOf } from './util.js';
 /** A PDF to show, with all that is left open filled in. */
 export interface Input extends Required<SourceInput> {}
 
-export function inputOf({ url, name, key, title, cacheKey, outline }: SourceInput): Input {
+export function inputOf({ url, name, key, title, cacheKey, outline, pageTags }: SourceInput): Input {
   const named = name ?? fileNameOf(url);
-  return { url, name: named, key: key ?? named.replace(/\.pdf$/i, ''), title: title ?? null, cacheKey: cacheKey ?? null, outline: outline ?? null };
+  return { url, name: named, key: key ?? named.replace(/\.pdf$/i, ''), title: title ?? null, cacheKey: cacheKey ?? null, outline: outline ?? null, pageTags: pageTags ?? null };
 }
 
 /** What makes a list of sources another one: the addresses and keys. Empty without a list. */
@@ -27,9 +27,9 @@ export function listed(sources: readonly SourceInput[] | null): string {
 
 /** The model of one PDF, under the key and title it is given. */
 export function modelOfOne(
-  { key, title }: Pick<Input, 'key' | 'title'>, raw: RawDocument, settings: ModelSettings, deckTitle: string | null,
+  { key, title, pageTags }: Pick<Input, 'key' | 'title' | 'pageTags'>, raw: RawDocument, settings: ModelSettings, deckTitle: string | null,
 ): DocumentModel {
-  return buildDeckModel([{ raw, settings, key, title }], { title: deckTitle });
+  return buildDeckModel([{ raw: { ...raw, pageTags }, settings, key, title }], { title: deckTitle });
 }
 
 /** How one of several PDFs goes into the model: its outline read, or the one given for it. */
@@ -40,14 +40,17 @@ export async function readSource(
 ): Promise<SourceRaw> {
   const read = await readSkeleton(doc);
   if (!input.outline) await resolveOutline(doc, read.skeleton, () => {}, stale);
-  const raw = input.outline ? { ...read.raw, outline: input.outline } : read.raw;
+  const raw = { ...read.raw, pageTags: input.pageTags, ...(input.outline ? { outline: input.outline } : {}) };
   const frames = buildModel({ ...raw, outline: [] }, { structure }).frames.length;
   return { raw, settings: { structure, leafBookmarks: resolveLeafMode(raw, frames, leafBookmarks) }, key: input.key, title: input.title, name: input.name };
 }
 
-/** One of several PDFs with another outline and title: how it goes into the model then. */
-export function withOutline(source: SourceRaw, outline: readonly RawOutlineItem[], title: string | null, leafBookmarks: LeafBookmarks): SourceRaw {
-  const raw = { ...source.raw, outline };
+/** What is given to one PDF from outside, as properties of the element: its headings and tags. The model is built anew when either changes. */
+export const GIVEN = ['outline', 'pageTags'] as const;
+
+/** One of several PDFs with another outline, title and tags: how it goes into the model then. */
+export function withOutline(source: SourceRaw, outline: readonly RawOutlineItem[], { title, pageTags }: Pick<Input, 'title' | 'pageTags'>, leafBookmarks: LeafBookmarks): SourceRaw {
+  const raw = { ...source.raw, outline, pageTags };
   const { structure } = source.settings ?? {};
   const frames = buildModel({ ...raw, outline: [] }, { structure }).frames.length;
   return { ...source, raw, title, settings: { structure, leafBookmarks: resolveLeafMode(raw, frames, leafBookmarks) } };

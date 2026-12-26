@@ -9,7 +9,7 @@ import type { ViewerParts } from './parts.js';
 
 export function renderPopovers(parts: ViewerParts, model: DocumentModel | null): TemplateResult {
   const { selection, surfaces, missing, panels, tags, map } = parts;
-  const tagged = (model?.tags.length ?? 0) > 0;
+  const tagged = !!model && (model.tags.length > 0 || parts.extensions.tags().some(({ part }) => part.adds));
   return html`
           <!-- Panels that pop out of the toolbar share one row at the top right of the grid:
                same distance from the toolbar, same gap, never on top of each other. -->

@@ -68,6 +68,8 @@ up over several pages), a `deck` is what is open.
 | `mapColour(target)` | Its colour for a page or pile on the map, or `null`. |
 | `bar` | Its section of the bar under the toolbar: a label and icon, whether it has something to show, a number and words for the bar's button, and `render`. With `always` it shows while it has something to show, whether or not the bar is open, and has no share in the bar's button. |
 | `contents` | What it adds to the table of contents: `foot`, an element below the entries; `entries` with `replaces()`, to draw the entries itself for as long as that says so; `sections`, when it offers the way to change sections itself. |
+| `tags` | What it adds to the tags: `adds`, when it lets the reader make tags, so that the tag button stands also in a PDF without tags; `foot`, an element at the foot of the tag panel, which closes when something there is pressed; `all()`, to show the edge of every tag on the cards for as long as that says so. |
+| `tapSelects()` | For as long as it says `true`, a tap with a finger on a card selects it instead of enlarging the page. |
 | `panels` | Panels by name, opened with `viewer.panel(name)`. |
 | `lightbox` | For the enlarged page: beside the step count, in the header, a layer over the page, another page to show in its place, a class for the page, and when it closed. |
 | `moved(by)` | The viewer went to a page, or the visitor turned the wheel or pointed into the map. |
@@ -78,10 +80,10 @@ up over several pages), a `deck` is what is open.
 `current`, `shown`, `selection` and `top`; `select`, `reveal`, `open`, `lightbox`; `refresh`,
 to call after the extension's data changed; `icon`, `panel`, `openPanel`, `say`; `contents`,
 to ask whether the table of contents is open, or to open or close it; `restructure`, to give one
-of the PDFs shown another outline or title in place; `emit` for events on the element;
+of the PDFs shown another outline, title or tags in place; `emit` for events on the element;
 `openDeck` for another PDF; and `kept`, small values kept in the browser. `deck.sources` names
 each PDF shown: its file name, its page count, whether its headings were given from outside,
-and its model as when shown alone.
+the tags given for its pages from outside, and its model as when shown alone.
 
 ## Styling
 

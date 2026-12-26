@@ -172,6 +172,17 @@ export class Surfaces {
     this.#host.draw(extension, surface, element);
   }
 
+  /** What extensions draw in the tag panel and in the table of contents. */
+  #fillParts(root: ShadowRoot | null): void {
+    for (const { ext, part } of this.#host.tags()) {
+      if (part.foot) this.#fill(ext, part.foot, root?.querySelector<HTMLElement>(`[data-tags-foot="${ext.id}"]`));
+    }
+    for (const { ext, part } of this.#host.contents()) {
+      if (part.foot) this.#fill(ext, part.foot, root?.querySelector<HTMLElement>(`[data-contents-foot="${ext.id}"]`));
+      if (part.entries) this.#fill(ext, part.entries, root?.querySelector<HTMLElement>(`[data-contents="${ext.id}"]`));
+    }
+  }
+
   /** Lets the sections and the panel draw, after each update of the element. */
   draw(): void {
     const root = this.#element.shadowRoot;
@@ -183,10 +194,7 @@ export class Surfaces {
     for (const { ext, bar } of this.#host.sections()) {
       this.#fill(ext, (element) => bar.render(element), root?.querySelector<HTMLElement>(`[data-section="${ext.id}"]`));
     }
-    for (const { ext, part } of this.#host.contents()) {
-      if (part.foot) this.#fill(ext, part.foot, root?.querySelector<HTMLElement>(`[data-contents-foot="${ext.id}"]`));
-      if (part.entries) this.#fill(ext, part.entries, root?.querySelector<HTMLElement>(`[data-contents="${ext.id}"]`));
-    }
+    this.#fillParts(root);
     const panel = this.#panel;
     if (!panel) return;
     const surface = panel.extension.panels?.[panel.name];

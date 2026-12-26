@@ -190,7 +190,9 @@ export class SlideSelection {
   /** A click on a card: selects, as in a file manager. A finger tap opens instead. */
   click(event: MouseEvent, tile: TileSpec): void {
     if (this.#pointer === 'touch') {
-      this.#parts.opening.activate(tile);
+      // While an extension says so, a tap selects; else it enlarges.
+      if (this.#parts.extensions.tapSelects()) this.#clickSelect(tile.frame.index, true, false);
+      else this.#parts.opening.activate(tile);
       return;
     }
     // The second click of a double click changes nothing more; the slide then opens.

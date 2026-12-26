@@ -69,7 +69,7 @@ export class SectileViewer extends LitElement {
     deckTitle: { type: String, attribute: 'deck-title' },
     leafBookmarks: { type: String, attribute: 'leaf-bookmarks' },
     structure: { type: String },
-    outline: { attribute: false },
+    outline: { attribute: false }, pageTags: { attribute: false },
     missingFeatures: { type: String, attribute: 'missing-features' },
     overlays: { type: String },
     zoom: { type: Number },
@@ -102,11 +102,10 @@ export class SectileViewer extends LitElement {
   declare leafBookmarks: LeafBookmarks;
   /** How pages and bookmarks are read: `auto`, `labels`, `pages`, or a reader of the host's. */
   declare structure: NonNullable<ModelSettings['structure']>;
-  /**
-   * An outline that takes the place of the PDF's bookmarks (see `outlineOf`); null for the
-   * PDF's own.
-   */
+  /** An outline that takes the place of the PDF's bookmarks (see `outlineOf`); null for the PDF's own. */
   declare outline: RawOutlineItem[] | null;
+  /** Tags for pages of the PDF, added to those it brings (see `PageTag`); null for none. */
+  declare pageTags: NonNullable<SourceInput['pageTags']> | null;
   /**
    * What the PDF cannot give is shown as not available (`show`, the default) with a way to
    * supply it, or left out (`hide`).
@@ -204,6 +203,7 @@ export class SectileViewer extends LitElement {
     get opening() { return element.#opening; },
     extensions: {
       closePanel: (focus) => element.#surfaces.closePanel(focus),
+      tapSelects: () => element.#extensions.tapSelects(), allTags: () => element.#extensions.allTags(), tags: () => element.#extensions.tags(),
       key: (event, where) => element.#extensions.key(event, where),
       lift: (frame) => element.#extensions.lift(frame),
       filters: () => element.#extensions.filters(),
@@ -262,7 +262,7 @@ export class SectileViewer extends LitElement {
     this.deckTitle = null;
     this.leafBookmarks = 'auto';
     this.structure = 'auto';
-    this.outline = null;
+    this.outline = this.pageTags = null;
     this.missingFeatures = 'show';
     this.overlays = 'collapse';
     this.zoom = null;

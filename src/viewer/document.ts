@@ -18,9 +18,10 @@ import type { PdfTextSource } from '../pdf/text.js';
 import { PdfThumbnailSource, type ThumbnailSource } from '../pdf/thumbs.js';
 import { OtherDecks, Reading, deckOf, keptUnder, type OtherDeck } from './deck.js';
 import type { OutlineDetail, ReadyDetail, SourceInput } from './details.js';
-import type { Deck, OpenedDeck } from './extension.js';
+import type { PageTag } from '../core/pagetags.js';
+import type { Deck, OpenedDeck, ViewerContext } from './extension.js';
 import { drawn, type ViewerParts } from './parts.js';
-import { inputOf, keptFor, listed, modelOfOne, readSource, withFirstTitles, withOutline, type Input } from './sources.js';
+import { GIVEN, inputOf, keptFor, listed, modelOfOne, readSource, withFirstTitles, withOutline, type Input } from './sources.js';
 import { fileNameOf, resolveAsset } from './util.js';
 
 type Skeleton = Awaited<ReturnType<typeof readSkeleton>>;
@@ -213,16 +214,16 @@ export class PdfDocument implements ReactiveController {
     if (!this.#pages || another) return;
     if ((['leafBookmarks', 'structure'] as const).some((name) => changed.has(name))) void this.load();
     // An outline for the element is one of one PDF; each of several brings its own.
-    else if (changed.has('outline') && !this.#several) this.#outlineChanged();
+    else if (!this.#several && GIVEN.some((name) => changed.has(name))) this.#outlineChanged(changed.has('outline'));
   }
 
   /** The PDF shown, where it is one: what it is read with. */
   get #one(): Input {
     const { host } = this.#parts;
     const given = this.#listed ? inputOf(host.sources![0]) : {
-      url: this.#url!, name: this.name, key: '', title: null, cacheKey: host.cacheKey, outline: null,
+      url: this.#url!, name: this.name, key: '', title: null, cacheKey: host.cacheKey, outline: null, pageTags: null,
     };
-    return { ...given, url: this.#url!, outline: host.outline ?? given.outline };
+    return { ...given, url: this.#url!, outline: host.outline ?? given.outline, pageTags: host.pageTags ?? given.pageTags };
   }
 
   /** The model of the one PDF shown. */
@@ -235,7 +236,7 @@ export class PdfDocument implements ReactiveController {
    * keeps their place. Where the headings are still on their way, or the PDF's own were never
    * looked up and are wanted now, it loads again.
    */
-  #outlineChanged(): void {
+  #outlineChanged(outlined: boolean): void {
     const { leafBookmarks, structure } = this.#parts.host;
     const { outline } = this.#one;
     if (this.state.status !== 'ready' || this.state.structure < 1 || !this.#raw || !(outline || this.#raw.own)) {
@@ -246,7 +247,7 @@ export class PdfDocument implements ReactiveController {
     const mode = resolveLeafMode(raw, this.state.model!.frames.length, leafBookmarks);
     this.#parts.reload.remodel(this.build(raw, { leafBookmarks: mode, structure }));
     // The new model reaches the element's properties with the next update.
-    queueMicrotask(() => this.#sayOutline());
+    if (outlined) queueMicrotask(() => this.#sayOutline());
   }
 
   #sayOutline(): void {
@@ -292,18 +293,19 @@ export class PdfDocument implements ReactiveController {
   }
 
   /** What a deck says of each of its PDFs beyond the model. */
-  #deckParts(model: DocumentModel): { name: string; given: boolean; alone(): DocumentModel }[] {
-    if (model.sources.length < 2) return [{ name: this.name, given: this.#one.outline !== null, alone: () => model }];
+  #deckParts(model: DocumentModel): { name: string; given: boolean; tags: readonly PageTag[]; alone(): DocumentModel }[] {
+    if (model.sources.length < 2) return [{ name: this.name, given: this.#one.outline !== null, tags: this.#one.pageTags ?? [], alone: () => model }];
     return this.#perPdf.map(({ source }, i) => ({
-      name: this.#inputs[i].name, given: this.#inputs[i].outline !== null, alone: () => buildModel(source.raw, source.settings),
+      name: this.#inputs[i].name, given: this.#inputs[i].outline !== null, tags: this.#inputs[i].pageTags ?? [], alone: () => buildModel(source.raw, source.settings),
     }));
   }
 
   /** See `ViewerContext.restructure`. */
-  restructure(at: number, change: { outline?: RawOutlineItem[] | null; title?: string | null }): void {
+  restructure(at: number, { tags, ...change }: Parameters<ViewerContext['restructure']>[1]): void {
     const { host, missing, reload } = this.#parts;
     const several = this.#several;
     if (!several) {
+      if (tags !== undefined) host.pageTags = tags;
       if (change.outline !== undefined) missing.adopt(change.outline);
       return;
     }
@@ -311,12 +313,12 @@ export class PdfDocument implements ReactiveController {
     const read = this.#perPdf[at];
     const index = several.findIndex((source) => source.url === input?.url && inputOf(source).key === input.key);
     if (index < 0 || !read || this.state.status !== 'ready') return;
-    const sources = several.map((source, i) => (i === index ? { ...source, ...change } : source));
+    const sources = several.map((source, i) => (i === index ? { ...source, ...change, pageTags: tags === undefined ? source.pageTags : tags } : source));
     const outline = change.outline === null ? read.own : change.outline ?? read.source.raw.outline;
     // Its own bookmarks were never looked up: the PDFs are read anew.
     if (!outline) return missing.read(sources);
     this.#inputs[at] = inputOf(sources[index]);
-    this.#perPdf[at] = { ...read, source: withOutline(read.source, outline, this.#inputs[at].title, host.leafBookmarks) };
+    this.#perPdf[at] = { ...read, source: withOutline(read.source, outline, this.#inputs[at], host.leafBookmarks) };
     host.sources = sources;
     reload.remodel(buildDeckModel(this.#perPdf.map(({ source }) => source), { title: host.deckTitle }));
   }

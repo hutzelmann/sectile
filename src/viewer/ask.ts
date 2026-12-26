@@ -7,6 +7,7 @@
 import { LitElement, html, nothing, type PropertyValues } from 'lit';
 import { BETTER_NAMES, repeatedNames } from '../core/names.js';
 import { answerSummary, mendSentence, readAnswer, type Answer, type AskedPdf } from '../core/sections.js';
+import { ASK_STEP, askSends } from '../core/prompt.js';
 import { legacyCopy } from './clipboard.js';
 import { askStyles } from './styles/ask.js';
 import { theme } from './theme.js';
@@ -95,8 +96,6 @@ export class SectileAsk extends LitElement {
   }
 
   protected render() {
-    const several = this.pdfs.length > 1;
-    const pdfs = several ? `the ${this.pdfs.length} PDFs` : 'the PDF';
     const read = this.#read;
     // The step to do next: copy, then carry it over, then the answer.
     const now = read ? 3 : this.copied ? 2 : 1;
@@ -118,10 +117,8 @@ export class SectileAsk extends LitElement {
           </details>
         </li>
         <li class=${step(2)} data-testid="step-2" aria-current=${now === 2 ? 'step' : nothing}>
-          <strong>Paste it into an AI chat assistant you use</strong>
-          <span data-testid="step-attach">${this.attach
-            ? `Attach ${pdfs} there too. ${several ? 'They are' : 'It is'} sent to the assistant and may leave your device.`
-            : `Do not attach ${pdfs}: the prompt holds what the assistant needs. That text is sent to the assistant and may leave your device.`}</span>
+          <strong>${ASK_STEP}</strong>
+          <span data-testid="step-attach">${askSends(this.attach, this.pdfs.length)}</span>
         </li>
         <li class=${step(3)} data-testid="step-3" aria-current=${now === 3 ? 'step' : nothing}>
           <label for="pasted">Paste the answer here</label>

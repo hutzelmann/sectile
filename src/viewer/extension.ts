@@ -3,7 +3,7 @@
  * what exists many times on screen it describes as data, which the viewer draws, and for what
  * exists once it gets an empty element to fill. Types only, and no type of a UI library.
  */
-import type { DocumentModel, Frame, Heading, RawOutlineItem } from '../core/model.js';
+import type { DocumentModel, Frame, Heading, PageTag, RawOutlineItem } from '../core/model.js';
 
 /** Draws into an element of the viewer. Called on every update of the viewer while the place
  *  is shown; it must be cheap when nothing changed. The viewer empties the element when the
@@ -38,6 +38,11 @@ export interface Extension {
   readonly lightbox?: LightboxPart;
   /** What it adds to the table of contents. */
   readonly contents?: ContentsPart;
+  /** What it adds to the tags. */
+  readonly tags?: TagsPart;
+  /** True: for as long as it says so, a tap with a finger on a card selects or deselects it
+   *  instead of enlarging the page. */
+  tapSelects?(): boolean;
   /** The viewer went to a slide (`goTo`, a link, the contents, an extension's `reveal`), or
    *  the reader turned the wheel or pointed into the map. For an extension that steps through slides:
    *  where it was no
@@ -62,6 +67,16 @@ export interface ContentsPart {
   /** True: it offers the way to change sections itself; the viewer's own entry for that at the
    *  foot is not drawn. */
   readonly sections?: boolean;
+}
+
+/** What an extension adds to the tags: a way to make them. */
+export interface TagsPart {
+  /** True: tags can be added, so the tag button stands also for a PDF without tags. */
+  readonly adds?: boolean;
+  /** Drawn at the foot of the tag panel, below the chips. */
+  foot?: Surface;
+  /** True: every card shows the edge of all its tags, as if each were pinned. */
+  all?(): boolean;
 }
 
 /** A feature an extension could give with another PDF. */
@@ -234,6 +249,8 @@ export interface DeckSource {
   pages: number;
   /** True where its headings were given from outside the PDF; false where they are its own bookmarks. */
   given: boolean;
+  /** The tags given for its pages from outside the PDF, by position from 0; those of its record are not among them. */
+  tags: readonly PageTag[];
   /** Its model as when it is shown alone; of the only PDF, the deck's model. */
   readonly model: DocumentModel;
 }
@@ -274,10 +291,11 @@ export interface ViewerContext {
   /**
    * Gives one of the PDFs shown another outline (null: its own bookmarks again) and, among
    * several PDFs, another title. The headings are built anew from what was read: the pages in
-   * view stay, and no PDF is opened again unless its own bookmarks were never read. The
-   * element's `outline` or `sources` say the new state.
+   * view stay, and no PDF is opened again unless its own bookmarks were never read. With `tags`
+   * it gets other tags for its pages (null: none). The element's `outline`, `pageTags` or
+   * `sources` say the new state.
    */
-  restructure(source: number, change: { outline?: RawOutlineItem[] | null; title?: string | null }): void;
+  restructure(source: number, change: { outline?: RawOutlineItem[] | null; title?: string | null; tags?: PageTag[] | null }): void;
   /** Fires an event on the element. Returns false when it was cancelled. */
   emit(type: string, detail: unknown, cancelable?: boolean): boolean;
   /** Opens another PDF beside the one shown. The viewer keeps the PDF shown before the last

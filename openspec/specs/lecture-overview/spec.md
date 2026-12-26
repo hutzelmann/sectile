@@ -302,3 +302,19 @@ the group, so that nothing moves under the pointer afterwards.
 #### Scenario: Typed wins
 - **WHEN** the visitor renames a group whose PDFs share a title
 - **THEN** the group keeps the typed name
+
+### Requirement: One tag of a name across the PDFs of an overview
+In an overview of several PDFs, tags of the same key SHALL be one tag, whether a PDF brings
+them or they were given for its pages: one chip, one count, one colour, and `#tag` SHALL find
+its pages in all PDFs. A change of tags made in the overview SHALL be kept per PDF, so that
+each PDF opened alone shows its own.
+
+#### Scenario: Two PDFs
+- **WHEN** the first PDF has "example" on one page and the second on two
+- **THEN** the overview has one chip "example" with the count 3
+
+#### Scenario: A selection across two PDFs
+- **WHEN** the reader selects the last page of the first PDF and the first of the second, and
+  puts "exercise" on them
+- **THEN** each PDF, opened alone, shows "exercise" on its one page, and one "Undo" takes both
+  away

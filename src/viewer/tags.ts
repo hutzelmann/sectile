@@ -46,9 +46,10 @@ export class Tags {
    * among these, in the order of the deck's tags, at most three.
    */
   pinEdge(keys: Iterable<string>): TemplateResult | typeof nothing {
-    if (this.state.pins.size === 0 || !this.#parts.document.model) return nothing;
+    const all = this.#parts.extensions.allTags();
+    if ((this.state.pins.size === 0 && !all) || !this.#parts.document.model) return nothing;
     const carried = new Set(keys);
-    const pinned = this.#parts.document.model.tags.filter((tag) => this.state.pins.has(tag.key) && carried.has(tag.key)).slice(0, 3);
+    const pinned = this.#parts.document.model.tags.filter((tag) => (all || this.state.pins.has(tag.key)) && carried.has(tag.key)).slice(0, 3);
     if (pinned.length === 0) return nothing;
     return html`<span class="pin-edge" data-testid="pin-edge" data-tags=${pinned.map((tag) => tag.key).join(' ')}
       aria-hidden="true">${pinned.map((tag) => html`<i style=${tagStyle(tag.key)}></i>`)}</span>`;
@@ -57,7 +58,7 @@ export class Tags {
   /** The keys of the tags the slides of a pile carry. */
   pileTags(heading: Heading): Set<string> {
     const keys = new Set<string>();
-    if (this.state.pins.size > 0) for (const frame of framesUnder(heading)) for (const key of frame.tags) keys.add(key);
+    if (this.state.pins.size > 0 || this.#parts.extensions.allTags()) for (const frame of framesUnder(heading)) for (const key of frame.tags) keys.add(key);
     return keys;
   }
 
@@ -196,7 +197,8 @@ export class Tags {
   panel(model: DocumentModel): TemplateResult {
     return renderTagPanel({
       model, counts: this.#counts(), totals: this.#totals(model), parsed: this.#parts.search.index?.parse(this.#parts.search.query) ?? null,
-      pins: this.state.pins, chip: (tag, leaveOut) => this.#chip(tag, leaveOut), pin: (key) => this.#togglePin(key),
+      pins: this.state.pins, feet: this.#parts.extensions.tags().filter(({ part }) => part.foot).map(({ ext }) => ext.id), chip: (tag, leaveOut) => this.#chip(tag, leaveOut), pin: (key) => this.#togglePin(key),
+      close: () => { this.state.open = false; },
     });
   }
 }

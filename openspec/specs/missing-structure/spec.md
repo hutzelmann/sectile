@@ -395,8 +395,10 @@ A PDF with good bookmarks of its own SHALL have no such entry.
 
 ### Requirement: A sections file beside the PDF
 The standalone page SHALL look, for the PDF it shows, for `<name>.sections.txt` and then
-`sections.txt` in the PDF's folder, and SHALL show the PDF with the block that names it. A
-missing file SHALL say nothing. `sectile pack` SHALL copy such files into the packed folder.
+`sections.txt` in the PDF's folder, and SHALL show the PDF with the block that names it: its
+sections, and the tags it gives the pages. A block with tags and no entry SHALL give the tags
+and SHALL say nothing about sections. A missing file SHALL say nothing. `sectile pack` SHALL
+copy such files into the packed folder.
 
 #### Scenario: Packed with sections
 - **WHEN** a folder is packed with `deck.pdf` and `deck.sections.txt` and the page is opened
@@ -406,6 +408,11 @@ missing file SHALL say nothing. `sectile pack` SHALL copy such files into the pa
 #### Scenario: No file
 - **WHEN** no sections file lies beside the PDF
 - **THEN** the PDF is shown as before and no note is shown
+
+#### Scenario: Tags and no sections
+- **WHEN** the file beside `plain.pdf` holds its header lines and `tag example: 2, 4`
+- **THEN** the PDF shows the tag on these pages, offers "Add sections" as before, and no note
+  about sections is shown
 
 ### Requirement: Sections that look wrong in a PDF
 For a PDF whose own bookmarks give headings that look wrong (one chapter that holds nearly
@@ -506,3 +513,39 @@ heading over slides that carry added words SHALL NOT count.
 - **WHEN** the slides of a run read "Kneading | by hand" and "Kneading | with a machine" under
   the heading "Kneading"
 - **THEN** nothing is said
+
+### Requirement: With editing installed, one entry at the foot
+Where a page installed editing of sections, the foot of the table of contents SHALL hold the
+one entry "Edit" and SHALL NOT hold "Change sections". While editing, the foot SHALL offer what
+"Change sections" offered: "Ask an assistant", which opens the dialog with the steps, and
+"Remove sections", which brings the PDF's own bookmarks back and can be taken back with
+"Undo"; each only where the dialog would offer it. For several PDFs the one entry SHALL read
+"Ask an assistant, or remove sections" and open the dialog, which offers both. A viewer without editing SHALL keep "Change sections" at the foot.
+
+#### Scenario: Added sections, editing installed
+- **WHEN** sections were added to a PDF and the table of contents is open
+- **THEN** the foot holds "Edit" alone; after "Edit" it holds "Ask an assistant" and
+  "Remove sections", and no "Done"
+
+#### Scenario: Without editing
+- **WHEN** the same PDF is shown in a viewer without editing
+- **THEN** the foot holds "Change sections"
+
+### Requirement: A new answer says that it replaces changes by hand
+Where a page installed editing of sections and the dialog says that a new answer replaces
+sections, it SHALL say that everything the reader changed in them goes with them, before an
+answer can be given.
+
+#### Scenario: Told before
+- **WHEN** the reader renamed a heading and opens the dialog to ask an assistant again
+- **THEN** the dialog says that a new answer replaces these sections with everything changed in
+  them, and after an answer "Undo" brings the renamed heading back
+
+### Requirement: What is said where tags are missing
+Where a PDF has no tags, the panel that says what is missing SHALL say that tags come from the
+PDF or from a sections file, and, where editing is installed, that the reader can add them, with
+the way there.
+
+#### Scenario: With editing
+- **WHEN** a PDF without tags is shown on a page that installs editing
+- **THEN** the panel says, beside its entry "Tags", that the tag button has "Add tags"

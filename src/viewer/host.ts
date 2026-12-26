@@ -1,7 +1,7 @@
 import type { DocumentModel } from '../core/model.js';
 import type { MinimapGeometry } from './minimap.js';
 import type {
-  BarSection, ContentsPart, Deck, Decoration, Extension, Filter, LightboxPart, MissingFeature, Surface, Target, ViewerContext,
+  BarSection, ContentsPart, Deck, Decoration, Extension, Filter, LightboxPart, MissingFeature, Surface, TagsPart, Target, ViewerContext,
 } from './extension.js';
 
 type Kept = ViewerContext['kept'];
@@ -191,6 +191,15 @@ export class ExtensionHost {
   sections(): { ext: Extension; bar: BarSection }[] {
     return this.bars().filter(({ ext, bar }) => this.guard(ext, () => bar.present(), false));
   }
+
+  /** The extensions that add to the tags. */
+  tags(): { ext: Extension; part: TagsPart }[] {
+    return this.#collect((ext) => (ext.tags ? { ext, part: ext.tags } : null));
+  }
+
+  /** Whether an extension says that every tag shows on the cards; that a tap selects. */
+  allTags(): boolean { return this.tags().some(({ ext, part }) => this.guard(ext, () => part.all?.() === true, false)); }
+  tapSelects(): boolean { return this.#collect((ext) => (ext.tapSelects ? ext : null)).some((ext) => this.guard(ext, () => ext.tapSelects!(), false)); }
 
   /** The extensions that add to the table of contents. */
   contents(): { ext: Extension; part: ContentsPart }[] {

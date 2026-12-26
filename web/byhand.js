@@ -2,7 +2,7 @@
 // the list. Both are kept as sections are, and count as work that only a saved file keeps.
 import { editing } from './edit.js';
 import { parseSections } from './sectile.js';
-import { sectionsFor, stemOf } from './collection.js';
+import { sectionsFor, stemOf, tagsFor } from './collection.js';
 import { $, element } from './dom.js';
 import { entryById, state, touch } from './state.js';
 import { say } from './status.js';
@@ -12,14 +12,18 @@ function blockAfter({ name, title, outline, text }) {
   const old = state.sections.get(stemOf(name));
   const [said] = parseSections(text).files;
   // What it is and where it belongs stay; a title is said only where it was set.
-  return { ...old, ...said, file: old?.file ?? name, title: title ?? old?.title ?? null, lines: outline ? said.lines : [] };
+  // Its tags are those said, also where none are left.
+  return { ...old, ...said, file: old?.file ?? name, title: title ?? old?.title ?? null, lines: outline ? said.lines : [], tags: said.tags };
 }
 
 /** The viewer has the sections the page keeps for its PDF: they are not given a second time. */
 function given(viewer) {
   const entry = entryById(Number(viewer.dataset.entry));
   const pages = viewer.model?.numPages ?? entry?.pages;
-  if (entry && pages) viewer.dataset.sections = JSON.stringify(sectionsFor(state.sections, { name: entry.name, pages, alone: state.entries.length === 1 }));
+  if (!entry || !pages) return;
+  const pdf = { name: entry.name, pages, alone: state.entries.length === 1 };
+  viewer.dataset.sections = JSON.stringify(sectionsFor(state.sections, pdf));
+  viewer.dataset.tags = JSON.stringify(tagsFor(state.sections, pdf));
 }
 
 /**

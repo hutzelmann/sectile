@@ -37,7 +37,7 @@ describe('reading a sections file', () => {
   });
 
   it('skips a key of a later version and any other line', () => {
-    const text = 'file: a.pdf\ntag exam: 12, 15-17\nnote: x\n\n(and so on)\n1 One\n';
+    const text = 'file: a.pdf\ncolour exam: red\nnote: x\n\n(and so on)\n1 One\n';
     expect(entries(text)).toEqual([[0, 1, 'One']]);
   });
 

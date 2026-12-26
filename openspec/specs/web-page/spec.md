@@ -407,3 +407,75 @@ SHALL publish the page's folder from the main branch only when they pass.
 #### Scenario: Failing test
 - **WHEN** a test fails on the main branch
 - **THEN** nothing is published
+
+### Requirement: Sections are edited on the web page
+The web page SHALL install editing of sections on its viewer, so that "Edit" stands at the foot
+of the table of contents of every PDF and overview with headings. What the reader changes there
+SHALL be kept for the PDF as its sections are: it SHALL show when the PDF is opened again, alone
+or in an overview, and in the list where the name of a PDF changed.
+
+#### Scenario: Opened again
+- **WHEN** the reader renames a heading of a PDF, goes back to the list and opens the PDF again
+- **THEN** the heading has the new name, and the PDF is shown for reading
+
+#### Scenario: From an overview to the PDF alone
+- **WHEN** the reader moves a heading one level up in an overview and then opens that PDF alone
+- **THEN** the heading stands on the new level there too
+
+### Requirement: Changes by hand are work not saved
+A change to sections or to the name of a PDF SHALL count as work that only the file keeps:
+"Save" SHALL show that it is not saved, the browser SHALL ask before the page is left, and the
+file written SHALL hold the change in the format of the sections file. Adding that file with
+the PDFs SHALL bring the change back. When every change was taken back, there SHALL be nothing
+to save again. When the reader ends editing after a change that is not saved, a note SHALL say
+so and name "Save" in the list.
+
+#### Scenario: Saved and added again
+- **WHEN** the reader renames a heading, moves another one level up, saves, reloads, and adds
+  the PDFs with the file
+- **THEN** both changes are there
+
+#### Scenario: Taken back
+- **WHEN** the reader renames a heading of a PDF that was merely added, and takes it back
+- **THEN** "Save" says that there is nothing to save, and the browser does not ask on a reload
+
+### Requirement: Rename on a card
+The "…" menu of a card SHALL offer "Rename", without any mode, also where the list holds one
+PDF. The name SHALL be typed in the place of the card's name; Enter SHALL keep it and Escape
+SHALL leave it. The card SHALL then be called so, with its file name below, and so SHALL the
+heading of the PDF in an overview. The line at the lower edge SHALL say it with "Undo".
+
+#### Scenario: Renamed in the list
+- **WHEN** the reader chooses "Rename" on the card titled "Offshore Sailings in Practice", types
+  "Networks" and presses Enter
+- **THEN** the card reads "Networks" above its file name, the overview opened afterwards heads
+  the PDF "Networks", and "Save" shows work not saved
+
+#### Scenario: Undo
+- **WHEN** the reader then presses "Undo" in the line
+- **THEN** the card is called as before
+
+### Requirement: Tags are kept by the one Save
+Tags the reader made or took from an assistant SHALL count as work not saved, and taking them
+back SHALL count back. "Save" SHALL write them into the sections file, in the block of each
+PDF, also for a PDF without added sections. A sections file added with the PDFs, or later,
+SHALL give each PDF its tags, and SHALL say for how many PDFs it brought tags where it brought
+no sections. An overview of a group SHALL show the tags of each of its PDFs.
+
+#### Scenario: Saved and added again
+- **WHEN** the reader tags three pages of a PDF without sections, presses "Save", reloads, and
+  adds the PDF and the file
+- **THEN** the PDF shows the tag on the same three pages
+
+#### Scenario: Not saved
+- **WHEN** the reader tags a page
+- **THEN** "Save" shows its dot, and the browser asks before a reload
+
+#### Scenario: Taken back
+- **WHEN** the reader then presses "Undo"
+- **THEN** there is nothing to save again, and the browser does not ask
+
+#### Scenario: Tags and sections
+- **WHEN** a PDF has added sections and tags and both are saved
+- **THEN** the file holds the tag lines between the header lines and the entries, and added
+  again it brings both back

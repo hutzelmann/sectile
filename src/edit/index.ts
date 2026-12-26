@@ -11,6 +11,9 @@
 import type { Decoration, Extension, Target, ViewerContext } from '../viewer/extension.js';
 import { EditState } from './state.js';
 import { editStyles } from './styles.js';
+import { tagStyles } from './tagstyles.js';
+import { TagWork } from './tags.js';
+import { drawTagFoot, toggleField } from './tagview.js';
 import { PENCIL, PLUS, begin, drawEntries, drawFoot, drawLine, end } from './view.js';
 
 export type { SectionsEditDetail } from './state.js';
@@ -27,7 +30,7 @@ export interface EditingExtension extends Extension {
 }
 
 function decorate(state: EditState, target: Target): Decoration | null {
-  if (!state.on) return null;
+  if (!state.on || !state.offered) return null;
   if (target.kind === 'slide') {
     // One handle per page: on its first step.
     if ((target.step ?? 0) > 0 || !state.canStart(target.frame)) return null;
@@ -53,16 +56,27 @@ function decorate(state: EditState, target: Target): Decoration | null {
   }] };
 }
 
-/** Ctrl+Z or Cmd+Z takes back, in reading as in editing; Escape closes the menu, then ends editing. */
-function key(state: EditState, event: KeyboardEvent): boolean {
+/** Ctrl+Z or Cmd+Z takes back, in reading as in editing; T opens the tag field; Escape closes the field or the menu, then ends editing. */
+function key(state: EditState, work: TagWork, event: KeyboardEvent): boolean {
+  const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
   if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'z') return state.undo();
+  if (state.on && plain && event.key.toLowerCase() === 't') {
+    toggleField(work, true);
+    return true;
+  }
   if (event.key !== 'Escape' || !state.on) return false;
-  if (state.menu !== null) {
+  escape(state, work);
+  return true;
+}
+
+/** Escape closes what is open, the innermost first: the tag field, a menu, then editing. */
+function escape(state: EditState, work: TagWork): void {
+  if (work.open) toggleField(work, false);
+  else if (state.menu !== null) {
     state.focus = { key: state.menu, what: 'more' };
     state.menu = null;
     state.ctx?.refresh();
   } else end(state);
-  return true;
 }
 
 function setup(state: EditState, viewer: ViewerContext): () => void {
@@ -96,24 +110,39 @@ export interface EditingOptions {
 
 export function editing(options: EditingOptions = {}): EditingExtension {
   const state = new EditState();
+  const work = new TagWork(state);
+  state.tagging = work;
   state.afterDone = options.afterDone ?? null;
   return {
     id: 'edit',
-    styles: editStyles,
+    styles: editStyles + tagStyles,
     setup: (viewer) => setup(state, viewer),
     document: (deck) => state.document(deck),
     decorate: (target) => decorate(state, target),
-    key: (event, where) => where === 'grid' && key(state, event),
+    key: (event, where) => where === 'grid' && key(state, work, event),
+    // Said with what else the PDF cannot give: tags can be made here.
+    missing: (deck) => (deck.model.tags.length === 0 ? [{ name: 'tags of your own', why: 'The tag button beside the search box has “Add tags”.' }] : []),
+    tapSelects: () => state.on,
     bar: {
       label: 'Editing', icon: PENCIL, always: true,
       present: () => state.on,
-      render: (host) => drawLine(state, host),
+      render: (host) => drawLine(state, host, work),
     },
     contents: {
       sections: true,
       foot: (host) => drawFoot(state, host),
       entries: (host) => drawEntries(state, host),
-      replaces: () => state.on,
+      replaces: () => state.on && state.offered,
+    },
+    tags: {
+      adds: true,
+      all: () => state.on,
+      // The way into tagging: editing begins with the field open.
+      foot: (host) => drawTagFoot(work, host, () => {
+        begin(state);
+        state.focus = null;
+        toggleField(work, true);
+      }),
     },
     get active() { return state.on; },
     start() { if (state.offered && !state.on) begin(state); },

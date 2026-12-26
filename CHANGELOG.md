@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Tags of your own, on the web page: **Add tags** behind the tag button begins editing; select
+  pages, then **Tag** in the line under the toolbar (or `T`) puts a tag on them. Tags in use
+  come first in its list and Enter takes the first, so "ex" never stands beside "Example". A tag
+  is renamed or removed from all pages there, tags the PDF brings are held, and the one "Undo"
+  takes every step back. "Save" keeps them in the sections file as lines `tag example: 4, 9-11`.
+  **Ask an assistant…** gives a prompt for tags you name, or for a few the assistant proposes;
+  its answer only adds tags and may miss pages ([tags](docs/tags.md#add-your-own-tags)).
+- For pages that embed the element: the property `pageTags` (and `pageTags` of an entry of
+  `sources`) gives a PDF tags from outside, without any extension. With `editing()` installed
+  the tag button stands in every PDF, `sectionsedit` tells `tags` and `change: 'tags'`, and a
+  tap selects while the reader edits. The extension contract grew by `tags`, `tapSelects()` and
+  `tags` in `viewer.restructure()`. A sections file beside a PDF of a packed or static page
+  tags its pages too.
 - Sections are corrected where you see them, on the web page: **Edit** at the foot of the table
   of contents, for one PDF and for several shown as one. While editing, every heading has a "…"
   menu (rename, one level up, one level down, remove), a double click or F2 renames in place,

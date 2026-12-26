@@ -288,6 +288,21 @@ export function carryLines(
   });
 }
 
+/** How asking an assistant goes, as every dialog that does so begins. */
+export const askIntro = (several = false): string =>
+  `An AI assistant writes them: you copy a prompt, give it to a chat assistant you use, and paste its answer here. The ${several ? 'PDFs are' : 'PDF is'} not changed.`;
+
+/** What the second step of such a dialog is called. */
+export const ASK_STEP = 'Paste it into an AI chat assistant you use';
+
+/** What is sent to the assistant, said with that step: the PDFs where they are attached, else the text in the prompt. */
+export function askSends(attach: boolean, pdfs: number): string {
+  const which = pdfs > 1 ? `the ${pdfs} PDFs` : 'the PDF';
+  return attach
+    ? `Attach ${which} there too. ${pdfs > 1 ? 'They are' : 'It is'} sent to the assistant and may leave your device.`
+    : `Do not attach ${which}: the prompt holds what the assistant needs. That text is sent to the assistant and may leave your device.`;
+}
+
 /** 1840 as "1 840". */
 const grouped = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, ' ');
 

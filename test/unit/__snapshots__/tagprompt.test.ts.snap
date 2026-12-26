@@ -1,0 +1,117 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the prompt for tags > is this for one PDF whose tags the assistant proposes 1`] = `
+"Tag the pages of a PDF
+
+Task
+I give you a PDF: attached here, or in the folder you work in. It is slides or a text document (lecture notes, a thesis, a report). Read it page by page. Mark pages with tags: a tag is a word for what kind of page a page is, such as "example" or "exercise", so that I can find all pages of one kind at once, in every chapter. Answer with a short text in the format below. That text is the whole result: do not create or change any PDF, and install nothing. If you cannot read the PDF, say so and stop.
+
+Why
+I read it in sectile, a viewer that shows all pages of a PDF in one grid under its headings. A tag is a filter there: "#example" shows the pages tagged "example" and hides the others. The headings already say which topic a page belongs to. A tag is worth something only where it says what the headings do not.
+
+The PDF
+talk.pdf: 36 pages; its chapters: Networks; Rigging; Names
+
+Page numbers
+A page number is the position of a page in its PDF file: the first page is 1, the last page of talk.pdf is 36. Do not take the number printed on a page: the two often differ (a title page without a number, front pages numbered i, ii, slides that build up over several pages). If your tool counts pages from 0, add 1.
+
+Which tags
+Propose the tags yourself: 2 to 6, fewer where the PDF does not show more kinds. First go through the pages and note what kinds of page come back in different chapters; then keep the kinds that pass the rules below. If none does, answer with the header lines alone and say so: no tags is a good answer for a PDF whose pages are all of one kind.
+
+What makes a tag
+1. A kind of page, not a topic. A tag says what a page is or what a reader does with it: example, exercise, definition, theorem, proof, summary, code, table, figure, question, recipe. A topic ("Photosynthesis", "Chapter 2") is what the headings are for: no tag that names a chapter or a section, and none whose pages are the pages of one heading.
+2. It cuts across. The pages of a tag lie under at least two chapters; in a PDF without chapters, in at least two places apart.
+3. It selects. A tag has at least 2 pages and at most half of all pages. A tag on nearly every page finds nothing; leave such a kind out.
+4. Only what the page shows. Go by what stands on the page: a word such as "Example", "Exercise", "Definition", "Summary", a task put to the reader, a worked case with numbers, a listing of code. A page that says "for example" in passing is no example. Never tag what a PDF cannot show: how important or how hard a page is, whether it matters for an exam, whether it is good, new or optional.
+5. In doubt, no tag. Most pages carry none. A page may carry several. Of a slide that builds up over several pages, list all its pages. In a text document a page carries a tag where something of that kind begins on it.
+6. Names: one word, two at most, in the language of the PDF, in the singular, as the PDF itself would say it ("Beispiel" in a German PDF); no "#", no colon, no comma. A kind has one name.
+
+The format
+Answer with one code block and in it nothing but this:
+- first the line "sectile: 1";
+- for the PDF the header lines below, copied exactly, then one line for each tag that has pages in it;
+- a tag line is: the word "tag", the name, a colon, the page numbers. Numbers rise and are separated by commas; three or more pages in a row are a range, "9-11";
+- no headings, no titles of pages, no other lines.
+
+The header lines
+file: talk.pdf
+pages: 36
+
+An example of the form, with invented content
+sectile: 1
+
+file: garden-year.pdf
+pages: 48
+tag example: 6, 14-16, 31
+tag exercise: 12, 25, 40, 41
+
+Check before you answer
+1. Every page number lies between 1 and the pages of the PDF, and within a line the numbers rise.
+2. For every tag take its first page, its last page and one between, and go to them by position: each is of that kind. If the kind stands some pages before or after, your numbers are printed numbers; correct all of them.
+3. Go through the pages once more for each tag: a page of that kind that you missed is added.
+4. Every tag has at least 2 pages, at most half of the pages, and lies under more than one chapter. No tag is called like a chapter or a section. Remove a tag that fails; do not stretch it.
+Fix what fails and check again.
+
+After the code block, say for each tag in one sentence by what you recognised its pages: a word printed on them, or your own reading. Write no file.
+"
+`;
+
+exports[`the prompt for tags > is this for tags the reader names, from the first words of the pages 1`] = `
+"Tag the pages of a PDF
+
+Task
+This is about a PDF. You do not get the PDF. At the end of this text is one line for every page, with its page number and the first words on it. A PDF is slides or a text document (lecture notes, a thesis, a report). Mark pages with tags: a tag is a word for what kind of page a page is, such as "example" or "exercise", so that I can find all pages of one kind at once, in every chapter. Answer with a short text in the format below.
+
+Why
+I read it in sectile, a viewer that shows all pages of a PDF in one grid under its headings. A tag is a filter there: "#example" shows the pages tagged "example" and hides the others. The headings already say which topic a page belongs to. A tag is worth something only where it says what the headings do not.
+
+The PDF
+talk.pdf: 3 pages; its chapters: Networks; Rigging; Names
+
+Page numbers
+A page number is the position of a page in its PDF file: the first page is 1, the last page of talk.pdf is 3. The lines below give the number of every page; use these numbers and no others.
+
+Which tags
+Use these tags and no others: "Example", "exercise". For each, find every page that is one. Write the names exactly as given. A tag for which you find no page gets no line; say so after the code block.
+
+What makes a tag
+1. A kind of page, not a topic. A tag says what a page is or what a reader does with it: example, exercise, definition, theorem, proof, summary, code, table, figure, question, recipe. A topic ("Photosynthesis", "Chapter 2") is what the headings are for: no tag that names a chapter or a section, and none whose pages are the pages of one heading.
+2. It cuts across. The pages of a tag lie under at least two chapters; in a PDF without chapters, in at least two places apart.
+3. It selects. A tag has at least 2 pages and at most half of all pages. A tag on nearly every page finds nothing; leave such a kind out.
+4. Only what its line shows. You see only the first words of each page: tag a page only where these words show its kind. Never tag what a PDF cannot show: how important or how hard a page is, whether it matters for an exam, whether it is good, new or optional.
+5. In doubt, no tag. Most pages carry none. A page may carry several. Of a slide that builds up over several pages, list all its pages. In a text document a page carries a tag where something of that kind begins on it.
+6. Names: one word, two at most, in the language of the PDF, in the singular, as the PDF itself would say it ("Beispiel" in a German PDF); no "#", no colon, no comma. A kind has one name.
+
+The format
+Answer with one code block and in it nothing but this:
+- first the line "sectile: 1";
+- for the PDF the header lines below, copied exactly, then one line for each tag that has pages in it;
+- a tag line is: the word "tag", the name, a colon, the page numbers. Numbers rise and are separated by commas; three or more pages in a row are a range, "9-11";
+- no headings, no titles of pages, no other lines.
+
+The header lines
+file: talk.pdf
+pages: 3
+
+An example of the form, with invented content
+sectile: 1
+
+file: garden-year.pdf
+pages: 48
+tag example: 6, 14-16, 31
+tag exercise: 12, 25, 40, 41
+
+Check before you answer
+1. Every page number lies between 1 and the pages of the PDF, and within a line the numbers rise.
+2. For every tag take its first and its last page: the line of that page shows the kind.
+3. Go through the pages once more for each tag: a page of that kind that you missed is added.
+Fix what fails and check again.
+
+After the code block, say for each tag in one sentence by what you recognised its pages: a word printed on them, or your own reading. Name the tags I asked for that you did not find. Write no file.
+
+The pages
+1 Networks
+2 Example: a route
+3 Exercise
+"
+`;

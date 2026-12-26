@@ -2,7 +2,7 @@
 // their groups are called, which belong together, what they are, and the sections added. The
 // page keeps nothing; this file, added again with the PDFs, brings it all back.
 import { formatSections } from './sectile.js';
-import { sectionsFor, stemOf } from './collection.js';
+import { sectionsFor, stemOf, tagsFor } from './collection.js';
 import { byTest } from './dom.js';
 import { say } from './status.js';
 import { blocks, canOpen, state } from './state.js';
@@ -19,9 +19,9 @@ const unsaved = () => state.entries.length > 0 && state.work !== state.saved;
 const button = byTest('save-all');
 const USE = 'Add that file next time together with the PDFs.';
 const WHAT = {
-  none: 'Nothing to save yet. Names, groups, order and sections you add here can be saved as one file.',
-  unsaved: `Not saved yet. Saves names, groups, order and added sections as one file. ${USE}`,
-  saved: `Saves names, groups, order and added sections as one file. ${USE}`,
+  none: 'Nothing to save yet. Names, groups, order, sections and tags you add here can be saved as one file.',
+  unsaved: `Not saved yet. Saves names, groups, order, added sections and tags as one file. ${USE}`,
+  saved: `Saves names, groups, order, added sections and tags as one file. ${USE}`,
 };
 
 /** The browser asks before the page is left or reloaded: only while there is work not saved. */
@@ -72,6 +72,7 @@ function everything() {
       file: entry.name, pages: entry.pages, title: kept?.title ?? source?.title ?? null, kind: kept?.kind ?? null,
       // One group of all is the whole; else each PDF says where it belongs, or that it stands alone.
       ...(one || listed.length < 2 ? {} : { group: names.get(block) ?? '' }),
+      tags: tagsFor(state.sections, { name: entry.name, pages: entry.pages, alone: false }),
       items: sectionsFor(state.sections, { name: entry.name, pages: entry.pages, alone: false })?.items ?? [],
     };
   });

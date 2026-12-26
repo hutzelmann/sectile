@@ -69,7 +69,7 @@ describe('the documents', () => {
     // For tests only.
     const hidden = ['structureFacts'];
     const properties = rowsUnder(embedding, 'Properties').filter((name) => /^[a-zA-Z]+$/.test(name));
-    expect(properties.filter((name) => !['sources', 'outline'].includes(name)).sort())
+    expect(properties.filter((name) => !['sources', 'outline', 'pageTags'].includes(name)).sort())
       .toEqual(getters.filter((name) => !hidden.includes(name)).sort());
     const named = rowsUnder(embedding, 'Methods').map((name) => /^(\w+)\(/.exec(name)?.[1]).filter(Boolean);
     expect(named.sort()).toEqual(methods.sort());

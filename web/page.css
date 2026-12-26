@@ -374,7 +374,8 @@ sectile-viewer { display: block; height: 100%; }
 /* The title a PDF gives itself is not the name it has here: the menu beside it says what is open. */
 sectile-viewer::part(doc-title) { display: none; }
 /* What is open, by name; behind it the groups with their PDFs. */
-.where { position: relative; min-width: 0; max-width: min(22rem, 34vw); }
+/* The name gives way after the search box and the path: the tag button beside them took its room. */
+.where { position: relative; flex-shrink: 0.01; min-width: 0; max-width: min(22rem, 34vw); }
 .where[hidden] { display: none; }
 .where > button {
   display: flex;

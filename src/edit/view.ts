@@ -6,6 +6,8 @@ import { html, nothing, render, type TemplateResult } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { chapterOf } from '../core/model.js';
 import type { Action, EditState, Row } from './state.js';
+import type { TagWork } from './tags.js';
+import { afterLine, tagTool } from './tagview.js';
 
 const PENCIL = '<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
 const DOTS = '<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
@@ -33,6 +35,7 @@ export function end(state: EditState, focus = true): void {
   if (!state.on) return;
   state.on = false;
   state.menu = state.renaming = state.focus = null;
+  if (state.tagging) state.tagging.open = state.tagging.asking = false;
   const { ctx } = state;
   ctx?.refresh({ keepPlace: true });
   // What the page has to say of the changes, such as how they are kept.
@@ -41,7 +44,7 @@ export function end(state: EditState, focus = true): void {
   if (!focus || !ctx) return;
   const root = ctx.element.shadowRoot;
   // Once the foot is drawn anew.
-  requestAnimationFrame(() => (root?.querySelector<HTMLElement>('[data-testid="edit-start"]') ?? ctx.element).focus({ preventScroll: true }));
+  requestAnimationFrame(() => (root?.querySelector<HTMLElement>('[data-testid="edit-start"], [data-testid="tags-edit"]') ?? ctx.element).focus({ preventScroll: true }));
 }
 
 /** The foot of the table of contents: "Edit" while reading; while editing, the other ways to change sections. */
@@ -182,12 +185,14 @@ export function drawEntries(state: EditState, host: HTMLElement): void {
 }
 
 /** The line under the toolbar: that editing is on, what happened last, and the one "Undo" and "Done". */
-export function drawLine(state: EditState, host: HTMLElement): void {
+export function drawLine(state: EditState, host: HTMLElement, work: TagWork): void {
   const none = state.undoable === 0;
   render(html`
     <span class="edit-what">${unsafeHTML(PENCIL)}<span>Editing</span></span>
     <span class="edit-said" role="status" aria-live="polite" data-testid="edit-said">${state.line}</span>
+    ${tagTool(work)}
     <button class="edit-undo" data-testid="edit-undo" aria-disabled=${none ? 'true' : 'false'} title=${none ? 'Nothing to take back yet' : 'Take back the last change'}
       @click=${() => { state.undo(); }}>Undo</button>
     <button class="edit-done" data-testid="edit-done" title="Leave editing. Nothing is discarded." @click=${() => end(state)}>Done</button>`, host);
+  afterLine(work, host);
 }

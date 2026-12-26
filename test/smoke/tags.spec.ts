@@ -469,3 +469,94 @@ test.describe('the search box keeps its room', () => {
     });
   }
 });
+
+test.describe('tags given from outside the PDF', () => {
+  const tagsOf = (page: Page) => page.evaluate(() => document.querySelector('sectile-viewer')!.model!.frames.map((frame) => frame.tags.join(' ')));
+
+  test('a PDF without tags has no tag button and no way to add tags; `pageTags` gives it tags to filter by', async ({ page }) => {
+    await openDeck(page, 'plain.pdf');
+    await expect(page.getByTestId('tags-toggle')).toHaveCount(0);
+    await page.evaluate(() => { document.querySelector('sectile-viewer')!.pageTags = [{ name: 'Worked example', pages: [0, 2] }, { name: 'Lab', pages: [4] }]; });
+    await expect.poll(() => tagsOf(page)).toEqual(['worked-example', '', 'worked-example', '', 'lab']);
+    await openPanel(page);
+    await expect(page.getByTestId('tag-chip')).toHaveText([/Worked example\s*2/, /Lab\s*1/]);
+    // Reading only: nothing leads into making tags.
+    await expect(page.getByTestId('tags-edit')).toHaveCount(0);
+    await expect(page.getByTestId('tags-none')).toHaveCount(0);
+    await chip(page, 'worked-example').locator('.facet-main').click();
+    await expect(search(page)).toHaveValue('#worked-example');
+    await expect(page.locator('.thumb')).toHaveCount(2);
+    // Taken away again, the button goes with them.
+    await search(page).fill('');
+    await page.evaluate(() => { document.querySelector('sectile-viewer')!.pageTags = null; });
+    await expect(page.getByTestId('tags-toggle')).toHaveCount(0);
+    await expect.poll(() => tagsOf(page)).toEqual(['', '', '', '', '']);
+  });
+
+  test('they add to the tags of the PDF: a tag of the same key is that tag, under the name the PDF gives it', async ({ page }) => {
+    await openDeck(page);
+    const before = Number(await (async () => { await openPanel(page); return count(page, 'grapnel').textContent(); })());
+    await page.evaluate(() => { document.querySelector('sectile-viewer')!.pageTags = [{ name: 'GRAPNEL', pages: [0] }, { name: 'Recap', pages: [0, 1] }]; });
+    await expect(count(page, 'grapnel')).toHaveText(String(before + 1));
+    await expect(chip(page, 'grapnel').locator('.facet-label')).toHaveText('Grapnel');
+    await expect(count(page, 'recap')).toHaveText('2');
+    // The place and the headings stay as they were.
+    expect(await page.evaluate(() => document.querySelector('sectile-viewer')!.model!.headings.length)).toBeGreaterThan(3);
+  });
+
+  test('tag lines of a sections file beside the PDF tag its pages and leave its headings alone', async ({ page }) => {
+    await page.route('**/plain.sections.txt', (route) => route.fulfill({ contentType: 'text/plain', body: 'sectile: 1\nfile: plain.pdf\npages: 5\ntag Worked example: 1, 3-4\n' }));
+    await openDeck(page, 'plain.pdf');
+    await expect.poll(() => tagsOf(page)).toEqual(['worked-example', '', 'worked-example', 'worked-example', '']);
+    await expect(page.getByTestId('tags-toggle')).toBeVisible();
+    expect(await page.evaluate(() => document.querySelector('sectile-viewer')!.model!.headings.length)).toBe(0);
+    await expect(page.getByTestId('note')).toBeHidden();
+  });
+});
+
+test.describe('an extension that makes tags', () => {
+  test.use({ hasTouch: true });
+
+  test('a plain object says that tags can be added, draws at the foot of the panel, and lets a tap select', async ({ page }) => {
+    await openDeck(page, 'plain.pdf');
+    await expect(page.getByTestId('tags-toggle')).toHaveCount(0);
+    await page.evaluate(() => {
+      const viewer = document.querySelector('sectile-viewer')!;
+      const state = { on: false, ctx: null as null | { restructure(source: number, change: { tags: { name: string; pages: number[] }[] }): void; refresh(): void } };
+      viewer.use({
+        id: 'maker',
+        setup(ctx) { state.ctx = ctx; },
+        tapSelects: () => state.on,
+        tags: {
+          adds: true,
+          all: () => state.on,
+          foot(host) {
+            if (host.firstChild) return;
+            const button = document.createElement('button');
+            button.textContent = 'Make a tag';
+            button.addEventListener('click', () => {
+              state.on = true;
+              state.ctx!.restructure(0, { tags: [{ name: 'Made', pages: [1, 2] }] });
+              state.ctx!.refresh();
+            });
+            host.append(button);
+          },
+        },
+      });
+    });
+    // The button stands in a PDF without tags, and the panel says that there are none.
+    await page.getByTestId('tags-toggle').tap();
+    await expect(page.getByTestId('tags-none')).toHaveText('No tags yet.');
+    await page.getByRole('button', { name: 'Make a tag' }).tap();
+    // What stands at the foot leads out of the panel.
+    await expect(panel(page)).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer')!.model!.frames.map((frame) => frame.tags.join(' ')))).toEqual(['', 'made', 'made', '', '']);
+    expect(await page.evaluate(() => document.querySelector('sectile-viewer')!.pageTags)).toEqual([{ name: 'Made', pages: [1, 2] }]);
+    // Every tag shows its edge, pinned or not, and a tap selects.
+    await expect(page.getByTestId('pin-edge')).toHaveCount(2);
+    await page.locator('.thumb').nth(0).tap();
+    await page.locator('.thumb').nth(3).tap();
+    await expect(page.locator('sectile-lightbox dialog')).toBeHidden();
+    expect(await page.evaluate(() => document.querySelector('sectile-viewer')!.selection)).toBe('1, 4');
+  });
+});

@@ -8,7 +8,7 @@ import { LitElement, html, nothing, type TemplateResult } from 'lit';
 import { NEEDS, missingNeeds, type PdfFacts } from '../core/features.js';
 import type { DocumentModel, RawOutlineItem } from '../core/model.js';
 import { NAMES_FROM } from '../core/names.js';
-import { carried, carryLines, sectionsPrompt, type Carried } from '../core/prompt.js';
+import { askIntro, carried, carryLines, sectionsPrompt, type Carried } from '../core/prompt.js';
 import { formatSections, type AskedPdf } from '../core/sections.js';
 import type { Judgement } from '../core/sectionscheck.js';
 import './ask.js';
@@ -189,7 +189,7 @@ export class SectileStructure extends LitElement {
     const choice = choices.some(({ value, ready }) => ready && value === this.carry) ? this.carry : 'none';
     const { prompt, holds } = this.#asked(facts, choice);
     return html`
-      <p class="quiet">An AI assistant writes them: you copy a prompt, give it to a chat assistant you use, and paste its answer here. The PDF is not changed.</p>
+      <p class="quiet">${askIntro()}</p>
       <sectile-ask .prompt=${prompt} .pdfs=${[{ name: this.name, pages: facts.pages, slides: facts.slides, added: this.given !== null }]} .attach=${choice === 'none'} .choice=${choices.length > 1} .text=${this.#text}
         @copied=${(event: CustomEvent<boolean>) => this.#tell('asked', event.detail)}
         @show=${(event: CustomEvent<ShownAnswer>) => this.#show(facts, event.detail)}>
@@ -214,7 +214,7 @@ export class SectileStructure extends LitElement {
       ${this.added === 0 ? html`<p>Chapters and sections for these PDFs: a table of contents, and sections you can collapse.</p>` : html`
         <p data-testid="sections-replace">The sections of ${of} were added, they are not in the PDFs. A new answer replaces those of the PDFs it names${this.byHand ? ', with everything you changed in them' : ''}.</p>
         <div class="actions"><button data-testid="sections-remove" @click=${() => this.#tell('remove', null)}>Remove the added sections</button></div>`}
-      <p class="quiet">An AI assistant writes them: you copy a prompt, give it to a chat assistant you use, and paste its answer here. The PDFs are not changed.</p>
+      <p class="quiet">${askIntro(true)}</p>
       <sectile-ask .prompt=${sectionsPrompt(pdfs.map(({ name, pages }) => ({ name, facts: { pages } })))} .pdfs=${pdfs} .text=${this.#text}
         @copied=${(event: CustomEvent<boolean>) => this.#tell('asked', event.detail)}
         @show=${(event: CustomEvent<ShownAnswer>) => {

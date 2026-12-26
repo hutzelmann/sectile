@@ -8,7 +8,9 @@ Lets a reader of a PDF that carries a tag record find, combine and mark slides b
 
 ### Requirement: No tags, no difference
 A deck without tags SHALL look and behave as without this capability: no tag button, no tag
-panel, no tag list while typing, no tile edge.
+panel, no tag list while typing, no tile edge. The tags of a deck SHALL be those of its record
+and those given for its pages. Where an installed extension says that tags can be added, the
+tag button SHALL stand also in a deck without tags, and its panel SHALL say "No tags yet."
 
 #### Scenario: Pixel for pixel
 - **WHEN** the fixture deck without tags is shown, and the reader types `#` in the search box
@@ -18,6 +20,11 @@ panel, no tag list while typing, no tile edge.
 #### Scenario: Broken record in the viewer
 - **WHEN** the fixture with a cut-off record is shown
 - **THEN** it is shown as the fixture deck without tags, and no error is shown
+
+#### Scenario: Tags given for pages
+- **WHEN** the fixture deck without tags is given a tag for two pages
+- **THEN** the tag button, the panel, the list while typing and the pins work as for a deck
+  with a record
 
 ### Requirement: The tag panel
 A deck with tags SHALL offer a panel of tag chips, with one chip per tag of the deck in the order

@@ -1,5 +1,5 @@
 // Sections files added with the PDFs, and the prompt that asks for them.
-import { keepSections, sectionsFor, sectionsNote, stemOf } from './collection.js';
+import { keepSections, sectionsFor, sectionsNote, stemOf, tagsFor } from './collection.js';
 import { $ } from './dom.js';
 import { entryById, state, touch } from './state.js';
 import { say } from './status.js';
@@ -11,6 +11,7 @@ const viewerElement = () => $('main sectile-viewer');
 export async function takeSections(files) {
   const named = [];
   const bare = [];
+  const tagged = [];
   const problems = [];
   let added = false;
   for (const file of files) {
@@ -23,13 +24,14 @@ export async function takeSections(files) {
     }
     named.push(...taken.named);
     bare.push(...(taken.bare ?? []));
+    tagged.push(...(taken.tagged ?? []));
     if (taken.problem) problems.push(taken.problem);
     else added = true;
   }
   if (!added) return problems.join(' ');
   applySections();
   const present = state.entries.map((entry) => entry.name);
-  return [...problems, sectionsNote(named, present, bare) || 'Sections added.'].join(' ');
+  return [...problems, sectionsNote(named, present, bare, tagged) || 'Sections added.'].join(' ');
 }
 
 /** Gives the viewer the sections kept for its PDF, once their page count is known. */
@@ -37,6 +39,7 @@ export function applySections(viewer = viewerElement()) {
   const entry = viewer && entryById(Number(viewer.dataset.entry));
   const pages = viewer?.model?.numPages ?? entry?.pages;
   if (!entry || !pages) return;
+  applyTags(viewer, { name: entry.name, pages, alone: state.entries.length === 1 });
   const found = sectionsFor(state.sections, { name: entry.name, pages, alone: state.entries.length === 1 });
   // The same sections are given once: what the reader removed stays removed.
   const signature = JSON.stringify(found);
@@ -45,6 +48,18 @@ export function applySections(viewer = viewerElement()) {
   if (found.items) viewer.outline = found.items;
   else viewer.notify(found.why);
 }
+
+/** Gives the viewer the tags kept for its PDF; the same tags are given once. */
+function applyTags(viewer, pdf) {
+  const tags = tagsFor(state.sections, pdf);
+  const signature = JSON.stringify(tags);
+  if ((viewer.dataset.tags ?? '[]') === signature) return;
+  viewer.dataset.tags = signature;
+  viewer.pageTags = tags.length > 0 ? tags : null;
+}
+
+/** The tags kept for one PDF of a lecture, by position from 0. */
+export const tagsOfPart = (entry) => (entry.pages ? tagsFor(state.sections, { name: entry.name, pages: entry.pages, alone: false }) : []);
 
 /** The sections kept for one PDF of a lecture: `items`, or `why` they cannot be shown, or null. */
 export const sectionsOfPart = (entry) => (entry.pages ? sectionsFor(state.sections, { name: entry.name, pages: entry.pages, alone: false }) : null);
@@ -77,7 +92,8 @@ export function answerInViewer(viewer, { text, names, undone, removed }) {
     const merged = new Map(taken.kept);
     for (const [stem, block] of merged) {
       const old = state.sections.get(stem);
-      if (old && old !== block) merged.set(stem, { ...block, title: block.title ?? old.title, kind: block.kind ?? old.kind, group: block.group ?? old.group });
+      // Tags are not what an answer about sections speaks of: they stay.
+      if (old && old !== block) merged.set(stem, { ...block, title: block.title ?? old.title, kind: block.kind ?? old.kind, group: block.group ?? old.group, tags: block.tags ?? old.tags });
     }
     state.sections = merged;
     showOthers(viewer, taken.named);

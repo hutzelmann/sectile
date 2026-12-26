@@ -1,5 +1,5 @@
 // The standalone page: shows deck.pdf from this folder, or the PDF named by ?file=.
-import { blockFor, chooseFile, isPlainPdfName, nameKey, outlineOf, parseSections, versionProblem } from './sectile.js';
+import { blockFor, chooseFile, isPlainPdfName, nameKey, outlineOf, parseSections, tagsOfLines, versionProblem } from './sectile.js';
 
 /**
  * What `sectile pack` wrote into index.html: the PDF shown by default, a cache key per PDF
@@ -88,6 +88,11 @@ function showSections(viewer, name, { file, own }) {
     if (own || file.files.some((block) => block.file !== null && stem(block.file) === stem(name))) viewer.notify(chosen.why);
     return;
   }
+  // Its tag lines add tags to pages; with no entry beside them the PDF keeps its own headings.
+  const tagged = tagsOfLines(chosen.block.tags ?? [], pages);
+  if (tagged.tags.length > 0) viewer.pageTags = tagged.tags;
+  if (tagged.problems.length > 0) viewer.notify(tagged.problems[0].message);
+  if (chosen.block.lines.length === 0 && (chosen.block.tags?.length ?? 0) > 0) return;
   const { items, problems } = outlineOf(chosen.block, { pages, slides: viewer.model.frames.length });
   if (problems.length > 0) viewer.notify(problems[0].message);
   else viewer.outline = items;

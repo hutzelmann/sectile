@@ -32,8 +32,9 @@ page does:
 |---|---|
 | `F2` on a heading of the table of contents, while editing | rename it; `Enter` keeps, `Esc` leaves |
 | `Enter` on **…**, `↑` `↓`, `Esc` | open the menu of a heading, move in it, close it |
-| `Ctrl+Z` | take back the last change to the sections |
-| `Esc` | end editing, once no name is typed and no menu is open |
+| `T`, while editing | open the field for the tags of the selected pages; `↑` `↓` move in its list, `Enter` takes the entry, `Esc` closes it |
+| `Ctrl+Z` | take back the last change to the sections or tags |
+| `Esc` | end editing, once no name is typed and no menu or field is open |
 
 With pages selected, these keys move the selection, and `Shift` extends it. Without a
 selection the arrows scroll.
