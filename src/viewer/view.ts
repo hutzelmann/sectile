@@ -172,7 +172,13 @@ export class GridView implements ReactiveController {
     const top = this.#parts.scroll.top - this.padding;
     const first = rowAt(layout.rows, top - buffer);
     const last = rowAt(layout.rows, top + this.state.viewHeight + buffer);
-    return { rows: layout.rows.slice(first, last + 1), first, last };
+    const rows = layout.rows.slice(first, last + 1);
+    // The row of the page the keys stand on is drawn also out of view: Tab finds its page there.
+    const pinned = this.#parts.selection.keys.pinned;
+    const at = pinned === null ? -1 : layout.rowOfFrame[pinned];
+    if (at >= 0 && at < first) rows.unshift(layout.rows[at]);
+    if (at > last) rows.push(layout.rows[at]);
+    return { rows, first, last };
   }
 
   /** Tiles start at the left edge, in line with the headings. */

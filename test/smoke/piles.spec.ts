@@ -80,7 +80,7 @@ async function reach(page: Page, target: Locator): Promise<void> {
 }
 
 /** What a row holds, in the order of the page: names of groups, piles, stubs and slides. */
-const order = (row: Locator): Promise<string[]> => row.evaluate((el) => [...el.children].flatMap((child) => {
+const order = (row: Locator): Promise<string[]> => row.evaluate((el) => [...el.children].flatMap((child) => (child.matches('.as-cell') ? [...child.children] : [child])).flatMap((child) => {
   if (/^H[1-6]$/.test(child.tagName)) return [`${child.tagName.toLowerCase()}:${child.querySelector('button')?.getAttribute('aria-label')}`];
   if (child.matches('.tile')) return [child.getAttribute('data-label') ?? ''];
   if (child.matches('.stub.own')) return ['pile'];
@@ -234,7 +234,8 @@ test.describe('opening a pile without a name', () => {
   test('opens by keyboard and gives focus to the first slide (scenario: By keyboard)', async ({ page }) => {
     await reach(page, pileOf(page, '1.3 Summary'));
     await heading(page, '1.3 Summary').locator('button').focus();
-    await page.keyboard.press('Tab');
+    // From what folds to what folds next: the down arrow.
+    await page.keyboard.press('ArrowDown');
     const pile = pileOf(page, '1.3 Summary');
     await expect(pile).toBeFocused();
     await expect(pile).toHaveAccessibleName('1.3 Summary: show the 6 pages');

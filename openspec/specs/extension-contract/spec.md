@@ -292,7 +292,9 @@ able to read the tags given for its pages and the tags the PDF brings.
 ### Requirement: A tap that selects
 An extension SHALL be able to say that, for as long as it says so, a tap with a finger on a
 card selects or deselects it instead of enlarging the page. When it says so no longer, and
-without such an extension, a tap SHALL enlarge.
+without such an extension, a tap SHALL enlarge unless pages are selected (see capability
+slide-grid, selecting pages by touch). While it says so, a long press SHALL add nothing: no
+panel opens and no hint is shown.
 
 #### Scenario: While it says so
 - **WHEN** the extension says so and the reader taps two cards

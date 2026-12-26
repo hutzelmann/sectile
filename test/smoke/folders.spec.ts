@@ -69,7 +69,7 @@ async function fold(page: Page): Promise<void> {
 }
 
 /** What a row holds, in the order of the page: headings, piles, stubs and slides. */
-const order = (row: Locator): Promise<string[]> => row.evaluate((el) => [...el.children].flatMap((child) => {
+const order = (row: Locator): Promise<string[]> => row.evaluate((el) => [...el.children].flatMap((child) => (child.matches('.as-cell') ? [...child.children] : [child])).flatMap((child) => {
   if (/^H[1-6]$/.test(child.tagName)) return [`${child.tagName.toLowerCase()}:${child.querySelector('button')?.getAttribute('aria-label')}`];
   if (child.matches('.tile')) return [child.getAttribute('data-label') ?? ''];
   if (child.matches('.stub.own')) return ['pile'];
@@ -263,8 +263,9 @@ test.describe('piles of groups in a folder', () => {
       '1.1 Docking Principles: show the 4 pages', 'Economy of movements: show the 2 pages',
       'Lengthy group name / one that has to wrap twice: show the 2 pages', 'Open decks: show the 2 pages',
     ];
+    // From what folds to what folds next: the down arrow.
     for (const name of names) {
-      await page.keyboard.press('Tab');
+      await page.keyboard.press('ArrowDown');
       await expect(page.getByRole('button', { name, exact: true })).toBeFocused();
     }
   });
@@ -391,7 +392,7 @@ test.describe('folders in the map', () => {
   const inMap = (inner: Locator) => inner.evaluate((element) => {
     const root = element.getRootNode() as ShadowRoot;
     const sheet = root.querySelector('.sheet') as HTMLElement;
-    const row = element.parentElement as HTMLElement;
+    const row = element.closest('.row') as HTMLElement;
     const canvas = root.querySelector('sectile-minimap')!.shadowRoot!.querySelector('canvas')!;
     const ratio = canvas.width / canvas.clientWidth;
     const sx = canvas.clientWidth / sheet.clientWidth;

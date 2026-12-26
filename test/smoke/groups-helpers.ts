@@ -45,7 +45,7 @@ export async function show(page: Page, label: string): Promise<void> {
 }
 
 /** Headings and slides of a row in the order of the page. */
-export const order = (row: Locator): Promise<string[]> => row.evaluate((el) => [...el.children].flatMap((child) => {
+export const order = (row: Locator): Promise<string[]> => row.evaluate((el) => [...el.children].flatMap((child) => (child.matches('.as-cell') ? [...child.children] : [child])).flatMap((child) => {
   if (/^H[1-6]$/.test(child.tagName)) return [`${child.tagName.toLowerCase()}:${child.querySelector('button')?.getAttribute('aria-label')}`];
   if (child.matches('.tile')) return [child.getAttribute('data-label') ?? ''];
   if (child.matches('.stub')) return ['stub'];

@@ -28,27 +28,17 @@ export const cellKey = (cell: Cell): string =>
  * with Ctrl the arrows by section (left, right) and by chapter (up, down). Shift, which
  * extends the selection, is left to the caller.
  */
+const MOVES: Record<string, SelectionMove> = {
+  ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Home: 'rowStart', End: 'rowEnd', PageUp: 'pageUp', PageDown: 'pageDown',
+};
+const CTRL_MOVES: Record<string, SelectionMove> = {
+  ArrowLeft: 'previousSection', ArrowRight: 'nextSection', ArrowUp: 'previousChapter', ArrowDown: 'nextChapter', Home: 'home', End: 'end',
+};
+
+/** Where a key leads in the grid: by page, row and screen; with Ctrl by section, chapter and to the ends. */
 export function selectionMoveOf(event: KeyboardEvent): SelectionMove | null {
-  if (event.ctrlKey) {
-    switch (event.key) {
-      case 'ArrowLeft': return 'previousSection';
-      case 'ArrowRight': return 'nextSection';
-      case 'ArrowUp': return 'previousChapter';
-      case 'ArrowDown': return 'nextChapter';
-      default: return null;
-    }
-  }
-  switch (event.key) {
-    case 'ArrowLeft': return 'left';
-    case 'ArrowRight': return 'right';
-    case 'ArrowUp': return 'up';
-    case 'ArrowDown': return 'down';
-    case 'Home': return 'home';
-    case 'End': return 'end';
-    case 'PageUp': return 'pageUp';
-    case 'PageDown': return 'pageDown';
-    default: return null;
-  }
+  const moves = event.ctrlKey ? CTRL_MOVES : MOVES;
+  return Object.hasOwn(moves, event.key) ? moves[event.key] : null;
 }
 
 /** A heading element of this level: a row of its own, or the name of a group. */

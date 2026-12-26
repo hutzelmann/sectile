@@ -127,6 +127,15 @@ describe('moving the selection by key', () => {
   };
   const to = (from: number, move: Parameters<typeof moveTarget>[1], over: Partial<SelectionGround> = {}) => moveTarget(from, move, { ...ground, ...over });
 
+  it('goes to the first and the last slide of its row, past a pile, and stays at the edge (scenario: Home and End)', () => {
+    expect(to(5, 'rowStart')).toBe(3);
+    expect(to(5, 'rowEnd')).toBe(6);
+    expect(to(8, 'rowStart')).toBe(7);
+    expect(to(9, 'rowEnd')).toBe(10);
+    expect(to(3, 'rowStart')).toBeNull();
+    expect(to(2, 'rowEnd')).toBeNull();
+  });
+
   it('goes left and right in reading order, across rows (scenario: Left and right)', () => {
     expect(to(4, 'left')).toBe(3);
     expect(to(4, 'right')).toBe(5);

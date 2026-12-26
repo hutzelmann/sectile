@@ -235,7 +235,10 @@ test.describe('keyboard only', () => {
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('crumbs').locator('.crumb')).toHaveText(['1. Introduction']);
 
-    await tabTo(page, (el) => el.cls.includes('heading-button'));
+    // Tab comes into the grid at a page; the heading it stands under is one step back from there.
+    await tabTo(page, (el) => el.cls === 'thumb');
+    await page.keyboard.press('Shift+Tab');
+    await expect(page.locator('.heading-button:focus')).toHaveCount(1);
     const name = await page.evaluate(() => {
       const root = document.querySelector('sectile-viewer')!.shadowRoot!;
       return root.activeElement!.textContent!.trim();
@@ -245,12 +248,14 @@ test.describe('keyboard only', () => {
     await page.keyboard.press('Space');
     await expect(heading(page, name).getByRole('button')).toHaveAttribute('aria-expanded', 'true');
 
+    // On from the heading: back to the page. The arrows go to a slide with steps, Tab to its badge.
     await tabTo(page, (el) => el.cls === 'thumb');
+    for (let i = 0; i < 20 && !(await page.evaluate(() => document.querySelector('sectile-viewer')!.shadowRoot!.activeElement?.closest('.tile')?.querySelector('.badge') !== null)); i++) await page.keyboard.press('ArrowRight');
     await tabTo(page, (el) => el.cls === 'badge');
     await page.keyboard.press('Enter');
     await expect(page.locator('.badge[aria-expanded="true"]').first()).toBeVisible();
 
-    await tabTo(page, (el) => el.cls === 'thumb');
+    await tabTo(page, (el) => el.cls === 'thumb', 'Shift+Tab');
     await page.keyboard.press('Enter');
     await expect(dialog(page)).toHaveAttribute('open', '');
     await page.keyboard.press('ArrowRight');

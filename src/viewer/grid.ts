@@ -2,6 +2,7 @@
  * The grid: the area that scrolls, with its messages, rows, cards and piles.
  */
 import { html, nothing, type TemplateResult } from 'lit';
+import { ifDefined } from 'lit/directives/if-defined.js';
 import { repeat } from 'lit/directives/repeat.js';
 import type { Cell, Row, TileSpec, TrayPart } from '../core/layout.js';
 import { cardWord, pageAt, type Frame } from '../core/model.js';
@@ -30,8 +31,14 @@ export class Grid {
     const layout = view.layout;
     const { rows } = view.visibleRows();
     const inset = layout ? view.rowInset(layout) : 0;
+    // A grid for assistive technology, once it has rows: of them only those near the view are drawn, each with its number.
+    const gridRole = layout && layout.rows.length > 0 ? 'grid' : undefined;
     return html`
-          <div class="scroller" tabindex="-1" @scroll=${scroll.onScroll}
+          <div class="scroller" tabindex="-1" @scroll=${() => { scroll.onScroll(); selection.press.cancel(); }}
+            @pointermove=${(event: PointerEvent) => selection.press.move(event)}
+            @pointerup=${() => selection.press.lift()} @pointercancel=${() => selection.press.cancel()}
+            @contextmenu=${(event: Event) => selection.contextMenu(event)}
+            @focusin=${(event: FocusEvent) => selection.keys.focused(event)} @focusout=${() => queueMicrotask(() => selection.keys.apply())}
             @pointerdown=${(event: PointerEvent) => {
               selection.pointerDown(event);
               scroll.unfollow();
@@ -46,9 +53,10 @@ export class Grid {
               <div class="message" role="status" data-testid="empty">
                 ${search.emptyWords()}
               </div>` : nothing}
-            <div class="sheet" style="height:${view.contentHeight}px">
+            <div class="sheet" style="height:${view.contentHeight}px" role=${ifDefined(gridRole)} aria-label=${ifDefined(gridRole && `${cardWord(document.model) === 'slide' ? 'Slides' : 'Pages'}`)}
+              aria-multiselectable=${ifDefined(gridRole && 'true')} aria-rowcount=${ifDefined(gridRole && layout?.rows.length)}>
               ${view.visibleBands().map((band) => html`
-                <div class="band" data-chapter=${band.index}
+                <div class="band" aria-hidden="true" data-chapter=${band.index}
                   style="top:${band.top + view.padding}px;height:${band.height}px;background:var(--_chapter-${band.index % CHAPTER_COLOURS});border-left-color:var(--_chapter-strong-${band.index % CHAPTER_COLOURS})"></div>`)}
               ${repeat(rows, (row) => rowKey(row), (row) => this.#row(row, inset))}
               ${this.#parts.trays.ring(inset)}
@@ -58,6 +66,10 @@ export class Grid {
 
   #row(row: Row, inset: number): TemplateResult {
     const top = row.top + this.#parts.view.padding;
+    const layout = this.#parts.view.layout!;
+    const at = layout.rows.indexOf(row) + 1;
+    /** A row with one cell over all columns, which takes no box of its own. */
+    const wide = (content: TemplateResult): TemplateResult => html`<div class="as-row" role="row" aria-rowindex=${at}><div class="as-cell" role="gridcell" aria-colspan=${layout.columns}>${content}</div></div>`;
     if (row.kind === 'heading') {
       const { heading } = row;
       const deco = decorated(this.#parts.extensions.decorate(groupTarget(heading, 'row', row.collapsed)));
@@ -70,20 +82,20 @@ export class Grid {
           ${deco.at('caption')}
         </button>`;
       const style = `top:${top}px;height:${row.height}px;left:${this.#parts.view.padding}px;right:${this.#parts.view.padding}px`;
-      return headingElement(elementLevel(this.#parts.document.model, heading), `row heading rank-${Math.min(6, heading.rank)}`, style, heading.id, html`${button}${deco.at('edge')}`);
+      return wide(headingElement(elementLevel(this.#parts.document.model, heading), `row heading rank-${Math.min(6, heading.rank)}`, style, heading.id, html`${button}${deco.at('edge')}`));
     }
     if (row.kind === 'ghost') {
       const width = this.#parts.zoom.width;
       return html`
-        <div class="row tiles" style="top:${top}px;left:${this.#parts.view.padding + inset}px" data-ghost=${row.heading.id}>
-          <div class="ghost" style="width:${width}px;height:${row.height}px">
+        <div class="row tiles" role="row" aria-rowindex=${at} style="top:${top}px;left:${this.#parts.view.padding + inset}px" data-ghost=${row.heading.id}>
+          <div class="ghost" role="gridcell" style="width:${width}px;height:${row.height}px">
             <span>No match in this section</span>
           </div>
         </div>`;
     }
     if (row.kind === 'break') {
-      return html`<div class="row break" role="separator"
-        style="top:${top}px;height:${row.height}px;left:${this.#parts.view.padding}px;right:${this.#parts.view.padding}px"></div>`;
+      return wide(html`<div class="row break" role="separator"
+        style="top:${top}px;height:${row.height}px;left:${this.#parts.view.padding}px;right:${this.#parts.view.padding}px"></div>`);
     }
     // The cells in their columns; before the first cell of each part of a group, its name, and
     // of a section in a folder, the folder with the name on its tab.
@@ -110,7 +122,7 @@ export class Grid {
       items.push({ key: cellKey(cell), view: this.#cell(cell, row.height - row.lane, folder !== null) });
     });
     return html`
-      <div class="row tiles" style="top:${top}px;left:${this.#parts.view.padding + inset}px;gap:${this.#parts.zoom.gap}px;padding-top:${row.lane}px">
+      <div class="row tiles" role="row" aria-rowindex=${at} style="top:${top}px;left:${this.#parts.view.padding + inset}px;gap:${this.#parts.zoom.gap}px;padding-top:${row.lane}px">
         ${repeat(items, (item) => item.key, (item) => item.view)}
       </div>`;
   }
@@ -121,7 +133,7 @@ export class Grid {
     const width = this.#parts.zoom.width;
     if (cell.kind === 'ghost') {
       return html`
-        <div class="ghost" style="width:${width}px;height:${height}px" data-ghost=${cell.heading.id}>
+        <div class="ghost" role="gridcell" style="width:${width}px;height:${height}px" data-ghost=${cell.heading.id}>
           <span>No match in this section</span>
         </div>`;
     }
@@ -135,7 +147,7 @@ export class Grid {
     // more than stay on the tray, a pixel inside its edge.
     const sheets = Math.max(0, Math.min(3, frames.length - 1, Math.floor((this.#parts.view.trayReach - 1) / 2)));
     const section = !cell.own && inFolder ? heading.parent : null;
-    return renderPile({
+    return html`<div class="as-cell" role="gridcell">${renderPile({
       heading, cover, page: lastPage(this.#parts.document.model!, cover), sheets, width, imageHeight: this.#parts.view.imageHeight, captionHeight: this.#parts.view.captionHeight,
       decided: frames.length === 1 || this.#parts.previews.coverKnown(heading.id),
       pins: this.#parts.tags.pinEdge(this.#parts.tags.pileTags(heading)),
@@ -143,7 +155,7 @@ export class Grid {
       kind: section ? 'folder' : cell.own ? 'own' : 'group',
       word: cardWord(this.#parts.document.model),
       open: section ? () => this.#parts.folds.openFolder(section, heading) : cell.own ? () => this.#parts.folds.openPile(heading) : () => this.#parts.folds.toggle(heading),
-    });
+    })}</div>`;
   }
 
   /** "Page 7", or "Slide 7" where slides build up over pages; among several PDFs with the PDF's name before it: two pages 7 are told apart. */
@@ -171,7 +183,7 @@ export class Grid {
     const only = whole ? null : step;
     const deco = decorated(this.#parts.extensions.decorate({ kind: 'slide', frame, step: only, small: size === 'small' }));
     return html`
-      <div class="tile ${size} ${this.#parts.navigate.state.marked === frame.index ? 'marked' : ''} ${selected ? 'selected' : ''} ${linkTo ? 'link-to' : ''} ${linkFrom ? 'link-from' : ''} ${deco.class}" style="width:${width}px;--_image-height:${imageHeight}px" ${dataAttributes(deco.data)}
+      <div class="tile ${size} ${this.#parts.navigate.state.marked === frame.index ? 'marked' : ''} ${selected ? 'selected' : ''} ${linkTo ? 'link-to' : ''} ${linkFrom ? 'link-from' : ''} ${deco.class}" role="gridcell" aria-selected=${selected ? 'true' : 'false'} style="width:${width}px;--_image-height:${imageHeight}px" ${dataAttributes(deco.data)}
         data-frame=${frame.index} data-label=${frame.label} data-step=${step}>
         ${deco.at('strip')}${deco.at('picture')}
         <button class="thumb" data-fk="t${key}" style="height:${imageHeight}px" aria-label=${name + deco.label} title=${title ?? frame.label}

@@ -213,7 +213,8 @@ every PDF, also in one without headings.
 
 ### Requirement: A tap selects while editing
 While editing, a tap with a finger on a page SHALL select it, and a tap on a selected page
-SHALL deselect it. Outside editing a tap SHALL enlarge the page, as before.
+SHALL deselect it. Outside editing a tap SHALL enlarge the page unless pages are selected,
+which a long press does there (see capability slide-grid).
 
 #### Scenario: Phone
 - **WHEN** editing is on in a window 390 px wide with touch, and the reader taps three pages

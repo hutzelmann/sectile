@@ -87,6 +87,9 @@ export class Search implements ReactiveController {
 
   /** A key in a text field: the text is the field's own, but Escape empties the search. */
   typed(event: KeyboardEvent): void {
+    // Down from the search field: to the pages, at the one the keys stand on.
+    if (event.key === 'ArrowDown' && !event.ctrlKey && !event.altKey && !event.metaKey && (event.composedPath()[0] as Element).matches?.('input[type="search"]')
+      && this.#parts.selection.keys.enter()) event.preventDefault();
     if (event.key !== 'Escape' || this.state.query === '') return;
     this.state.query = '';
     this.run();

@@ -440,7 +440,18 @@ properties, and host page styles SHALL NOT otherwise affect the viewer.
 
 ### Requirement: Keyboard access
 Tiles, headings and all controls SHALL be reachable and operable by keyboard. A control that has
-focus SHALL keep it when the grid is redrawn around it.
+focus SHALL keep it when the grid is redrawn around it. The grid SHALL be one stop for Tab: Tab
+SHALL come in at the page visited last (by key, click or focus), where that page is not shown
+at the next page shown, and where none was visited at the first page in view; it SHALL go
+through what that page offers, and then leave the grid. The page come in at SHALL come into
+view, also when it stood far from what was shown. Shift+Tab on a page SHALL go to the heading
+that page stands under, where one shows; there the up and down arrows SHALL go to what folds
+before and after it (headings, names of groups, tabs of folders and piles, folded or not),
+Home and End to the first and the last, Tab past the last control of the heading back to the
+page, and Shift+Tab out of the grid. Controls an extension draws on a page or a heading SHALL
+be stops of that page or heading in the same way. The down arrow in the search field SHALL
+move the focus to the page Tab would come in at. The page that has the focus SHALL show a ring
+of its own, different from that of a selected page and there before its preview is drawn.
 
 #### Scenario: Opening a slide by keyboard
 - **WHEN** the reader moves focus to a tile and presses Enter
@@ -449,6 +460,42 @@ focus SHALL keep it when the grid is redrawn around it.
 #### Scenario: Folding a section twice by keyboard
 - **WHEN** the reader moves focus to a heading and presses Space twice
 - **THEN** the section folds and unfolds again, and the heading keeps focus and its place
+
+#### Scenario: One stop
+- **WHEN** the focus is on the last control of the toolbar of the fixture deck and the reader
+  presses Tab three times
+- **THEN** the focus is on page `1`, then on its "Copy link", then outside the grid, and no
+  other control in the grid is a stop for Tab
+
+#### Scenario: The page visited last
+- **WHEN** the reader went to `0:07` with the arrows, moved the focus to the search field,
+  scrolled the grid to its end and presses Tab until the focus is in the grid
+- **THEN** `0:07` has the focus and is in view
+
+#### Scenario: Under a filter
+- **WHEN** `0:03` was visited, a search shows only the third chapter and the reader presses Tab
+  until the focus is in the grid
+- **THEN** `3:01` has the focus
+
+#### Scenario: The heading above
+- **WHEN** `0:07` has the focus and the reader presses Shift+Tab
+- **THEN** the button of the heading "2. Organization part 2" has the focus
+
+#### Scenario: Among headings
+- **WHEN** a heading has the focus and the reader presses the down arrow, the up arrow, End and
+  Home
+- **THEN** the next heading, the first again, the last and the first heading of the grid have
+  the focus in turn, each in view, and Tab then leads back to the page come from
+
+#### Scenario: A folded section
+- **WHEN** a heading was folded with Space and the reader goes away from it with the down arrow
+  and back with the up arrow
+- **THEN** the folded heading has the focus again and Enter unfolds it
+
+#### Scenario: Seen
+- **WHEN** `0:03` is selected and the keys stand on `0:04`
+- **THEN** `0:04` has an outline that `0:03` has not, and a page reached with Ctrl+End has it
+  at once
 
 ### Requirement: Groups side by side
 A heading of level 3 or deeper with frames of its own and no sub-headings is a group. A group
@@ -1182,36 +1229,51 @@ continued, and no heading.
 - **THEN** its folder starts the next row
 
 ### Requirement: Moving the selection with the keyboard
-While slides are selected and the focus is in the grid, the arrow keys SHALL move the selection
-as in a file manager: to the slide before or after in reading order, or above or below in the
-same column. The slide moved to SHALL be selected alone, come into view and take the focus. The
-keys SHALL move from the slide selected or moved to last, among the slides that stand as tiles.
-Where there is no slide that way, the selection and the place of the grid SHALL stay.
+While a page has the focus, the arrow keys SHALL go from page to page whether or not pages are
+selected: to the page before or after in reading order, or above or below in the same column,
+among the pages that stand as tiles, past headings and folded sections and from one PDF to the
+next. The page gone to SHALL take the focus and come into view. The selection SHALL stay as it
+is. While the grid itself has the focus and pages are selected, the keys SHALL go on from the
+page selected last. Where there is no page that way, the focus and the place of the grid SHALL
+stay.
 
 #### Scenario: Left and right
 - **WHEN** the reader clicks `0:03` on the fixture deck at four tiles per row and presses the
   right arrow, then the left arrow three times
-- **THEN** after the first key `0:04` alone is selected and has the focus, and after the last
-  `0:01`, the slide before `0:02` in the row above
+- **THEN** after the first key `0:04` has the focus, after the last `0:01`, the slide before
+  `0:02` in the row above, and `0:03` alone is selected throughout
 
 #### Scenario: Up and down
-- **WHEN** `0:03` is selected at four tiles per row and the reader presses the down arrow twice
-  and the up arrow once
-- **THEN** `0:07`, then `0:11`, then `0:07` is selected: the slide in the same column of the
+- **WHEN** `0:03` has the focus at four tiles per row and the reader presses the down arrow
+  twice and the up arrow once
+- **THEN** `0:07`, then `0:11`, then `0:07` has the focus: the slide in the same column of the
   next row of slides, past the heading between them
 
+#### Scenario: Several pages by keys
+- **WHEN** nothing is selected and the reader goes with the arrows to `0:02`, `0:04` and `0:08`
+  and presses Space on each
+- **THEN** these three pages are selected, and Space once more on `0:08` takes it out
+
+#### Scenario: Past a folded section
+- **WHEN** the second section of the first chapter is folded, `0:03` has the focus and the
+  reader presses the down arrow
+- **THEN** `0:11` has the focus, the page below in the next section that is open
+
 #### Scenario: At the end
-- **WHEN** the first slide is selected and the reader presses the left arrow and the up arrow
-- **THEN** it stays selected and the grid does not scroll
+- **WHEN** the first slide has the focus and the reader presses the left arrow, the up arrow
+  and Home
+- **THEN** it keeps the focus and the grid does not scroll
 
 #### Scenario: Slides in piles
-- **WHEN** slides are folded into piles, `0:01` is selected and the reader presses the right arrow
-- **THEN** `1:01` is selected, the next slide that stands as a tile, and no pile is opened
+- **WHEN** slides are folded into piles, `0:01` has the focus and the reader presses the right
+  arrow
+- **THEN** `1:01` has the focus, the next slide that stands as a tile, and no pile is opened
 
 ### Requirement: Extending the selection with the keyboard
-Shift with a key that moves the selection SHALL select everything from the slide the selection
-started at to the slide moved to, among the slides shown. A key without Shift SHALL then select
-one slide again, seen from the slide reached last.
+Shift with a key that goes to another page SHALL select everything from the slide the
+selection started at to the slide gone to, among the slides shown; without a selection it
+SHALL start at the page the keys stood on. A key without Shift SHALL then go on and leave the
+selection as it is.
 
 #### Scenario: Extending
 - **WHEN** `0:02` is selected and the reader presses Shift with the right arrow twice, then
@@ -1220,51 +1282,64 @@ one slide again, seen from the slide reached last.
 
 #### Scenario: One slide again
 - **WHEN** `0:01` and `0:02` are selected that way and the reader presses the right arrow
-- **THEN** `0:02` alone is selected
+- **THEN** `0:02` has the focus and both stay selected
 
 ### Requirement: Further keys for the selection
-While slides are selected and the focus is in the grid: Home and End SHALL move the selection
-to the first and the last slide shown, Page Up and Page Down by as many rows as the grid shows;
-Ctrl with the left or right arrow SHALL move it to the first slide of the section before or
-after, Ctrl with the up or down arrow to that of the chapter before or after. Enter SHALL open
-the slide the keys stand on. Ctrl+C SHALL copy the selection as its range text unless text is
-marked on the page.
+While a page has the focus: Home and End SHALL go to the first and the last page of its row,
+Ctrl+Home and Ctrl+End to the first and the last page shown, Page Up and Page Down by as many
+rows as the grid shows; Ctrl with the left or right arrow SHALL go to the first slide of the
+section before or after, Ctrl with the up or down arrow to that of the chapter before or
+after. Enter SHALL open the slide the keys stand on. Ctrl+C SHALL copy the selection as its
+range text unless text is marked on the page. Keys held with Alt or Meta SHALL be left alone.
 
 #### Scenario: Home and End
-- **WHEN** `0:03` is selected and the reader presses End, then Home
-- **THEN** `3:13`, then `1` is selected and in view
+- **WHEN** `0:03` has the focus at four tiles per row and the reader presses End, Home,
+  Ctrl+End and Ctrl+Home
+- **THEN** `0:05`, `0:02`, `3:13` and `1` have the focus in turn, each in view
 
 #### Scenario: Page keys
-- **WHEN** `0:01` is selected and the reader presses Page Down, then Page Up
-- **THEN** a slide more than one row further down is selected and in view, then `0:01` again
+- **WHEN** `0:01` has the focus and the reader presses Page Down, then Page Up
+- **THEN** a slide more than one row further down has the focus and is in view, then `0:01`
+  again
 
 #### Scenario: Sections and chapters
-- **WHEN** `0:07` is selected and the reader presses Ctrl with the left arrow twice, then Ctrl
-  with the down arrow
-- **THEN** `0:06`, then `0:02`, then `1:01` is selected
+- **WHEN** `0:07` has the focus and the reader presses Ctrl with the left arrow twice, then
+  Ctrl with the down arrow
+- **THEN** `0:06`, then `0:02`, then `1:01` has the focus
 
 #### Scenario: Enter
-- **WHEN** the reader moves the selection to `0:04` with the right arrow and presses Enter
-- **THEN** `0:04` opens enlarged, and the arrows step through slides there without changing
-  the selection
+- **WHEN** the reader goes to `0:04` with the right arrow and presses Enter
+- **THEN** `0:04` opens enlarged, the arrows step through slides there, and closed the page
+  shown last has the focus
 
 #### Scenario: Copying
 - **WHEN** `0:02` to `0:04` are selected and the reader presses Ctrl+C
 - **THEN** the clipboard holds `0:02-0:04`
 
 ### Requirement: Keys without a selection and outside the grid
-Without a selection the arrow keys, Home, End and the page keys SHALL scroll the grid as the
-browser does. While the focus is in the table of contents, the search field or a panel, they
-SHALL NOT move the selection.
+While the grid itself has the focus, not a page, and nothing is selected, an arrow key SHALL
+move the focus to the page Tab would come in at; Home, End and the page keys SHALL scroll the
+grid as the browser does. While the focus is in the
+table of contents, the search field (but for the down arrow), a panel or anywhere outside the
+grid, the viewer SHALL NOT take these keys: they do what the browser or the page around the
+viewer does with them. A key an extension takes SHALL NOT reach the grid.
 
 #### Scenario: Nothing selected
-- **WHEN** nothing is selected, the grid has the focus and the reader presses the down arrow
-- **THEN** the grid scrolls and nothing is selected
+- **WHEN** nothing is selected, the grid itself has the focus and the reader presses Page Down,
+  then the down arrow twice
+- **THEN** the grid scrolls, then the first page in view has the focus, then the page below
+  it, and nothing is selected
 
 #### Scenario: Elsewhere
 - **WHEN** `0:03` is selected, the focus is on an entry of the table of contents and the reader
   presses the right arrow
-- **THEN** `0:03` stays selected
+- **THEN** `0:03` stays selected and the entry keeps the focus
+
+#### Scenario: Keys of others
+- **WHEN** a page has the focus, an extension answers `true` to the right arrow and the reader
+  presses it; then the focus is on a button of the toolbar and the reader presses the down arrow
+- **THEN** the focus stays on the page, and the page around the viewer gets the down arrow
+  with its default not prevented
 
 ### Requirement: A title is said once
 The caption of a slide SHALL NOT say as loudly again what stands directly before it in the
@@ -1293,3 +1368,72 @@ be shown.
 #### Scenario: Under a search
 - **WHEN** a search leaves only the third of four slides titled "Kneading"
 - **THEN** its card shows "Kneading"
+
+### Requirement: Selecting pages by touch
+While reading, a finger held on a page or its caption for half a second SHALL select that page
+and SHALL NOT enlarge it; lifting the finger SHALL change nothing more. While pages are
+selected, a tap with a finger on a page SHALL add it to the selection or take it out, and SHALL
+NOT enlarge it; with nothing selected a tap SHALL enlarge, as before. The first page selected
+by a long press SHALL bring up the selection panel, which for a finger SHALL hold "Copy" and
+"Clear" with its word, each at least 40 px high. A finger that moves more than 10 px before
+the half second is over, a scroll of the grid and a second finger SHALL select nothing. Where
+the finger that selected a page goes on to scroll the grid without a lift between, that
+selection SHALL be taken back and the panel it brought up SHALL close. The
+browser's own menu for a long press SHALL NOT open over a page, and no text SHALL be marked.
+A mouse held on a page SHALL select on its click as before.
+
+#### Scenario: Held
+- **WHEN** nothing is selected and the reader holds a finger on the second page for 700 ms
+- **THEN** the second page is selected, no page is enlarged, and the selection panel shows
+  "Copy" and "Clear"
+
+#### Scenario: Further taps
+- **WHEN** the second page is selected that way and the reader taps the fourth, the third and
+  the third again
+- **THEN** the selection reads `2, 4` and no page was enlarged
+
+#### Scenario: The end
+- **WHEN** the reader taps "Clear" and then a page
+- **THEN** nothing is selected and the page is enlarged
+
+#### Scenario: Tap
+- **WHEN** the only selected page is tapped
+- **THEN** nothing is selected, and the next tap enlarges
+
+#### Scenario: No selection by a gesture
+- **WHEN** the reader rests a finger on a page for 300 ms and drags it to scroll, lets a finger
+  slip 14 px before holding it, or holds two fingers on the grid
+- **THEN** nothing is selected
+
+#### Scenario: Rested, then scrolled
+- **WHEN** a finger rests on a page for 650 ms, so that the page is selected, and then drags
+  the grid upwards and lifts
+- **THEN** the grid has scrolled, nothing is selected and no selection panel shows
+
+#### Scenario: The browser stays out
+- **WHEN** a finger is held on the caption of a page
+- **THEN** the page is selected, the browser's menu for it is prevented and no text is marked
+
+### Requirement: The long press is told once
+Where the device's pointer is a finger, the viewer SHALL say once per browser, in its note
+when a PDF is shown: "Tap a page to enlarge it. Press and hold to select it." (with "slide"
+where slides build up over pages). The help behind the search options SHALL say the same there.
+Where the pointer is a mouse, neither SHALL show.
+
+#### Scenario: Told once
+- **WHEN** a PDF is shown on a touch device for the first time, and then again after a reload
+- **THEN** the note says it the first time and not the second, and the help holds the row
+
+### Requirement: Roles of a grid
+For assistive technology the pages SHALL be a grid: the sheet with role `grid`, a name ("Slides"
+or "Pages"), `aria-multiselectable` and the number of all its rows; every row drawn with role
+`row` and its number among all rows, in rising order; every page a `gridcell` with
+`aria-selected`. A heading SHALL stay a heading of its level, inside a cell of a row of its
+own. What is drawn for the eye alone (bands, trays, rings) SHALL be hidden from assistive
+technology.
+
+#### Scenario: Roles
+- **WHEN** the fixture deck is shown
+- **THEN** every child of the grid is a row or hidden, every child of a row a cell or hidden,
+  fewer rows are drawn than `aria-rowcount` says, the heading "0. Organization" is a heading
+  of level 1 inside a cell, and a selected page is a selected cell

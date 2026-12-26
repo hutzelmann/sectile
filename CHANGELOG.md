@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- The arrow keys go from page to page in the grid, across headings, folded sections and PDFs,
+  whether or not pages are selected, and `Tab` treats the pages as one stop: it comes in at the
+  page visited last, goes through what that page offers and leaves. `Shift+Tab` on a page goes
+  to its heading, where `↑` `↓` go from heading to heading; `↓` in the search box goes to the
+  pages, and so does an arrow right after a PDF was opened. The page the keys stand on has a ring of its own. **Changed:** the arrows now move the
+  focus and leave the selection (before, with a page selected, they selected the next page
+  alone); `Space` selects, `Shift` with a key extends. `Home` and `End` keep to the row;
+  `Ctrl+Home` and `Ctrl+End` go to the first and last page. For a page that embeds the viewer:
+  the viewer takes these keys only while the focus is on a page or a heading of its grid, an
+  extension is still asked first, and keys with Alt or Meta are left alone; buttons an
+  extension draws on a page or heading become stops of that page or heading. For assistive
+  technology the pages are a grid of rows and cells; headings stay headings.
+- On a touch screen a finger held on a page selects it, without editing: its number can be
+  copied from the selection panel, which comes up with **Copy** and **Clear**. While pages are
+  selected a tap adds a page or takes it out; with nothing selected it enlarges, as before. A
+  scroll or a pinch selects nothing. The viewer says so once in its note where a finger
+  points. For a page that embeds the viewer: `selectionchange` now also comes from touch
+  devices, and the note shows once per browser; nothing needs to be set.
 - `sectile watch` says on the terminal when it cannot copy a PDF, for example on a full disk:
   the PDF's name and the system's reason, once for each cause. Before, the PDF was left out
   without a word.

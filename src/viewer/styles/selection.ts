@@ -161,6 +161,28 @@ export const selection = css`
     width: 16px;
     height: 16px;
   }
+  .selection-clear span {
+    display: none;
+  }
+  /* For a finger: the way to end the selection is said in a word, and both buttons are large enough to hit. */
+  @media (pointer: coarse) {
+    .selection-clear {
+      min-width: 40px;
+      width: auto;
+      height: 40px;
+      gap: 4px;
+      padding: 0 8px;
+      border-radius: var(--_radius-small);
+      font: inherit;
+      font-weight: 600;
+    }
+    .selection-clear span {
+      display: inline;
+    }
+    .selection-button {
+      min-height: 40px;
+    }
+  }
 
   @media (prefers-reduced-motion: reduce) {
     * {

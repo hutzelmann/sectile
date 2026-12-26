@@ -72,7 +72,7 @@ first with a bookmark, unless another one shows clearly more picture.
 The smoke tests run in Chromium and Firefox, including a phone-sized viewport with touch. Not
 tried:
 
-- Safari, and real phones and tablets: pinch zoom, the buttons on touch, dragging files in;
+- Safari, and real phones and tablets: pinch zoom, the buttons on touch, the long press that selects a page, dragging files in;
 - PDFs that need the JPEG 2000 or JBIG2 decoders;
 - real PDFs with Chinese, Japanese or Korean fonts that are not embedded (one generated page was
   tried; how such text looks depends on your system's fonts);

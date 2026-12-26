@@ -5,16 +5,19 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import type { TileSpec } from '../core/layout.js';
 import { LinkGraph, NO_RELATIONS, type Relations } from '../core/links.js';
-import { cardWord, chapterOf, findFrame, type Heading } from '../core/model.js';
-import { clickSelection, formatRanges, moveTarget, parseRanges, type SelectionGround, type SelectionMove } from '../core/selection.js';
+import { cardWord, findFrame } from '../core/model.js';
+import { clickSelection, formatRanges, parseRanges } from '../core/selection.js';
 import { legacyCopy } from './clipboard.js';
+import { GridKeys } from './gridkeys.js';
+import { LongPress } from './longpress.js';
 import type { SelectionDetail } from './details.js';
 import { icons } from './icons.js';
 import { drawn, type ViewerParts } from './parts.js';
 import { renderSelectionPanel } from './selectionpanel.js';
-import { readStoredFlag, selectionMoveOf, storeFlag } from './util.js';
+import { readStoredFlag, storeFlag } from './util.js';
 
 const SELECTION_STORAGE_KEY = 'sectile.selection';
+const HINT_STORAGE_KEY = 'sectile.hold-hint';
 
 export class SlideSelection {
   readonly #parts: ViewerParts;
@@ -45,6 +48,7 @@ export class SlideSelection {
       panelOpen: readStoredFlag(SELECTION_STORAGE_KEY) ?? false,
       links: 0,
     });
+    this.keys = new GridKeys(parts, this);
   }
 
   get relations(): Relations {
@@ -56,6 +60,7 @@ export class SlideSelection {
     this.state.selected = new Set();
     this.#anchor = null;
     this.#last = null;
+    this.keys.reset();
     this.#graph = new LinkGraph();
     this.state.links = 0;
   }
@@ -74,6 +79,7 @@ export class SlideSelection {
     this.state.selected = new Set([...this.state.selected].map(move).filter((index) => index >= 0));
     this.#anchor = kept(this.#anchor);
     this.#last = kept(this.#last);
+    this.keys.adopt(move);
     return () => { if (this.text !== before) this.#announce(); };
   }
 
@@ -89,6 +95,7 @@ export class SlideSelection {
   /** The relations of the present selection, anew. */
   relate(): void {
     this.#relations = this.state.selected.size > 0 ? this.#graph.related(this.state.selected) : NO_RELATIONS;
+    if (this.#parts.document.model) this.hint();
     this.#relationCursor = { to: -1, from: -1 };
   }
 
@@ -114,6 +121,36 @@ export class SlideSelection {
 
   pointerDown(event: PointerEvent): void {
     this.#pointer = event.pointerType || 'mouse';
+    // While an extension has a tap select, a long press has nothing to add.
+    this.press.down(event, !this.#parts.extensions.tapSelects());
+  }
+
+  /** A finger held on a page selects it, so that its number can be copied; further taps then add pages or take them out. */
+  readonly press = new LongPress((frame) => {
+    if (this.state.selected.has(frame)) return;
+    const before = { selected: new Set(this.state.selected), anchor: this.#anchor, panelOpen: this.state.panelOpen };
+    // The panel says what is selected, copies it and ends it: shown with the first page, not kept as the reader's choice.
+    if (this.state.selected.size === 0) this.state.panelOpen = true;
+    this.#clickSelect(frame, true, false);
+    navigator.vibrate?.(10);
+    // A finger that goes on to scroll was not selecting: as it was before.
+    return () => {
+      this.state.panelOpen = before.panelOpen;
+      this.set(before.selected, before.anchor);
+    };
+  });
+
+  /** The browser's menu for a long press, over a page held by a finger. */
+  contextMenu(event: Event): void {
+    this.press.menu(event, this.#pointer === 'touch' && !this.#parts.extensions.tapSelects());
+  }
+
+  /** Says once, where a finger points, how a page is selected: nothing on the page shows it otherwise. */
+  hint(): void {
+    if (readStoredFlag(HINT_STORAGE_KEY) || !window.matchMedia?.('(pointer: coarse)').matches || this.#parts.extensions.tapSelects()) return;
+    storeFlag(HINT_STORAGE_KEY, true);
+    const word = cardWord(this.#parts.host.model);
+    this.#parts.panels.say(`Tap a ${word} to enlarge it. Press and hold to select it.`);
   }
 
   doubleClick(tile: TileSpec): void {
@@ -134,39 +171,24 @@ export class SlideSelection {
       this.set(new Set(this.#parts.search.order()), this.#anchor);
       return true;
     }
-    // With slides selected, in the grid: the keys of a file manager move the selection.
     const scroller = this.#parts.host.renderRoot.querySelector('.scroller');
-    const inGrid = scroller !== null && event.composedPath().includes(scroller);
-    if (!inGrid || this.state.selected.size === 0 || event.metaKey || event.altKey) return false;
-    return this.#gridKey(event, scroller);
-  }
-
-  /** The keys that work on a selection while the grid has the focus. */
-  #gridKey(event: KeyboardEvent, scroller: Element): boolean {
-    if ((event.key === 'c' || event.key === 'C') && event.ctrlKey && !event.shiftKey
-      && (this.#parts.host.ownerDocument.defaultView?.getSelection()?.toString() ?? '') === '') {
-      // Nothing marked as text: Ctrl+C copies the selection as its range.
+    if (scroller === null || !event.composedPath().includes(scroller)) return false;
+    if (this.#copies(event)) {
       void this.#copy();
       return true;
     }
-    const move = selectionMoveOf(event);
-    if (move) {
-      // Also at the end of the grid the key is the selection's: the grid does not scroll away.
-      this.#move(move, event.shiftKey);
-      return true;
-    }
-    if (event.key !== 'Enter' || event.ctrlKey || event.shiftKey || event.composedPath()[0] !== scroller) return false;
-    return this.#openAtCursor();
+    // In the grid the arrows go from page to page, and Tab keeps to one page.
+    return this.keys.key(event, scroller);
   }
 
-  /** The grid itself has the focus, no slide: opens the slide the keys stand on. */
-  #openAtCursor(): boolean {
-    const at = this.#cursor;
-    const frame = at === null ? null : this.#parts.document.model?.frames[at];
-    if (!frame) return false;
-    this.#parts.opening.activate({ frame, step: frame.pages.length - 1, whole: true });
-    return true;
+  /** Ctrl+C with pages selected and nothing marked as text: it copies the selection as its range. */
+  #copies(event: KeyboardEvent): boolean {
+    if (event.key.toLowerCase() !== 'c' || !event.ctrlKey || event.shiftKey || event.altKey || this.state.selected.size === 0) return false;
+    return (this.#parts.host.ownerDocument.defaultView?.getSelection()?.toString() ?? '') === '';
   }
+
+  /** The keys of the grid, which go from page to page. */
+  readonly keys: GridKeys;
 
   /** The button of the toolbar, while slides are selected. */
   button(): TemplateResult | typeof nothing {
@@ -190,14 +212,18 @@ export class SlideSelection {
   /** A click on a card: selects, as in a file manager. A finger tap opens instead. */
   click(event: MouseEvent, tile: TileSpec): void {
     if (this.#pointer === 'touch') {
-      // While an extension says so, a tap selects; else it enlarges.
-      if (this.#parts.extensions.tapSelects()) this.#clickSelect(tile.frame.index, true, false);
+      // The lift after a long press: the page is selected already.
+      if (this.press.took(tile.frame.index)) return;
+      // While an extension says so, or pages are selected, a tap selects or deselects; else it enlarges.
+      if (this.#parts.extensions.tapSelects() || this.state.selected.size > 0) this.#clickSelect(tile.frame.index, true, false);
       else this.#parts.opening.activate(tile);
       return;
     }
     // The second click of a double click changes nothing more; the slide then opens.
     if (event.detail > 1 && !event.ctrlKey && !event.metaKey && !event.shiftKey) return;
     const plain = !event.ctrlKey && !event.metaKey && !event.shiftKey;
+    // The page clicked is where the keys go on from, also where the click itself did not move the focus (with Shift).
+    (event.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
     this.#before = plain && this.state.selected.size > 1 ? { selected: new Set(this.state.selected), anchor: this.#anchor } : null;
     this.#clickSelect(tile.frame.index, event.ctrlKey || event.metaKey, event.shiftKey);
   }
@@ -224,10 +250,10 @@ export class SlideSelection {
   }
 
   /**
-   * The slide the keys move the selection from: the one selected or moved to last, else the
+   * The slide the keys go on from while the grid itself has the focus: the one selected last, else the
    * anchor of a range, else the first selected slide. Null without a selection.
    */
-  get #cursor(): number | null {
+  cursor(): number | null {
     if (this.state.selected.size === 0) return null;
     const layout = this.#parts.view.layout;
     const shown = (index: number | null): index is number => index !== null && !!layout && layout.rowOfFrame[index] >= 0;
@@ -236,53 +262,16 @@ export class SlideSelection {
     return [...this.state.selected].sort((a, b) => a - b).find(shown) ?? null;
   }
 
-  /** The grid as the keys see it: its rows of slides, and where sections and chapters start. */
-  #ground(): SelectionGround | null {
-    const model = this.#parts.document.model;
-    const layout = this.#parts.view.layout;
-    if (!model || !layout) return null;
-    const rows: (number | null)[][] = [];
-    const sectionStarts = new Set<number>();
-    const chapterStarts = new Set<number>();
-    let section: Heading | null | undefined;
-    let chapter: Heading | null | undefined;
-    for (const row of layout.rows) {
-      if (row.kind !== 'tiles') continue;
-      rows.push(row.cells.map((cell) => (cell.kind === 'tile' ? cell.tile.frame.index : null)));
-      for (const tile of row.tiles) {
-        // The section of a slide: its nearest heading that is no subsection.
-        let own = tile.frame.heading;
-        while (own && own.rank > 2) own = own.parent;
-        const above = chapterOf(own);
-        if (own !== section) sectionStarts.add(tile.frame.index);
-        if (above !== chapter) chapterStarts.add(tile.frame.index);
-        section = own;
-        chapter = above;
-      }
-    }
-    const scroller = this.#parts.host.renderRoot.querySelector<HTMLElement>('.scroller');
-    const pageRows = Math.max(1, Math.floor((scroller?.clientHeight ?? 0) / (layout.tileHeight + this.#parts.zoom.gap)));
-    return { rows, sectionStarts, chapterStarts, pageRows };
-  }
-
-  /**
-   * Moves the selection by a key, as in a file manager: alone the slide moved to is selected,
-   * with `extend` (Shift) everything from the anchor to it. The slide comes into view and
-   * takes the focus. False when there is no slide that way.
-   */
-  #move(move: SelectionMove, extend: boolean): boolean {
-    const from = this.#cursor;
-    const ground = from === null ? null : this.#ground();
-    if (from === null || !ground) return false;
-    const target = moveTarget(from, move, ground);
-    if (target === null) return false;
-    const order = ground.rows.flat().filter((index): index is number => index !== null);
+  /** Shift with a key that moves: everything from where the selection began (else `from`) up to `target`, among `order`. */
+  extendTo(from: number, target: number, order: number[]): void {
     const anchor = this.#anchor !== null && order.includes(this.#anchor) ? this.#anchor : from;
-    const next = clickSelection(this.state.selected, anchor, target, { toggle: false, extend }, order);
+    const next = clickSelection(this.state.selected, anchor, target, { toggle: false, extend: true }, order);
     this.set(next.selected, next.anchor);
     this.#last = target;
-    this.#parts.navigate.reveal(target, { focus: true });
-    return true;
+  }
+
+  get size(): number {
+    return this.state.selected.size;
   }
 
   set(selected: Set<number>, anchor: number | null): void {

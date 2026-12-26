@@ -380,6 +380,15 @@ export const toolbar = css`
     padding: 4px 14px 4px 0;
     vertical-align: top;
   }
+  /* Said where a finger points. */
+  .syntax .by-touch {
+    display: none;
+  }
+  @media (pointer: coarse) {
+    .syntax .by-touch {
+      display: table-row;
+    }
+  }
   .syntax td {
     color: var(--_muted);
     padding: 4px 0;

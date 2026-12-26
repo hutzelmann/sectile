@@ -21,6 +21,20 @@ export const grid = css`
   .tile:focus-within {
     box-shadow: 0 0 0 2px var(--_accent), var(--_shadow-raised);
   }
+  /* Where the keys stand: a ring of its own outside the card, in the colour of the text, so that it is told from a selected page and seen before the preview is drawn. */
+  .tile:has(.thumb:focus-visible) {
+    outline: 3px solid var(--_fg);
+    outline-offset: 3px;
+    z-index: 1;
+  }
+  /* Rows and cells that exist for assistive technology only: what they hold lies as if they were not there. */
+  .as-row, .as-cell {
+    display: contents;
+  }
+  /* Brought into view by the browser, a page keeps clear of the edge. */
+  .thumb {
+    scroll-margin: 48px 12px;
+  }
   /* Selected: an accent ring and a tinted caption. The ring of a marked slide wins. */
   .tile.selected {
     box-shadow: 0 0 0 3px var(--_accent), var(--_shadow);
@@ -50,6 +64,8 @@ export const grid = css`
   .tile {
     user-select: none;
     -webkit-user-select: none;
+    /* A finger held on a page selects it: no callout of the browser over it. */
+    -webkit-touch-callout: none;
   }
   /* Related to the selection: linked to (green) or linking here (violet). */
   .tile.link-to {

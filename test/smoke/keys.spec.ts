@@ -38,37 +38,60 @@ async function press(page: Page, key: string, expected: string): Promise<void> {
   await expect.poll(() => selection(page)).toBe(expected);
 }
 
+/** Presses a key and waits until the page with this label has the focus. */
+async function go(page: Page, key: string, label: string): Promise<void> {
+  await page.keyboard.press(key);
+  await expect.poll(() => focused(page)).toBe(label);
+}
+
 // The fixture deck at four per row: `1` and `2`, then each chapter with its title slide in a
 // row of its own (`0:01`) and three sections of four slides, a row each (`0:02` to `0:05`,
 // `0:06` to `0:09`, `0:10` to `0:13`).
-test.describe('moving the selection by key', () => {
+test.describe('going from page to page by key', () => {
   test.beforeEach(async ({ page }) => {
     await openDeck(page);
     await columns(page, 4);
   });
 
-  test('moves a single selected slide with the arrows, and the focus with it (scenarios: Left and right, Up and down)', async ({ page }) => {
+  test('the arrows move the focus and leave the selection (scenarios: Left and right, Up and down)', async ({ page }) => {
     await tile(page, '0:03').locator('.thumb').click();
-    await press(page, 'ArrowRight', '0:04');
-    await expect(tile(page, '0:04')).toHaveClass(/selected/);
-    await expect(tile(page, '0:03')).not.toHaveClass(/selected/);
-    await expect.poll(() => focused(page)).toBe('0:04');
-    expect(hash(page)).toBe('#sel=0:04');
-    await press(page, 'ArrowLeft', '0:03');
-    await press(page, 'ArrowLeft', '0:02');
+    await go(page, 'ArrowRight', '0:04');
+    // What is selected stays: the arrows only go.
+    expect(await selection(page)).toBe('0:03');
+    expect(hash(page)).toBe('#sel=0:03');
+    await go(page, 'ArrowLeft', '0:03');
+    await go(page, 'ArrowLeft', '0:02');
     // Across the row and the section: the slide before in reading order.
-    await press(page, 'ArrowLeft', '0:01');
-    await press(page, 'ArrowDown', '0:02');
-    await press(page, 'ArrowRight', '0:03');
+    await go(page, 'ArrowLeft', '0:01');
+    await go(page, 'ArrowDown', '0:02');
+    await go(page, 'ArrowRight', '0:03');
     // Down and up keep the column, past the heading between the rows.
-    await press(page, 'ArrowDown', '0:07');
-    await press(page, 'ArrowDown', '0:11');
-    await press(page, 'ArrowUp', '0:07');
-    await expect.poll(() => focused(page)).toBe('0:07');
-    expect(hash(page)).toBe('#sel=0:07');
+    await go(page, 'ArrowDown', '0:07');
+    await go(page, 'ArrowDown', '0:11');
+    await go(page, 'ArrowUp', '0:07');
+    await expect(tile(page, '0:07')).toBeInViewport();
+    expect(await selection(page)).toBe('0:03');
   });
 
-  test('extends the selection with Shift and moves on from the slide reached last (scenario: Extending)', async ({ page }) => {
+  test('with nothing selected the arrows go just the same, and Space selects where they stand (scenario: Several pages by keys)', async ({ page }) => {
+    await page.getByTestId('search').focus();
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(() => focused(page)).toBe('1');
+    await go(page, 'ArrowDown', '0:01');
+    await go(page, 'ArrowDown', '0:02');
+    await press(page, 'Space', '0:02');
+    await go(page, 'ArrowRight', '0:03');
+    await go(page, 'ArrowRight', '0:04');
+    await press(page, 'Space', '0:02, 0:04');
+    await go(page, 'ArrowDown', '0:08');
+    await press(page, 'Space', '0:02, 0:04, 0:08');
+    // Space again takes the page out; the others stay.
+    await press(page, 'Space', '0:02, 0:04');
+    await expect(tile(page, '0:04')).toHaveAttribute('aria-selected', 'true');
+    await expect(tile(page, '0:08')).toHaveAttribute('aria-selected', 'false');
+  });
+
+  test('Shift with an arrow extends the selection from where it began (scenario: Extending)', async ({ page }) => {
     await tile(page, '0:02').locator('.thumb').click();
     await press(page, 'Shift+ArrowRight', '0:02, 0:03');
     await press(page, 'Shift+ArrowRight', '0:02-0:04');
@@ -79,68 +102,69 @@ test.describe('moving the selection by key', () => {
     await press(page, 'Shift+ArrowLeft', '0:02');
     await press(page, 'Shift+ArrowLeft', '0:01, 0:02');
     expect(hash(page)).toBe('#sel=0:01,0:02');
-    // A plain arrow: one slide again, beside the one reached last.
-    await press(page, 'ArrowRight', '0:02');
-    // Several slides picked with Ctrl: the arrow moves on from the last one clicked.
-    await tile(page, '0:07').locator('.thumb').click({ modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] });
-    expect(await selection(page)).toBe('0:02, 0:07');
-    await press(page, 'ArrowRight', '0:08');
+    await expect.poll(() => focused(page)).toBe('0:01');
+    // A plain arrow goes on and keeps what is selected.
+    await go(page, 'ArrowRight', '0:02');
+    expect(await selection(page)).toBe('0:01, 0:02');
+    // Without a selection, Shift begins one at the page the keys stand on.
+    await page.keyboard.press('Escape');
+    await expect.poll(() => selection(page)).toBe('');
+    await press(page, 'Shift+ArrowRight', '0:02, 0:03');
   });
 
-  test('goes to the ends and by pages, keeping the slide in view (scenarios: Home and End, Page keys)', async ({ page }) => {
+  test('Home and End keep to the row, with Ctrl they go to the ends; the page keys go by screens (scenarios: Home and End, Page keys)', async ({ page }) => {
     await tile(page, '0:03').locator('.thumb').click();
-    await press(page, 'End', '3:13');
+    await go(page, 'End', '0:05');
+    await go(page, 'Home', '0:02');
+    await go(page, 'Control+End', '3:13');
     await expect(tile(page, '3:13')).toBeInViewport();
-    await expect.poll(() => focused(page)).toBe('3:13');
-    await press(page, 'Home', '1');
+    await go(page, 'Control+Home', '1');
     await expect(tile(page, '1')).toBeInViewport();
     // A page: several rows at once, further than one arrow goes, and still in view.
-    await press(page, 'ArrowDown', '0:01');
+    await go(page, 'ArrowDown', '0:01');
     await page.keyboard.press('PageDown');
-    await expect.poll(() => selection(page)).not.toBe('0:01');
-    const after = await selection(page);
+    await expect.poll(() => focused(page)).not.toBe('0:01');
+    const after = (await focused(page))!;
     expect(['0:02', '0:06']).not.toContain(after);
     await expect(tile(page, after)).toBeInViewport();
-    await page.keyboard.press('PageUp');
-    await expect.poll(() => selection(page)).toBe('0:01');
-    await press(page, 'Shift+End', '0:01-3:13');
+    await go(page, 'PageUp', '0:01');
+    expect(await selection(page)).toBe('0:03');
+    await press(page, 'Shift+Control+End', '0:03-3:13');
   });
 
-  test('jumps by section and by chapter with Ctrl (scenario: Sections and chapters)', async ({ page }) => {
+  test('Ctrl with an arrow goes by section and by chapter (scenario: Sections and chapters)', async ({ page }) => {
     await tile(page, '0:03').locator('.thumb').click();
-    await press(page, 'Control+ArrowRight', '0:06');
-    await press(page, 'ArrowRight', '0:07');
+    await go(page, 'Control+ArrowRight', '0:06');
+    await go(page, 'ArrowRight', '0:07');
     // Back from the middle of a section: its first slide; again: that of the section before.
-    await press(page, 'Control+ArrowLeft', '0:06');
-    await press(page, 'Control+ArrowLeft', '0:02');
-    await press(page, 'Control+ArrowDown', '1:01');
+    await go(page, 'Control+ArrowLeft', '0:06');
+    await go(page, 'Control+ArrowLeft', '0:02');
+    await go(page, 'Control+ArrowDown', '1:01');
     await expect(tile(page, '1:01')).toBeInViewport();
-    await press(page, 'Control+ArrowDown', '2:01');
-    await press(page, 'Control+ArrowUp', '1:01');
-    await press(page, 'Control+Shift+ArrowRight', '1:01, 1:02');
+    await go(page, 'Control+ArrowDown', '2:01');
+    await go(page, 'Control+ArrowUp', '1:01');
+    await press(page, 'Control+Shift+ArrowRight', '0:03-1:02');
   });
 
-  test('opens the slide the keys stand on with Enter (scenario: Enter)', async ({ page }) => {
+  test('Enter enlarges the page the keys stand on, and the focus comes back to the page left (scenario: Enter)', async ({ page }) => {
     await tile(page, '0:03').locator('.thumb').click();
-    await press(page, 'ArrowRight', '0:04');
-    await expect.poll(() => focused(page)).toBe('0:04');
+    await go(page, 'ArrowRight', '0:04');
     await page.keyboard.press('Enter');
     await expect(page.locator('sectile-lightbox dialog')).toHaveAttribute('open', '');
     await expect(page.getByTestId('lightbox-label')).toHaveText('0:04');
-    // In the lightbox the arrows step through slides; the selection stays.
+    // In the lightbox the arrows step through slides.
     await page.keyboard.press('ArrowDown');
     await expect(page.getByTestId('lightbox-label')).toHaveText('0:05');
-    expect(await selection(page)).toBe('0:04');
     await page.keyboard.press('Escape');
-    // Closed, the slide the lightbox showed last is selected and has the focus.
+    // Closed, the slide the lightbox showed last has the focus, and a single selected slide went along.
     await expect.poll(() => focused(page)).toBe('0:05');
     expect(await selection(page)).toBe('0:05');
-    await press(page, 'ArrowLeft', '0:04');
+    await go(page, 'ArrowLeft', '0:04');
     // The grid itself has the focus: Enter opens the selected slide all the same.
     await page.locator('.scroller').focus();
     await page.keyboard.press('Enter');
     await expect(page.locator('sectile-lightbox dialog')).toHaveAttribute('open', '');
-    await expect(page.getByTestId('lightbox-label')).toHaveText('0:04');
+    await expect(page.getByTestId('lightbox-label')).toHaveText('0:05');
   });
 
   test('copies the range with Ctrl+C (scenario: Copying)', async ({ page, context, browserName }) => {
@@ -154,26 +178,36 @@ test.describe('moving the selection by key', () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('0:02-0:04');
   });
 
-  test('leaves the arrows to the grid without a selection, and to the contents there (scenarios: Nothing selected, Elsewhere)', async ({ page }) => {
+  test('an arrow on the grid itself comes in at a page; the page keys scroll there, and the contents keep their arrows (scenarios: Nothing selected, Elsewhere)', async ({ page }) => {
     const scrollTop = () => page.locator('.scroller').evaluate((el) => el.scrollTop);
     await page.locator('.scroller').focus();
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('ArrowDown');
+    // The page keys are the browser's while no page has the focus.
+    await page.keyboard.press('PageDown');
     await expect.poll(scrollTop).toBeGreaterThan(0);
-    expect(await selection(page)).toBe('');
-    // A selection, but the focus in the contents: the arrow is not the selection's.
+    expect(await focused(page)).toBe('scroller');
+    // Once the browser's own scrolling has come to rest: back to the top.
+    await page.waitForTimeout(700);
     await page.locator('.scroller').evaluate((el) => { el.scrollTop = 0; });
+    await expect.poll(scrollTop).toBe(0);
+    // An arrow comes in at the first page in view, and the next one goes on from it.
+    await go(page, 'ArrowDown', '1');
+    await go(page, 'ArrowDown', '0:01');
+    expect(await selection(page)).toBe('');
+    // The focus in the contents: the arrow is not the grid's.
     await tile(page, '0:03').locator('.thumb').click();
     await page.getByTestId('toc-toggle').click();
-    await page.getByTestId('toc').getByRole('button', { name: '1. Introduction', exact: true }).focus();
+    const entry = page.getByTestId('toc').getByRole('button', { name: '1. Introduction', exact: true });
+    await entry.focus();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowDown');
     await page.waitForTimeout(200);
     expect(await selection(page)).toBe('0:03');
+    await expect(entry).toBeFocused();
     // In the search field the keys are the field's.
-    await page.getByTestId('search').focus();
+    await page.getByTestId('search').fill('x');
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('Home');
+    await expect(page.getByTestId('search')).toBeFocused();
     expect(await selection(page)).toBe('0:03');
   });
 
@@ -183,36 +217,41 @@ test.describe('moving the selection by key', () => {
     const before = await scrollTop();
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Home');
     await page.waitForTimeout(150);
-    expect(await selection(page)).toBe('1');
+    expect(await focused(page)).toBe('1');
     expect(await scrollTop()).toBe(before);
     // At the other end: the last slide stays, and the grid where it is.
-    await page.keyboard.press('End');
-    await expect.poll(() => selection(page)).toBe('3:13');
+    await go(page, 'Control+End', '3:13');
     await expect(tile(page, '3:13')).toBeInViewport();
     const end = await scrollTop();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('End');
     await page.waitForTimeout(150);
-    expect(await selection(page)).toBe('3:13');
+    expect(await focused(page)).toBe('3:13');
     expect(await scrollTop()).toBe(end);
   });
 
-  test('moves among the slides shown under a search', async ({ page }) => {
+  test('goes among the slides shown under a search', async ({ page }) => {
     await page.getByTestId('search').fill('cartography');
     await expect(page.getByTestId('search-status')).toContainText('13 of 54');
-    await tile(page, '3:01').locator('.thumb').click();
-    await press(page, 'ArrowLeft', '3:01');
-    await press(page, 'End', '3:13');
-    await press(page, 'Home', '3:01');
+    // Down from the search field: the first page found.
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(() => focused(page)).toBe('3:01');
+    await page.keyboard.press('ArrowLeft');
+    await page.waitForTimeout(100);
+    expect(await focused(page)).toBe('3:01');
+    await go(page, 'Control+End', '3:13');
+    await go(page, 'Control+Home', '3:01');
   });
 
-  test('moves among the slides that stand as tiles when slides lie in piles', async ({ page }) => {
+  test('goes among the slides that stand as tiles when slides lie in piles (scenario: Slides in piles)', async ({ page }) => {
     await page.getByTestId('collapse-all').click();
     await tile(page, '0:01').locator('.thumb').click();
     // The slides of the sections lie in piles: the next tile is the title slide of the next chapter.
-    await press(page, 'ArrowRight', '1:01');
-    await press(page, 'ArrowLeft', '0:01');
+    await go(page, 'ArrowRight', '1:01');
+    await go(page, 'ArrowLeft', '0:01');
     await expect(page.locator('.stub').first()).toBeVisible();
   });
 });
@@ -225,13 +264,13 @@ test.describe('the selection in the address of a host page', () => {
     await tile(page, '0:04').locator('.thumb').click({ modifiers: ['Shift'] });
     expect(hash(page)).toBe('#deck/deck.pdf/0:01?sel=0:02-0:04');
     // By key too, as it changes.
-    await page.keyboard.press('ArrowRight');
-    await expect.poll(() => hash(page)).toBe('#deck/deck.pdf/0:01?sel=0:05');
+    await page.keyboard.press('Shift+ArrowRight');
+    await expect.poll(() => hash(page)).toBe('#deck/deck.pdf/0:01?sel=0:02-0:05');
     // The host moves on within its own part; the next selection keeps the host's new place.
     await page.evaluate(() => (window as unknown as { setPlace(label: string): void }).setPlace('1:01'));
-    expect(hash(page)).toBe('#deck/deck.pdf/1:01?sel=0:05');
-    await page.keyboard.press('ArrowRight');
-    await expect.poll(() => hash(page)).toBe('#deck/deck.pdf/1:01?sel=0:06');
+    expect(hash(page)).toBe('#deck/deck.pdf/1:01?sel=0:02-0:05');
+    await page.keyboard.press('Shift+ArrowRight');
+    await expect.poll(() => hash(page)).toBe('#deck/deck.pdf/1:01?sel=0:02-0:06');
     // No selection: the host's place alone, without a question mark.
     await page.keyboard.press('Escape');
     await expect.poll(() => hash(page)).toBe('#deck/deck.pdf/1:01');

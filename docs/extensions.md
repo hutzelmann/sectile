@@ -74,7 +74,7 @@ up over several pages), a `deck` is what is open.
 | `panels` | Panels by name, opened with `viewer.panel(name)`. |
 | `lightbox` | For the enlarged page: beside the step count, in the header, a layer over the page, another page to show in its place, a class for the page, and when it closed. |
 | `moved(by)` | The viewer went to a page, or the visitor turned the wheel or pointed into the map. |
-| `key(event, where)` | A key was pressed in the grid or the enlarged page; `true` when handled. Asked before the viewer's own keys. |
+| `key(event, where)` | A key was pressed in the grid or the enlarged page; `true` when handled. Asked before the viewer's own keys, which in the grid include the arrows, `Home`, `End`, the page keys and `Tab`. |
 | `missing(deck)` | What of its features this PDF cannot give: `{ name, why, prompt? }`, listed under the extension's id in the panel that says what is missing; `prompt()` is offered to copy. |
 
 `setup` receives the element; `deck` (the model, the texts and the titles read from the pages);

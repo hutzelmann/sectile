@@ -103,9 +103,11 @@ function renderOptions(
       </table>
       <table class="syntax" data-testid="keys-help">
         <caption>Keys</caption>
-        <tr><th><kbd>/</kbd></th><td>to the search; <kbd>Esc</kbd> empties it</td></tr>
+        <tr><th><kbd>/</kbd></th><td>to the search; <kbd>↓</kbd> goes on to the pages, <kbd>Esc</kbd> empties it</td></tr>
         <tr><th><kbd>Enter</kbd></th><td>enlarges what has the focus; the arrows go on, <kbd>Esc</kbd> closes</td></tr>
+        <tr data-testid="arrows-help"><th><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></th><td>from page to page; <kbd>Tab</kbd> leaves the pages, <kbd>Shift</kbd> <kbd>Tab</kbd> goes to the heading</td></tr>
         <tr><th><kbd>Space</kbd></th><td>selects it; <kbd>Ctrl</kbd> <kbd>C</kbd> copies the numbers of the selection</td></tr>
+        <tr class="by-touch" data-testid="touch-help"><th>Hold</th><td>a finger held on a page selects it; taps then add pages or take them out</td></tr>
       </table>
     </div>`;
 }

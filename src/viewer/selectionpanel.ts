@@ -27,7 +27,7 @@ export function renderSelectionPanel({ word, size, text, relations, relatedOnly,
           title="Hide this panel; the button in the toolbar brings it back"
           @click=${hide}>${icons.minus}</button>
         <button class="selection-clear" data-testid="selection-clear" aria-label="Clear the selection"
-          title="Clear the selection (Esc)" @click=${clear}>${icons.close}</button>
+          title="Clear the selection (Esc)" @click=${clear}>${icons.close}<span>Clear</span></button>
       </div>
       <div class="selection-range">
         <span class="selection-text" data-testid="selection-text" title=${text}>${text}</span>

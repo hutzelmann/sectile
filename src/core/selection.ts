@@ -97,7 +97,7 @@ export function clickSelection(
 
 /** Where a key moves the selection, seen from the slide it was moved to last. */
 export type SelectionMove =
-  | 'left' | 'right' | 'up' | 'down' | 'home' | 'end' | 'pageUp' | 'pageDown'
+  | 'left' | 'right' | 'up' | 'down' | 'home' | 'end' | 'rowStart' | 'rowEnd' | 'pageUp' | 'pageDown'
   | 'previousSection' | 'nextSection' | 'previousChapter' | 'nextChapter';
 
 /** What the moves go by: the grid as it is laid out, and where sections and chapters start. */
@@ -117,7 +117,7 @@ export interface SelectionGround {
 /**
  * The slide a key moves to from `from`, or null when there is none that way (the first slide
  * has none to its left) or `from` has no tile. Left and right follow the reading order across
- * rows; up and down keep the column, or take the nearest slide of the row where that column is
+ * rows; `rowStart` and `rowEnd` go to the first and last slide of the row `from` stands in; up and down keep the column, or take the nearest slide of the row where that column is
  * empty, and pass rows without slides. A page key moves by `pageRows` rows and stops at the
  * first or last row. A section key goes to the first slide of the section before or after;
  * from the middle of a section, back goes to its own first slide.
@@ -161,7 +161,15 @@ export function moveTarget(from: number, move: SelectionMove, ground: SelectionG
     // Before the first start there is only the first slide.
     return direction < 0 ? pick(0) : null;
   };
+  /** The first or last slide of the row that `from` begins in; null where `from` is that slide. */
+  const rowEdge = (last: boolean): number | null => {
+    const slides = ground.rows[place.get(from)!.first[0]].filter((slide): slide is number => slide !== null);
+    const edge = last ? slides[slides.length - 1] : slides[0];
+    return edge === from ? null : edge;
+  };
   switch (move) {
+    case 'rowStart': return rowEdge(false);
+    case 'rowEnd': return rowEdge(true);
     case 'left': return pick(at - 1);
     case 'right': return pick(at + 1);
     case 'home': return pick(0);

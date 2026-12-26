@@ -186,7 +186,7 @@ export class Trays {
       </button>`;
     const narrow = end - start < NAME_COUNT_MIN_WIDTH ? 'no-count' : '';
     const style = `left:${start}px;max-width:${end - start}px;height:${line + 1}px;${colour}`;
-    return headingElement(elementLevel(this.#parts.document.model, heading), `folder-tab rank-${Math.min(6, heading.rank)} ${size} ${narrow}`, style, heading.id, button);
+    return html`<div class="as-cell" role="gridcell">${headingElement(elementLevel(this.#parts.document.model, heading), `folder-tab rank-${Math.min(6, heading.rank)} ${size} ${narrow}`, style, heading.id, button)}</div>`;
   }
 
   /**
@@ -219,6 +219,6 @@ export class Trays {
         ${deco.at('caption')}
       </button>`;
     const narrow = width < NAME_COUNT_MIN_WIDTH ? 'no-count' : '';
-    return headingElement(elementLevel(this.#parts.document.model, heading), `group-name rank-${Math.min(6, heading.rank)} ${size} ${narrow}`, style, heading.id, button);
+    return html`<div class="as-cell" role="gridcell">${headingElement(elementLevel(this.#parts.document.model, heading), `group-name rank-${Math.min(6, heading.rank)} ${size} ${narrow}`, style, heading.id, button)}</div>`;
   }
 }

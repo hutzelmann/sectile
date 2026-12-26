@@ -487,7 +487,7 @@ export class SectileViewer extends LitElement {
     this.#previews.request();
     this.#previews.wantCovers();
     this.#previews.paint();
-    this.#opening.announce();
+    this.#opening.announce(); this.#selection.keys.apply();
     if (this.#focusKey !== null && !(this.renderRoot as ShadowRoot).activeElement) {
       this.renderRoot.querySelector<HTMLElement>(`[data-fk="${this.#focusKey}"]`)?.focus({ preventScroll: true });
     }

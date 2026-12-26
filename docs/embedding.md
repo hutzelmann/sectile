@@ -87,7 +87,7 @@ is addressed by its [page label](any-pdf.md#pages-and-page-labels), such as `12`
 | `reload(url?)` | Loads the PDF again and keeps zoom, place, selection, search and the enlarged page. A page is found again by label and title, and `loaded` and `ready` fire again. Resolves to `false` when the new version cannot be read; the old one then stays. |
 | `notify(text)` | Shows a short note. |
 | `openSections(change?)` | Opens the sections dialog, with `change` at the steps for a new answer; `false` where it offers nothing. |
-| `focus()` | Moves the keyboard focus into the grid. |
+| `focus()` | Moves the keyboard focus into the grid. From there `Tab` goes to a page. |
 | `use(extension)`, `unuse(extension)` | See [extensions](extensions.md). |
 
 For a list of PDFs, `renderCover(url, width)` gives the first page as a canvas, and
@@ -103,7 +103,7 @@ or `unreadable`.
 | `select` | `{ frameIndex, step, pageIndex, pageLabel, title, readTitle }` | The visitor opened a page. `preventDefault()` keeps it from being enlarged. Indices count from 0; `title` is from a bookmark, `readTitle` from the page. |
 | `pagechange` | [the page shown](#the-page-shown), or `null` | Another page is shown enlarged, or none any more. |
 | `largeview` | `{ open }` | The enlarged page opened or closed. |
-| `selectionchange` | `{ labels, text, frames }` | The selection changed. `text` is the range text. |
+| `selectionchange` | `{ labels, text, frames }` | The selection changed. `text` is the range text. On a touch screen a finger held on a page selects it, so the event comes from there too. |
 | `filter` | `{ query, count, total }` | The search result changed: cards shown, of all cards. |
 | `outlinechange` | `{ given }` | The headings changed; `given`: they come from `outline`. |
 | `outlinecheck` | `{ share, off, shift }` | The titles of `outline` were looked for on their pages: the share found, the pages not found, a shift that would fit better. |
@@ -222,9 +222,20 @@ element; use `light-dark()` for a value per setting.
 | `--sectile-change-changed`, `-added`, `-moved`, `-removed` | the [comparison of versions](watch.md#compare-with-an-earlier-version) |
 | `--sectile-tag-<key>`, such as `--sectile-tag-exam` | one [tag](tags.md) |
 
+## Keys
+
+The viewer takes a key only while the focus is inside it. In the grid the arrows, `Home`, `End`,
+the page keys and `Tab` are its own while the focus is on a page or a heading
+([what they do](keys.md#from-page-to-page)); it marks such a key as used (`defaultPrevented`),
+and your page still hears it. With the focus elsewhere in the viewer, and for every key held
+with Alt or Meta, these keys do what the browser or your page does with them. `Tab` passes all
+pages as one stop, so what follows the viewer in your page is a few presses away.
+
 ## Screen readers
 
-Only the headings near the part in view are in the page, so heading navigation does not see the
+The pages are a grid (`role="grid"`) of rows and cells; a selected page is a selected cell,
+and each row says which of all rows it is. Headings stay headings, each in a row of its own.
+Only the rows near the part in view are in the page, so heading navigation does not see the
 whole PDF. The table of contents lists all headings.
 
 ## Use the model without the viewer
