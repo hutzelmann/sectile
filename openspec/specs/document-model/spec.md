@@ -307,7 +307,10 @@ of headings only SHALL be read as sections whose slides have no title. A
 line `kind:`: blocks with the same words after `group:`, compared without case and spacing,
 SHALL belong together under those words as the first of them writes them, `group: -` SHALL be a
 PDF that stands alone, and where no block has the line all PDFs of the file SHALL be one group;
-`kind:` says what the PDF is in any words. A block MAY hold header lines alone. These lines
+`kind:` says what the PDF is in any words. A block MAY hold the line `shown: separately`: the
+PDFs of its group are then shown separately, each opening alone; one block of a group that says
+so speaks for the group, another word after `shown:` SHALL be skipped, and the line SHALL be
+written only for a group that is shown separately. A block MAY hold header lines alone. These lines
 SHALL be part of version 1: a reader that does not know them skips them. A key line it does not know SHALL be
 skipped, and so SHALL any other line. Where the text holds code fences, only what stands
 inside them SHALL be read. Writing and reading again SHALL give the same entries.
@@ -358,6 +361,12 @@ inside them SHALL be read. Writing and reading again SHALL give the same entries
 #### Scenario: Round trip
 - **WHEN** an outline of three levels is written as a sections file and read again
 - **THEN** titles, pages and nesting are the same
+
+#### Scenario: Shown separately
+- **WHEN** a file has two groups of two PDFs each, and one block of the first holds
+  "shown: separately"
+- **THEN** the first group is said to be shown separately and the second is not, and a file
+  written for groups shown as one holds no such line
 
 ### Requirement: The block of a PDF
 Given a sections file and the name and page count of a PDF, the pure logic SHALL name the

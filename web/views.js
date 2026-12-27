@@ -7,10 +7,11 @@ import { freeGone, keepable, keptFor, keptOverview, wake, withoutRemoved } from 
 import { drawRefused, drawShelves } from './list.js';
 import { drawSave } from './save.js';
 import { answerInViewer, applySections, sectionsOfPart, tagsOfPart } from './sections.js';
-import { blocks, canOpen, entryById, lectureByKey, state, urlOf } from './state.js';
+import { placeAmong } from './collection.js';
+import { blocks, canOpen, entryById, keepHooks, lectureByKey, state, urlOf } from './state.js';
 import { hush } from './status.js';
 import { drawTab } from './tab.js';
-import { allButton, closeViewer, deckAdd, fillWhere, places, where } from './viewer.js';
+import { allButton, closeViewer, deckAdd, fillWhere, placeOf, where } from './viewer.js';
 
 /** Where the viewer's dialog and notes send the reader to keep what was added. */
 const SAVES = '“Save” in the list of your PDFs keeps them as a file.';
@@ -43,6 +44,7 @@ export function render() {
   drawSave();
   // Of a PDF the title is written once its step is in the history: the step left keeps its own.
   if (view !== 'deck') drawTab();
+  keepHooks.changed();
 }
 
 // Work was changed while a PDF is shown: "Save" and the question on leaving follow.
@@ -151,6 +153,7 @@ function showViewer(viewer, push, step) {
   if (push) history.pushState(step, '');
   else if (history.state?.deck !== undefined || history.state?.lecture !== undefined) history.replaceState(step, '');
   drawTab();
+  keepHooks.changed();
 }
 
 /** The overview shown takes what its PDFs and their group are called now, where they are still one group in the same order. */
@@ -181,7 +184,8 @@ export function openLecture(key, push) {
   // Kept, it holds the same PDFs in the same order: what they are called now it takes in place.
   let viewer = keptOverview(sources);
   if (!viewer) {
-    viewer = newViewer(places.get(key));
+    // Where the reader was: the same page of the same PDF, also where the PDFs stand in another order since.
+    viewer = newViewer(placeAmong(placeOf(key, sources.map((source) => source.name)), sources.map((source) => [source.name, source.key])));
     viewer.addEventListener('loaded', () => {
       focusViewer(viewer);
       if (viewer.dataset.why) viewer.notify(viewer.dataset.why);

@@ -124,7 +124,12 @@ export class Scrolling implements ReactiveController {
    * the screen. At the very top there is nothing to hold.
    */
   pushedBy(shift: number): void {
-    if (Math.abs(shift) >= 1 && this.state.top > 0 && !this.#pending) this.set(Math.max(0, this.state.top + shift));
+    if (Math.abs(shift) < 1 || this.state.top <= 0 || this.#pending) return;
+    // A place that holds says which slide stands at the top of the grid, wherever the grid is
+    // on the screen: the toolbar of a viewer just made takes its last line while the place is
+    // applied, and scrolling on by that line would leave the place that was asked for.
+    if (this.#held()) return;
+    this.set(Math.max(0, this.state.top + shift));
   }
 
   /** Shows the start of the grid, for another PDF. */

@@ -32,9 +32,24 @@ const panel = element('div', { class: 'where-panel', id: 'where-panel', 'data-te
  */
 export const where = element('div', { class: 'where', slot: 'toolbar-start' }, whereButton, panel);
 
+/**
+ * The place kept for the group of this key that holds the PDFs of these names: a group that
+ * was rearranged has another key, and is still the same PDFs.
+ */
+export function placeOf(key, names) {
+  const same = (parts) => parts.length === names.length && parts.every(([name]) => names.includes(name));
+  return places.get(key) ?? [...places.values()].find((kept) => same(kept.parts)) ?? null;
+}
+
+/** The PDFs an overview shows, as a place in it is told by: [name, key] in order. */
+export const partsOf = (viewer) => (Array.isArray(viewer.sources) ? viewer.sources.map((source) => [source.name, source.key]) : []);
+
 const viewerElement = () => $('main sectile-viewer:not([hidden])');
 
-/** Where the reader was in each lecture, by its key. */
+/**
+ * Where the reader was in each lecture, by its key: `{ place, parts }`, the place and the PDFs
+ * it was taken among ([name, key] in order), since a page of an overview is called by them.
+ */
 export const places = new Map();
 
 const counted = new WeakMap();
@@ -158,7 +173,7 @@ export function closeViewer() {
   if (!viewer) return;
   const entry = entryById(Number(viewer.dataset.entry));
   if (entry) entry.place = viewer.place ?? entry.place;
-  else if (viewer.dataset.lecture) places.set(viewer.dataset.lecture, viewer.place ?? places.get(viewer.dataset.lecture));
+  else if (viewer.dataset.lecture && viewer.place) places.set(viewer.dataset.lecture, { place: viewer.place, parts: partsOf(viewer) });
   // Hidden and at rest where it can be kept (kept.js), so that it is shown again at once; else removed.
   stow(viewer);
 }

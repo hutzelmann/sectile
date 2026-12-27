@@ -97,6 +97,8 @@ export function proposeLectures(files: readonly PdfFile[]): Proposal {
 export interface SectionsLecture extends Lecture {
   by: 'sections';
   missing: number;
+  /** The file says that its PDFs are shown separately (`shown: separately` in a block of them). */
+  apart: boolean;
 }
 
 /**
@@ -119,7 +121,8 @@ export function lectureOfSections(file: SectionsFile, names: readonly string[]):
     if (name === undefined) missing++;
     else sources.push({ name, key: String(i + 1), title: block.title });
   });
-  return sources.length < 2 ? null : { key: 'sections', title: file.title, by: 'sections', sources, missing };
+  const apart = file.files.some((block) => block.shown === 'separately');
+  return sources.length < 2 ? null : { key: 'sections', title: file.title, by: 'sections', sources, missing, apart };
 }
 
 const groupKey = (group: string) => nameKey(group.replace(/\s+/g, ' ').trim());

@@ -4,7 +4,7 @@ import { probeNext } from './covers.js';
 import { byTest } from './dom.js';
 import { drawReady, drawRefused, drawShelves, drawWhenFree, listHeld, updateCard } from './list.js';
 import { takeSections } from './sections.js';
-import { blocks, state } from './state.js';
+import { blocks, keepHooks, state } from './state.js';
 import { say } from './status.js';
 import { openLecture, render, showList } from './views.js';
 import { fillWhere } from './viewer.js';
@@ -116,6 +116,26 @@ async function recount(entries, { refused, ignored, about, note }) {
   say([intakeNote(entries.length - unopened, refused, ignored, inList ? 0 : unopened), about].filter(Boolean).join(' '));
 }
 
+/**
+ * PDFs that were kept on this device come back: under their names, with the work on them as its
+ * sections file, and without a word about either. `items`: `{ file, name, key, stored }`.
+ */
+export function addKept(items, text) {
+  adding = adding.then(async () => {
+    dropRemoved();
+    const entries = items.map(({ file, name, key, stored }) => Object.assign(entryOf(file, name, key), { stored }));
+    state.entries.push(...entries);
+    if (text) await takeSections([new File([text], 'kept.sections.txt', { type: 'text/plain' })]);
+    void probeNext(probed);
+    listFromTop(entries[0]?.id);
+    void toPrimary(entries);
+    return entries;
+  });
+  const added = adding;
+  adding = adding.catch((error) => console.error(error));
+  return added;
+}
+
 /** Sections came: they may make or fill a lecture, in the list or in the one shown. */
 function showSections() {
   if (state.view === 'list') {
@@ -191,7 +211,9 @@ export function removeEntries(ids) {
   state.removedSections = state.entries.length === 0 ? { sections: state.sections, lectureFile: state.lectureFile, work: state.work, saved: state.saved } : null;
   // Nothing is left to save or to lose.
   if (state.removedSections) Object.assign(state, { sections: new Map(), lectureFile: null, work: 0, saved: 0 });
-  say(removed.length === 1 ? `Removed ${removed[0].entry.name}.` : `Removed ${removed.length} PDFs.`, undoRemove);
+  // Where the list is kept on this device, what leaves the list leaves the device too: said.
+  const also = keepHooks.also(removed.length);
+  say(removed.length === 1 ? `Removed ${removed[0].entry.name}${also}.` : `Removed ${removed.length} PDFs${also}.`, undoRemove);
   if (state.entries.length === 0) {
     state.view = 'empty';
     render();

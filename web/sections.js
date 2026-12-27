@@ -21,6 +21,11 @@ export async function takeSections(files) {
       state.lectureFile = taken.lecture;
       // It is the latest word about its PDFs: what the visitor arranged before gives way.
       yieldTo(taken.named);
+      // Whether its groups are shown as one or separately, as they were saved.
+      for (const [key, apart] of taken.shown ?? []) {
+        if (apart) state.apart.add(key);
+        else state.apart.delete(key);
+      }
     }
     named.push(...taken.named);
     bare.push(...(taken.bare ?? []));

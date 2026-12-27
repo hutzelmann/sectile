@@ -274,6 +274,8 @@ test.describe('pages not found, greyed', () => {
     await expect.poll(() => full(page)).toBe(true);
     await page.keyboard.press('Escape');
     await expect.poll(() => full(page)).toBe(false);
+    // The screen is left a moment before the viewer is told: until then a key still belongs to the presentation.
+    await expect.poll(() => page.locator('sectile-lightbox').evaluate((element) => (element as unknown as { presenting: boolean }).presenting)).toBe(false);
     await expect(dialog(page)).toHaveAttribute('open', '');
     await page.keyboard.press('Escape');
     await expect(dialog(page)).not.toHaveAttribute('open', '');

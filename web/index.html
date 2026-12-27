@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
     <!-- Only the page's own files: connect-src keeps "nothing is uploaded" true even against a
-         mistake in a later change. 'unsafe-inline' styles are the viewer's style attributes,
+         mistake in a later change. What "Keep on this device" keeps stays in this browser. 'unsafe-inline' styles are the viewer's style attributes,
          'wasm-unsafe-eval' PDF.js's image decoders. -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; connect-src 'self' blob:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'" />
     <meta name="description" content="Shows every page of a PDF at once: a zoomable grid of previews under its chapter and section headings. Your files stay on your device." />
@@ -24,6 +24,25 @@
       <section id="empty" class="column">
         <h1>Large PDFs at a glance</h1>
         <p class="lead">Every page at once, under its headings: to zoom, search and present.</p>
+        <!-- What was kept at an earlier visit, where "Keep on this device" was switched on: offered, never opened by itself. -->
+        <section id="kept" class="kept" data-testid="kept" aria-labelledby="kept-title" hidden>
+          <div class="kept-what">
+            <h2 id="kept-title">Kept on this device</h2>
+            <p class="kept-name" data-testid="kept-name"></p>
+            <p class="kept-facts" data-testid="kept-facts"></p>
+          </div>
+          <div class="actions" data-testid="kept-actions">
+            <button type="button" class="primary" data-testid="kept-open">Open</button>
+            <button type="button" class="quiet" data-testid="kept-remove">Remove</button>
+          </div>
+          <div class="kept-ask" data-testid="kept-ask" hidden>
+            <p data-testid="kept-ask-text"></p>
+            <div class="actions">
+              <button type="button" data-testid="kept-remove-yes">Remove</button>
+              <button type="button" data-testid="kept-remove-no">Cancel</button>
+            </div>
+          </div>
+        </section>
         <div class="drop" data-testid="drop">
           <!-- Three PDFs become one overview with a row for each. -->
           <svg class="art" viewBox="0 0 232 76" width="232" height="76" aria-hidden="true" focusable="false">
@@ -85,6 +104,21 @@
             <p id="ready" role="status" data-testid="ready"></p>
             <progress id="reading" data-testid="reading" aria-hidden="true" hidden></progress>
             <button type="button" class="primary" data-testid="open-only" hidden>Open</button>
+          </div>
+          <!-- Off unless the reader switches it on: then the PDFs and the work on them stay in this browser. -->
+          <div class="keep" data-testid="keep" data-state="off" hidden>
+            <p id="keep-note" data-testid="keep-note" role="status">Offers them again next time. Not for shared devices.</p>
+            <button type="button" data-testid="keep-retry" hidden>Try again</button>
+            <button type="button" class="switch" role="switch" aria-checked="false" aria-describedby="keep-note" data-testid="keep-switch"
+              title="Keeps these PDFs and what you did with them in this browser, and offers them again at your next visit. Nothing is uploaded."><span class="track" aria-hidden="true"></span>Keep on this device</button>
+          </div>
+          <!-- Something else is kept already: switching on replaces it, and asks first, naming both. -->
+          <div id="keep-ask" class="keep-ask" data-testid="keep-ask" role="group" aria-labelledby="keep-ask-text" hidden>
+            <p id="keep-ask-text" data-testid="keep-ask-text"></p>
+            <div class="actions">
+              <button type="button" data-testid="keep-replace">Keep these</button>
+              <button type="button" data-testid="keep-cancel">Cancel</button>
+            </div>
           </div>
           <div id="gain" data-testid="gain" hidden>
             <p>Give your PDFs chapters and a table of contents.</p>

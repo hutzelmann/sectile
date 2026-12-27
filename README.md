@@ -26,7 +26,8 @@ It works with any PDF and runs in the browser: your files are not uploaded anywh
 ## Try it
 
 **[Open the web page](https://hutzelmann.github.io/sectile/)** and drag your PDFs onto it. The
-files stay on your device; a reload forgets them.
+files stay on your device; a reload forgets them, unless you switch on
+[Keep on this device](docs/keep.md).
 
 - **Zoom** from the whole PDF to one page per row. Each chapter has its own colour.
 - **Fold** the pages of each section into a pile, then sections and chapters.
@@ -82,6 +83,7 @@ node bin/sectile.mjs watch path/to/slides.pdf
 | [What the viewer does](docs/viewer.md) | and what is untested |
 | [Keys, mouse and search](docs/keys.md) | |
 | [Several PDFs as one overview](docs/groups.md) | groups on the web page |
+| [Keep on this device](docs/keep.md) | the web page offers your PDFs again at the next visit |
 | [Any PDF](docs/any-pdf.md) | what bookmarks and page labels give |
 | [PDFs without sections](docs/sections.md) | sections from an AI assistant; the sections file |
 | [Tags](docs/tags.md) | `#exam` finds the pages a PDF marks as exam tasks |

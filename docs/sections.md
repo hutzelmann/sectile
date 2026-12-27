@@ -108,8 +108,9 @@ they are for: **Get sections for the 2 PDFs without them**, **Change sections of
 same for that PDF alone. A card says **Sections added**, or **Sections changed** where the PDF
 has sections of its own.
 
-The web page keeps nothing. **Save** at the top of the list writes names, groups and sections as
-one sections file; add it again together with the PDFs.
+The web page keeps nothing by itself. **Save** at the top of the list writes names, groups and
+sections as one sections file; add it again together with the PDFs. [Keep on this
+device](keep.md) keeps them in the browser instead, where you switch it on.
 
 ## The sections file
 
@@ -143,6 +144,7 @@ kind: lecture
 | `pages:` | The PDF's page count. Sections made for another count are not used. |
 | `group:` (optional) | PDFs with the same words here are one group of that name; `group: -` stands alone. Without the line anywhere, all PDFs of the file are one group. |
 | `kind:` (optional) | What the PDF is, in any words. |
+| `shown: separately` (optional) | The PDFs of its group are shown separately on the web page: each opens alone. One block of the group says it for all. |
 | `tag <name>: <pages>` (optional) | A [tag you added](tags.md#add-your-own-tags) and its pages, as numbers and ranges: `tag example: 4, 9-11`. Before the entries. A block may hold tag lines and no entry: the PDF then keeps its own headings. |
 | an entry | The page number, a space and the title, indented by two spaces per level. |
 

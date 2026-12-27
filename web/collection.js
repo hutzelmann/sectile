@@ -318,6 +318,8 @@ export function keepSections(kept, text) {
   // With entries for two PDFs or more, the file says which are a lecture, and in which order.
   return {
     kept: next, named: file.files.flatMap((block) => block.file ?? []), problem: null, lecture: file.files.length > 1 ? file : null,
+    // Which of its groups it says are shown separately, by their keys: so they come back as they were saved.
+    shown: lecturesOfSections(file, file.files.flatMap((block) => block.file ?? [])).map(({ key, apart }) => [key, apart]),
     bare: file.files.flatMap((block) => (block.file !== null && block.lines.length === 0 && !block.tags ? [block.file] : [])),
     // Blocks that give tags and no sections: they are no sections to speak of.
     tagged: file.files.flatMap((block) => (block.tags && block.lines.length === 0 ? [block.file ?? ''] : [])),
@@ -347,4 +349,34 @@ export function sectionsFor(kept, pdf) {
   if (!chosen.block) return kept.has(stem(pdf.name)) || (kept.size === 1 && pdf.alone) ? { why: chosen.why } : null;
   const { items, problems } = outlineOf(chosen.block, { pages: pdf.pages, slides: pdf.pages });
   return problems.length > 0 ? { why: problems[0].message } : { items };
+}
+
+/**
+ * A place in a PDF that was kept for it when it had `was` pages, for the PDF as it is now: the
+ * same where nothing changed; where pages went, the last page in the place of one that is gone.
+ * Null where it cannot be told (labels that are no plain numbers).
+ */
+export function placeIn(place, was, pages) {
+  if (!place || typeof place.slide !== 'string') return null;
+  if (was === pages || !pages) return place;
+  if (!/^\d+$/.test(place.slide)) return null;
+  return Number(place.slide) <= pages ? place : { slide: String(pages), fraction: 0, offset: 0 };
+}
+
+/**
+ * A place in an overview that was taken while its PDFs were `parts` ([name, key] in order), for
+ * the group as it stands `now`. In another order or with other PDFs every page is called
+ * otherwise: the same page of the same PDF where that PDF is still there, else null (the start).
+ */
+export function placeAmong(kept, now) {
+  if (!kept?.place || typeof kept.place.slide !== 'string' || !Array.isArray(kept.parts)) return null;
+  if (JSON.stringify(kept.parts) === JSON.stringify(now)) return kept.place;
+  const { slide } = kept.place;
+  // In an overview a page is called by the key of its PDF, a stroke, and its name there.
+  const at = kept.parts.length > 1 ? slide.indexOf('/') : -1;
+  const part = kept.parts.length > 1 ? kept.parts.find(([, key]) => key === slide.slice(0, Math.max(at, 0))) : kept.parts[0];
+  const here = part && now.find(([name]) => name === part[0]);
+  if (!here || (kept.parts.length > 1 && at < 0)) return null;
+  const rest = slide.slice(at + 1);
+  return { ...kept.place, slide: now.length > 1 ? `${here[1]}/${rest}` : rest };
 }

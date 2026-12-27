@@ -10,7 +10,7 @@ export function looksLikeSections(head: Uint8Array): boolean;
 export function stemOf(name: string): string;
 export type KeptSections = ReadonlyMap<string, SectionsBlock>;
 export function keepSections(kept: KeptSections, text: string):
-  { kept: KeptSections; named: string[]; problem: string | null; lecture?: SectionsFile | null; bare?: string[]; tagged?: string[] };
+  { kept: KeptSections; named: string[]; problem: string | null; lecture?: SectionsFile | null; bare?: string[]; tagged?: string[]; shown?: [string, boolean][] };
 export function sectionsFor(kept: KeptSections, pdf: { name: string; pages: number; alone: boolean }):
   { items: RawOutlineItem[] } | { why: string } | null;
 export function tagsFor(kept: KeptSections, pdf: { name: string; pages: number; alone: boolean }): PageTag[];
@@ -51,3 +51,6 @@ export function memberTitle(name: string): string;
 export function lecturesOf<E extends Listed>(entries: readonly E[], choices?: Choices): (LectureBlock<E> | ShelfBlock<E>)[];
 /** `name`: what the list calls the group, where it is drawn there. */
 export function lectureNote(block: LectureBlock & { name?: string }): string;
+export interface KeptPlace { slide: string; fraction?: number; offset?: number }
+export function placeIn(place: KeptPlace | null, was: number | null, pages: number | null): KeptPlace | null;
+export function placeAmong(kept: { place: KeptPlace | null; parts: [string, string][] } | null | undefined, now: readonly [string, string][]): KeptPlace | null;

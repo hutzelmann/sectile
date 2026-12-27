@@ -1,14 +1,15 @@
 // The web page: shows the PDFs the visitor gives it, without sending them anywhere. It uses the
 // viewer through its public interface only, and keeps nothing: what it knows of the PDFs is in
-// memory and ends with the page.
+// memory and ends with the page, unless the visitor switches on "Keep on this device" (keeping.js).
 import { changeSections, drawOffer, hasAdded } from './ask.js';
 import { addFiles, removeEntries } from './collect.js';
 import { $, byTest } from './dom.js';
 import './drop.js';
 import { freeGone } from './kept.js';
 import { drawRefused, drawShelves, onlyPdf } from './list.js';
+import './offer.js';
 import { armMoves } from './move.js';
-import { state } from './state.js';
+import { keepHooks, state } from './state.js';
 import { drawTab } from './tab.js';
 import { openEntry, openLecture, toList } from './views.js';
 import { allButton, armWhere, deckAdd } from './viewer.js';
@@ -32,6 +33,8 @@ drawShelves.after = () => {
   drawTab();
   // An overview kept of a group that is no longer one is given up.
   freeGone();
+  // Where the list is kept on this device, what changed in it is kept.
+  keepHooks.changed();
 };
 armMoves(() => drawShelves(), (id) => removeEntries([id]), { has: hasAdded, change: (entry) => changeSections([entry.id]) });
 byTest('remove-all').addEventListener('click', () => removeEntries(state.entries.map((entry) => entry.id)));

@@ -94,7 +94,7 @@ describe('the lecture of a sections file', () => {
 
   it('takes the order and the titles of the file', () => {
     expect(lectureOfSections(file('b.pdf', 'a.pdf'), ['a.pdf', 'B.PDF'])).toEqual({
-      key: 'sections', title: 'Course', by: 'sections', missing: 0,
+      key: 'sections', title: 'Course', by: 'sections', missing: 0, apart: false,
       sources: [{ name: 'B.PDF', key: '1', title: 'Part b.pdf' }, { name: 'a.pdf', key: '2', title: 'Part a.pdf' }],
     });
   });

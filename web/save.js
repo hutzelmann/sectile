@@ -5,7 +5,7 @@ import { formatSections } from './sectile.js';
 import { sectionsFor, stemOf, tagsFor } from './collection.js';
 import { byTest } from './dom.js';
 import { say } from './status.js';
-import { blocks, canOpen, state } from './state.js';
+import { blocks, canOpen, keepHooks, state } from './state.js';
 import { allButton } from './viewer.js';
 
 /** A group called by its count has no name to write down. */
@@ -15,7 +15,7 @@ const NEUTRAL = /^\d+ PDFs?$/;
 const known = () => state.sections.size > 0 || state.pinned.length > 0 || state.work !== 0;
 
 /** Whether the reader did something that only a file keeps, and has not saved it since. */
-const unsaved = () => state.entries.length > 0 && state.work !== state.saved;
+export const unsaved = () => state.entries.length > 0 && state.work !== state.saved;
 
 const button = byTest('save-all');
 const USE = 'Add that file next time together with the PDFs.';
@@ -39,16 +39,21 @@ function ask(event) {
 export function drawSave() {
   const what = unsaved() ? 'unsaved' : known() ? 'saved' : 'none';
   button.dataset.state = what;
-  button.title = WHAT[what];
+  // Kept in the browser is not saved: the dot stays, and the words say both.
+  const kept = keepHooks.safe();
+  const meanwhile = kept && what === 'unsaved';
+  button.title = meanwhile ? `Kept on this device, and in no file yet. ${WHAT.saved}` : WHAT[what];
   button.setAttribute('aria-disabled', String(what === 'none'));
   // The name begins with the word shown, and says what the dot says.
   if (what === 'unsaved') button.setAttribute('aria-label', 'Save: not saved yet');
   else button.removeAttribute('aria-label');
   // While a PDF is shown, the way to the list carries the same dot: "Save" is there.
   allButton.dataset.state = what;
-  allButton.title = what === 'unsaved' ? 'All PDFs: your changes are not saved yet, “Save” is there' : 'All PDFs';
+  allButton.title = meanwhile ? 'All PDFs: your changes are kept on this device and in no file yet, “Save” is there'
+    : what === 'unsaved' ? 'All PDFs: your changes are not saved yet, “Save” is there' : 'All PDFs';
   allButton.setAttribute('aria-label', what === 'unsaved' ? 'All PDFs: not saved yet' : 'All PDFs');
-  if (what === 'unsaved') window.addEventListener('beforeunload', ask);
+  // Leaving loses nothing while everything is kept on this device; it does where a change could not be kept.
+  if ((what === 'unsaved' && !kept) || keepHooks.behind()) window.addEventListener('beforeunload', ask);
   else window.removeEventListener('beforeunload', ask);
 }
 
@@ -77,6 +82,7 @@ function everything() {
       file: entry.name, pages: entry.pages, title: kept?.title ?? source?.title ?? null, kind: kept?.kind ?? null,
       // One group of all is the whole; else each PDF says where it belongs, or that it stands alone.
       ...(one || listed.length < 2 ? {} : { group: names.get(block) ?? '' }),
+      separately: block.kind === 'lecture' && !block.combined,
       tags: tagsFor(state.sections, { name: entry.name, pages: entry.pages, alone: false }),
       items: sectionsFor(state.sections, { name: entry.name, pages: entry.pages, alone: false })?.items ?? [],
     };
@@ -84,6 +90,9 @@ function everything() {
   const title = one && !NEUTRAL.test(groups[0].name) ? groups[0].name : null;
   return { title, text: formatSections({ title, files }) };
 }
+
+/** The work as "Save" would write it, or null where there is none: what "Keep on this device" keeps of it. */
+export const workText = () => (known() ? everything().text : null);
 
 function save() {
   if (button.dataset.state === 'none') return say(WHAT.none);
@@ -94,6 +103,8 @@ function save() {
   link.click();
   state.saved = state.work;
   drawSave();
+  // Where the list is kept on this device, that the work is in a file now is kept too.
+  keepHooks.changed();
   // The one place that says how the work comes back: it stays until it is closed.
   say(`Saved as “${link.download}”. Add it next time together with the PDFs.`, null, true, () => button.focus());
   // The download may still be reading the address.

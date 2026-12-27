@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildModel, type RawOutlineItem } from '../../src/core/model.js';
 import { blockFor, formatSections, outlineOf, parseSections, versionProblem, answerSummary, countSections, mendSentence, readAnswer } from '../../src/core/sections.js';
+import { lecturesOfSections } from '../../src/core/lectures.js';
 import { rawFixture } from './helpers.js';
 
 const fixture = (name: string) => readFileSync(new URL(`../fixtures/static/${name}`, import.meta.url), 'utf8');
@@ -411,3 +412,35 @@ describe('a PDF that bears the title of the whole', () => {
   });
 });
 
+
+describe('PDFs of a group shown separately', () => {
+  const file = (shown: string) => `sectile: 1\n\nfile: a.pdf\npages: 2\ngroup: Tides\n${shown}\n1 A\n\nfile: b.pdf\npages: 2\ngroup: Tides\n1 B\n\nfile: c.pdf\npages: 2\ngroup: Reefs\n\nfile: d.pdf\npages: 2\ngroup: Reefs\n`;
+
+  it('is a line of its own in the block of a PDF, written and read', () => {
+    const text = formatSections({ files: [
+      { file: 'a.pdf', pages: 2, group: 'Tides', separately: true, items: [] },
+      { file: 'b.pdf', pages: 2, group: 'Tides', separately: false, items: [] },
+    ] });
+    expect(text).toBe('sectile: 1\n\nfile: a.pdf\npages: 2\ngroup: Tides\nshown: separately\n\nfile: b.pdf\npages: 2\ngroup: Tides\n');
+    expect(parseSections(text).files.map((block) => block.shown)).toEqual(['separately', undefined]);
+  });
+
+  it('says so for its group alone, and a group says nothing where no block does', () => {
+    const names = ['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf'];
+    expect(lecturesOfSections(parseSections(file('shown: separately')), names).map(({ title, apart }) => [title, apart])).toEqual([['Tides', true], ['Reefs', false]]);
+    expect(lecturesOfSections(parseSections(file('')), names).map(({ apart }) => apart)).toEqual([false, false]);
+    // Without `group:` all PDFs are one group, and any block speaks for it.
+    const one = 'sectile: 1\n\nfile: a.pdf\npages: 2\n\nfile: b.pdf\npages: 2\nshown: separately\n';
+    expect(lecturesOfSections(parseSections(one), names).map(({ key, apart }) => [key, apart])).toEqual([['sections', true]]);
+  });
+
+  it('is skipped where it says a word of a later version, and before the first PDF', () => {
+    expect(parseSections(file('shown: stacked')).files[0].shown).toBeUndefined();
+    expect(parseSections(file('shown: stacked')).files[0].lines).toHaveLength(1);
+    expect(parseSections('sectile: 1\nshown: separately\n\nfile: a.pdf\npages: 2\n').files[0].shown).toBeUndefined();
+  });
+
+  it('leaves a file of today as it is: no such line is written for a group shown as one', () => {
+    expect(formatSections({ files: [{ file: 'a.pdf', pages: 2, items: [] }] })).toBe('sectile: 1\n\nfile: a.pdf\npages: 2\n');
+  });
+});

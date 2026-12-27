@@ -6,7 +6,8 @@ import { headed, ownSections } from './headings.js';
 /** @typedef {{ id: number, file: File, name: string, size: number, modified: number,
  *   key: string | null, url: string | null, pages: number | null,
  *   cover: HTMLCanvasElement | null, heading: object | null, probed: boolean, done: Promise<void>, settle: () => void,
- *   problem: null | 'password' | 'damaged' | 'unreadable', place: object | null }} Entry */
+ *   problem: null | 'password' | 'damaged' | 'unreadable', place: object | null,
+ *   stored?: number }} Entry: `stored` is its number in the browser's storage, where it is kept there */
 export const state = {
   entries: [], open: null, view: 'empty', refused: [], removed: null, sections: new Map(),
   // The last sections file that speaks of several PDFs.
@@ -21,6 +22,14 @@ export const state = {
   // which state of it this is, and which was saved last. 0 is the list as the PDFs alone give it.
   work: 0, saved: 0,
 };
+
+/**
+ * What "Keep on this device" (keeping.js) tells the rest of the page, which works the same
+ * without it: `changed` is called when the list or the view changed; `also` adds to the words
+ * about a removal; `safe`: everything is kept, so that leaving loses nothing; `behind`: a
+ * change could not be kept.
+ */
+export const keepHooks = { changed: () => {}, also: () => '', safe: () => false, behind: () => false };
 
 let works = 0;
 /** The reader changed what a saved file keeps: a state of the work that was never there before. */

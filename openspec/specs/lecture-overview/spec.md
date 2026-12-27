@@ -83,9 +83,10 @@ one; where it is called by its count alone ("7 PDFs"), the count SHALL NOT be sa
 ### Requirement: Separating and combining
 The visitor SHALL be able to separate a lecture with one action and to combine it again with
 one action. A shelf of two or more landscape PDFs that was not proposed SHALL offer to combine
-them. The web page SHALL not store the choice. "Show separately" SHALL say what it did, as the
-heading stays over the PDFs: that they are shown separately, each opening alone, and that they
-stay together under their heading.
+them. The choice SHALL count as work that only a saved file keeps: "Save" SHALL write it, and
+the sections file added again SHALL show the group as it was saved, as one or separately.
+"Show separately" SHALL say what it did, as the heading stays over the PDFs: that they are
+shown separately, each opening alone, and that they stay together under their heading.
 
 #### Scenario: Separate
 - **WHEN** "Show separately" is chosen on a lecture of four PDFs
@@ -96,6 +97,11 @@ stay together under their heading.
 #### Scenario: Combine again
 - **WHEN** "Combine" is chosen on that shelf
 - **THEN** the lecture block is shown again
+
+#### Scenario: Saved and added again
+- **WHEN** a group is shown separately, the reader presses "Save", reloads, and adds the PDFs
+  with the file
+- **THEN** the group stands under its heading as separate PDFs and offers to combine them
 
 ### Requirement: Several PDFs in the element
 The element SHALL take a list of PDFs in the property `sources` and show them as one deck. A
@@ -259,7 +265,7 @@ PDFs are added and when the visitor comes back from the viewer; a PDF that the n
 those of an arranged group SHALL join it at its end, and a PDF taken out SHALL NOT be put back
 by its name. Of the visitor's arrangement and a sections file that names several PDFs, the
 later one SHALL hold for those PDFs. A reload SHALL forget the arrangement, as it forgets the
-PDFs.
+PDFs, unless the list is kept on this device.
 
 #### Scenario: Reordered by keyboard
 - **WHEN** the visitor opens the menu of the second of four PDFs of a group with Enter and

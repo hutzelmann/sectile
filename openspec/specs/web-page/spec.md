@@ -100,9 +100,13 @@ merely added: a quiet button with muted words that is not faded, said to be not 
 reachable with the keyboard, and saying why when
 pressed), not saved (a dot before the word, the word stronger, and "not saved yet" in its
 accessible name), and saved. The work that counts is what only the file keeps: sections added,
-names, groups and order the reader changed. While such work is not saved, and only then, the
+names, groups and order the reader changed, and whether a group is shown as one or separately.
+While such work is not saved, and only then, the
 page SHALL make the browser ask before it is left or reloaded: never for PDFs merely added,
-never after saving, and not once the work was taken back or all PDFs were removed. While a PDF
+never after saving, and not once the work was taken back or all PDFs were removed. Where the
+list is kept on this device, the dot SHALL stay while the work is in no file, and the tooltip
+SHALL say that it is kept on this device and in no file yet; the browser SHALL
+NOT ask while everything is kept, and SHALL ask again while a change could not be kept. While a PDF
 or an overview is shown, the button "All PDFs" in the toolbar, which leads to "Save", SHALL
 carry the same dot while work is not saved, with "All PDFs: not saved yet" as its accessible
 name and a tooltip that says "Save" is there; else it SHALL be named "All PDFs" and carry none.
@@ -130,6 +134,11 @@ name and a tooltip that says "Save" is there; else it SHALL be named "All PDFs" 
 - **WHEN** a PDF is shown and the reader puts a tag on a page
 - **THEN** "All PDFs" shows a dot and is named "All PDFs: not saved yet"; after "Save" in the
   list and with the PDF shown again, it shows none and is named "All PDFs"
+
+#### Scenario: Kept, not saved
+- **WHEN** the list is kept on this device and the reader renames a group
+- **THEN** "Save" shows its dot, the browser does not ask before a reload, and the list opened
+  at the next visit shows the dot again
 
 ### Requirement: The empty page says what to do
 The empty page SHALL be one composition around one area to put PDFs in: a heading, one line on
@@ -358,11 +367,12 @@ The page SHALL work when its folder is served under a sub-path of a site, such a
 - **THEN** the slides are shown, and every request starts with `/sectile/`
 
 ### Requirement: Nothing is kept
-A reload SHALL start the page empty, and the files SHALL have to be added again. The page SHALL
-keep nothing of a PDF in the browser beyond its own lifetime: no file, no preview, no text and
-no file name, in no storage of the browser. What it keeps to show a PDF again at once is in
-memory only. Settings of the reader that name no PDF, such as
-the zoom, may be kept.
+Unless the reader switched on "Keep on this device", a reload SHALL start the page empty, and
+the files SHALL have to be added again. The page SHALL then keep nothing of a PDF in the
+browser beyond its own lifetime: no file, no preview, no text and no file name, in no storage
+of the browser, and looking whether an earlier visit kept something SHALL create nothing
+there. What it keeps to show a PDF again at once is in memory only. Settings of the reader
+that name no PDF, such as the zoom, may be kept.
 
 #### Scenario: Reload with two PDFs
 - **WHEN** two PDFs are in the list and the page is reloaded
@@ -372,6 +382,11 @@ the zoom, may be kept.
 - **WHEN** a PDF was opened and searched, and the page is reloaded
 - **THEN** local storage, session storage, the databases and the caches of the browser hold no
   file name and nothing of the PDF
+
+#### Scenario: The switch never touched
+- **WHEN** PDFs are added, a group is renamed and opened, and the page is reloaded
+- **THEN** the browser holds no database of the page, before and after the start page has
+  looked for something kept
 
 ### Requirement: The tab says what is open; address and history state name nothing
 The title of the tab SHALL say what the page shows, with what differs first and `sectile`
@@ -668,3 +683,229 @@ no sections. An overview of a group SHALL show the tags of each of its PDFs.
 - **WHEN** a PDF has added sections and tags and both are saved
 - **THEN** the file holds the tag lines between the header lines and the entries, and added
   again it brings both back
+
+### Requirement: A switch keeps the list on this device
+The list SHALL have a switch "Keep on this device" at the end of the line that says the PDFs
+are ready, on a line of its own with room below it on a narrow screen. It SHALL be off unless
+the reader switches it on, and while it is off a quiet line at it SHALL say what it does and
+for whom it is not: "Offers them again next time. Not for shared devices." Switched on, the
+page SHALL keep in this browser the PDFs byte for byte, what "Save" would write (names, groups,
+order, sections, tags, and whether a group is shown separately), whether that work is in a
+file, what was open, and the place in each PDF and overview. The line SHALL then say how much
+is kept and who can open it: "Kept: 4 PDFs, 31 MB. Anyone who uses this browser can open
+them." The size SHALL be said in this line only. Nothing SHALL be sent anywhere. Previews and
+text of the pages SHALL NOT be kept. A browser that lacks what the keeping needs SHALL NOT be
+shown the switch.
+
+#### Scenario: Off
+- **WHEN** PDFs are in the list
+- **THEN** the switch is off, is named "Keep on this device" and described by "Offers them
+  again next time. Not for shared devices."
+
+#### Scenario: On
+- **WHEN** the reader switches it on for four PDFs
+- **THEN** the line reads "Kept: 4 PDFs," with their size and "Anyone who uses this browser can
+  open them.", the note at the lower edge says nothing, and the browser's storage holds each
+  PDF with its size and one record that names them
+
+#### Scenario: A phone
+- **WHEN** the list is shown 390 px wide, with the switch off and on
+- **THEN** the words stand below the switch, what follows keeps its distance, and nothing
+  reaches beyond the screen
+
+### Requirement: Changes are kept by themselves, and the line says only what is kept
+While the switch is on, every change of the list, of the work and of the place SHALL be kept
+without a press: PDFs added in the list or while a PDF is shown, PDFs removed, names, groups,
+sections, tags, and the place in the PDF shown, which the page looks at now and then. The line
+SHALL say "Keeping…" from the moment of a change until it is written, and "Kept" only then. A
+change pending when the tab is hidden or closed SHALL be written at once. Editing SHALL write
+the record alone, never the PDFs again.
+
+#### Scenario: A PDF added
+- **WHEN** a PDF is added to a kept list of four
+- **THEN** the line reads "Kept: 5 PDFs" and the storage holds five
+
+#### Scenario: Not claimed before it is
+- **WHEN** the reader renames a group of a kept list
+- **THEN** in that moment the line reads "Keeping…", and "Kept" once the storage holds the name
+
+#### Scenario: The last moment
+- **WHEN** the reader renames a group and the tab is closed at once
+- **THEN** the next visit is offered the list under the new name
+
+### Requirement: The start page offers what is kept
+Where something is kept, the start page SHALL show a row above the area for PDFs: "Kept on this
+device", what is kept by name (its one PDF; its groups, with how many PDFs stand beside them;
+else its count), its count and size,
+"Anyone who uses this browser can open them.", and the buttons "Open" and "Remove". It SHALL
+open nothing by itself. "Open" SHALL be the one filled button of the page then. "Open" SHALL
+show the list as it was left, with the switch on, and the PDF or overview that was open at its
+place, unless the reader has begun something else meanwhile; Back SHALL lead from it to the
+list. The sentence "Your files stay on this device. Nothing is uploaded." SHALL stand as before.
+
+#### Scenario: Offered
+- **WHEN** four PDFs of the group "Offshore Sailings" were kept and the page is opened again
+- **THEN** the row names "Offshore Sailings", "4 PDFs" and their size, no card and no viewer is
+  shown, and "Open" is the only filled button
+
+#### Scenario: Where it was left
+- **WHEN** the overview was open, zoomed and scrolled when the page was left, and the reader
+  presses "Open"
+- **THEN** the overview is shown at the same page, and Back leads to the list with the switch on
+
+#### Scenario: The work
+- **WHEN** a group was renamed and sections were added before the page was left
+- **THEN** the list opened has the name and the sections, and "Save" its dot
+
+### Requirement: A place that was kept is found again
+A place kept for an overview SHALL be told by the PDFs it was taken among. Where their order
+changed since, or PDFs joined or left the group, the overview SHALL open at the same page of
+the same PDF; where that PDF is no longer in the group, at the start. A place kept for a PDF
+that has fewer pages than when it was taken SHALL be the same page where there is one, else the
+last page, and the start where its pages are not called by plain numbers. The same SHALL hold
+within one visit. A viewer made anew for a place SHALL stand exactly where the place was read,
+at every width, however often it is made anew: a toolbar that takes another line while the
+PDF is read SHALL NOT move it. The place SHALL be read once more when the page is hidden or
+left.
+
+#### Scenario: Again and again
+- **WHEN** an overview of four PDFs is scrolled, and a viewer is made anew with the place it
+  says, five times, at 390, 600, 700, 900 and 1280 px
+- **THEN** the grid stands at the same position each time
+
+#### Scenario: Closed right after scrolling
+- **WHEN** the overview of a kept list is scrolled and the tab is closed at once
+- **THEN** the next visit opens the overview at that position
+
+#### Scenario: Another order
+- **WHEN** an overview was left at the fifth page of its second PDF, that PDF is moved to the
+  start of the group, and the list is opened at the next visit
+- **THEN** the overview opens at the fifth page of that PDF, now the first
+
+### Requirement: One kept list
+The page SHALL keep one list. PDFs added on the start page beside what is kept SHALL be a list
+of their own that is not kept, and what is kept SHALL stay untouched; the line at the switch
+SHALL then say which list is the kept one ("Kept so far: “Offshore Sailings”, 4 PDFs. Not these
+PDFs."). Switching on there SHALL ask before it replaces, in a row of its own and without a
+dialog, naming both lists ("Keep these 2 PDFs instead of “Offshore Sailings”, 4 PDFs? Those
+are removed from this device.", and "Keep this PDF instead of …" for one), with two buttons that look alike, "Keep these" and "Cancel",
+the focus on "Cancel", and Escape for "Cancel". Replaced, nothing of the earlier list SHALL be
+left.
+
+#### Scenario: Beside what is kept
+- **WHEN** two other PDFs are added on the start page that offers a kept list
+- **THEN** the switch is off, the line names the kept list and says "Not these PDFs.", and the
+  storage is unchanged
+
+#### Scenario: Cancel
+- **WHEN** the reader switches on there and presses "Cancel", or Escape
+- **THEN** the switch is off with the focus on it, and the storage is unchanged
+
+#### Scenario: Replace
+- **WHEN** the reader switches on and presses "Keep these"
+- **THEN** the line reads "Kept: 2 PDFs", and the storage holds these two PDFs and no other
+
+### Requirement: Switching off and removing leave nothing
+Switching off SHALL remove everything kept at once, leave the list in the page as it is, and
+say "No longer kept on this device."; nothing is asked, since nothing is lost. A PDF removed
+from a kept list SHALL leave the storage too, the note SHALL say so and that the files stay untouched ("…, also from this
+device"), and "Undo" SHALL keep it again. "Remove all" SHALL remove everything kept and say
+so; "Undo" SHALL keep it again; PDFs added afterwards SHALL NOT be kept until the switch is
+switched on for them. "Remove" on the start page SHALL ask in its row, since it cannot be
+taken back, and SHALL say so: how many PDFs, and, where the work is in no file, that names, groups and sections
+that are not saved as a file go with them, and that the reader's files stay untouched; "Cancel"
+SHALL have the focus. In a kept list the tooltip of "Remove all" SHALL say that it removes the
+PDFs from this device too and that "Undo" brings them back. After each of these
+the browser SHALL hold no database of the page.
+
+#### Scenario: Switched off
+- **WHEN** the reader switches off a kept list of four PDFs
+- **THEN** the four cards stay, the note says "No longer kept on this device.", the browser
+  holds no database of the page, and a reload shows the plain start page
+
+#### Scenario: Remove all, and undo
+- **WHEN** the reader presses "Remove all" in a kept list, and then "Undo"
+- **THEN** the note says "Removed 4 PDFs, also from this device. Your files stay
+  untouched." and the storage is empty;
+  after "Undo" the four PDFs are kept again
+
+#### Scenario: Remove on the start page
+- **WHEN** the reader presses "Remove" in the row, then "Cancel", then "Remove" twice
+- **THEN** after "Cancel" everything is still kept; after the second the row is gone, the note
+  says "Removed from this device.", and the browser holds no database of the page
+
+### Requirement: What is kept is whole, and never claimed where it is not
+A change SHALL be written whole or not at all: after a crash, a closed tab or a killed browser
+in the middle of a write, the list as it was kept before SHALL be there, with every PDF its
+record names. Where a later change cannot be written, the earlier list SHALL stay kept, the
+switch SHALL stay on, its line SHALL say that the last changes are not kept and why ("no room
+in this browser", "the browser refused"), "Try again" SHALL write them, and the browser SHALL
+ask before the page is left. Where switching on fails, nothing SHALL be kept, the switch SHALL
+be off, and its line SHALL say why: "Not kept: no room in this browser for 31 MB." or "Not
+kept: this browser does not allow it here." A browser that refuses its storage SHALL get the
+plain start page. The page SHALL ask the browser to hold on to what is kept, SHALL NOT wait for
+the answer, and SHALL say only that it is kept, whatever the answer.
+
+#### Scenario: Killed in a write
+- **WHEN** four PDFs are kept, six more are added, and the browser is killed while they are
+  written
+- **THEN** the next visit is offered four PDFs, the storage holds exactly what it held before,
+  and they open
+
+#### Scenario: No room
+- **WHEN** a PDF is added to a kept list and the browser has no room for it
+- **THEN** the line reads "Your last changes are not kept: no room in this browser.", the
+  switch is on, the storage is as before, the browser asks before a reload, and after room was
+  made "Try again" keeps all
+
+#### Scenario: Refused
+- **WHEN** the browser refuses its storage and the reader switches on
+- **THEN** the line reads "Not kept: this browser does not allow it here.", the switch is off,
+  and the list works as ever
+
+#### Scenario: The browser's question
+- **WHEN** the browser's question about lasting storage is answered with yes or no, fails, or
+  is never answered
+- **THEN** the list is kept, and the line says so and nothing else
+
+### Requirement: What the store holds is checked before it is offered
+A record of a later format, or one the page cannot read, SHALL be shown in the row as "Kept by
+another version of this page", "It cannot be opened here.", with "Remove" alone; nothing SHALL
+be dropped in silence. A PDF whose bytes are gone SHALL be left out, with a note that says how
+many are no longer there, and the others SHALL open; where all are gone, a note SHALL say so,
+nothing SHALL be offered and nothing left. A database without a record SHALL be removed. A
+store that was cleared while the list is open SHALL be written anew, whole, with the next
+change.
+
+#### Scenario: A later format
+- **WHEN** the store holds a record of format 2
+- **THEN** the row says that it cannot be opened here and offers "Remove" alone, and the store
+  is untouched until the reader removes it
+
+#### Scenario: One PDF gone
+- **WHEN** the bytes of one of four kept PDFs are gone and the reader presses "Open"
+- **THEN** three PDFs open, the note says "1 kept PDF is no longer there: the browser removed
+  it.", and the record names three
+
+### Requirement: Two tabs
+One tab at a time SHALL keep the list. While it is open there, the start page of another tab
+SHALL show the row with "Open in another tab." and no button, and a list of another tab SHALL
+NOT replace what is kept: its switch stays off and says "Not kept: another tab keeps its PDFs
+on this device." Once the first tab is closed or has crashed, the other SHALL offer the list by
+itself, as it is then.
+
+#### Scenario: A second tab
+- **WHEN** a list is kept in one tab and the page is opened in a second
+- **THEN** the second names the list, says "Open in another tab." and has no "Open"; after the
+  first tab is closed it shows "Open", and the list opens there
+
+### Requirement: A large set costs nothing where it is not looked at
+For a kept set of 9 PDFs with 30 MB, the first drawing of the start page SHALL take no longer
+than with nothing kept; the offer SHALL be drawn from the record alone, without reading a PDF.
+The list SHALL be there from what is kept about as fast as from the files, a PDF added to a kept
+list SHALL have its card as fast as in a list that is not kept, and an edit SHALL write no PDF.
+
+#### Scenario: Thirty megabytes
+- **WHEN** 9 PDFs of 30 MB together are kept
+- **THEN** the start page is first drawn within 100 ms of the time without them, the list opens
+  within half a second of the time it takes from the files, and renaming a group writes no PDF

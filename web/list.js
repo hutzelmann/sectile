@@ -98,8 +98,8 @@ export function updateCard(entry) {
 function change(set, key, add, focus) {
   if (add) set.add(key);
   else set.delete(key);
-  // A group the reader formed is work that only a saved file keeps.
-  if (set === state.joined && add) touch();
+  // A group formed, shown as one or separately: work that only a saved file keeps.
+  touch();
   drawShelves();
   $(focus)?.focus();
 }
@@ -126,7 +126,7 @@ function actionsOf(block, open, several) {
   }
   // A group the visitor arranged keeps its arrangement while it is shown as separate PDFs.
   const own = block.lecture.by === 'own';
-  const apart = (is, focus) => () => { setApart(block.key, is); drawShelves(); $(focus)?.focus(); };
+  const apart = (is, focus) => () => { setApart(block.key, is); touch(); drawShelves(); $(focus)?.focus(); };
   if (!block.combined) {
     return [actionButton('lecture-combine', `Combine ${block.entries.length} PDFs into one overview`,
       own ? apart(false, inBlock(at, 'lecture-open')) : () => change(state.apart, block.key, false, inBlock(at, 'lecture-open')), '')];

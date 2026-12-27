@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  HASH_LIMIT, cardName, intake, intakeNote, looksLikePdf, looksLikeSections, problemText, sectionsNote, uniqueName, choiceTexts, type Candidate, readyNote } from '../../web/collection.js';
+  HASH_LIMIT, cardName, intake, intakeNote, looksLikePdf, looksLikeSections, problemText, sectionsNote, uniqueName, choiceTexts, type Candidate, readyNote, keepSections, placeAmong, placeIn } from '../../web/collection.js';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 const at = (offset: number) => bytes(`${' '.repeat(offset)}%PDF-1.7`);
@@ -148,5 +148,53 @@ describe('readyNote', () => {
     expect(readyNote(9, 9, 2)).toBe('7 of 9 PDFs are ready. 2 cannot be opened: see their cards.');
     expect(readyNote(1, 1, 1)).toBe('This PDF cannot be opened: see its card.');
     expect(readyNote(3, 3, 3)).toBe('None of the 3 PDFs can be opened: see their cards.');
+  });
+});
+
+describe('a place that was kept, in a PDF or a group that changed since', () => {
+  const place = { slide: '7', fraction: 0.25, offset: 12 };
+
+  it('is the same in a PDF with the pages it had', () => {
+    expect(placeIn(place, 20, 20)).toBe(place);
+    expect(placeIn(place, null, 20)).toBe(place);
+    expect(placeIn(null, 20, 20)).toBeNull();
+  });
+
+  it('in a PDF with fewer pages is the page where it still is, else the last page', () => {
+    expect(placeIn(place, 20, 12)).toBe(place);
+    expect(placeIn(place, 20, 5)).toEqual({ slide: '5', fraction: 0, offset: 0 });
+    // A page called otherwise than by its number cannot be told: the start, not somewhere wrong.
+    expect(placeIn({ slide: 'iv' }, 20, 5)).toBeNull();
+  });
+
+  const parts: [string, string][] = [['a.pdf', '1'], ['b.pdf', '2'], ['c.pdf', '3']];
+  const among = { place: { slide: '2/7', fraction: 0.5, offset: 3 }, parts };
+
+  it('is the same in a group of the same PDFs in the same order', () => {
+    expect(placeAmong(among, parts)).toBe(among.place);
+  });
+
+  it('follows its PDF to another position, with where it stood in the row', () => {
+    expect(placeAmong(among, [['b.pdf', '1'], ['a.pdf', '2'], ['c.pdf', '3']])).toEqual({ slide: '1/7', fraction: 0.5, offset: 3 });
+    expect(placeAmong(among, [['a.pdf', '1'], ['x.pdf', '2'], ['b.pdf', '3']])?.slide).toBe('3/7');
+  });
+
+  it('is the page alone where its PDF is the only one left, and the other way round', () => {
+    expect(placeAmong(among, [['b.pdf', '1']])?.slide).toBe('7');
+    expect(placeAmong({ place: { slide: '7' }, parts: [['b.pdf', '1']] }, parts)?.slide).toBe('2/7');
+  });
+
+  it('is nowhere, so the start, where its PDF left the group or the place cannot be read', () => {
+    expect(placeAmong(among, [['a.pdf', '1'], ['c.pdf', '2']])).toBeNull();
+    expect(placeAmong({ place: { slide: '7' }, parts }, parts.slice(0, 2))).toBeNull();
+    expect(placeAmong(null, parts)).toBeNull();
+    expect(placeAmong(undefined, parts)).toBeNull();
+  });
+});
+
+describe('a sections file says which groups are shown separately', () => {
+  it('by the keys the list knows its groups by', () => {
+    const text = 'sectile: 1\n\nfile: a.pdf\npages: 2\ngroup: Tides\nshown: separately\n\nfile: b.pdf\npages: 2\ngroup: Tides\n\nfile: c.pdf\npages: 2\ngroup: Reefs\n\nfile: d.pdf\npages: 2\ngroup: Reefs\n';
+    expect(keepSections(new Map(), text).shown).toEqual([['sections:tides', true], ['sections:reefs', false]]);
   });
 });

@@ -10,6 +10,7 @@
   --accent: light-dark(#2257c4, #8ab0ff);
   --accent-fg: light-dark(#fff, #10151f);
   --good: light-dark(#2f7d32, #8ce99a);
+  --warn: light-dark(#a15c00, #ffc56b);
   /* The strip of messages at the lower edge: dark on a light page, and raised from a dark one, not a light bar. */
   --note: light-dark(#1c2024, #2c3138);
   --note-fg: light-dark(#f6f7f9, #e8eaed);
@@ -74,6 +75,30 @@ h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 1rem; text-wrap: balance;
 .together { margin: 1rem 0 0; color: var(--muted); font-size: 0.9375rem; text-wrap: balance; }
 .again { display: block; margin-top: 0.25rem; }
 .private { margin: 1.25rem 0 0; color: var(--muted); font-size: 0.9375rem; }
+/* What was kept at an earlier visit: one calm row above the area, what it is at its start and what is done with it at its end. */
+.kept {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin: 0 0 1rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  text-align: start;
+}
+.kept-what { flex: 1 1 14rem; min-width: 0; }
+.kept h2 { margin: 0; font-size: 0.875rem; font-weight: 500; color: var(--muted); }
+.kept p { margin: 0; }
+.kept-name { font-size: 1.125rem; font-weight: 650; overflow-wrap: anywhere; }
+.kept-facts { color: var(--muted); font-size: 0.9375rem; }
+.kept-ask { display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding-top: 0.75rem; border-top: 1px solid var(--border); }
+.kept-ask p { flex: 1 1 14rem; }
+/* One filled button on the page: with something kept it is the one that opens it. */
+#empty:has(.kept:not([hidden]) [data-testid="kept-open"]:not([hidden])) .choose .primary { background: var(--card); border-color: var(--border); color: inherit; font-weight: inherit; }
+
 /* While files are dragged over the page, the area says what the veil says, and stands above it. */
 .drop-now {
   position: absolute;
@@ -285,6 +310,32 @@ section.drop-into { outline: 2px dashed var(--accent); outline-offset: 0.25rem; 
   .move-menu { top: calc(50% + 1.25rem); }
   .move-menu.up { top: auto; bottom: calc(50% + 1.25rem); }
   .lecture { padding: 0.75rem; }
+}
+
+/* The switch that keeps the list in this browser: at the end of the line that says the PDFs are
+   ready, with what it says before it. On a narrow screen it takes a line of its own. */
+.keep { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 0.5rem; margin-inline-start: auto; }
+/* The question before what is kept is replaced: a line of its own, both answers alike. */
+.keep-ask { display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem 1rem; margin: 0.25rem 0 0.5rem; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
+.keep-ask p { flex: 1 1 16rem; margin: 0; }
+.keep p { margin: 0; color: var(--muted); font-size: 0.9375rem; }
+.keep p:empty { display: none; }
+.keep[data-state="behind"] p, .keep[data-state="failed"] p { color: var(--fg); }
+.keep[data-state="behind"] p::before, .keep[data-state="failed"] p::before { content: "! "; font-weight: 700; color: var(--warn); }
+button.switch { display: inline-flex; align-items: center; gap: 0.5rem; padding-inline: 0.5rem; border-color: transparent; background: transparent; }
+/* Not on a touch screen, where the last thing tapped stays hovered. */
+@media (hover: hover) { button.switch:hover { border-color: var(--border); } }
+.switch .track { position: relative; flex: none; width: 2.25rem; height: 1.25rem; border: 1px solid var(--muted); border-radius: 1rem; transition: background 0.12s; }
+.switch .track::after { content: ""; position: absolute; top: 0.125rem; left: 0.125rem; width: 0.875rem; height: 0.875rem; border-radius: 50%; background: var(--muted); transition: translate 0.12s; }
+.switch[aria-checked="true"] .track { border-color: var(--accent); background: var(--accent); }
+.switch[aria-checked="true"] .track::after { translate: 1rem 0; background: var(--accent-fg); }
+.switch[aria-busy="true"] .track { opacity: 0.6; }
+@media (max-width: 520px) {
+  /* Room below: what follows is another matter. */
+  .keep { flex: 1 0 100%; justify-content: flex-start; margin: 0 0 0.75rem -0.5rem; }
+  .keep .switch { order: 1; }
+  .keep p { order: 2; flex: 1 0 100%; padding-inline-start: 0.5rem; }
+  .keep [data-testid="keep-retry"] { order: 3; }
 }
 
 /* What can be gained: one quiet line above the PDFs, no box. */

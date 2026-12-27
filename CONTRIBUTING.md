@@ -76,8 +76,11 @@ thing. Names in the code, attributes, events and the specs keep theirs.
   copies to say it themselves: the prompt and the sentences for the assistant.
 - A button is a plain verb, with its object where its place does not say it: "Add PDFs", "Save",
   "Show separately".
-- A reload forgets everything. No paragraph says so: "Save" shows that something is not saved,
-  and the browser asks before the page is left with it.
+- A reload forgets everything, unless "Keep on this device" is on. No paragraph says so: "Save"
+  shows that something is not saved, and the browser asks before the page is left with it.
+- "Save" is a file, and nothing else is called so. What the browser holds is "kept".
+- Never "upload" for reading a file, and never that files stay "through sectile": they stay on
+  the device.
 
 `test/unit/web-wording.test.ts` holds the web page to some of this.
 

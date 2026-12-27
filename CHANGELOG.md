@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- **Keep on this device.** The list of the web page has a switch, off unless you switch it on.
+  On, the page keeps your PDFs in this browser, with names, groups, order, sections, tags and
+  the place where you were, and keeps what you change later by itself. At the next visit the
+  start page offers them by name; "Open" shows them where you left off, "Remove" takes
+  everything kept away. Switching off removes it at once. The line at the switch says how much
+  is kept and that anyone who uses this browser can open them: not for a shared computer.
+  Nothing is uploaded. It is no "Save" and no backup: the browser may remove it, and the dot on
+  "Save" stays while your work is in no file. Without the switch nothing changes: a reload
+  starts empty, and nothing of a PDF stays in the browser. See [Keep on this
+  device](docs/keep.md).
+- "Show separately" is kept by "Save": the sections file has a line `shown: separately` for a
+  group whose PDFs open each alone, and brings it back. Releases before this one skip the line.
+  Separating or combining a group now counts as work not saved.
+- Back in an overview whose PDFs you put into another order, the page opens at the same page of
+  the same PDF as before. Before, it opened at the page that had its old number.
+- A viewer given a place (`place`) stands exactly there. Before, in a window narrower than
+  about 1280 px, an overview stood a line of the toolbar too far, each time it was made anew.
 - A search can keep the pages it does not find: under a search, a line below the toolbar asks
   about the **other pages**, **Hidden** (as before) or **Greyed**. Greyed, they stay in the
   overview where they are and can be selected, tagged, enlarged and presented like any page; the
