@@ -133,6 +133,8 @@ export class SlideSelection {
     if (this.state.selected.size === 0) this.state.panelOpen = true;
     this.#clickSelect(frame, true, false);
     navigator.vibrate?.(10);
+    // The hint has done its work, and a tap no longer enlarges.
+    if (this.#parts.panels.state.note.startsWith('Tap a ')) this.#parts.panels.say('');
     // A finger that goes on to scroll was not selecting: as it was before.
     return () => {
       this.state.panelOpen = before.panelOpen;
@@ -193,7 +195,8 @@ export class SlideSelection {
   /** The button of the toolbar, while slides are selected. */
   button(): TemplateResult | typeof nothing {
     const { size } = this.state.selected;
-    return size > 0 ? html`
+    // A narrow viewer has the strip below the grid instead, which is there as long as pages are selected.
+    return size > 0 && !this.#parts.view.state.narrow ? html`
             <button class="tool counted" data-testid="selection-toggle" aria-expanded=${this.state.panelOpen ? 'true' : 'false'}
               aria-label="Selection: ${size} ${cardWord(this.#parts.host.model)}${size === 1 ? '' : 's'}"
               title="${size} ${cardWord(this.#parts.host.model)}${size === 1 ? '' : 's'} selected: show or hide the panel"
@@ -357,8 +360,15 @@ export class SlideSelection {
     return true;
   }
 
-  panel(): TemplateResult {
+  /**
+   * What is selected, with the ways to copy and to end it. In a narrow viewer a strip below the
+   * grid (`strip`), where it lies over no page; else the panel at the top of the grid, while it is open.
+   */
+  panel(strip: boolean): TemplateResult | typeof nothing {
+    const shown = this.state.selected.size > 0 && this.#parts.host.model !== null && strip === this.#parts.view.state.narrow && (strip || this.state.panelOpen);
+    if (!shown) return nothing;
     return renderSelectionPanel({
+      strip,
       word: cardWord(this.#parts.host.model), size: this.state.selected.size, text: this.text, relations: this.#relations, relatedOnly: this.#parts.host.relatedOnly,
       hide: () => this.#togglePanel(), clear: () => this.set(new Set(), null), copy: () => void this.#copy(),
       follow: (kind, select) => this.#follow(kind, select), toggleRelated: () => this.#toggleRelated(),

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- In an overview of several PDFs without sections, **+ Section** starts the first section below
+  its PDF, which keeps its name, and the name of the section can be typed at once. Before, the
+  section became the name of the PDF and no field came.
 - The arrow keys go from page to page in the grid, across headings, folded sections and PDFs,
   whether or not pages are selected, and `Tab` treats the pages as one stop: it comes in at the
   page visited last, goes through what that page offers and leaves. `Shift+Tab` on a page goes
@@ -15,7 +18,9 @@
   extension draws on a page or heading become stops of that page or heading. For assistive
   technology the pages are a grid of rows and cells; headings stay headings.
 - On a touch screen a finger held on a page selects it, without editing: its number can be
-  copied from the selection panel, which comes up with **Copy** and **Clear**. While pages are
+  copied with **Copy**, and **Clear** ends it: both stand in a strip below the pages on a phone
+  (in any viewer narrower than 640 px, where the toolbar no longer gets a button for the
+  selection and no page moves when pages are selected), else in the selection panel. While pages are
   selected a tap adds a page or takes it out; with nothing selected it enlarges, as before. A
   scroll or a pinch selects nothing. The viewer says so once in its note where a finger
   points. For a page that embeds the viewer: `selectionchange` now also comes from touch

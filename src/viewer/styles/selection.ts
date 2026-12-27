@@ -184,6 +184,63 @@ export const selection = css`
     }
   }
 
+  /*
+   * In a narrow viewer the selection has a strip of its own below the grid: there it lies over
+   * no page, and the page beside the one just selected stays free for the next tap.
+   */
+  .selection.strip {
+    flex: none;
+    flex-direction: row;
+    align-items: center;
+    width: auto;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--_card-border);
+    background: var(--_card);
+  }
+  .strip .selection-head,
+  .strip .selection-range {
+    display: contents;
+  }
+  .strip .selection-count {
+    flex: none;
+    order: 1;
+    letter-spacing: 0;
+    font-size: 12.5px;
+    text-transform: none;
+    color: var(--_fg);
+  }
+  .strip .selection-text {
+    order: 2;
+    max-height: none;
+    overflow: auto hidden;
+    white-space: nowrap;
+  }
+  .strip .selection-button {
+    order: 3;
+    min-height: 40px;
+  }
+  .strip .selection-clear {
+    order: 4;
+    min-width: 40px;
+    width: auto;
+    height: 40px;
+    gap: 4px;
+    padding: 0 8px;
+    border-radius: var(--_radius-small);
+    font: inherit;
+    font-weight: 600;
+  }
+  .strip .selection-clear span {
+    display: inline;
+  }
+  .strip .selection-links {
+    order: 5;
+    flex-basis: 100%;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     * {
       transition: none !important;

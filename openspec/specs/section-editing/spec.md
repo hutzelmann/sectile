@@ -171,7 +171,13 @@ level or above. Where the page stands directly under a heading before the first 
 heading's sub-headings, the new heading SHALL be a sub-heading of it, so that it keeps the
 sub-headings it has. The table of contents SHALL open with the new heading's name ready to be typed
 over: the page's title, or "New section". In a PDF without any heading it SHALL start the first
-section, on the first level; the pages before it SHALL stand before the first heading.
+section, on the first level; the pages before it SHALL stand before the first heading. In an
+overview of several PDFs, where that first section would be the only heading of its PDF and so
+give the PDF its name, the PDF SHALL keep the name it shows and the section SHALL stand below
+it; taking the section back SHALL take that back too. What is saved SHALL say the PDF's name
+beside that section, so that it looks the same after "Done", with further sections, and after
+the saved file is brought back. A PDF whose one chapter came with its own bookmarks or with an
+answer SHALL be shown under that chapter's name as before, said once.
 
 #### Scenario: Before the first section of a chapter
 - **WHEN** a chapter has two pages and then two sections, and the reader starts a section at
@@ -188,6 +194,23 @@ section, on the first level; the pages before it SHALL stand before the first he
   "+ Section" on its third page and types a name
 - **THEN** the PDF has that one chapter from its third page on, four pages still offer
   "+ Section", and the foot of the table of contents offers "Remove sections"
+
+#### Scenario: The first section in an overview of several
+- **WHEN** an overview shows two PDFs without sections, and the reader moves the focus to
+  "+ Section" of page 11 of the first, presses Enter and types "Risks"
+- **THEN** the name field had the focus at once, the first PDF keeps its heading with "Risks"
+  below it from page 11 on, and two times "Undo" leave both PDFs as they were
+
+#### Scenario: Saved and brought back
+- **WHEN** the reader saves after that, reloads the page and adds the two PDFs with the saved
+  file, then starts a second section at page 5 of the first PDF and removes it again
+- **THEN** the saved file holds the title of the first PDF and "11 Risks", and the first PDF
+  shows its name with "Risks" below it each time, with the second section beside it meanwhile
+
+#### Scenario: One chapter from an answer
+- **WHEN** an answer gives the first of two PDFs the one chapter "Risks" from page 11 on, and
+  the overview of both is opened
+- **THEN** the first PDF is headed "Risks", once, and renaming that chapter renames the PDF
 
 ### Requirement: The heading of a PDF in a joined overview
 In an overview of several PDFs, renaming the heading of a PDF SHALL change what that PDF is

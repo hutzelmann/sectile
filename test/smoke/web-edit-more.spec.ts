@@ -1,6 +1,7 @@
 /* Editing sections in a joined overview, in a PDF with its own bookmarks, and the name of a PDF in the list. */
 import { expect, type Page } from '@playwright/test';
-import { card, covered, open, pick, test } from './web-helpers.js';
+import { readFileSync } from 'node:fs';
+import { asFile, card, covered, fixture, open, pick, test } from './web-helpers.js';
 import { done, edit, headings, item, line, more, name, row, startEditing, undo } from './edit-helpers.js';
 
 const save = (page: Page) => page.getByTestId('save-all');
@@ -177,4 +178,73 @@ test('in the list, "Rename" in the menu of a card calls the PDF anew without any
   await page.getByTestId('card-name').fill('Something else');
   await page.keyboard.press('Escape');
   await expect(card(page, OS[0]).locator('.label')).toHaveText('Nets and wires');
+});
+
+test('in an overview of PDFs without sections, the first section started by hand stands below its PDF, which keeps its name; by keyboard its name is typed at once', async ({ page }) => {
+  await pick(page, 'talk_part1.pdf', 'talk_part2.pdf');
+  await covered(page, 2);
+  await page.getByTestId('lecture-open').click();
+  await expect.poll(() => headings(page)).toEqual(['1 Harbour Timetables', '1 Fair-tide Defaults']);
+  await startEditing(page);
+  // By keyboard: the button of page 11 of the first PDF, pressed with Enter.
+  await page.locator('sectile-viewer:not([hidden]) .edit-start-here[aria-label="Start a section at page 11"]').focus();
+  await page.keyboard.press('Enter');
+  // The one section of a PDF would give the PDF its name: it keeps the one it had, and the name of the section is typed.
+  await expect(name(page)).toBeFocused();
+  await expect(name(page)).toHaveValue('SWELL Overview');
+  await page.keyboard.type('Risks');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => headings(page)).toEqual(['1 Harbour Timetables', '2 Risks', '1 Fair-tide Defaults']);
+  // Taken back, the PDF is as it was: one step for the name, one for the section.
+  await undo(page).click();
+  await undo(page).click();
+  await expect.poll(() => headings(page)).toEqual(['1 Harbour Timetables', '1 Fair-tide Defaults']);
+
+  // Started again and named: it looks the same after "Done", with a second section, and after saving and bringing the file back.
+  const startAt = (label: string) => page.locator(`sectile-viewer:not([hidden]) .edit-start-here[aria-label="Start a section at page ${label}"]`).first();
+  await startAt('11').click();
+  await name(page).fill('Risks');
+  await page.keyboard.press('Enter');
+  await done(page).click();
+  const ONE = ['1 Harbour Timetables', '2 Risks', '1 Fair-tide Defaults'];
+  await expect.poll(() => headings(page)).toEqual(ONE);
+  await page.getByTestId('all-pdfs').click();
+  const [download] = await Promise.all([page.waitForEvent('download'), save(page).click()]);
+  const saved = readFileSync(await download.path(), 'utf8');
+  // The file says both: what the PDF is called, and its one section. That tells it from a PDF whose one chapter names it.
+  expect(saved).toContain('file: talk_part1.pdf\npages: 12\ntitle: Harbour Timetables\n');
+  expect(saved).toContain('\n11 Risks\n');
+  await page.reload();
+  await page.getByTestId('picker').setInputFiles([...['talk_part1.pdf', 'talk_part2.pdf'].map((file) => asFile(file, readFileSync(fixture(file)))), asFile('sectile.sections.txt', saved, 'text/plain')]);
+  await covered(page, 2);
+  await page.getByTestId('lecture-open').click();
+  await expect.poll(() => headings(page)).toEqual(ONE);
+  // A second section stands beside the first, below the same name; removed again, the first still does.
+  await startEditing(page);
+  await startAt('5').click();
+  await name(page).fill('Goals');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => headings(page)).toEqual(['1 Harbour Timetables', '2 Goals', '2 Risks', '1 Fair-tide Defaults']);
+  await more(page, 'Goals').click();
+  await item(page, 'remove').click();
+  await expect.poll(() => headings(page)).toEqual(ONE);
+});
+
+test('a PDF whose one chapter came with an answer is still shown under that chapter\'s name in an overview, without a second heading', async ({ page }) => {
+  await pick(page, 'talk_part1.pdf', 'talk_part2.pdf');
+  await covered(page, 2);
+  await page.getByTestId('ask-open').click();
+  await page.getByTestId('sections-text').fill('sectile: 1\nfile: talk_part1.pdf\npages: 12\n11 Risks\n  12 Borders\n');
+  await page.getByTestId('sections-show').click();
+  await page.getByTestId('lecture-open').click();
+  // One chapter over all but leading pages names its PDF: said once.
+  await expect.poll(() => headings(page)).toEqual(['1 Risks', '2 Borders', '1 Fair-tide Defaults']);
+  // Editing begun and ended changes nothing of it, and renaming the chapter renames the PDF with it.
+  await startEditing(page);
+  await more(page, 'Risks').click();
+  await item(page, 'rename').click();
+  await name(page).fill('Dangers');
+  await page.keyboard.press('Enter');
+  await done(page).click();
+  await expect.poll(() => headings(page)).toEqual(['1 Dangers', '2 Borders', '1 Fair-tide Defaults']);
 });

@@ -35,6 +35,8 @@ Double-click a page to enlarge it. Links on it work, and its text can be selecte
 
 - Select pages as you select files. A toolbar button shows how many are selected and opens the
   selection as a page range, such as `0:02-0:05, 1:03`, to copy.
+  On a phone, and in any viewer narrower than 640 px, the range stands in a strip below the
+  pages instead, with **Copy** and **Clear**, for as long as pages are selected.
 - A selected page shows its relations: pages it links to and pages that link to it are marked in
   the grid and the map. "Only these" hides everything else.
 - A packed or embedded PDF has links to single pages (`#p=2:14`). The web page has none, as

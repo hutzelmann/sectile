@@ -11,13 +11,16 @@ const ANSWER = 'sectile: 1\nfile: talk_part1.pdf\npages: 12\n1 Start\n  2 First\
 /** The toolbar of several PDFs ended here before the tools grew for a finger: it is not to be taller. */
 const TALLEST = 156;
 
-interface State { name: string; files: string[]; answer?: string; copied?: boolean; rows: number; bottom: number; add: boolean }
+interface State { name: string; files: string[]; answer?: string; copied?: boolean; selected?: string; rows: number; bottom: number; add: boolean }
 const STATES: State[] = [
   { name: 'several PDFs without sections', files: PARTS, rows: 3, bottom: TALLEST, add: true },
   { name: 'several PDFs with sections', files: OS, rows: 3, bottom: TALLEST, add: false },
   { name: 'several PDFs, some with sections', files: PARTS, answer: ANSWER, rows: 3, bottom: TALLEST, add: true },
   { name: 'one PDF without sections', files: ['plain.pdf'], rows: 2, bottom: 100, add: true },
   { name: 'one PDF with sections', files: ['deck.pdf'], rows: 2, bottom: 100, add: false },
+  // Pages selected: what is selected stands in a strip below the pages, and the toolbar gets no tool for it.
+  { name: 'several PDFs without sections, pages selected', files: PARTS, selected: '1/1, 1/2', rows: 3, bottom: TALLEST, add: true },
+  { name: 'one PDF with sections, pages selected', files: ['deck.pdf'], selected: '0:02', rows: 2, bottom: 100, add: false },
   // The prompt is copied and the answer awaited: the button then has its longest word.
   { name: 'one PDF, the answer awaited', files: ['plain.pdf'], copied: true, rows: 2, bottom: 100, add: true },
 ];
@@ -69,6 +72,11 @@ for (const width of [360, 390, 430]) {
           await expect(shown.getByTestId('sections-add')).toHaveAccessibleName('Paste the answer');
         }
 
+        if (state.selected) {
+          await shown.evaluate((viewer, range) => { (viewer as unknown as { selection: string }).selection = range; }, state.selected);
+          await expect(shown.getByTestId('selection')).toBeVisible();
+        }
+
         const { bottom, all } = await controls(page);
         expect(new Set(all.map(({ row }) => row)).size, all.map(({ id, row }) => `${id}:${row}`).join(' ')).toBeLessThanOrEqual(state.rows);
         expect(bottom).toBeLessThanOrEqual(state.bottom);
@@ -88,3 +96,69 @@ for (const width of [360, 390, 430]) {
     }
   });
 }
+
+test.describe('selecting neighbours on a phone, with a finger', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('a finger held on a page and a tap on its neighbour select both, on the first two rows, and no page moves', async ({ page, context, browserName }) => {
+    test.skip(browserName !== 'chromium', 'real touches are sent through the protocol of Chromium');
+    await open(page);
+    await pick(page, ...PARTS);
+    await page.getByTestId('lecture-open').click();
+    const shown = page.locator('sectile-viewer:not([hidden])');
+    await expect(shown.locator('canvas.preview[data-ready]').first()).toBeVisible({ timeout: 20000 });
+    // The note about the long press, shown once, has gone: what moves the pages after it is the selection.
+    await expect(shown.getByTestId('note')).toBeHidden({ timeout: 10000 });
+    const cdp = await context.newCDPSession(page);
+    const finger = async (at: { x: number; y: number }, ms: number) => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...at, id: 1 }] });
+      await page.waitForTimeout(ms);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    /** Where the first six pages and the toolbar stand. */
+    const places = () => shown.evaluate((viewer) => {
+      const root = viewer.shadowRoot!;
+      const box = (element: Element) => { const { left, top, right, bottom } = element.getBoundingClientRect(); return [left, top, right, bottom].map(Math.round); };
+      return { pages: [...root.querySelectorAll('.tile')].slice(0, 6).map(box), bar: box(root.querySelector('.bar')!) };
+    });
+    const middle = (box: number[]) => ({ x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2 });
+    const before = await places();
+    // Two pages stand side by side: the first two rows are pages 1 to 4.
+    expect(before.pages[0][1]).toBe(before.pages[1][1]);
+    expect(before.pages[2][1]).toBe(before.pages[3][1]);
+    for (const [held, tapped, text] of [[0, 1, '1/1, 1/2'], [2, 3, '1/3, 1/4']] as const) {
+      await shown.evaluate((viewer) => (viewer as unknown as { notify(text: string): void }).notify(''));
+      await finger(middle(before.pages[held]), 700);
+      await expect(shown.getByTestId('selection-text')).toHaveText(text.split(', ')[0]);
+      // With the first page selected nothing has moved, and the neighbour is free for the next tap.
+      expect(await places()).toEqual(before);
+      await finger(middle(before.pages[tapped]), 60);
+      await expect(shown.getByTestId('selection-text')).toHaveText(text);
+      expect(await places()).toEqual(before);
+      // What is selected stands below the grid, with its count, "Copy" and "Clear": over no page, and within the window.
+      const strip = (await shown.getByTestId('selection').boundingBox())!;
+      const grid = (await shown.locator('.scroller').boundingBox())!;
+      expect(strip.y).toBeGreaterThanOrEqual(grid.y + grid.height - 1);
+      expect(strip.y + strip.height).toBeLessThanOrEqual(844);
+      await expect(shown.getByTestId('selection-count')).toHaveText('2 pages');
+      await expect(shown.getByTestId('selection-copy')).toBeVisible();
+      await expect(shown.getByTestId('selection-toggle')).toHaveCount(0);
+      // "Copy" says what it copied in a note above the strip: the strip and its buttons stay where they are.
+      await shown.getByTestId('selection-copy').tap();
+      await expect(shown.getByTestId('note')).toBeVisible();
+      expect((await shown.getByTestId('selection').boundingBox())!.y).toBe(strip.y);
+      expect(await places()).toEqual(before);
+      // "Clear" ends it, and again nothing moves.
+      await shown.getByTestId('selection-clear').tap();
+      await expect(shown.getByTestId('selection')).toHaveCount(0);
+      expect(await places()).toEqual(before);
+    }
+    // The last row scrolls clear of the strip: with pages selected, the last page is seen whole above it.
+    await finger(middle(before.pages[0]), 700);
+    await expect(shown.getByTestId('selection')).toBeVisible();
+    await shown.locator('.scroller').evaluate((element) => { element.scrollTop = element.scrollHeight; });
+    const last = (await shown.locator('.tile').last().boundingBox())!;
+    const strip = (await shown.getByTestId('selection').boundingBox())!;
+    expect(last.y + last.height).toBeLessThanOrEqual(strip.y);
+  });
+});

@@ -40,10 +40,14 @@ test.describe('a finger held on a page', () => {
     await openDeck(page);
     const cdp = await context.newCDPSession(page);
     const thumbs = page.locator('.thumb');
+    // The hint is there, in a browser that has not seen it.
+    await expect(page.getByTestId('note')).toContainText('Press and hold');
     await hold(page, cdp, thumbs.nth(1));
     // Selected, not enlarged; the lift after the press does not take it out again.
     await expect(enlarged(page)).toBeHidden();
     expect(await selection(page)).toBe('2');
+    // The hint has gone with the press: a tap no longer enlarges, as it said.
+    await expect(page.getByTestId('note')).toBeHidden();
     // The panel shows what is selected, with the way to copy it and to end it in a word.
     await expect(page.getByTestId('selection')).toBeVisible();
     await expect(page.getByTestId('selection-clear')).toHaveText('Clear');
@@ -146,7 +150,7 @@ test.describe('a finger held on a page', () => {
   });
 });
 
-test('while an extension has a tap select, a long press adds nothing: no panel, no hint', async ({ page, context, browserName }) => {
+test('while an extension has a tap select, a long press adds nothing: its lift is the tap, and no hint is shown', async ({ page, context, browserName }) => {
   test.skip(browserName !== 'chromium', 'real touches are sent through Chromium');
   await page.addInitScript(() => {
     void customElements.whenDefined('sectile-viewer').then(() => document.querySelector('sectile-viewer')?.use({ id: 'taps', tapSelects: () => true }));
@@ -155,6 +159,8 @@ test('while an extension has a tap select, a long press adds nothing: no panel, 
   await expect(page.getByTestId('note')).toBeHidden();
   const cdp = await context.newCDPSession(page);
   await hold(page, cdp, page.locator('.thumb').nth(1));
-  await expect(page.getByTestId('selection')).toBeHidden();
+  // The lift is the tap that selects there, once: the strip of a narrow viewer says that one page, and nothing is enlarged.
+  await expect(page.getByTestId('selection-count')).toHaveText('1 page');
+  await expect(page.getByTestId('selection-toggle')).toHaveCount(0);
   await expect(enlarged(page)).toBeHidden();
 });

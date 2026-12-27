@@ -395,6 +395,10 @@ export const tagStyles = `
 .tag-warnings {
   color: var(--_muted);
 }
+/* The field says how many pages are selected and clears them: the strip of the selection below a narrow grid would say it twice, and the grid needs the room. */
+.root:has(.tag-field) .selection.strip {
+  display: none;
+}
 @media (max-width: 600px) {
   /* The field is part of the line, below its buttons: the pages to select stay in view under it. */
   .edit-tagging {

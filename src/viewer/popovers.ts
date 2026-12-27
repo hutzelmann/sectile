@@ -15,7 +15,7 @@ export function renderPopovers(parts: ViewerParts, model: DocumentModel | null):
                same distance from the toolbar, same gap, never on top of each other. They stand
                before the grid, so that Tab reaches them from the toolbar and not after every page. -->
           <div class="popovers ${map.state.map ? 'beside-map' : ''}">
-          ${selection.state.selected.size > 0 && model && selection.state.panelOpen ? selection.panel() : nothing}
+          ${selection.panel(false)}
         ${surfaces.renderPanel()}
           ${missing.panel()}
           ${panels.state.options ? panels.options() : nothing}

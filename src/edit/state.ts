@@ -272,7 +272,10 @@ export class EditState {
     const result = startSection(found.pdf.entries!, found.page, name);
     if ('why' in result) return;
     const key = `${frame.source}:${result.at}`;
-    this.#apply(frame.source, { outline: outlineOfEntries(result.entries) }, 'start', `A section begins at page ${frame.label}. Type its name.`,
+    // Among several PDFs the only section of a PDF would give the PDF its name: the PDF keeps the name it shows.
+    const { top, merged } = found.pdf;
+    const keep = top && !merged && loneTop(result.entries) >= 0 ? { title: top.title } : {};
+    this.#apply(frame.source, { outline: outlineOfEntries(result.entries), ...keep }, 'start', `A section begins at page ${frame.label}. Type its name.`,
       `No section begins at page ${frame.label} any more.`, key);
     this.renaming = key;
     this.focus = { key, what: 'name' };

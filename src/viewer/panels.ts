@@ -311,11 +311,12 @@ export class Panels implements ReactiveController {
     this.#noteTimer = window.setTimeout(() => { this.state.note = ''; this.state.noteAction = null; }, action ? 12000 : 5000);
   }
 
-  /** The note at the bottom, with its button where it offers one. */
+  /** The note at the bottom, with its button where it offers one; below it, in a narrow viewer, the strip of the selection. */
   note(): TemplateResult {
     const { note, noteAction } = this.state;
+    // The strip stands last, at the edge: a note that comes and goes above it does not move "Copy" and "Clear" from under a finger.
     return html`<div class="note" role="status" data-testid="note" ?hidden=${note === ''}>${note}${noteAction ? html`
-      <button data-testid="note-action" @click=${() => { noteAction.run(); this.say(''); }}>${noteAction.label}</button>` : nothing}</div>`;
+      <button data-testid="note-action" @click=${() => { noteAction.run(); this.say(''); }}>${noteAction.label}</button>` : nothing}</div>${this.#parts.selection.panel(true)}`;
   }
 
   info(model: DocumentModel): TemplateResult {

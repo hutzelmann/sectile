@@ -238,7 +238,9 @@ numbers" where no card is built up over several pages.
 - **THEN** the panel shows "4 slides" and `0:02-0:04, 1:02`
 
 ### Requirement: Place of the selection panel
-The selection panel SHALL sit at the top right of the grid, below the toolbar and beside the map.
+In a viewer at least 640 px wide the selection panel SHALL sit at the top right of the grid,
+below the toolbar and beside the map; a narrower viewer has the strip of the requirement
+"The selection in a narrow viewer" instead, and neither this panel nor its button.
 It SHALL be closed until the reader opens it: selecting slides SHALL NOT open it. While slides
 are selected, the toolbar SHALL hold a button with their number that opens the panel and hides
 it again; hiding the panel SHALL NOT change the selection, and the choice SHALL be remembered
@@ -1375,7 +1377,8 @@ and SHALL NOT enlarge it; lifting the finger SHALL change nothing more. While pa
 selected, a tap with a finger on a page SHALL add it to the selection or take it out, and SHALL
 NOT enlarge it; with nothing selected a tap SHALL enlarge, as before. The first page selected
 by a long press SHALL bring up the selection panel, which for a finger SHALL hold "Copy" and
-"Clear" with its word, each at least 40 px high. A finger that moves more than 10 px before
+"Clear" with its word, each at least 40 px high; in a narrow viewer the strip below the grid
+is there instead, and selecting SHALL move no page. A finger that moves more than 10 px before
 the half second is over, a scroll of the grid and a second finger SHALL select nothing. Where
 the finger that selected a page goes on to scroll the grid without a lift between, that
 selection SHALL be taken back and the panel it brought up SHALL close. The
@@ -1437,3 +1440,39 @@ technology.
 - **THEN** every child of the grid is a row or hidden, every child of a row a cell or hidden,
   fewer rows are drawn than `aria-rowcount` says, the heading "0. Organization" is a heading
   of level 1 inside a cell, and a selected page is a selected cell
+
+### Requirement: The selection in a narrow viewer
+In a viewer narrower than 640 px, what is selected SHALL stand in a strip of its own below the
+grid for as long as pages are selected: their number, their range, "Copy" and "Clear" with its
+word, both at least 40 px high, and the links of the selection in a second row where it has
+any. The strip SHALL lie over no page: the grid ends above it, so that its last row scrolls
+clear of it. The toolbar SHALL get no button for the selection there, so that it keeps its rows
+and no page moves when pages are selected or the selection is cleared. While the tag field of
+editing is open, which says the number itself and clears, the strip SHALL NOT show. The strip
+SHALL stand at the lower edge with the viewer's note above it, so that a note that comes or
+goes does not move "Copy" and "Clear". The hint about the long press SHALL go when a long press
+selects.
+
+#### Scenario: A neighbour by touch
+- **WHEN** an overview of two PDFs without sections is shown 390 px wide, the reader holds a
+  finger on the first page and then taps the second, and the same on the third and fourth
+- **THEN** both pages are selected each time, no page and no part of the toolbar has moved, and
+  the strip below the grid says "2 pages" with "Copy" and "Clear"
+
+#### Scenario: Copied
+- **WHEN** the reader then taps "Copy"
+- **THEN** the note says what was copied above the strip, and the strip and the pages stand
+  where they stood
+
+#### Scenario: Three rows
+- **WHEN** pages are selected in that overview at 360, 390 and 430 px
+- **THEN** the toolbar has at most three rows and is no taller than without a selection
+
+#### Scenario: The last row
+- **WHEN** pages are selected and the reader scrolls the grid to its end
+- **THEN** the last page stands whole above the strip
+
+#### Scenario: Beside the tag field
+- **WHEN** editing is on at 390 px, three pages are selected and the reader opens "Tag"
+- **THEN** the field says "3 pages selected" and the strip is not shown; closed again, the
+  strip is back

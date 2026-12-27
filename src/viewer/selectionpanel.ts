@@ -11,6 +11,8 @@ export interface SelectionPanel {
   text: string;
   relations: Relations;
   relatedOnly: boolean;
+  /** A low strip below the grid, as a narrow viewer has it, instead of a panel over the grid. */
+  strip: boolean;
   hide(): void;
   clear(): void;
   copy(): void;
@@ -18,14 +20,14 @@ export interface SelectionPanel {
   toggleRelated(): void;
 }
 
-export function renderSelectionPanel({ word, size, text, relations, relatedOnly, hide, clear, copy, follow, toggleRelated }: SelectionPanel): TemplateResult {
+export function renderSelectionPanel({ word, size, text, relations, relatedOnly, strip, hide, clear, copy, follow, toggleRelated }: SelectionPanel): TemplateResult {
   return html`
-    <div class="popover selection" data-testid="selection" role="group" aria-label="Selected ${word}s">
+    <div class="${strip ? 'strip' : 'popover'} selection" data-testid="selection" role="group" aria-label="Selected ${word}s">
       <div class="selection-head">
-        <span class="selection-count">${size} ${word}${size === 1 ? '' : 's'} selected</span>
-        <button class="selection-clear" data-testid="selection-hide" aria-label="Hide the selection panel"
+        <span class="selection-count" data-testid="selection-count">${size} ${word}${size === 1 ? '' : 's'}${strip ? '' : ' selected'}</span>
+        ${strip ? nothing : html`<button class="selection-clear" data-testid="selection-hide" aria-label="Hide the selection panel"
           title="Hide this panel; the button in the toolbar brings it back"
-          @click=${hide}>${icons.minus}</button>
+          @click=${hide}>${icons.minus}</button>`}
         <button class="selection-clear" data-testid="selection-clear" aria-label="Clear the selection"
           title="Clear the selection (Esc)" @click=${clear}>${icons.close}<span>Clear</span></button>
       </div>

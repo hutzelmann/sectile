@@ -21,7 +21,7 @@ behind the options button of the search box lists the syntax and, under **Keys**
 |---|---|
 | click, Ctrl+click, Shift+click | select, add or remove, extend |
 | double click, or a tap with a finger | enlarge the page |
-| a finger held on a page for half a second | select it; while pages are selected a tap adds a page or takes it out, and **Clear** in the selection panel ends it. A finger that rests and then scrolls selects nothing |
+| a finger held on a page for half a second | select it; while pages are selected a tap adds a page or takes it out, and **Clear** ends it: in the selection panel, or on a phone in the strip below the pages. A finger that rests and then scrolls selects nothing |
 | `+` `-`, Ctrl+wheel, pinch | zoom |
 | `Enter`, `Space`, `Shift+Space` on a page | enlarge, select or take out, extend |
 | `Ctrl+A`, `Esc` | select all pages shown, clear the selection |
