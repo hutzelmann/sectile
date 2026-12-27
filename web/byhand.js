@@ -51,8 +51,13 @@ export function editIn(viewer) {
     // "Save" and the question on leaving follow.
     document.dispatchEvent(new CustomEvent('sectile-work'));
   });
-  // An answer came or sections went: what was changed before cannot be counted back over that.
-  viewer.addEventListener('sectionsanswer', () => { before.length = 0; });
+  // An answer came or sections went. While editing that is one more step, which the list of
+  // sections kept takes back itself (sections.js); else nothing before it can be counted back.
+  viewer.addEventListener('sectionsanswer', ({ detail }) => {
+    if (!detail.undone && edit.active) before.push(null);
+    else if (detail.undone && before.at(-1) === null) before.pop();
+    else before.length = 0;
+  });
   return edit;
 }
 

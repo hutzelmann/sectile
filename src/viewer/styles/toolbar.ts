@@ -25,7 +25,7 @@ export const toolbar = css`
     flex-wrap: wrap;
     row-gap: 2px;
   }
-  .bar[data-tight] .crumbs {
+  .bar[data-tight] .crumbs, .bar[data-tight] .where {
     order: 10;
     flex-basis: 100%;
     min-height: 26px;
@@ -126,6 +126,13 @@ export const toolbar = css`
   }
   .narrow .divider {
     display: none;
+  }
+  /* The section in view with the button of the selection at its end, which takes its room from that section alone. */
+  .where {
+    flex: 1 1 120px;
+    min-width: 0;
+    display: flex;
+    align-items: center;
   }
   .crumbs {
     flex: 1 1 120px;
@@ -379,15 +386,6 @@ export const toolbar = css`
     white-space: nowrap;
     padding: 4px 14px 4px 0;
     vertical-align: top;
-  }
-  /* Said where a finger points. */
-  .syntax .by-touch {
-    display: none;
-  }
-  @media (pointer: coarse) {
-    .syntax .by-touch {
-      display: table-row;
-    }
   }
   .syntax td {
     color: var(--_muted);

@@ -8,3 +8,23 @@ export const element = (tag, attributes = {}, ...children) => {
   node.append(...children);
   return node;
 };
+
+/**
+ * A press beside something open closes it and does nothing else: the click it ends in goes no
+ * further. `close` gets what was pressed, closes what it has open if the press is beside it, and
+ * says whether it did.
+ */
+const closers = [];
+export const closesBeside = (close) => closers.push(close);
+let closing = false;
+document.addEventListener('pointerdown', (event) => {
+  closing = closers.map((close) => close(event.target)).includes(true);
+}, true);
+document.addEventListener('click', (event) => {
+  // Not a click made by a key: that one has no press before it.
+  if (closing && event.detail > 0) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  closing = false;
+}, true);

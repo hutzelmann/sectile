@@ -197,6 +197,9 @@ export class ExtensionHost {
     return this.#collect((ext) => (ext.tool ? { id: ext.id, tool: ext.tool, pressed: ext.tool.pressed?.() === true, press: () => this.guard(ext, () => ext.tool!.press(), undefined) } : null));
   }
 
+  /** The rows the extensions add to the table of keys. */
+  keys(): (readonly [string, string])[] { return this.#collect((ext) => ext.keys).flat(); }
+
   /** The extensions that add to the tags. */
   tags(): { ext: Extension; part: TagsPart }[] {
     return this.#collect((ext) => (ext.tags ? { ext, part: ext.tags } : null));
@@ -224,6 +227,11 @@ export class ExtensionHost {
   /** Asks each extension in turn whether it takes this key. */
   key(event: KeyboardEvent, where: 'grid' | 'lightbox'): boolean {
     return this.list.some((extension) => this.guard(extension, () => extension.key?.(event, where) === true, false));
+  }
+
+  /** Whether an extension takes what the dialog for sections did among its own steps. */
+  answered(said: string, back: () => void): boolean {
+    return this.list.some((extension) => this.guard(extension, () => extension.answered?.(said, back) === true, false));
   }
 
   /** The same list while there are none, so that nothing is drawn for them. */

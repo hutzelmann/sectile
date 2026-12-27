@@ -107,6 +107,26 @@ test.describe('a PDF with its own bookmarks', () => {
     await expect(save(page)).toHaveAttribute('data-state', 'none');
   });
 
+  test('a chapter called anew stays a chapter over its sections, whatever numbers the names have: after "Done" and when the PDF is opened again', async ({ page }) => {
+    const called = ['1 Getting organised', ...OWN.slice(1, 3), '1 Basics', ...OWN.slice(4)];
+    for (const [from, to] of [['0. Organization', 'Getting organised'], ['1. Introduction', 'Basics']]) {
+      await more(page, from).click();
+      await item(page, 'rename').click();
+      await name(page).fill(to);
+      await page.keyboard.press('Enter');
+    }
+    await expect(line(page)).toHaveText('“1. Introduction” is called “Basics”.');
+    await expect.poll(() => headings(page)).toEqual(called);
+    await done(page).click();
+    expect(await headings(page)).toEqual(called);
+    // Left and opened again, with another PDF added meanwhile.
+    await page.getByTestId('all-pdfs').click();
+    await pick(page, 'plain.pdf');
+    await covered(page, 2);
+    await card(page, 'sections.pdf').click();
+    await expect.poll(() => headings(page)).toEqual(called);
+  });
+
   test('"+ Section" on a page takes the title of the page as the name, selected to be typed over', async ({ page }) => {
     const start = page.locator('sectile-viewer:not([hidden]) .edit-start-here[aria-label="Start a section at page 0:03"]');
     const title = 'Anchorage Models 0.1.2';
@@ -247,4 +267,31 @@ test('a PDF whose one chapter came with an answer is still shown under that chap
   await page.keyboard.press('Enter');
   await done(page).click();
   await expect.poll(() => headings(page)).toEqual(['1 Dangers', '2 Borders', '1 Fair-tide Defaults']);
+});
+
+test('a PDF named by its one chapter keeps that name when a second chapter is made by hand: by a level and by "+ Section"; no PDF is called by its file name instead', async ({ page }) => {
+  await pick(page, 'talk_part1.pdf', 'talk_part2.pdf');
+  await covered(page, 2);
+  await page.getByTestId('ask-open').click();
+  await page.getByTestId('sections-text').fill('sectile: 1\nfile: talk_part1.pdf\npages: 12\n11 Risks\n  12 Borders\n');
+  await page.getByTestId('sections-show').click();
+  await page.getByTestId('lecture-open').click();
+  const NAMED = ['1 Risks', '2 Borders', '1 Fair-tide Defaults'];
+  await expect.poll(() => headings(page)).toEqual(NAMED);
+  await startEditing(page);
+  // One level up, "Borders" is a second chapter of its PDF: the PDF is still "Risks", above both.
+  await more(page, 'Borders').click();
+  await item(page, 'up').click();
+  await expect.poll(() => headings(page)).toEqual(['1 Risks', '2 Risks', '2 Borders', '1 Fair-tide Defaults']);
+  await undo(page).click();
+  await expect.poll(() => headings(page)).toEqual(NAMED);
+  // And so with a section started before the chapter.
+  await page.locator('sectile-viewer:not([hidden]) .edit-start-here').first().click();
+  await name(page).fill('Opening');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => headings(page)).toEqual(['1 Risks', '2 Opening', '2 Risks', '3 Borders', '1 Fair-tide Defaults']);
+  // Taken back (the name, then the section), the one chapter names the PDF as before, without a second heading.
+  await undo(page).click();
+  await undo(page).click();
+  await expect.poll(() => headings(page)).toEqual(NAMED);
 });

@@ -4,8 +4,8 @@
  * then scrolls, without a lift between, was on its way: what it selected is taken back.
  */
 
-/** How long a finger rests before the page under it is selected. */
-const HOLD_MS = 500;
+/** How long a finger rests before the page under it is selected, and before a presentation shows its exit button. */
+export const HOLD_MS = 500;
 /** How far it may slip meanwhile, in CSS pixels: further is the start of a scroll. */
 const SLIP = 10;
 

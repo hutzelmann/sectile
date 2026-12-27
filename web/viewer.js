@@ -1,7 +1,7 @@
 // The page's controls in the viewer's toolbar, and taking the viewer away.
 import { buildModel, countSections } from './sectile.js';
 import { choiceTexts, sectionsFor } from './collection.js';
-import { $, element } from './dom.js';
+import { $, closesBeside, element } from './dom.js';
 import { stow } from './kept.js';
 import { blocks, canOpen, entryById, state } from './state.js';
 
@@ -160,9 +160,7 @@ where.addEventListener('keydown', (event) => {
   event.preventDefault();
   event.stopPropagation();
 });
-document.addEventListener('pointerdown', (event) => {
-  if (!panel.hidden && !where.contains(event.target)) setOpen(false);
-});
+closesBeside((target) => !panel.hidden && !where.contains(target) && !setOpen(false));
 where.addEventListener('focusout', (event) => {
   if (!panel.hidden && event.relatedTarget && !where.contains(event.relatedTarget)) setOpen(false);
 });

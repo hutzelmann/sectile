@@ -117,6 +117,9 @@ test.describe('downloading a lecture', () => {
     await expect(links).toHaveText(CHAPTERS.map(chapter));
     await expect(links.first()).toHaveAttribute('download', chapter('Networks'));
     await expect(links.first()).toHaveAttribute('href', new RegExp(`/${chapter('Networks')}$`));
+    // The list takes the focus as every panel of the toolbar does, and its first PDF comes next.
+    await expect(page.getByTestId('downloads')).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(links.first()).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('downloads')).toHaveCount(0);

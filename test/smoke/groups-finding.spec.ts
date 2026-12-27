@@ -117,6 +117,8 @@ test.describe('search with groups', () => {
     await expect(page.locator('.tile')).toHaveCount(1);
     await page.getByTestId('search-options').click();
     await page.getByTestId('keep-empty').check();
+    // The panel is closed first: a press beside it would close it and do nothing else.
+    await page.keyboard.press('Escape');
     await show(page, '1:12');
     expect(await order(rowOf(page, '1:12'))).toEqual(['h3:Topic 1', 'placeholder', 'h3:Topic 2', '1:12']);
     const placeholder = rowOf(page, '1:12').locator('.ghost');

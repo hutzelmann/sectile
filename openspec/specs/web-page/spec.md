@@ -327,6 +327,22 @@ open.
 ### Requirement: Removing
 The visitor SHALL be able to remove one PDF or all PDFs. Removing SHALL act at once and SHALL
 offer to undo it until the collection changes again. Removing all SHALL lead to the empty page.
+What can be taken back is done at once and offers "Undo"; what cannot be taken back asks first
+(see "Keep on this device").
+
+The note that offers "Undo" SHALL NOT go by itself: it SHALL stay until the collection changes
+again or the reader closes it with its cross, which gives the focus back to where it was. It
+SHALL NOT cover the end of the list for good: scrolled to its end, the page shows its last PDF
+above the note. Ctrl+Z, or Cmd+Z, SHALL press the "Undo" that the list or the start page shows,
+unless a text field has the focus, where the key takes back what was typed. The note SHALL
+come before the list for the Tab key, so that "Undo" is reached from the bar of the list
+without going through the PDFs and the footer, and SHALL be drawn at the lower edge.
+
+The card of every PDF that can be opened SHALL have the same "…" menu, with "Remove" as its
+last entry, also where the list holds one PDF. The card of a PDF that cannot be opened SHALL
+have a cross that dismisses it. Every button that removes ("Remove" in the menu of a card,
+"Remove all", "Remove sections" in the dialog, and the "Remove" that confirms on the start
+page) SHALL have one look, red words, defined once, and so be told from "Cancel" beside it.
 
 #### Scenario: Remove one
 - **WHEN** the visitor removes one of three PDFs
@@ -339,6 +355,24 @@ offer to undo it until the collection changes again. Removing all SHALL lead to 
 #### Scenario: Remove all
 - **WHEN** the visitor removes all PDFs
 - **THEN** the empty page is shown
+
+#### Scenario: The note stays
+- **WHEN** the visitor removes a PDF and waits ten minutes
+- **THEN** the note still offers "Undo"; its cross closes it, and the PDF stays removed
+
+#### Scenario: Ctrl+Z
+- **WHEN** the visitor removes a PDF and presses Ctrl+Z, once while typing a name for another
+  PDF and once after leaving that field
+- **THEN** the first press changes nothing in the list, and the second brings the PDF back
+
+#### Scenario: One PDF
+- **WHEN** the list holds one PDF that can be opened and one that needs a password
+- **THEN** the first has the "…" menu with "Remove" in it, and the second a cross
+
+#### Scenario: The look of removing
+- **WHEN** the visitor looks at "Remove all", at "Remove" in the menu of a card and at the
+  question of the start page
+- **THEN** the three have the same colour, which "Cancel", "Rename" and "Add PDFs" have not
 
 ### Requirement: Files stay in the browser
 The page SHALL send no file, no part of a file and no file name anywhere. It SHALL request
@@ -443,6 +477,10 @@ to be one group, sections that came), and SHALL NOT move the focus out of it. Th
 follow once the menu or the field is closed, after the press or key that closed it is over, and
 the focus SHALL then be on what had it.
 
+#### Scenario: A press beside the menu while PDFs are read
+- **WHEN** the reader closes that menu by a press on another card
+- **THEN** the menu is closed, the group shows, and no PDF is opened
+
 #### Scenario: A menu opened while PDFs are read
 - **WHEN** two PDFs that form a group are added, the reader opens the menu of a card before
   their first pages are read, and the reading ends
@@ -452,6 +490,29 @@ the focus SHALL then be on what had it.
 #### Scenario: A name typed while PDFs are read
 - **WHEN** the reader types a name for a PDF and the reading ends meanwhile
 - **THEN** the field keeps what was typed and the focus, and Enter keeps the name
+
+### Requirement: The press that closes does nothing else
+A press beside the open menu of a card SHALL close the menu and do nothing else, by mouse,
+touch and pen: what lies under the pointer SHALL NOT be pressed, be it a card, "Remove all" or
+a link. A press on the "…" of the same card SHALL close its menu, and one on the "…" of
+another card SHALL open that menu instead. Scrolling beside an open menu SHALL stay possible,
+and a button pressed by a key afterwards SHALL act. While the dialog of the list is open, a
+press beside it SHALL press nothing under it. The same SHALL hold for the toolbar's list of
+PDFs over an open PDF: a press beside it SHALL close it and SHALL neither select nor enlarge
+the page under it, nor press a tool; a press on its own button SHALL close it.
+
+#### Scenario: Beside the menu, on "Remove all"
+- **WHEN** the visitor opens the menu of a card and taps "Remove all" beside it
+- **THEN** the menu is closed and every PDF is still there; the next tap on "Remove all" removes
+  them
+
+#### Scenario: The same button again
+- **WHEN** the visitor taps the "…" of a card twice
+- **THEN** its menu opens and closes
+
+#### Scenario: Beside the list of PDFs
+- **WHEN** the visitor opens the toolbar's list of PDFs and taps a page beside it
+- **THEN** the list is closed and the page is not enlarged; the next tap enlarges it
 
 ### Requirement: Keyboard and screen readers
 Every action of the page SHALL be possible with the keyboard alone. Buttons and cards SHALL
@@ -469,7 +530,7 @@ action the focus SHALL be on what the visitor acts on next.
 #### Scenario: Names
 - **WHEN** the list shows `talk_part1.pdf` beside `talk_part2.pdf`
 - **THEN** its card is a button whose name holds "Part1", "12 pages" and its size, and its
-  remove button is named "Remove talk_part1.pdf"
+  menu button is named "Move or remove talk_part1.pdf"
 
 #### Scenario: Announcement
 - **WHEN** two PDFs and a text file are added

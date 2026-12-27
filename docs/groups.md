@@ -17,6 +17,9 @@ Add the PDFs. They are listed as cards with their first page; adding opens nothi
 - The "…" menu of a card moves it within its group, into another group, out of its group, or to
   the start of a new one. Dragging does the same, and a note offers **Undo**. The order of the
   cards is the order of the chapters.
+- **Remove**, the last entry of that menu, and **Remove all** act at once. The note with
+  **Undo** stays until you change something else or close it, and `Ctrl+Z` (on a Mac `Cmd+Z`)
+  presses its **Undo**.
 - **Rename** changes what a group is called.
 - **Save**, beside **Add PDFs** at the top of the list, writes names, groups, order and sections
   as one [sections file](sections.md#the-sections-file). The page keeps nothing by itself:

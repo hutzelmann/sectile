@@ -37,7 +37,8 @@ comparison SHALL be as it was. The slide SHALL be announced to assistive technol
 ### Requirement: Leaving the presentation
 Escape, `F` and an exit button SHALL lead back to where the presentation began: to the lightbox
 at the slide shown, or to the overview (see "Presenting from the overview"). The button
-SHALL show at the start, when the mouse moves, on a tap and on keyboard focus, and SHALL go after
+SHALL show at the start, when the mouse moves, on a tap, under a finger that rests for half a second
+(which SHALL step nothing, also not when it lifts) and on keyboard focus, and SHALL go after
 about two seconds, with the mouse pointer. When the lightbox is closed by the host, the
 presentation SHALL end.
 
@@ -49,12 +50,16 @@ presentation SHALL end.
 - **WHEN** the mouse rests for three seconds and then moves
 - **THEN** the exit button and the pointer are hidden, then visible, and the button leaves
 
+#### Scenario: Finger that rests
+- **WHEN** the reader holds a finger on the screen for half a second and lifts it
+- **THEN** the exit button shows, the slide stays, and a tap on the button leaves
+
 #### Scenario: Closed by the host
 - **WHEN** a host page calls `close()` while presenting
 - **THEN** fullscreen ends and the grid shows
 
 ### Requirement: Stepping while presenting
-Right, Down, Page Down, Space, Enter, `N` and a mouse click SHALL go one step forward; Left, Up,
+Right, Down, Page Down, Space, Enter, `N`, a mouse click and a tap with a finger SHALL go one step forward; Left, Up,
 Page Up, Shift+Space, Backspace and `P` one step back. Shift with any arrow key SHALL go by whole
 slides, to the fully built slide: with Right or Down forward, with Left or Up back. Home and End
 SHALL go to the first and the last slide. These keys are the lightbox's too (see lightbox). Swipes SHALL step as in the lightbox.
@@ -80,8 +85,8 @@ and not step; it SHALL show the step the lightbox shows for that link.
 - **THEN** `2` shows at step 3 of 3, and the presentation goes on
 
 #### Scenario: Tap
-- **WHEN** the reader taps the slide with a finger
-- **THEN** the slide stays and the exit button shows
+- **WHEN** the reader taps beside or on the slide with a finger
+- **THEN** the next step shows and the exit button shows, and a tap on that button leaves
 
 ### Requirement: Blank screen
 `B` or `.` SHALL make the screen black, `W` or `,` white. The next key, click, tap or swipe SHALL

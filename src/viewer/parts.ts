@@ -44,10 +44,13 @@ export interface ViewerParts {
     tapSelects(): boolean;
     allTags(): boolean;
     tags(): ReturnType<ExtensionHost['tags']>;
+    keys(): ReturnType<ExtensionHost['keys']>;
     /** Their buttons at the end of the toolbar, as they stand now. */
     tools(): ReturnType<ExtensionHost['tools']>;
     /** Offers a key to the extensions; true when one took it. */
     key(event: KeyboardEvent, where: 'grid' | 'lightbox'): boolean;
+    /** Whether one takes what the dialog for sections did among its own steps. */
+    answered(said: string, back: () => void): boolean;
     /** Lifts their filters that hide this slide. */
     lift(frame: number): void;
     /** What they add to a slide or a group. */

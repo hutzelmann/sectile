@@ -54,7 +54,8 @@ Double-click a page to enlarge it. Links on it work, and its text can be selecte
   in view framed. Click or drag in it to move. Under a search it shades what does not match.
 - **"About this PDF"** (ⓘ) gives title, file size and a table with a row per chapter: its
   sections, subsections, slides and pages. Click a row to go there. The numbers are those of
-  the whole PDF, whatever is searched or folded.
+  the whole PDF, whatever is searched or folded. Its part **Keys** lists the [keys](keys.md);
+  `?` opens it.
 
 ## Folding
 

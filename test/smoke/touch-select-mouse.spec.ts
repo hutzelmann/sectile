@@ -14,7 +14,7 @@ async function middle(target: Locator): Promise<{ x: number; y: number }> {
 }
 
 test.describe('where a long press changes nothing', () => {
-  test('a mouse held on a page selects on its click as before, and no hint is shown without a finger', async ({ page }) => {
+  test('a mouse held on a page selects on its click as before, and no hint of a finger is shown', async ({ page }) => {
     await openDeck(page);
     await expect(page.getByTestId('note')).toBeHidden();
     const at = await middle(page.locator('.thumb').nth(1));
@@ -26,5 +26,6 @@ test.describe('where a long press changes nothing', () => {
     expect(await selection(page)).toBe('2');
     await expect(page.getByTestId('selection')).toBeHidden();
     await expect(page.getByTestId('touch-help')).toBeHidden();
+    await expect(page.getByTestId('note')).not.toContainText('Tap');
   });
 });

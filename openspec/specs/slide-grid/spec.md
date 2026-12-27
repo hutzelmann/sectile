@@ -215,7 +215,8 @@ last without Shift up to this one; with Ctrl as well, that range SHALL be added 
 ### Requirement: Selecting slides with the keyboard
 Space on a focused tile SHALL add it to the selection or remove it, Shift+Space SHALL extend the
 selection to it, Ctrl+A SHALL select all slides, under a search those it found, whether the
-others are hidden or greyed, and Escape SHALL clear the selection.
+others are hidden or greyed, and Escape SHALL clear the selection, once no menu and no panel
+is open (see "Panels and menus of the viewer").
 
 #### Scenario: Space and Shift+Space
 - **WHEN** the reader presses Space on `0:02`, moves focus to `0:04` and presses Shift+Space
@@ -246,7 +247,8 @@ between as well. The arrow keys SHALL move through the slides in the grid in the
 ### Requirement: Selection as a page range
 The selection SHALL be available as text: the page labels in document order, three or more
 neighbouring slides written as a range, for example `0:02-0:05, 1:03`. A panel SHALL show this
-text with the number of slides, a button that copies it and one that clears the selection.
+text with the number of slides and two buttons with their words, "Copy" and "Clear", as the
+strip of a narrow viewer has them; it SHALL hold no button that hides it and no cross.
 After copying, the note SHALL say what the text is: "Copied the slide numbers: …", or "page
 numbers" where no card is built up over several pages.
 
@@ -261,7 +263,9 @@ below the toolbar and beside the map; a narrower viewer has the strip of the req
 It SHALL be closed until the reader opens it: selecting slides SHALL NOT open it. While slides
 are selected, the toolbar SHALL hold a button with their number that opens the panel and hides
 it again; hiding the panel SHALL NOT change the selection, and the choice SHALL be remembered
-for the next visit in the same browser. This panel and the others that open from the toolbar
+for the next visit in the same browser. The button SHALL stand at the end of the section in
+view and take its room from that section alone: nothing else in the toolbar
+SHALL move when a selection begins, and no empty button SHALL show. This panel and the others that open from the toolbar
 SHALL come before the grid in the Tab order, so that Tab reaches them from the toolbar and not
 after every page.
 
@@ -284,8 +288,13 @@ after every page.
   look alike; where the window is too narrow, one goes below the other with right edges in line
 
 #### Scenario: Hidden panel
-- **WHEN** three slides are selected and the reader hides the panel
+- **WHEN** three slides are selected and the reader hides the panel with the toolbar button
 - **THEN** the three slides stay selected and the toolbar button shows 3
+
+#### Scenario: Nothing moves
+- **WHEN** the reader clicks a page in a viewer 1280 or 760 px wide
+- **THEN** the button of the selection shows, and every other control of the toolbar is where
+  and as wide as it was
 
 #### Scenario: Brought back
 - **WHEN** the reader presses the toolbar button
@@ -1338,7 +1347,8 @@ range text unless text is marked on the page. Keys held with Alt or Meta SHALL b
 ### Requirement: Keys without a selection and outside the grid
 While the grid itself has the focus, not a page, and nothing is selected, an arrow key SHALL
 move the focus to the page Tab would come in at; Home, End and the page keys SHALL scroll the
-grid as the browser does. While the focus is in the
+grid as the browser does. That page SHALL show the ring of the keys while the grid has the
+focus by a key, as after a PDF is opened by keyboard, and Enter SHALL enlarge it. While the focus is in the
 table of contents, the search field (but for the down arrow), a panel or anywhere outside the
 grid, the viewer SHALL NOT take these keys: they do what the browser or the page around the
 viewer does with them. A key an extension takes SHALL NOT reach the grid.
@@ -1348,6 +1358,10 @@ viewer does with them. A key an extension takes SHALL NOT reach the grid.
   then the down arrow twice
 - **THEN** the grid scrolls, then the first page in view has the focus, then the page below
   it, and nothing is selected
+
+#### Scenario: Seen from the start
+- **WHEN** a PDF is shown, the grid itself gets the focus and the reader presses Enter
+- **THEN** the first page in view has the ring before the key, and is enlarged by it
 
 #### Scenario: Elsewhere
 - **WHEN** `0:03` is selected, the focus is on an entry of the table of contents and the reader
@@ -1387,6 +1401,53 @@ be shown.
 #### Scenario: Under a search
 - **WHEN** a search leaves only the third of four slides titled "Kneading"
 - **THEN** its card shows "Kneading"
+
+### Requirement: Panels and menus of the viewer
+A press into the grid beside an open panel or menu SHALL close it and SHALL do nothing else: it
+SHALL NOT select the page under it, enlarge it or start a long press, by mouse, finger or pen.
+This SHALL hold for every panel that pops out of the toolbar, for the table of contents where
+it covers the grid, for a panel or menu of an extension, for a control the page put into the
+toolbar that closes on a press elsewhere (known by its `aria-expanded`), and for the backdrop
+of the dialog. A press on another button of the toolbar MAY open that one, and the grid SHALL
+scroll beside an open panel. The selection panel SHALL stay open under presses into the grid.
+
+Every panel that pops out of the toolbar (search options, tags, "About this PDF", the PDFs to
+download, the selection) SHALL follow one rule for the focus: opening it SHALL move the focus
+into the panel, so that Tab reaches what it holds next, and closing it while the focus is
+inside SHALL give the focus back to its button. A panel taller than the grid SHALL scroll.
+
+Escape SHALL close, in this order: an open menu or panel of an extension, then the open panels
+of the viewer, then the table of contents; only with none of them open SHALL it clear the
+selection. Under an enlarged page Escape is that page's.
+
+#### Scenario: Beside a panel
+- **WHEN** the search options, the tags or "About this PDF" are open and the reader clicks a page
+- **THEN** the panel is closed, nothing is selected and nothing is enlarged; the next click selects
+
+#### Scenario: By touch
+- **WHEN** "About this PDF", the table of contents or the search options are open in a viewer
+  390 px wide and the reader taps a page beside them
+- **THEN** it is closed and no page is enlarged; with nothing open the same tap enlarges
+
+#### Scenario: A menu of others
+- **WHEN** the page's control in the toolbar is expanded and closes on the press, and that press
+  is on a page
+- **THEN** the page is not selected
+
+#### Scenario: Beside the dialog
+- **WHEN** the dialog for sections is open and the reader clicks beside it, over a page
+- **THEN** the dialog is closed and nothing is selected
+
+#### Scenario: One rule
+- **WHEN** the reader opens the search options, the tags, "About this PDF" or the selection with
+  Enter on its button, presses Tab and then Escape
+- **THEN** the focus was in the panel, then on what it holds, and is on the button again, with
+  the panel closed; `/` then goes to the search
+
+#### Scenario: Escape
+- **WHEN** three pages are selected, the selection panel is open and the reader presses Escape
+  twice
+- **THEN** the first closes the panel and keeps the three pages, the second clears them
 
 ### Requirement: Selecting pages by touch
 While reading, a finger held on a page or its caption for half a second SHALL select that page
@@ -1437,12 +1498,18 @@ A mouse held on a page SHALL select on its click as before.
 ### Requirement: The long press is told once
 Where the device's pointer is a finger, the viewer SHALL say once per browser, in its note
 when a PDF is shown: "Tap a page to enlarge it. Press and hold to select it." (with "slide"
-where slides build up over pages). The help behind the search options SHALL say the same there.
-Where the pointer is a mouse, neither SHALL show.
+where slides build up over pages). The part "Keys" of "About this PDF" SHALL say the same
+there. Where the pointer is a mouse, neither SHALL show; instead the note SHALL say once per
+browser, with the first plain click that selects a page: "Double-click a page to enlarge it.
+? shows the keys." One of the two lines shown, neither SHALL show again.
 
 #### Scenario: Told once
 - **WHEN** a PDF is shown on a touch device for the first time, and then again after a reload
 - **THEN** the note says it the first time and not the second, and the help holds the row
+
+#### Scenario: Told once, to a mouse
+- **WHEN** the reader clicks a page with a mouse for the first time, and again after a reload
+- **THEN** the note says that a double click enlarges the first time and nothing the second
 
 ### Requirement: Roles of a grid
 For assistive technology the pages SHALL be a grid: the sheet with role `grid`, a name ("Slides"

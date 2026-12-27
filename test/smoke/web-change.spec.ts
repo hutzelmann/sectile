@@ -1,4 +1,5 @@
 /* Sections that were added can be changed or removed wherever they show: in the list, in one PDF and in a joined overview. */
+import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 import { card, covered, deckSelect, open, pick, test } from './web-helpers.js';
 
@@ -159,6 +160,56 @@ test.describe('in the list', () => {
     await expect(page.getByTestId('toc-toggle')).toHaveAttribute('data-missing');
   });
 
+  test('an answer while editing is one step of the same "Undo": the line says it, and what was changed before comes back after it', async ({ page }) => {
+    const shown = page.locator('sectile-viewer:not([hidden])');
+    const line = shown.getByTestId('edit-said');
+    await card(page, 'plain.pdf').click();
+    await expect.poll(() => chapters(page)).toEqual(['Start', 'End']);
+    const rename = async () => {
+      await shown.locator('.edit-entry', { hasText: 'Start' }).dblclick();
+      await shown.getByTestId('edit-name').fill('Mine');
+      await page.keyboard.press('Enter');
+      await expect(line).toHaveText('“Start” is called “Mine”.');
+    };
+    const ask = async () => {
+      await changeSections(page);
+      await box(page).fill(answer(block('plain.pdf', 5, 'Fresh')));
+      await page.getByTestId('sections-show').click();
+      await expect(line).toHaveText('2 chapters added.');
+    };
+    await shown.getByTestId('edit-tool').click();
+    await rename();
+    await ask();
+    await expect.poll(() => chapters(page)).toEqual(['Fresh', 'End']);
+    // The line says what happened last, and holds the only "Undo" in view.
+    await expect(shown.getByRole('button', { name: 'Undo' })).toHaveCount(1);
+    await expect(shown.getByTestId('edit-undo')).toHaveAttribute('aria-disabled', 'false');
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => chapters(page)).toEqual(['Mine', 'End']);
+    await expect(line).toHaveText('Taken back: The sections are as they were before.');
+    await shown.getByTestId('edit-undo').click();
+    await expect.poll(() => chapters(page)).toEqual(['Start', 'End']);
+    await expect(line).toHaveText('Taken back: “Mine” is called “Start” again.');
+    // Removed through the dialog's place below the contents and asked for again: each is a step.
+    await shown.getByTestId('edit-remove-sections').click();
+    await expect(line).toHaveText('The sections are removed: the PDF shows its own headings.');
+    await ask();
+    await shown.getByTestId('edit-undo').click();
+    await expect.poll(() => chapters(page)).toEqual([]);
+    await shown.getByTestId('edit-undo').click();
+    await expect.poll(() => chapters(page)).toEqual(['Start', 'End']);
+    // The list follows each step: what it saves is what the viewer shows after an answer was taken back.
+    await rename();
+    await ask();
+    await shown.getByTestId('edit-undo').click();
+    await expect.poll(() => chapters(page)).toEqual(['Mine', 'End']);
+    await page.getByTestId('all-pdfs').click();
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('save-all').click()]);
+    const text = readFileSync(await download.path(), 'utf8');
+    expect(text).toContain('1 Mine');
+    expect(text).not.toContain('Fresh');
+  });
+
   test('asked to change the sections shown, the dialog begins with the steps: no result, and nothing to remove or save there', async ({ page }) => {
     await card(page, 'plain.pdf').click();
     await expect.poll(() => chapters(page)).toEqual(['Start', 'End']);
@@ -234,8 +285,9 @@ test('a joined overview: sections added for its PDFs are changed and removed the
   await expect.poll(() => chapters(page)).toEqual(['Start', 'End', 'Fresh', 'End']);
   await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.place?.slide)).toBe(place);
   await page.setViewportSize({ width: 1280, height: 800 });
-  // "Undo" there brings the sections of before; the answer given again stays.
-  await page.getByTestId('note-action').click();
+  // "Undo" in the line of the editing brings the sections of before; the answer given again stays.
+  await expect(page.getByTestId('note-action')).toHaveCount(0);
+  await page.getByTestId('edit-undo').click();
   await expect.poll(() => chapters(page)).toEqual(['Start', 'End', 'Start', 'End']);
   await changeSections(page);
   await page.getByTestId('sections-show').click();
@@ -253,7 +305,7 @@ test('a joined overview: sections added for its PDFs are changed and removed the
   await expect(page.getByTestId('toc')).toBeVisible();
   await changeSections(page);
   await page.getByTestId('sections-remove').click();
-  await expect(page.getByTestId('note')).toContainText('Sections removed from 2 PDFs.');
+  await expect(page.getByTestId('edit-said')).toHaveText('Sections removed from 2 PDFs.');
   await expect.poll(() => chapters(page)).toEqual([]);
   await page.goBack();
   await expect(page.getByTestId('ask-open')).toHaveText('Get sections with an AI assistant');

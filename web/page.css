@@ -11,6 +11,7 @@
   --accent-fg: light-dark(#fff, #10151f);
   --good: light-dark(#2f7d32, #8ce99a);
   --warn: light-dark(#a15c00, #ffc56b);
+  --bad: light-dark(#c92a2a, #ffa8a8);
   /* The strip of messages at the lower edge: dark on a light page, and raised from a dark one, not a light bar. */
   --note: light-dark(#1c2024, #2c3138);
   --note-fg: light-dark(#f6f7f9, #e8eaed);
@@ -134,6 +135,8 @@ body:has(#empty:not([hidden])) #veil p { visibility: hidden; }
 /* What is rarely wanted does not look like what is wanted most. */
 button.quiet { border-color: transparent; background: transparent; color: var(--muted); }
 button.quiet:hover { color: var(--fg); border-color: var(--border); }
+/* What removes has one look, in the list, its menus, the dialog and the question of the start page: red words. */
+button.removes, button.removes:hover { color: var(--bad); }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
 /* The same action offered several times: as strong as each other, none filled. One filled button on the page. */
 button.main { border-color: var(--accent); color: var(--accent); font-weight: 600; }
@@ -284,7 +287,7 @@ button.card:hover { border-color: var(--accent); box-shadow: 0 2px 10px rgb(0 0 
 .move-menu button { border-color: transparent; background: transparent; text-align: start; white-space: normal; overflow-wrap: anywhere; }
 .move-menu button:hover, .move-menu button:focus-visible { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 /* Removing is apart from moving. */
-.move-menu .out { margin-top: 0.25rem; border-top-color: var(--border); border-radius: 0 0 8px 8px; }
+.move-menu .removes { margin-top: 0.25rem; border-top-color: var(--border); border-radius: 0 0 8px 8px; }
 .cards li[draggable] { cursor: grab; }
 .cards li.drop-before { box-shadow: -0.375rem 0 0 -0.125rem var(--accent); }
 section.drop-into { outline: 2px dashed var(--accent); outline-offset: 0.25rem; border-radius: 12px; }
@@ -402,6 +405,8 @@ dialog#ask p { margin: 0 0 0.5rem; }
   position: sticky;
   z-index: 20;
   bottom: 0;
+  /* Early in the page for Tab, so that "Undo" is reached before the list; shown last. */
+  order: 1;
   flex: none;
   display: flex;
   flex-wrap: wrap;

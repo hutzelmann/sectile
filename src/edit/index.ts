@@ -83,8 +83,8 @@ function escape(state: EditState, work: TagWork): void {
 function setup(state: EditState, viewer: ViewerContext): () => void {
   state.ctx = viewer;
   const { element } = viewer;
-  // Sections that came anew from an answer or went: what was done before cannot be taken back over them.
-  const forget = () => state.forget();
+  // The note of the viewer took an answer back: what was done since cannot be taken back over that.
+  const forget = (event: Event) => { if ((event as CustomEvent<{ undone: boolean }>).detail.undone) state.forget(); };
   // A press beside an open menu closes it.
   const press = (event: Event) => {
     if (state.menu === null) return;
@@ -121,6 +121,12 @@ export function editing(options: EditingOptions = {}): EditingExtension {
     document: (deck) => state.document(deck),
     decorate: (target) => decorate(state, target),
     key: (event, where) => where === 'grid' && key(state, work, event),
+    answered: (said, back) => state.answered(said, back),
+    keys: [
+      ['`F2`', 'while editing, on a heading of the table of contents: renames it; `Enter` keeps, `Esc` leaves'],
+      ['`T`', 'while editing: opens the field for the tags of the selected pages'],
+      ['`Ctrl` `Z`', 'takes back the last change to the sections or tags'],
+    ],
     // Said with what else the PDF cannot give: tags can be made here.
     missing: (deck) => (deck.model.tags.length === 0 ? [{ name: 'tags of your own', why: '“Edit” in the toolbar adds them.' }] : []),
     tapSelects: () => state.on,

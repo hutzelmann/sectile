@@ -98,6 +98,9 @@ group, in the order the sections ask for and else in the order installed. `barOp
 ### Requirement: Panels
 An extension SHALL be able to show a panel of its own in the row of popovers. Escape and a
 press in the grid SHALL close it, and focus SHALL return to where it was when the panel opened.
+The press that closes it, or that closes a menu the extension draws and closes itself (known by
+the `aria-expanded` of its button), SHALL do nothing else in the grid. An extension SHALL be
+able to add rows to the table of keys in "About this PDF" (`keys`).
 
 #### Scenario: Open and Escape
 - **WHEN** a piece opens the extension's panel and the reader presses Escape

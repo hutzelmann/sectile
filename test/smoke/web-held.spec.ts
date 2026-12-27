@@ -58,7 +58,7 @@ test.describe('what is open in the list while PDFs are read', () => {
     await expect(itemOf(page, 'talk_part2.pdf').getByTestId('move')).toBeFocused();
   });
 
-  test('a press beside the open menu closes it and still does what was pressed', async ({ page }) => {
+  test('a press beside the open menu closes it and does nothing else; the list follows', async ({ page }) => {
     const go = await held(page);
     await open(page);
     await pick(page, 'talk_part1.pdf', 'talk_part2.pdf');
@@ -67,7 +67,12 @@ test.describe('what is open in the list while PDFs are read', () => {
     go();
     await allRead(page);
     await expect(page.locator('.move-menu')).toBeVisible();
-    // The list is not drawn anew between the press and its release: the card pressed opens.
+    await card(page, 'talk_part1.pdf').click();
+    await expect(page.locator('.move-menu')).toHaveCount(0);
+    // The press went no further than the menu: the group that waited shows, and no PDF is opened.
+    await expect(page.getByTestId('lecture-open')).toBeVisible();
+    await expect(page.locator('sectile-viewer:not([hidden])')).toHaveCount(0);
+    // The next press is the reader's own: the card opens.
     await card(page, 'talk_part1.pdf').click();
     await expect(page.locator('sectile-viewer:not([hidden])')).toBeVisible();
   });

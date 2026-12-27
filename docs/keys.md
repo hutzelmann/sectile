@@ -13,7 +13,10 @@
 | `#exam`, `-#homework` | in a PDF with [tags](tags.md): pages tagged `exam`; pages not tagged `homework` |
 
 `/` goes to the search box, `Esc` clears it; the pages that were found stay in view. The panel
-behind the options button of the search box lists the syntax and, under **Keys**, the keys used most.
+behind the options button of the search box lists the syntax.
+
+The keys are listed in the viewer itself, in one place: the part **Keys** of **About this PDF**
+in the toolbar; `?` opens it. On a touch device that part says what a finger does instead.
 
 Under a search a line below the toolbar asks what becomes of the other pages: **Hidden**, or
 **Greyed**. Greyed, they stay in the overview where they are and can be selected, enlarged and
@@ -29,11 +32,13 @@ greyed or not, else at the one in view.
 | Mouse or key | |
 |---|---|
 | click, Ctrl+click, Shift+click | select, add or remove, extend |
-| double click, or a tap with a finger | enlarge the page |
-| a finger held on a page for half a second | select it; while pages are selected a tap adds a page or takes it out, and **Clear** ends it: in the selection panel, or on a phone in the strip below the pages. A finger that rests and then scrolls selects nothing |
+| double click, or a tap with a finger | enlarge the page; a mouse is told so once, with its first click |
+| a finger held on a page for half a second | select it; while pages are selected a tap adds a page or takes it out, and **Clear** ends it: in the selection panel, which the button with the number of selected pages opens and hides, or on a phone in the strip below the pages. A finger that rests and then scrolls selects nothing |
 | `+` `-`, Ctrl+wheel, pinch | zoom |
 | `Enter`, `Space`, `Shift+Space` on a page | enlarge, select or take out, extend |
-| `Ctrl+A`, `Esc` | select all pages, under a search those it found; clear the selection |
+| `Ctrl+A` | select all pages, under a search those it found |
+| `Esc` | close what is open: a menu first, then a panel (the selection panel too, which keeps the selection); with neither open, clear the selection |
+| `?` | open the table of keys in **About this PDF** |
 | `F` | present, from the page the keys stand on or the one page selected, else from the first page found in view; `Esc` leads back to the overview |
 | `Ctrl+C` | copy the selection as its page range |
 
@@ -67,7 +72,12 @@ or `Esc`. `Shift` with one of these keys selects everything from where you began
 `Tab` treats all pages as one stop. It comes in at the page you visited last (the first one in
 view, if none), goes on to what that page offers, such as **Copy link** and its steps, and
 then leaves the pages. `↓` in the search box goes to the pages as well, and so does an arrow
-right after a PDF was opened.
+right after a PDF was opened: the page it would come in at has the ring already, and `Enter`
+enlarges it.
+
+A panel opened from the toolbar takes the focus, so that `Tab` goes on inside it; `Esc` closes
+it and puts the focus back on its button. A click or tap beside an open panel or menu closes
+it and does nothing else.
 
 | Key | |
 |---|---|
@@ -95,9 +105,10 @@ says which of them is shown. To show another page in between while presenting: t
 and `Enter`; or `Esc`, click a greyed card and `F`. Going on, the talk continues where it left
 off: with the page found after the one you presented last, and one step back leads to that one.
 
-While presenting, a click steps forward too, and:
+While presenting, a click or a tap with a finger steps forward too, a finger that rests for half a
+second shows the button that leaves without stepping, and:
 
 | Key | |
 |---|---|
-| `B` or `.` | black screen; the next key or click brings the slide back |
+| `B` or `.` | black screen; the next key, click or tap brings the slide back |
 | `W` or `,` | white screen, likewise |

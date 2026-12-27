@@ -342,7 +342,7 @@ test.describe('pages not found, greyed', () => {
     await expect(page.locator('.tile:not(.dim)').first()).toBeInViewport();
   });
 
-  test('nothing found greys every page and says so; the search panel holds the same choice and rests the setting for empty sections (scenarios: Nothing found, Greyed)', async ({ page }) => {
+  test('nothing found greys every page and says so; the line is the one place for the choice, and the search panel rests the setting for empty sections (scenarios: Nothing found, Greyed)', async ({ page }) => {
     await greyedAttack(page);
     await search(page).fill('zzzzqqqq');
     await expect(page.getByTestId('results-count')).toHaveText('No slide matches “zzzzqqqq”');
@@ -353,10 +353,10 @@ test.describe('pages not found, greyed', () => {
 
     await search(page).fill('anchor');
     await page.getByTestId('search-options').click();
-    await expect(page.getByTestId('keep-others')).toBeChecked();
+    await expect(page.getByTestId('search-panel').getByRole('checkbox')).toHaveCount(1);
     await expect(page.getByTestId('keep-empty')).toBeDisabled();
     await expect(page.locator('.ghost')).toHaveCount(0);
-    await page.getByTestId('keep-others').uncheck();
+    await hidden(page).click();
     await expect(hidden(page)).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('keep-empty')).toBeEnabled();
     await expect(tile(page, '0:05')).toHaveCount(0);

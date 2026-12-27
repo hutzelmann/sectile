@@ -27,7 +27,7 @@ export class Grid {
   }
 
   render(): TemplateResult {
-    const { view, scroll, selection, surfaces, panels, document, search } = this.#parts;
+    const { view, scroll, selection, panels, document, search } = this.#parts;
     const layout = view.layout;
     const { rows } = view.visibleRows();
     const inset = layout ? view.rowInset(layout) : 0;
@@ -39,11 +39,11 @@ export class Grid {
             @pointerup=${() => selection.press.lift()} @pointercancel=${() => selection.press.cancel()}
             @contextmenu=${(event: Event) => selection.contextMenu(event)}
             @focusin=${(event: FocusEvent) => selection.keys.focused(event)} @focusout=${() => queueMicrotask(() => selection.keys.apply())}
+            @click=${panels.spent}
             @pointerdown=${(event: PointerEvent) => {
-              selection.pointerDown(event);
+              // The press that closes something does nothing else: no long press, and its click is spent.
+              selection.pointerDown(event, !panels.pressed(event));
               scroll.unfollow();
-              if (!(event.target as Element).closest?.('[aria-haspopup]')) surfaces.closePanel(false);
-              panels.dismiss();
             }}>
             ${document.state.status === 'loading' ? html`
               <div class="message" role="status">${loadingWords(document.state)}</div>` : nothing}

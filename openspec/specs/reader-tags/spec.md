@@ -335,7 +335,13 @@ there; no page SHALL lose a tag, and no section SHALL change. It SHALL be one st
 SHALL say how many tags on how many pages came, and "Undo" SHALL take it back. The dialog SHALL
 say, where the answer is pasted, that an answer may miss pages and that the reader can add them
 by hand. An answer that names another PDF and is taken all the same SHALL give a warning that
-names both, so that an answer written for another PDF is seen as one.
+names both, so that an answer written for another PDF is seen as one. What was pasted SHALL
+stay in the dialog when it is closed without adding, as it does for sections, until its tags
+are added or another PDF is shown.
+
+#### Scenario: Closed and opened again
+- **WHEN** the reader pastes an answer, closes the dialog with Escape and opens it again
+- **THEN** the answer is in its box and its tags are offered; after "Add these tags" the box is empty
 
 #### Scenario: Added
 - **WHEN** a PDF has "example" by hand on page 4 and added sections, and an answer gives

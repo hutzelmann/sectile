@@ -53,6 +53,13 @@ export interface Extension {
   /** A key was pressed and no text is being typed. True: it is handled. Asked before the
    *  viewer's own keys. */
   key?(event: KeyboardEvent, where: 'grid' | 'lightbox'): boolean;
+  /** Sections came or went through the viewer's dialog: `said` says what happened, `back` takes
+   *  it back. True: the extension says it and takes it back among its own steps, and the viewer
+   *  shows no note with "Undo" for it. */
+  answered?(said: string, back: () => void): boolean;
+  /** Its rows of the table of keys in "About this PDF": the keys, then what they do. A word
+   *  between backticks is drawn as a key. */
+  readonly keys?: readonly (readonly [keys: string, does: string])[];
   /** What of its features the PDF shown cannot give, listed in the panel that says what is
    *  missing. Asked when the document changes. */
   missing?(deck: Deck): readonly MissingFeature[];

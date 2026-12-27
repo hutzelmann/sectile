@@ -189,6 +189,8 @@ test.describe('going from page to page by key', () => {
     await page.waitForTimeout(700);
     await page.locator('.scroller').evaluate((el) => { el.scrollTop = 0; });
     await expect.poll(scrollTop).toBe(0);
+    // The viewer learns where the grid stands from the scroll event, which comes with the next frame.
+    await page.evaluate(() => new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen))));
     // An arrow comes in at the first page in view, and the next one goes on from it.
     await go(page, 'ArrowDown', '1');
     await go(page, 'ArrowDown', '0:01');

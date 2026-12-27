@@ -16,7 +16,6 @@ import { drawn, type ViewerParts } from './parts.js';
 import { renderSelectionPanel } from './selectionpanel.js';
 import { readStoredFlag, storeFlag } from './util.js';
 
-const SELECTION_STORAGE_KEY = 'sectile.selection';
 const HINT_STORAGE_KEY = 'sectile.hold-hint';
 
 export class SlideSelection {
@@ -24,8 +23,6 @@ export class SlideSelection {
   readonly state: {
     /** Indices of the selected frames. */
     selected: ReadonlySet<number>;
-    /** Whether the panel with the selected range is shown; the toolbar button toggles it. */
-    panelOpen: boolean;
     /** Number of links between slides found so far; grows while the PDF is read. */
     links: number;
   };
@@ -44,8 +41,6 @@ export class SlideSelection {
     this.#parts = parts;
     this.state = drawn(parts, {
       selected: new Set<number>() as ReadonlySet<number>,
-      // Closed until the reader opens it: a click on a slide brings up the toolbar button only.
-      panelOpen: readStoredFlag(SELECTION_STORAGE_KEY) ?? false,
       links: 0,
     });
     this.keys = new GridKeys(parts, this);
@@ -119,25 +114,26 @@ export class SlideSelection {
     if (model) this.set(parseRanges(text, model.frames.map((frame) => frame.name)), null);
   }
 
-  pointerDown(event: PointerEvent): void {
+  /** A pointer went down in the grid; `hold`: a finger that rests there may select. */
+  pointerDown(event: PointerEvent, hold: boolean): void {
     this.#pointer = event.pointerType || 'mouse';
     // While an extension has a tap select, a long press has nothing to add.
-    this.press.down(event, !this.#parts.extensions.tapSelects());
+    this.press.down(event, hold && !this.#parts.extensions.tapSelects());
   }
 
   /** A finger held on a page selects it, so that its number can be copied; further taps then add pages or take them out. */
   readonly press = new LongPress((frame) => {
     if (this.state.selected.has(frame)) return;
-    const before = { selected: new Set(this.state.selected), anchor: this.#anchor, panelOpen: this.state.panelOpen };
+    const before = { selected: new Set(this.state.selected), anchor: this.#anchor, panelOpen: this.#parts.panels.state.selection };
     // The panel says what is selected, copies it and ends it: shown with the first page, not kept as the reader's choice.
-    if (this.state.selected.size === 0) this.state.panelOpen = true;
+    if (this.state.selected.size === 0) this.#parts.panels.state.selection = true;
     this.#clickSelect(frame, true, false);
     navigator.vibrate?.(10);
     // The hint has done its work, and a tap no longer enlarges.
     if (this.#parts.panels.state.note.startsWith('Tap a ')) this.#parts.panels.say('');
     // A finger that goes on to scroll was not selecting: as it was before.
     return () => {
-      this.state.panelOpen = before.panelOpen;
+      this.#parts.panels.state.selection = before.panelOpen;
       this.set(before.selected, before.anchor);
     };
   });
@@ -147,12 +143,16 @@ export class SlideSelection {
     this.press.menu(event, this.#pointer === 'touch' && !this.#parts.extensions.tapSelects());
   }
 
-  /** Says once, where a finger points, how a page is selected: nothing on the page shows it otherwise. */
-  hint(): void {
-    if (readStoredFlag(HINT_STORAGE_KEY) || !window.matchMedia?.('(pointer: coarse)').matches || this.#parts.extensions.tapSelects()) return;
+  /**
+   * Says once how a page is enlarged and selected, which nothing on the page shows: where a finger points when a
+   * PDF is shown, and to a mouse with its first click (`clicked`), which selected where it may have meant to enlarge.
+   */
+  hint(clicked = false): void {
+    const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    if (readStoredFlag(HINT_STORAGE_KEY) || coarse === clicked || this.#parts.extensions.tapSelects()) return;
     storeFlag(HINT_STORAGE_KEY, true);
     const word = cardWord(this.#parts.host.model);
-    this.#parts.panels.say(`Tap a ${word} to enlarge it. Press and hold to select it.`);
+    this.#parts.panels.say(coarse ? `Tap a ${word} to enlarge it. Press and hold to select it.` : `Double-click a ${word} to enlarge it. ? shows the keys.`);
   }
 
   doubleClick(tile: TileSpec): void {
@@ -197,10 +197,10 @@ export class SlideSelection {
     const { size } = this.state.selected;
     // A narrow viewer has the strip below the grid instead, which is there as long as pages are selected.
     return size > 0 && !this.#parts.view.state.narrow ? html`
-            <button class="tool counted" data-testid="selection-toggle" aria-expanded=${this.state.panelOpen ? 'true' : 'false'}
+            <button class="tool counted" data-testid="selection-toggle" aria-expanded=${this.#parts.panels.state.selection ? 'true' : 'false'}
               aria-label="Selection: ${size} ${cardWord(this.#parts.host.model)}${size === 1 ? '' : 's'}"
               title="${size} ${cardWord(this.#parts.host.model)}${size === 1 ? '' : 's'} selected: show or hide the panel"
-              @click=${() => this.#togglePanel()}>${icons.selection}<span class="count">${size}</span></button>` : nothing;
+              @click=${() => this.#parts.panels.show('selection')}>${icons.selection}<span class="count">${size}</span></button>` : nothing;
   }
 
   #toggleRelated(): void {
@@ -229,6 +229,7 @@ export class SlideSelection {
     (event.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
     this.#before = plain && this.state.selected.size > 1 ? { selected: new Set(this.state.selected), anchor: this.#anchor } : null;
     this.#clickSelect(tile.frame.index, event.ctrlKey || event.metaKey, event.shiftKey);
+    this.hint(plain);
   }
 
   onTileKey(event: KeyboardEvent, tile: TileSpec): void {
@@ -336,11 +337,6 @@ export class SlideSelection {
     void this.#parts.host.updateComplete.then(() => { this.#relationCursor[kind] = next; });
   }
 
-  #togglePanel(): void {
-    this.state.panelOpen = !this.state.panelOpen;
-    storeFlag(SELECTION_STORAGE_KEY, this.state.panelOpen);
-  }
-
   async #copy(): Promise<void> {
     const text = this.text;
     let copied = false;
@@ -353,7 +349,7 @@ export class SlideSelection {
     this.#parts.panels.say(copied ? `Copied the ${cardWord(this.#parts.host.model)} numbers: ${text}` : text);
   }
 
-  /** Escape drops the selection; false when there is none or for any other key. */
+  /** Escape drops the selection, once no menu and no panel is open; false when there is none or for any other key. */
   escape(event: KeyboardEvent): boolean {
     if (event.key !== 'Escape' || this.state.selected.size === 0) return false;
     this.set(new Set(), null);
@@ -365,12 +361,12 @@ export class SlideSelection {
    * grid (`strip`), where it lies over no page; else the panel at the top of the grid, while it is open.
    */
   panel(strip: boolean): TemplateResult | typeof nothing {
-    const shown = this.state.selected.size > 0 && this.#parts.host.model !== null && strip === this.#parts.view.state.narrow && (strip || this.state.panelOpen);
+    const shown = this.state.selected.size > 0 && this.#parts.host.model !== null && strip === this.#parts.view.state.narrow && (strip || this.#parts.panels.state.selection);
     if (!shown) return nothing;
     return renderSelectionPanel({
       strip,
       word: cardWord(this.#parts.host.model), size: this.state.selected.size, text: this.text, relations: this.#relations, relatedOnly: this.#parts.host.relatedOnly,
-      hide: () => this.#togglePanel(), clear: () => this.set(new Set(), null), copy: () => void this.#copy(),
+      clear: () => this.set(new Set(), null), copy: () => void this.#copy(),
       follow: (kind, select) => this.#follow(kind, select), toggleRelated: () => this.#toggleRelated(),
     });
   }

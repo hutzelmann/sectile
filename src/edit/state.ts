@@ -98,6 +98,8 @@ export class EditState {
   /** The one PDF shown brought sections of its own, which were changed here: removing the changed ones restores them. */
   restores = false;
   readonly #steps: Step[] = [];
+  /** A step is being taken back: what the viewer tells of it is this editing's own doing. */
+  #undoing = false;
   #pdfs: { model: DocumentModel; list: Pdf[] } | null = null;
   #urls = '';
   /** Titles read from the pages, for the name of a section started there. */
@@ -142,7 +144,22 @@ export class EditState {
 
   /** Forgets what could be taken back: the sections came anew from elsewhere. */
   forget(): void {
-    this.#steps.length = 0;
+    if (!this.#undoing) this.#steps.length = 0;
+  }
+
+  /** The viewer's dialog gave sections or took them away. While editing that is a step like any other: the line says it, and
+   *  "Undo" takes it back. In reading the viewer's note does both, and what was done before cannot be taken back over it. */
+  answered(said: string, back: () => void): boolean {
+    if (!this.on) {
+      this.forget();
+      return false;
+    }
+    this.#steps.push({ undone: 'The sections are as they were before.', back });
+    this.menu = this.renaming = this.focus = null;
+    this.acts++;
+    this.said = said;
+    this.ctx?.refresh();
+    return true;
   }
 
   #pdf(source: number): Pdf | null {
@@ -221,8 +238,16 @@ export class EditState {
     if ('why' in result) return;
     const said = action === 'remove' ? `“${title}” is removed. Its pages stay.` : `“${title}” is one level ${action}.`;
     const key = action === 'remove' ? this.#keyNear(row) : `${row.source}:${result.at}`;
-    this.#apply(row.source, { outline: outlineOfEntries(result.entries) }, action === 'remove' ? 'remove' : 'level', said,
+    this.#apply(row.source, { outline: outlineOfEntries(result.entries), ...this.#named(pdf, result.entries) }, action === 'remove' ? 'remove' : 'level', said,
       action === 'remove' ? `“${title}” is a heading again.` : `“${title}” is back on the level it had.`, key);
+  }
+
+  /**
+   * Among several PDFs one chapter that holds a whole PDF gives the PDF its name. A change that
+   * makes a PDF gain or lose such a chapter would call it otherwise: it keeps the name it shows.
+   */
+  #named({ top, entries }: Pdf, changed: readonly OutlineEntry[]): Back {
+    return top && (loneTop(entries!) >= 0) !== (loneTop(changed) >= 0) ? { title: top.title } : {};
   }
 
   /** The row before one that goes: where the focus is then. */
@@ -272,10 +297,7 @@ export class EditState {
     const result = startSection(found.pdf.entries!, found.page, name);
     if ('why' in result) return;
     const key = `${frame.source}:${result.at}`;
-    // Among several PDFs the only section of a PDF would give the PDF its name: the PDF keeps the name it shows.
-    const { top, merged } = found.pdf;
-    const keep = top && !merged && loneTop(result.entries) >= 0 ? { title: top.title } : {};
-    this.#apply(frame.source, { outline: outlineOfEntries(result.entries), ...keep }, 'start', `A section begins at page ${frame.label}. Type its name.`,
+    this.#apply(frame.source, { outline: outlineOfEntries(result.entries), ...this.#named(found.pdf, result.entries) }, 'start', `A section begins at page ${frame.label}. Type its name.`,
       `No section begins at page ${frame.label} any more.`, key);
     this.renaming = key;
     this.focus = { key, what: 'name' };
@@ -358,7 +380,9 @@ export class EditState {
     this.menu = this.renaming = null;
     this.acts++;
     this.said = `Taken back: ${step.undone}`;
+    this.#undoing = true;
     step.back();
+    this.#undoing = false;
     if (!this.on) this.ctx?.say(this.said);
     return true;
   }

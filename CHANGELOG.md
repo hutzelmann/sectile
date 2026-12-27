@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+- A click or tap beside an open menu or panel closes it and does nothing else: it no longer
+  selects or enlarges the page under it, and beside the "…" menu of a card it no longer presses
+  what lies there. A second press on "…" closes its menu.
+- Removing follows one rule: what can be taken back is done at once and offers "Undo", what
+  cannot asks first. In the list the note with "Undo" stays until the next change and can be
+  closed, and Ctrl+Z (Cmd+Z) presses it. Every button that removes has one look, red words; the
+  card of a single PDF has the same "…" menu as the others.
+- The selection panel says "Copy" and "Clear". Escape closes an open menu first, then an open
+  panel, and clears the selection only with none open.
+- A panel opened from the toolbar takes the focus, and Escape gives it back to its button. A
+  panel taller than the window scrolls.
+- The keys are listed in "About this PDF" under "Keys", and `?` opens it; on touch the part
+  lists what a finger can do. An extension adds its rows (`keys`). The search options no longer
+  repeat "Greyed" or hold the keys.
+- A mouse is told once that a double click enlarges a page. The selection button no longer
+  moves the toolbar when a selection begins. After a PDF is opened by keyboard, the page the
+  keys start at shows its ring, and Enter enlarges it.
+- While presenting, a tap with a finger steps forward as a click does. A finger that rests for
+  half a second shows the button that leaves, and steps nothing.
+- A heading renamed, moved or started by hand keeps what it is: a name with or without a number
+  no longer turns a chapter into a part or a part into a chapter. The sections file says it in
+  a line `parts:`, written only where the names would be read otherwise. In an overview of
+  several PDFs, a PDF named by its one chapter keeps that name when a second chapter is added
+  by hand.
+- While editing, sections that "Ask an assistant" adds, replaces or removes are one step of the
+  same "Undo", and the line says what happened (`answered` for extensions). The note that
+  titles are not on their pages goes with its sections. The answer pasted for tags stays when
+  the dialog closes, until its tags are added.
 - **Keep on this device.** The list of the web page has a switch, off unless you switch it on.
   On, the page keeps your PDFs in this browser, with names, groups, order, sections, tags and
   the place where you were, and keeps what you change later by itself. At the next visit the

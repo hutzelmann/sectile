@@ -523,6 +523,15 @@ test.describe('sections that no longer fit', () => {
     await expect(page.getByTestId('sections-shift')).toHaveCount(0);
   });
 
+  test('the note about titles goes with the sections it speaks of', async ({ page }) => {
+    await paste(page, 'flat-deck-moved.pdf', sectionsText('flat-deck').replace('flat-deck.pdf', 'flat-deck-moved.pdf'));
+    await expect(page.getByTestId('note')).toContainText('titles are not on their pages');
+    await again(page);
+    await page.getByTestId('sections-remove').click();
+    await expect(page.getByTestId('toc-toggle')).toHaveAttribute('data-missing');
+    await expect(page.getByTestId('note')).toBeHidden();
+  });
+
   test('speaks of one title in the singular', async ({ page }) => {
     await paste(page, 'flat-deck.pdf', 'sectile: 1\nfile: flat-deck.pdf\n2 A heading that stands nowhere\n');
     await again(page);

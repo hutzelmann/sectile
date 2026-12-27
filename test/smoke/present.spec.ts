@@ -349,29 +349,99 @@ test.describe('presentation', () => {
 test.describe('presentation by touch', () => {
   test.use({ hasTouch: true });
 
-  test('shows the exit button on a tap and steps on a swipe (scenario: Tap)', async ({ page }) => {
+  test('steps on a tap as on a click, shows the exit button, and steps on a swipe (scenario: Tap)', async ({ page }) => {
     await openDeck(page);
     await present(page, '0:03');
     await expect(stage(page)).toHaveClass(/idle/);
     await page.touchscreen.tap(640, 400);
     await expect(stage(page)).not.toHaveClass(/idle/);
-    await at(page, '0:03 1/3');
-    const swipe = () => stage(page).evaluate((el) => {
+    await at(page, '0:03 2/3');
+    // Beside the slide too.
+    await page.touchscreen.tap(8, 400);
+    await at(page, '0:03 3/3');
+    const drag = (from: number, to: number) => stage(page).evaluate((el, [x0, x1]) => {
       const fire = (type: string, clientX: number) => el.dispatchEvent(new PointerEvent(type, {
         pointerType: 'touch', pointerId: 7, clientX, clientY: 400, bubbles: true, composed: true,
       }));
-      fire('pointerdown', 700);
-      fire('pointerup', 500);
-    });
-    await swipe();
+      fire('pointerdown', x0);
+      fire('pointerup', x1);
+    }, [from, to]);
+    await drag(500, 700);
     await at(page, '0:03 2/3');
+    // A finger that only rests, as in a long press, gives no click and steps nothing.
+    await drag(640, 640);
     await page.keyboard.press('b');
     await expect(blank(page)).toHaveCount(1);
     await page.touchscreen.tap(640, 400);
     await expect(blank(page)).toHaveCount(0);
     await at(page, '0:03 2/3');
-    await page.touchscreen.tap(640, 400);
+    // Where the hidden exit button was, a tap steps and brings the button back; a tap on it leaves.
+    await expect(stage(page)).toHaveClass(/idle/);
+    const box = (await exit(page).boundingBox())!;
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await at(page, '0:03 3/3');
+    await expect(stage(page)).not.toHaveClass(/idle/);
+    await page.waitForTimeout(300);
+    expect(await full(page)).toBe(true);
     await exit(page).tap();
     await expect.poll(() => full(page)).toBe(false);
+    // The enlarged page that is not presented keeps its tap: nothing steps.
+    await open(page, '0:03');
+    await at(page, '0:03 1/3');
+    await page.touchscreen.tap(640, 400);
+    await page.waitForTimeout(300);
+    await at(page, '0:03 1/3');
+    await expect(dialog(page)).toHaveAttribute('open', '');
+  });
+
+  test('shows the exit button under a finger that rests, and steps nothing when it lifts (scenario: Finger that rests)', async ({ page }) => {
+    await openDeck(page);
+    await present(page, '0:03');
+    await expect(stage(page)).toHaveClass(/idle/);
+    // Where the hidden button is: the click of the lift, where a browser sends one, must not press it.
+    const box = (await exit(page).boundingBox())!;
+    const fire = (type: string, Kind: 'PointerEvent' | 'MouseEvent' = 'PointerEvent') => stage(page).evaluate((el, [t, kind, x, y]) => {
+      const init = { pointerType: 'touch', pointerId: 7, clientX: x as number, clientY: y as number, bubbles: true, composed: true };
+      const on = (el.getRootNode() as ShadowRoot).elementFromPoint(init.clientX, init.clientY) ?? el;
+      on.dispatchEvent(kind === 'MouseEvent' ? new MouseEvent(t as string, init) : new PointerEvent(t as string, init));
+    }, [type, Kind, box.x + box.width / 2, box.y + box.height / 2]);
+    await fire('pointerdown');
+    await expect(stage(page)).not.toHaveClass(/idle/);
+    await fire('pointerup');
+    await fire('click', 'MouseEvent');
+    await page.waitForTimeout(300);
+    await at(page, '0:03 1/3');
+    expect(await full(page)).toBe(true);
+    await expect(stage(page)).not.toHaveClass(/idle/);
+    await exit(page).tap();
+    await expect.poll(() => full(page)).toBe(false);
+    await at(page, '0:03 1/3');
+  });
+
+  test('a real finger held on the slide shows the exit button and steps nothing', async ({ page, context, browserName }) => {
+    test.skip(browserName !== 'chromium', 'real touches are sent through Chromium');
+    await openDeck(page);
+    await present(page, '0:03');
+    await expect(stage(page)).toHaveClass(/idle/);
+    const cdp = await context.newCDPSession(page);
+    const box = (await exit(page).boundingBox())!;
+    const touchPoints = [{ x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2), id: 0 }];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints });
+    await expect(stage(page)).not.toHaveClass(/idle/);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForTimeout(400);
+    await at(page, '0:03 1/3');
+    expect(await full(page)).toBe(true);
+    await exit(page).tap();
+    await expect.poll(() => full(page)).toBe(false);
+    await at(page, '0:03 1/3');
+  });
+
+  test('follows a link on a tap and does not step', async ({ page }) => {
+    await openDeck(page);
+    await present(page, '1:02');
+    await page.locator('sectile-lightbox .pdf-link').first().tap();
+    await at(page, '3:01');
+    expect(await full(page)).toBe(true);
   });
 });

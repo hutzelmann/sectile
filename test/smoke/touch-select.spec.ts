@@ -139,11 +139,15 @@ test.describe('a finger held on a page', () => {
     expect(await page.evaluate(() => String(getSelection()))).toBe('');
   });
 
-  test('is said once where a finger points, and stays in the help (scenario: Told once)', async ({ page }) => {
+  test('is said once where a finger points, and stays in the help, which names what a finger can do and no keys (scenarios: Told once, By touch)', async ({ page }) => {
     await openDeck(page);
     await expect(page.getByTestId('note')).toHaveText('Tap a page to enlarge it. Press and hold to select it.');
-    await page.getByTestId('search-options').tap();
-    await expect(page.getByTestId('touch-help')).toBeVisible();
+    await page.getByTestId('info-toggle').tap();
+    await page.getByTestId('keys-help').locator('summary').tap();
+    await expect(page.getByTestId('keys-help').locator('summary .by-touch')).toHaveText('By touch');
+    await expect(page.getByTestId('keys-help').locator('summary .by-keys')).toBeHidden();
+    await expect(page.getByTestId('touch-help').locator('th')).toHaveText(['Tap', 'Press and hold', 'Swipe', 'Pinch']);
+    await expect(page.getByTestId('keys-help').locator('kbd').first()).toBeHidden();
     await page.reload();
     await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
     await expect(page.getByTestId('note')).toBeHidden();

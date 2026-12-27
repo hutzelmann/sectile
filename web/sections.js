@@ -72,17 +72,17 @@ export const sectionsOfPart = (entry) => (entry.pages ? sectionsFor(state.sectio
 /**
  * An answer pasted in the viewer: what it holds for other PDFs is kept for them, and a lecture
  * keeps all of it, so that it is there again when the lecture is opened anew. Sections removed
- * there are forgotten here. "Undo" there takes either back here too.
+ * there are forgotten here. "Undo" there takes either back here too, the last one first.
  */
-let beforeAnswer = null;
+const beforeAnswers = new WeakMap();
 export function answerInViewer(viewer, { text, names, undone, removed }) {
   if (undone) {
-    if (beforeAnswer) Object.assign(state, beforeAnswer);
-    beforeAnswer = null;
+    Object.assign(state, beforeAnswers.get(viewer)?.pop());
     document.dispatchEvent(new CustomEvent('sectile-work'));
     return;
   }
-  const before = { sections: state.sections, lectureFile: state.lectureFile, work: state.work };
+  // Kept for each answer, also one of which nothing is taken here: the viewer takes that back too.
+  beforeAnswers.set(viewer, [...beforeAnswers.get(viewer) ?? [], { sections: state.sections, lectureFile: state.lectureFile, work: state.work }]);
   // A note of the list that offers to take something back is about the list as it was before this.
   say('');
   if (removed) {
@@ -106,7 +106,6 @@ export function answerInViewer(viewer, { text, names, undone, removed }) {
     if (taken.lecture) state.lectureFile = taken.lecture;
     showOthers(viewer, taken.named);
   }
-  beforeAnswer = before;
   // Work of the reader that only a saved file keeps.
   touch();
 }

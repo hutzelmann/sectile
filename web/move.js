@@ -2,8 +2,8 @@
 // a group. Whatever is done is said in the status line, and the focus stays with the PDF.
 import { alone, begin, place, rename, shift, snapshot } from './arrange.js';
 import { renameCard } from './byhand.js';
-import { $, element } from './dom.js';
-import { blocks, canOpen, entryById, state, touch } from './state.js';
+import { $, closesBeside, element } from './dom.js';
+import { blocks, canOpen, entryById, touch } from './state.js';
 import { say } from './status.js';
 
 /** Draws the list anew; set by the list, which this module is part of. */
@@ -96,7 +96,7 @@ function showMenu(button, entry) {
     change.addEventListener('click', () => { closeMenu(); sections.change(entry); });
     menu.append(change);
   }
-  const out = element('button', { type: 'button', role: 'menuitem', class: 'out', 'data-testid': 'remove', 'aria-label': `Remove ${entry.name}` }, 'Remove');
+  const out = element('button', { type: 'button', role: 'menuitem', class: 'removes', 'data-testid': 'remove', 'aria-label': `Remove ${entry.name}` }, 'Remove');
   out.addEventListener('click', () => { closeMenu(); remove(entry.id); });
   menu.append(out);
   menu.addEventListener('keydown', (event) => {
@@ -126,9 +126,8 @@ function showMenu(button, entry) {
   menu.firstElementChild.focus({ preventScroll: true });
 }
 
-document.addEventListener('pointerdown', (event) => {
-  if (openMenu && !openMenu.menu.contains(event.target) && event.target !== openMenu.button) closeMenu();
-});
+// A press on the button of a card is left to that button: it closes its own menu, or opens another.
+closesBeside((target) => Boolean(openMenu) && !openMenu.menu.contains(target) && !target.closest?.('.card-tool') && !closeMenu());
 document.addEventListener('focusin', (event) => {
   if (openMenu && !openMenu.menu.contains(event.target) && event.target !== openMenu.button) closeMenu();
 });
@@ -137,11 +136,11 @@ const DOTS = '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><
 const CROSS = '<path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>';
 
 /**
- * The one button in the corner of a card: a menu to move the PDF or remove it, or, where there
- * is nothing to arrange (one PDF, or one that cannot be read), the button that removes it.
+ * The one button in the corner of a card: a menu to move the PDF or remove it, or, for a PDF
+ * that cannot be read, the cross that dismisses it.
  */
 export function cardTool(entry) {
-  const arrange = canOpen(entry) && state.entries.length >= 2;
+  const arrange = canOpen(entry);
   const words = arrange ? `Move or remove ${entry.name}` : `Remove ${entry.name}`;
   const button = element('button', {
     // The pointer learns here that a card can be dragged too.

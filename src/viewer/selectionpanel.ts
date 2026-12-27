@@ -13,27 +13,22 @@ export interface SelectionPanel {
   relatedOnly: boolean;
   /** A low strip below the grid, as a narrow viewer has it, instead of a panel over the grid. */
   strip: boolean;
-  hide(): void;
   clear(): void;
   copy(): void;
   follow(kind: 'to' | 'from', select: boolean): void;
   toggleRelated(): void;
 }
 
-export function renderSelectionPanel({ word, size, text, relations, relatedOnly, strip, hide, clear, copy, follow, toggleRelated }: SelectionPanel): TemplateResult {
+export function renderSelectionPanel({ word, size, text, relations, relatedOnly, strip, clear, copy, follow, toggleRelated }: SelectionPanel): TemplateResult {
   return html`
-    <div class="${strip ? 'strip' : 'popover'} selection" data-testid="selection" role="group" aria-label="Selected ${word}s">
+    <div class="${strip ? 'strip' : 'popover'} selection" data-testid="selection" role="group" aria-label="Selected ${word}s" tabindex="-1">
       <div class="selection-head">
         <span class="selection-count" data-testid="selection-count">${size} ${word}${size === 1 ? '' : 's'}${strip ? '' : ' selected'}</span>
-        ${strip ? nothing : html`<button class="selection-clear" data-testid="selection-hide" aria-label="Hide the selection panel"
-          title="Hide this panel; the button in the toolbar brings it back"
-          @click=${hide}>${icons.minus}</button>`}
-        <button class="selection-clear" data-testid="selection-clear" aria-label="Clear the selection"
-          title="Clear the selection (Esc)" @click=${clear}>${icons.close}<span>Clear</span></button>
       </div>
       <div class="selection-range">
         <span class="selection-text" data-testid="selection-text" title=${text}>${text}</span>
         <button class="selection-button" data-testid="selection-copy" @click=${copy}>Copy</button>
+        <button class="selection-button plain" data-testid="selection-clear" title="Clear the selection" @click=${clear}>Clear</button>
       </div>
       ${relations.to.size + relations.from.size > 0 || relatedOnly ? html`
         <div class="selection-links">

@@ -19,6 +19,8 @@
       <span class="name"><img src="./icon.svg" alt="" width="20" height="20" draggable="false" /> sectile</span>
     </header>
 
+    <!-- What was done, with "Undo": before the list for the keyboard, drawn at the lower edge. -->
+    <p id="status" class="note" role="status" data-testid="status"></p>
     <main id="view">
       <noscript><p class="column">This page needs JavaScript: it reads your PDFs in the browser.</p></noscript>
       <section id="empty" class="column">
@@ -38,7 +40,7 @@
           <div class="kept-ask" data-testid="kept-ask" hidden>
             <p data-testid="kept-ask-text"></p>
             <div class="actions">
-              <button type="button" data-testid="kept-remove-yes">Remove</button>
+              <button type="button" class="removes" data-testid="kept-remove-yes">Remove</button>
               <button type="button" data-testid="kept-remove-no">Cancel</button>
             </div>
           </div>
@@ -93,7 +95,7 @@
         <div class="bar">
           <h1>Your PDFs</h1>
           <div class="actions">
-            <button type="button" class="quiet" data-testid="remove-all">Remove all</button>
+            <button type="button" class="quiet removes" data-testid="remove-all">Remove all</button>
             <button type="button" data-testid="add">Add PDFs</button>
             <button type="button" data-testid="save-all"><span class="dot" aria-hidden="true"></span>Save</button>
           </div>
@@ -152,7 +154,7 @@
       <p id="ask-lead">Your PDFs get chapters, a table of contents, and sections you can collapse.</p>
       <div id="ask-change" hidden>
         <p></p>
-        <button type="button" data-testid="ask-remove">Remove sections</button>
+        <button type="button" class="removes" data-testid="ask-remove">Remove sections</button>
       </div>
       <p class="quiet-text">An AI assistant writes them<span id="ask-several" hidden>, and says what each PDF is called and which belong together</span>. The PDFs are not changed.</p>
       <sectile-ask></sectile-ask>
@@ -160,7 +162,6 @@
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </dialog>
-    <p id="status" class="note" role="status" data-testid="status"></p>
     <div id="veil" data-testid="veil" aria-hidden="true" hidden><p>Drop to add PDFs</p></div>
   </body>
 </html>

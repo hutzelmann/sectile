@@ -91,18 +91,18 @@ with it. Typo tolerance SHALL NOT apply to exclusions.
 ### Requirement: Syntax help
 The search box SHALL offer a panel that explains the syntax with examples and holds the options
 of the search. The panel SHALL close on Escape and on a click into the grid. In a deck with tags,
-the panel SHALL also explain `#tag` and `-#tag` with a tag of that deck. Below the syntax it
-SHALL hold a second table "Keys" with the keys of the search (`/`, Escape, Enter), `F` for the
-presentation, the keys of what has the focus (Enter enlarges, the arrows go on, Escape closes;
-Space selects) and Ctrl+C for the numbers of the selection.
+the panel SHALL also explain `#tag` and `-#tag` with a tag of that deck. It SHALL hold neither
+the keys, which "About this PDF" lists, nor a second control for what becomes of the pages not
+found: the line below the toolbar is the one place for that. Where the panel is taller than the
+grid, as on a phone held sideways, it SHALL scroll.
 
 #### Scenario: Opening the help
 - **WHEN** the reader activates the options button in the search box
 - **THEN** a panel lists examples for all words, `OR`, exclusion and phrases
 
-#### Scenario: Keys in the help
-- **WHEN** the reader opens the panel
-- **THEN** a table "Keys" names `/`, Enter, Space and what each does
+#### Scenario: Taller than the window
+- **WHEN** the window is 250 px high and the reader opens the panel
+- **THEN** the panel ends inside the window and scrolls to its last row
 
 #### Scenario: Help in a tagged deck
 - **WHEN** the reader opens the panel in the tagged fixture deck

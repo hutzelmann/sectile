@@ -74,7 +74,7 @@ export interface TagPanelView {
 /** The panel of tag chips behind the tag button: a group per axis. */
 export function renderTagPanel({ model, counts, totals, parsed, pins, feet, chip, pin, close }: TagPanelView): TemplateResult {
   return html`
-    <div class="popover tags-panel" data-testid="tag-panel" role="group" aria-label="Tags of the ${cardWord(model)}s">
+    <div class="popover tags-panel" data-testid="tag-panel" role="group" aria-label="Tags of the ${cardWord(model)}s" tabindex="-1">
       ${model.tags.length === 0 ? html`<p class="tags-none" data-testid="tags-none">No tags yet.</p>` : nothing}
       ${tagGroups(model).map((group) => html`
         <div class="facet-group" data-axis=${group.axis ?? nothing}>

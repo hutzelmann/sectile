@@ -19,15 +19,17 @@ interface Ask {
   texts: readonly string[] | null;
   copied: boolean;
   refused: boolean;
-  /** The answer pasted. */
+  /** The answer pasted. It stays while the dialog is closed, until its tags are added or another PDF is shown. */
   text: string;
+  /** The PDFs the answer was pasted for. */
+  pdfs: string;
 }
 
 const asks = new WeakMap<TagWork, Ask>();
 
 function askOf(work: TagWork): Ask {
   let ask = asks.get(work);
-  if (!ask) asks.set(work, ask = { wanted: '', carry: 'none', texts: null, copied: false, refused: false, text: '' });
+  if (!ask) asks.set(work, ask = { wanted: '', carry: 'none', texts: null, copied: false, refused: false, text: '', pdfs: '' });
   return ask;
 }
 
@@ -36,8 +38,9 @@ export function showAsk(work: TagWork): void {
   const ask = askOf(work);
   const { deck, ctx } = work.edit;
   if (!deck) return;
-  ask.copied = ask.refused = false;
-  ask.text = '';
+  const pdfs = deck.sources.map((source) => source.url).join('\n');
+  if (ask.pdfs !== pdfs) Object.assign(ask, { pdfs, copied: false, text: '' });
+  ask.refused = false;
   ask.texts = null;
   work.open = false;
   work.asking = true;
@@ -100,7 +103,7 @@ function feedback(work: TagWork, read: TagAnswer): TemplateResult {
     ${read.problems.length > 0 ? html`<ul class="tag-problems" role="alert" data-testid="tag-answer-problems">${read.problems.map((problem) => html`<li>${problem}</li>`)}</ul>` : nothing}
     ${summary ? html`<p class="tag-fits" role="status" data-testid="tag-answer-fits">${summary}</p>` : nothing}
     ${read.warnings.length > 0 ? html`<ul class="tag-warnings" data-testid="tag-answer-warnings">${read.warnings.map((warning) => html`<li>${warning}</li>`)}</ul>` : nothing}
-    ${read.fits.length > 0 ? html`<div class="tag-ask-actions"><button class="primary" data-testid="tag-answer-add" @click=${() => work.merge(read)}>Add these tags</button></div>` : nothing}`;
+    ${read.fits.length > 0 ? html`<div class="tag-ask-actions"><button class="primary" data-testid="tag-answer-add" @click=${() => { Object.assign(askOf(work), { copied: false, text: '' }); work.merge(read); }}>Add these tags</button></div>` : nothing}`;
 }
 
 /** What the assistant is to look for and what it gets: said in the first step, where the prompt is made of it. */

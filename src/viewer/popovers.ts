@@ -20,7 +20,7 @@ export function renderPopovers(parts: ViewerParts, model: DocumentModel | null):
           ${missing.panel()}
           ${panels.state.options ? panels.options() : nothing}
           ${downloadList(parts)}
-          ${tags.state.open && tagged ? tags.panel(model!) : nothing}
+          ${panels.state.tags && tagged ? tags.panel(model!) : nothing}
           ${panels.state.info && model
             ? panels.info(model)
             : nothing}

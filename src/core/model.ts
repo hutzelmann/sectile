@@ -23,6 +23,11 @@ export interface RawOutlineItem {
    * outline that is only partly read (see {@link outlinePrefix}).
    */
   branch?: boolean;
+  /**
+   * Whether the heading wraps chapters, where that is said and not read from the titles (see
+   * `isPartTitle`). A change by hand says it of every heading, so that a name changes no rank.
+   */
+  part?: boolean;
 }
 
 /** What the model needs from a PDF. */
@@ -308,6 +313,9 @@ function makeFrames(structure: Structure, source: number): { frames: Frame[]; fr
 /** Sets the heading under which the frames from `frameIndex` on are listed. */
 interface OwnerEvent { frameIndex: number; owner: Heading | null }
 
+/** The headings whose outline entry says whether they are a part. */
+const saidPart = new WeakMap<Heading, boolean>();
+
 /** Makes headings of the outline and gives the frames the titles of their bookmarks. */
 function readOutline(structure: Structure, numPages: number, frames: Frame[], frameOfPage: readonly number[]) {
   const headings: Heading[] = [];
@@ -348,6 +356,7 @@ function readOutline(structure: Structure, numPages: number, frames: Frame[], fr
       const heading: Heading = {
         id: headings.length, level, rank: level, title: item.title, parent, children: [], frameIndex: position, frames: [],
       };
+      if (item.part !== undefined) saidPart.set(heading, item.part);
       headings.push(heading);
       (parent ? parent.children : roots).push(heading);
       events.push({ frameIndex: position, owner: heading });
@@ -363,7 +372,7 @@ function rankHeadings(headings: readonly Heading[], structure: Structure): void 
   for (const heading of headings) {
     const parent = heading.parent;
     const top = !parent || parent.rank === 0;
-    const part = top && structure.isPart(heading.title, heading.children.map((child) => child.title));
+    const part = top && (saidPart.get(heading) ?? structure.isPart(heading.title, heading.children.map((child) => child.title)));
     heading.rank = part ? 0 : top ? 1 : parent.rank + 1;
   }
 }

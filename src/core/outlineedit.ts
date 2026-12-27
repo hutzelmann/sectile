@@ -17,6 +17,11 @@ export interface OutlineEntry {
   title: string;
   /** False: a page, which only says what it is called and under which heading it lies. */
   heading: boolean;
+  /**
+   * A heading that wraps chapters, as the model shows it. The outline of a list says so of every
+   * heading: no name a reader types makes a part or unmakes one.
+   */
+  part?: true;
 }
 
 /** A changed list and the entry the change was about, or why nothing was changed. */
@@ -48,7 +53,7 @@ export function entriesOf(model: DocumentModel): { entries: OutlineEntry[]; ofHe
     if (item.kind === 'heading') {
       const { heading } = item;
       ofHeading.set(heading.id, entries.length);
-      entries.push({ level: heading.level, page: model.frames[heading.frameIndex]?.pages[0] ?? last, title: heading.title, heading: true });
+      entries.push({ level: heading.level, page: model.frames[heading.frameIndex]?.pages[0] ?? last, title: heading.title, heading: true, ...(heading.rank === 0 ? { part: true as const } : {}) });
       continue;
     }
     const { frame } = item;
@@ -68,9 +73,9 @@ export function outlineOfEntries(entries: readonly OutlineEntry[]): RawOutlineIt
   const root: RawOutlineItem[] = [];
   const open: { level: number; item: RawOutlineItem }[] = [];
   const headings: RawOutlineItem[] = [];
-  for (const { level, page, title, heading } of entries) {
+  for (const { level, page, title, heading, part = false } of entries) {
     while (open.length > 0 && open[open.length - 1].level >= level) open.pop();
-    const item: RawOutlineItem = heading ? { title, page, children: [], branch: true } : { title, page, children: [] };
+    const item: RawOutlineItem = heading ? { title, page, children: [], branch: true, part } : { title, page, children: [] };
     (open.length > 0 ? open[open.length - 1].item.children : root).push(item);
     if (!heading) continue;
     open.push({ level, item });
@@ -129,20 +134,21 @@ const shifted = (entries: readonly OutlineEntry[], from: number, to: number, by:
 /**
  * Moves a heading one level up (-1) or down (1) with everything below it. Down, it goes below
  * the heading before it on its level. Up, it stands beside the heading it was under, and what
- * followed it there lies below it.
+ * followed it there lies below it. A heading that is moved is no part.
  */
 export function shiftLevel(entries: readonly OutlineEntry[], at: number, by: -1 | 1): Edited {
   const entry = entries[at];
   if (!entry?.heading) return { why: NO_HEADING };
   const end = endOf(entries, at);
+  const moved = (levels: number) => shifted(entries, at, end, levels).map((each, i) => (i === at ? { ...each, part: undefined } : each));
   if (by === -1) {
     if (entry.level === 1) return { why: 'It stands on the first level.' };
-    return { entries: shifted(entries, at, end, -1), at };
+    return { entries: moved(-1), at };
   }
   if (headingBefore(entries, at) < 0) return { why: 'No heading stands before it on this level.' };
   const deepest = Math.max(...entries.slice(at, end).filter((each) => each.heading).map((each) => each.level));
   if (deepest >= DEEPEST_LEVEL) return { why: `Headings go ${DEEPEST_LEVEL} levels deep.` };
-  return { entries: shifted(entries, at, end, 1), at };
+  return { entries: moved(1), at };
 }
 
 /**

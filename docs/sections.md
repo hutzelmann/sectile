@@ -60,12 +60,17 @@ discarded, and a note says once that the changes are not saved yet.
 - One level down puts a heading below the heading before it; one level up puts it beside the
   heading it was under. Its sub-headings go with it.
 - A removed heading leaves its pages: they join what stands before.
+- A name changes no level: a chapter stays a chapter whatever number you give it or take from
+  it, and a [part](viewer.md#headings-and-cards) stays a part. A heading you move is a chapter or a
+  section, never a part. A saved sections file says so in a line `parts:`, where the names
+  alone would be read otherwise.
 - The PDF itself is never changed. Its headings become sections that you added, also where
   they came from its own bookmarks; **Restore the PDF’s own sections**, below the table of
   contents while you edit, brings those back.
 - In several PDFs shown as one, the heading of a PDF is what the PDF is called: rename it
   there. Its level is fixed. Where one chapter holds the whole PDF, its menu also has **Remove
-  heading**, and the PDF is then called like that chapter.
+  heading**, and the PDF is then called like that chapter. A PDF called like its one chapter
+  keeps that name when you give it a second chapter.
 - **+ Section** starts a heading on the level of the heading the page lies under; before the
   first section of a chapter it starts a section of that chapter. **One level down** does the
   rest.
@@ -146,6 +151,7 @@ kind: lecture
 | `kind:` (optional) | What the PDF is, in any words. |
 | `shown: separately` (optional) | The PDFs of its group are shown separately on the web page: each opens alone. One block of the group says it for all. |
 | `tag <name>: <pages>` (optional) | A [tag you added](tags.md#add-your-own-tags) and its pages, as numbers and ranges: `tag example: 4, 9-11`. Before the entries. A block may hold tag lines and no entry: the PDF then keeps its own headings. |
+| `parts: <pages>` (optional) | The pages at which a heading of the first level is a [part](viewer.md#headings-and-cards): `parts: 1, 40`, or `parts: -` for none. Before the entries. With the line the names are not asked; without it a heading without a number above headings numbered "1.", "2." is a part. sectile writes it only where you changed headings by hand and the names would say otherwise. Two headings of the first level on one page cannot be told apart. |
 | an entry | The page number, a space and the title, indented by two spaces per level. |
 
 - An entry with entries below it is a heading, and needs a title. One with nothing below it is a

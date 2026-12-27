@@ -5,6 +5,7 @@
 import { cardWord, findTyped } from '../../core/model.js';
 import type { Blank, PresentAction } from '../../core/present.js';
 import { moveAction } from '../lightboxkeys.js';
+import { HOLD_MS } from '../longpress.js';
 import { drawn } from '../parts.js';
 import type { LightboxView } from './view.js';
 
@@ -37,7 +38,9 @@ export class Presentation {
   #wakeLock: WakeLockSentinel | null = null;
   /** Where the mouse was seen last, to tell a movement from a layout that changed under it. */
   #mouse: { x: number; y: number } | null = null;
-  pointerType = 'mouse';
+  #restTimer = 0;
+  /** When the finger that rested was lifted; Infinity while it rests. The click of that lift is none. */
+  #rested = -Infinity;
   /** When the last presentation ended: an Escape pressed before that has done its work. */
   endedAt = -Infinity;
 
@@ -97,6 +100,21 @@ export class Presentation {
     this.state.awake = true;
     clearTimeout(this.#awakeTimer);
     this.#awakeTimer = window.setTimeout(() => { this.state.awake = false; }, AWAKE_MS);
+  }
+
+  /** A finger went down: one that rests shows the exit button, and its lift steps nothing. */
+  press(): void {
+    clearTimeout(this.#restTimer);
+    this.#rested = -Infinity;
+    if (this.state.presenting) this.#restTimer = window.setTimeout(() => { this.#rested = Infinity; this.wake(); }, HOLD_MS);
+  }
+
+  /** The finger was lifted at this time: the button it brought stays for its moment. */
+  lift(at: number): void {
+    clearTimeout(this.#restTimer);
+    if (this.#rested !== Infinity) return;
+    this.wake();
+    this.#rested = at;
   }
 
   onPointerMove(event: PointerEvent): void {
@@ -161,14 +179,16 @@ export class Presentation {
   }
 
   onClick(event: MouseEvent): void {
+    // A finger that rested has shown the exit button; the click of its lift neither steps nor presses that button.
+    if (event.timeStamp - this.#rested < 300) return;
+    // Here and not when the finger lifts: the click of a tap must not find the exit button that the tap brings back.
+    this.wake();
     const control = (event.target as HTMLElement).closest('a, button');
-    if (control) {
-      // The next Enter is to step, not to follow the same link again.
-      if (control.tagName === 'A') this.#view.stage?.focus({ preventScroll: true });
-      return;
-    }
-    if (this.state.blank !== null) this.perform({ kind: 'resume' });
-    else if (this.pointerType === 'mouse') this.perform({ kind: 'step', direction: 1 });
+    // The next Enter is to step, not to follow the same link again.
+    if (control?.tagName === 'A') this.#view.stage?.focus({ preventScroll: true });
+    else if (control?.classList.contains('leave')) this.leave();
+    // A tap with a finger is a click too; a swipe and a pinch are none.
+    else if (!control) this.perform(this.state.blank !== null ? { kind: 'resume' } : { kind: 'step', direction: 1 });
   }
 
   #goFirst(): void {

@@ -13,11 +13,13 @@ export const selection = css`
     z-index: 6;
     top: 8px;
     right: 12px;
+    bottom: 8px;
     left: 12px;
     display: flex;
     flex-direction: row-reverse;
     flex-wrap: wrap;
     align-items: flex-start;
+    align-content: flex-start;
     gap: 8px;
     pointer-events: none;
   }
@@ -27,14 +29,21 @@ export const selection = css`
   .narrow .popovers.beside-map {
     right: 56px;
   }
+  /* A panel taller than the grid scrolls, as on a phone held sideways. */
   .popover {
     box-sizing: border-box;
     max-width: 100%;
+    max-height: 100%;
+    overflow-y: auto;
     padding: 12px;
     border-radius: 8px;
     background: var(--_card);
     box-shadow: 0 0 0 1px var(--_card-border), var(--_shadow-panel);
     pointer-events: auto;
+  }
+  /* A panel takes the focus on opening only to hand it on to what it holds. */
+  .popover:focus {
+    outline: none;
   }
   .selection {
     display: flex;
@@ -161,24 +170,13 @@ export const selection = css`
     width: 16px;
     height: 16px;
   }
-  .selection-clear span {
-    display: none;
+  /* "Clear" beside "Copy": the same shape, without its weight. */
+  .selection-button.plain {
+    background: var(--_hover);
+    color: var(--_fg);
   }
-  /* For a finger: the way to end the selection is said in a word, and both buttons are large enough to hit. */
+  /* For a finger both buttons are large enough to hit. */
   @media (pointer: coarse) {
-    .selection-clear {
-      min-width: 40px;
-      width: auto;
-      height: 40px;
-      gap: 4px;
-      padding: 0 8px;
-      border-radius: var(--_radius-small);
-      font: inherit;
-      font-weight: 600;
-    }
-    .selection-clear span {
-      display: inline;
-    }
     .selection-button {
       min-height: 40px;
     }
@@ -221,20 +219,6 @@ export const selection = css`
   .strip .selection-button {
     order: 3;
     min-height: 40px;
-  }
-  .strip .selection-clear {
-    order: 4;
-    min-width: 40px;
-    width: auto;
-    height: 40px;
-    gap: 4px;
-    padding: 0 8px;
-    border-radius: var(--_radius-small);
-    font: inherit;
-    font-weight: 600;
-  }
-  .strip .selection-clear span {
-    display: inline;
   }
   .strip .selection-links {
     order: 5;

@@ -137,7 +137,9 @@ and SHALL say whether the deck has parts.
 ### Requirement: Parts by the numbers of their chapters
 A heading SHALL be a part when its title has no leading number and it has sub-headings of which
 at least one has a leading number, and each such number has one component, such as "4." or
-"12". No other heading SHALL be a part.
+"12". No other heading SHALL be a part. An entry of a given outline MAY say itself whether it
+is a part (`part`): at the top of the outline or below a part, that SHALL be taken in the place
+of this rule. The line `parts:` of a sections file says it so for every entry of its block.
 
 #### Scenario: Heading without a number at the top
 - **WHEN** the outline holds "Appendix" at depth 1 with "Proofs" and "Tables" below it
@@ -150,6 +152,10 @@ at least one has a leading number, and each such number has one component, such 
 #### Scenario: Chapter without a number in a part
 - **WHEN** the outline holds "Part I" at depth 1 with "1. Basics" and "Excursus" below it
 - **THEN** "Part I" is a part, and "1. Basics" and "Excursus" are chapters
+
+#### Scenario: Said by the outline
+- **WHEN** a given outline holds "Start" with `part: false` above "1. Dates" and "2. Rooms"
+- **THEN** "Start" is a chapter, and "1. Dates" and "2. Rooms" are sections
 
 #### Scenario: Outline partly read
 - **WHEN** the model is built from the entries of the outline of the fixture of parts up to
@@ -310,7 +316,10 @@ PDF that stands alone, and where no block has the line all PDFs of the file SHAL
 `kind:` says what the PDF is in any words. A block MAY hold the line `shown: separately`: the
 PDFs of its group are then shown separately, each opening alone; one block of a group that says
 so speaks for the group, another word after `shown:` SHALL be skipped, and the line SHALL be
-written only for a group that is shown separately. A block MAY hold header lines alone. These lines
+written only for a group that is shown separately. A block MAY hold the line `parts:` before
+its entries, with the pages at which a heading of the first level is a part, or `-` for none:
+the headings of the block SHALL then be parts as the line says and not by their names. Two
+headings of the first level on one page are both what the line says of the page. A block MAY hold header lines alone. These lines
 SHALL be part of version 1: a reader that does not know them skips them. A key line it does not know SHALL be
 skipped, and so SHALL any other line. Where the text holds code fences, only what stands
 inside them SHALL be read. Writing and reading again SHALL give the same entries.

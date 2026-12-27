@@ -7,7 +7,8 @@ import { cardWord, type DocumentModel, type Heading } from '../core/model.js';
 import type { Tag } from '../core/tags.js';
 import { countName, deckStatistics, formatSize, outsideName, type StatisticsCounts } from '../core/statistics.js';
 import { drawn, type ViewerParts } from './parts.js';
-import { chapterStrong, titleOf } from './util.js';
+import { keysHelp } from './keyshelp.js';
+import { chapterStrong, readStoredFlag, storeFlag, titleOf } from './util.js';
 
 interface InfoPanel {
   model: DocumentModel;
@@ -22,9 +23,11 @@ interface InfoPanel {
   go(heading: Heading): void;
   /** What else the PDF could carry. */
   others: TemplateResult | typeof nothing;
+  /** The keys that extensions add to the table of keys. */
+  keys: readonly (readonly [string, string])[];
 }
 
-function renderInfo({ model, name, bytes, structure, read, go, others }: InfoPanel): TemplateResult {
+function renderInfo({ model, name, bytes, structure, read, go, others, keys }: InfoPanel): TemplateResult {
   const named = model.frames.filter((frame) => titleOf(frame, read) !== frame.title).length;
   const stats = deckStatistics(model);
   const size = bytes === null ? '' : formatSize(bytes);
@@ -71,6 +74,7 @@ function renderInfo({ model, name, bytes, structure, read, go, others }: InfoPan
             <tr><th scope="row">${countName(stats.total.headings, stats.kind)}</th>${cells(stats.total)}</tr>
           </tfoot>
         </table>`}
+      ${keysHelp(keys)}
       ${others}
       <!-- Known only once the text is read: it comes last, so that nothing above it moves under the pointer when it appears. -->
       ${named === 0 ? nothing : html`
@@ -79,16 +83,9 @@ function renderInfo({ model, name, bytes, structure, read, go, others }: InfoPan
 }
 
 /** The panel below the search box: what to do with empty sections, and the syntax. */
-function renderOptions(
-  tag: Tag | null, keepEmpty: boolean, onKeepEmpty: (keep: boolean) => void, lacking: boolean, grey: boolean, onGrey: (grey: boolean) => void,
-): TemplateResult {
+function renderOptions(tag: Tag | null, keepEmpty: boolean, onKeepEmpty: (keep: boolean) => void, lacking: boolean, grey: boolean): TemplateResult {
   return html`
-    <div class="popover search-panel" data-testid="search-panel" role="group" aria-label="Search options">
-      <label class="switch">
-        <input type="checkbox" data-testid="keep-others" .checked=${grey}
-          @change=${(event: Event) => onGrey((event.target as HTMLInputElement).checked)} />
-        <span>Keep the pages not found in the overview, greyed</span>
-      </label>
+    <div class="popover search-panel" data-testid="search-panel" role="group" aria-label="Search options" tabindex="-1">
       <label class="switch">
         <input type="checkbox" data-testid="keep-empty" .checked=${keepEmpty} ?disabled=${grey}
           @change=${(event: Event) => onKeepEmpty((event.target as HTMLInputElement).checked)} />
@@ -105,15 +102,6 @@ function renderOptions(
           <tr data-testid="syntax-tag"><th><code>#${tag.key}</code></th><td>pages tagged “${tag.label}”; type <code>#</code> for the list of tags</td></tr>
           <tr data-testid="syntax-tag-out"><th><code>-#${tag.key}</code></th><td>leave out pages tagged “${tag.label}”</td></tr>
           <tr><th><code>"#include"</code></th><td>a word with <code>#</code> on the pages, in quotes</td></tr>` : nothing}
-      </table>
-      <table class="syntax" data-testid="keys-help">
-        <caption>Keys</caption>
-        <tr><th><kbd>/</kbd></th><td>to the search; <kbd>↓</kbd> goes on to the pages, <kbd>Enter</kbd> to the next page found among greyed ones, <kbd>Esc</kbd> empties it</td></tr>
-        <tr><th><kbd>F</kbd></th><td>presents, from the page chosen; <kbd>Esc</kbd> leads back</td></tr>
-        <tr><th><kbd>Enter</kbd></th><td>enlarges what has the focus; the arrows go on, <kbd>Esc</kbd> closes</td></tr>
-        <tr data-testid="arrows-help"><th><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></th><td>from page to page; <kbd>Tab</kbd> leaves the pages, <kbd>Shift</kbd> <kbd>Tab</kbd> goes to the heading</td></tr>
-        <tr><th><kbd>Space</kbd></th><td>selects it; <kbd>Ctrl</kbd> <kbd>C</kbd> copies the numbers of the selection</td></tr>
-        <tr class="by-touch" data-testid="touch-help"><th>Hold</th><td>a finger held on a page selects it; taps then add pages or take them out</td></tr>
       </table>
     </div>`;
 }
@@ -203,27 +191,34 @@ export function searchStatus({ total, found, narrow, read, checking }: SearchSta
   return parts.join(' · ');
 }
 
+/** The panels that pop out of the toolbar: the test id of each panel and of its button. */
+const POPPED = {
+  options: ['search-panel', 'search-options'], tags: ['tag-panel', 'tags-toggle'], info: ['info', 'info-toggle'],
+  downloads: ['downloads', 'download'], selection: ['selection', 'selection-toggle'],
+} as const;
+type Popped = keyof typeof POPPED;
+
+const SELECTION_STORAGE_KEY = 'sectile.selection';
+
 export class Panels implements ReactiveController {
   readonly #parts: ViewerParts;
-  readonly state: {
-    /** The options and the syntax of the search are open. */
-    options: boolean;
-    /** The popover "About this PDF" is open. */
-    info: boolean;
-    /** The table of contents is open. */
-    contents: boolean;
-    /** The list of the PDFs to download is open. */
-    downloads: boolean;
-    /** The short note at the bottom; empty for none. */
-    note: string;
-    /** What one press on the note does, such as taking back what it says. */
-    noteAction: { label: string; run(): void } | null;
-  };
+  /**
+   * Which panels are open: the options and the syntax of the search, the tag chips, "About this PDF", the list of
+   * the PDFs to download, the selection (closed until the reader opens it: a click on a page brings up its button
+   * only) and the table of contents; and the short note at the bottom (empty for none), with what one press on it
+   * does, such as taking back what it says.
+   */
+  readonly state: Record<Popped | 'contents', boolean> & { note: string; noteAction: { label: string; run(): void } | null };
   #noteTimer = 0;
+  /** What stood open when the last press went into the grid, and whether that press closed one of the viewer's own. */
+  #pressed: { open: Element[]; closed: boolean } | null = null;
 
   constructor(parts: ViewerParts) {
     this.#parts = parts;
-    this.state = drawn(parts, { options: false, info: false, contents: false, downloads: false, note: '' as string, noteAction: null as { label: string; run(): void } | null });
+    this.state = drawn(parts, {
+      options: false, tags: false, info: false, downloads: false, selection: readStoredFlag(SELECTION_STORAGE_KEY) ?? false,
+      contents: false, note: '' as string, noteAction: null as { label: string; run(): void } | null,
+    });
     parts.host.addController(this);
   }
 
@@ -231,64 +226,86 @@ export class Panels implements ReactiveController {
     clearTimeout(this.#noteTimer);
   }
 
-  /** The reader pressed into the grid: what lies over it goes, and the contents where they cover it. */
-  dismiss(): void {
-    this.#parts.missing.close(false);
-    if (this.#parts.view.state.narrow && this.state.contents) this.state.contents = false;
-    this.state.options = false;
-    this.#parts.tags.state.open = false;
-    this.state.info = false;
-    this.state.downloads = false;
-  }
-
-  /** Closes what is open beside the grid; false when nothing was. */
-  close(): boolean {
-    if (this.#parts.extensions.closePanel(true) || this.#parts.missing.close()) return true;
-    if (this.state.downloads) {
-      this.toggleDownloads(false);
-      return true;
+  /**
+   * A press went into the grid: what lies over it goes, and the contents where they cover it. True when something
+   * of the viewer's went. Such a press does nothing else: see `spent`.
+   */
+  pressed(event: PointerEvent): boolean {
+    const { host, view, missing, extensions } = this.#parts;
+    // Before anything closes: a menu of an extension or of the page closes by itself, and is known by its button.
+    const open = [host.renderRoot, host].flatMap((within) => [...within.querySelectorAll('[aria-expanded="true"]:not(.heading-button)')]);
+    // The button of a panel in the grid opens and closes it itself.
+    let closed = !(event.target as Element).closest?.('[aria-haspopup]') && extensions.closePanel(false);
+    closed = missing.close(false) || closed;
+    for (const name of ['options', 'tags', 'info', 'downloads', ...(view.state.narrow ? ['contents'] as const : [])] as const) {
+      closed ||= this.state[name];
+      this.state[name] = false;
     }
-    if (!(this.state.options || this.state.info || this.#parts.tags.state.open)) return false;
-    this.state.options = false;
-    this.#parts.tags.state.open = false;
-    if (this.state.info) this.toggleInfo(false);
-    return true;
+    this.#pressed = { open, closed };
+    return closed;
   }
 
   /**
-   * Opens or closes "About this PDF". Opening moves focus into the popover, so that its rows
-   * come next for the keyboard; closing gives it back to the button.
+   * The one place for a press beside what is open, by mouse, finger and pen: the click of a press that closed a
+   * panel or a menu goes no further, so that it selects and enlarges nothing. Listens in the grid, before the pages.
    */
-  toggleInfo(open = !this.state.info): void {
-    const panel = this.#parts.host.renderRoot.querySelector('[data-testid="info"]');
-    const inside = panel?.contains((this.#parts.host.renderRoot as ShadowRoot).activeElement) ?? false;
-    this.state.info = open;
-    if (open) {
+  readonly spent = {
+    capture: true,
+    handleEvent: (event: MouseEvent): void => {
+      const pressed = this.#pressed;
+      this.#pressed = null;
+      // A click made with a key belongs to no press; the button of a menu opens its own.
+      if (!pressed || event.detail === 0 || (event.target as Element).closest?.('[aria-haspopup]')) return;
+      if (!pressed.closed && pressed.open.every((button) => button.getAttribute('aria-expanded') === 'true')) return;
+      event.stopPropagation();
+      event.preventDefault();
+    },
+  };
+
+  /** Escape closes what is open beside the grid: a menu or panel of an extension first, then the viewer's panels; false when nothing was. */
+  close(): boolean {
+    if (this.#parts.extensions.closePanel(true) || this.#parts.missing.close()) return true;
+    // Under an enlarged page Escape is that page's.
+    const open = this.#parts.opening.state.position ? [] : (Object.keys(POPPED) as Popped[]).filter((name) => this.#find(POPPED[name][0])?.matches('.popover'));
+    for (const name of open) void this.show(name, false);
+    return open.length > 0;
+  }
+
+  #find(testId: string): HTMLElement | null {
+    return this.#parts.host.renderRoot.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+  }
+
+  /**
+   * Opens or closes a panel that pops out of the toolbar. One rule for all of them: opening moves the focus into
+   * the panel, so that what it holds comes next for the keyboard; closing it with the focus inside gives the
+   * focus back to its button.
+   */
+  show(name: Popped, open = !this.state[name]): Promise<void> {
+    const [panel, button] = POPPED[name];
+    const inside = this.#find(panel)?.contains((this.#parts.host.renderRoot as ShadowRoot).activeElement) ?? false;
+    this.state[name] = open;
+    // Kept as the reader's choice.
+    if (name === 'selection') storeFlag(SELECTION_STORAGE_KEY, open);
+    // One thing to read at a time.
+    if (open && (name === 'info' || name === 'downloads')) {
       this.#parts.missing.close(false);
-      this.state.downloads = false;
+      for (const other of name === 'info' ? ['downloads'] as const : ['info', 'options', 'tags'] as const) this.state[other] = false;
     }
-    void this.#parts.host.updateComplete.then(() => {
-      if (open) this.#parts.host.renderRoot.querySelector<HTMLElement>('[data-testid="info"]')?.focus({ preventScroll: true });
-      else if (inside) this.#parts.host.renderRoot.querySelector<HTMLElement>('[data-testid="info-toggle"]')?.focus({ preventScroll: true });
+    return this.#parts.host.updateComplete.then(() => {
+      (open ? this.#find(panel) : inside ? this.#find(button) : null)?.focus({ preventScroll: true });
     });
   }
 
-  /** Opens or closes the list of PDFs to download; the focus goes into it and back to its button. */
-  toggleDownloads(open = !this.state.downloads): void {
-    this.state.downloads = open;
-    if (open) {
-      this.#parts.missing.close(false);
-      this.state.info = false;
-      this.state.options = false;
-      this.#parts.tags.state.open = false;
-    }
-    void this.#parts.host.updateComplete.then(() => {
-      this.#parts.host.renderRoot.querySelector<HTMLElement>(open ? '.downloads a' : '[data-testid="download"]')?.focus({ preventScroll: true });
-    });
-  }
-
-  /** Escape closes the contents; false when they are closed or for any other key. */
+  /** Escape closes the contents, `?` opens the table of keys; false for any other key. */
   key(event: KeyboardEvent): boolean {
+    if (event.key === '?' && this.#parts.document.model) {
+      void this.show('info', true).then(() => {
+        const keys = this.#find('keys-help') as HTMLDetailsElement | null;
+        if (keys) keys.open = true;
+        keys?.querySelector('summary')?.focus();
+      });
+      return true;
+    }
     if (event.key !== 'Escape' || !this.state.contents) return false;
     this.toggleContents();
     return true;
@@ -304,7 +321,7 @@ export class Panels implements ReactiveController {
       const target = open
         ? this.#parts.host.renderRoot.querySelector<HTMLElement>('.toc-entry[aria-current]')
           ?? this.#parts.host.renderRoot.querySelector<HTMLElement>('.toc-entry')
-        : this.#parts.host.renderRoot.querySelector<HTMLElement>('[data-testid="toc-toggle"]');
+        : this.#find('toc-toggle');
       target?.focus({ preventScroll: !open });
     });
   }
@@ -329,7 +346,7 @@ export class Panels implements ReactiveController {
     return renderInfo({
       model, name: model.title ?? this.#parts.document.name, bytes: this.#parts.document.bytes, structure: this.#parts.document.structure,
       read: this.#parts.text.titles,
-      others: this.#parts.missing.others(),
+      others: this.#parts.missing.others(), keys: this.#parts.extensions.keys(),
       go: (heading) => {
         if (this.#parts.view.state.narrow) this.state.info = false;
         this.#parts.navigate.scrollToHeading(heading);
@@ -361,6 +378,6 @@ export class Panels implements ReactiveController {
     return renderOptions(this.#parts.document.model?.tags[0] ?? null, this.#parts.host.emptySections === 'keep', (keep) => {
       this.#parts.scroll.keepPlace();
       this.#parts.host.emptySections = keep ? 'keep' : 'hide';
-    }, this.#parts.missing.dimmed, this.#parts.search.greys, (grey) => this.#parts.search.treat(grey ? 'grey' : 'hide'));
+    }, this.#parts.missing.dimmed, this.#parts.search.greys);
   }
 }

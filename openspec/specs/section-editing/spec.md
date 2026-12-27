@@ -148,6 +148,38 @@ SHALL change its place.
 - **WHEN** the reader chooses "One level down" on the chapter "Rigging", which follows "Networks"
 - **THEN** "Rigging" is a section of "Networks"
 
+### Requirement: A change by hand keeps what each heading is
+A rename, a move of level, a removal and a section started by hand SHALL NOT make a part of a
+heading or a chapter of a part by the numbers in the names: the outline made of the list SHALL
+say of every heading whether it is a part, and the model SHALL take that in the place of the
+rule of the numbers. A heading that is renamed SHALL keep its rank, and so SHALL every other
+heading. A heading that is moved a level and one that is started SHALL be no part. The text of
+a sections file made of such an outline SHALL say it in a line `parts:`, and only where the
+names read alone would give another rank to some heading; read again, it SHALL give the same
+ranks.
+
+#### Scenario: A chapter without its number
+- **WHEN** the reader renames the chapter "0. Organization", above sections numbered "1." and
+  "2.", to "Getting organised"
+- **THEN** "Getting organised" is a chapter, its sections are sections, and the PDF has no part
+
+#### Scenario: A part with a number
+- **WHEN** the reader renames the part "Part I · Basics" of the fixture of parts to "1. Basics"
+- **THEN** "1. Basics" is a part and its chapters are chapters
+
+#### Scenario: Saved, kept and brought back
+- **WHEN** the reader renames the chapter "0. Organization" to "Getting organised", saves and
+  adds the file again with the PDF, or reloads the page with "Keep on this device" on
+- **THEN** the file holds `parts: -`, and "Getting organised" is a chapter over its sections
+
+#### Scenario: No line without need
+- **WHEN** the reader renames the part "Part I · Basics" to "Part I · Foundations" and saves
+- **THEN** the file holds no line `parts:`
+
+#### Scenario: A part moved down
+- **WHEN** the reader chooses "One level down" on "Part II · Practice", which follows "Part I · Basics"
+- **THEN** "Part II · Practice" is a chapter of "Part I · Basics" and its chapters are sections
+
 ### Requirement: Remove a heading
 "Remove heading" SHALL take the heading away and keep its pages: they SHALL join what stands
 before them. The headings below it SHALL go below the heading before it on its level, and where
@@ -212,13 +244,20 @@ answer SHALL be shown under that chapter's name as before, said once.
   the overview of both is opened
 - **THEN** the first PDF is headed "Risks", once, and renaming that chapter renames the PDF
 
+#### Scenario: A second chapter by hand
+- **WHEN** the reader then moves "Borders" one level up, or starts a section before "Risks"
+- **THEN** the first PDF is still headed "Risks", with both chapters below it, the second PDF is
+  called as before, and "Undo" brings back the one heading "Risks"
+
 ### Requirement: The heading of a PDF in a joined overview
 In an overview of several PDFs, renaming the heading of a PDF SHALL change what that PDF is
 called. Its level SHALL NOT be changeable, and its menu SHALL NOT hold "One level up" and
 "One level down". Where one heading holds every page of the PDF but
 leading ones, "Remove heading" on the PDF's heading SHALL give the PDF the name of that heading,
 so that one heading stands where two stood, and the menu SHALL say before what the PDF is
-then called. Elsewhere the menu of a PDF's heading SHALL NOT hold "Remove heading".
+then called. Elsewhere the menu of a PDF's heading SHALL NOT hold "Remove heading". A move of
+level, a removal or a section started by hand that makes a PDF gain or lose the one heading that
+holds it SHALL leave the PDF called as it is shown.
 
 #### Scenario: A PDF called like the course
 - **WHEN** a PDF of an overview is headed "Offshore Sailings in Practice" with the one chapter
@@ -251,6 +290,14 @@ the one before; no other "Undo" SHALL show in the viewer at that time. Ctrl+Z, o
 do the same while no text is typed, in editing and after "Done", where the viewer's note SHALL
 say what was taken back, as the state that is there again and not as the change that went. After "Done" and "Edit" again, "Undo" in the line SHALL still take
 back the changes made before. Showing another PDF SHALL forget what could be taken back.
+Sections that the dialog adds, replaces or removes while editing SHALL be one step of the same
+"Undo": the line SHALL say what the dialog did, the viewer SHALL show no note with a second
+"Undo" for it, and the changes made before it SHALL still be taken back after it.
+
+#### Scenario: An answer while editing
+- **WHEN** the reader renames a heading, and "Ask an assistant" in the line replaces the sections
+- **THEN** the line says what was added and no longer the renaming, exactly one "Undo" is in
+  view, and it brings the renamed heading back, and pressed again the old name
 
 #### Scenario: Two changes back
 - **WHEN** the reader renames a heading, removes another, and presses Ctrl+Z twice

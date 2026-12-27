@@ -18,6 +18,32 @@ too.
 - **THEN** the popover opens beside any other open panel, and the button is marked as expanded
 - **AND** activating the button again, pressing Escape, or clicking a slide closes it
 
+### Requirement: Keys in "About this PDF"
+"About this PDF" SHALL hold a part "Keys", closed at first, with the one table of keys of the
+viewer: those of the search, the presentation, the pages (arrows, Home and End, the page keys,
+Ctrl and Shift with them, Space, Ctrl+A, Ctrl+C, Enter), the headings, the zoom, Escape, the
+mouse, and the enlarged page; and the rows an extension adds, such as F2 and Ctrl+Z of editing.
+The key `?` SHALL open the panel with that part open and the focus on it, unless a text field
+has the focus. Where the device's pointer is a finger the part SHALL be called "By touch" and
+SHALL hold only what a finger can do (tap, press and hold, swipe, pinch) and no keys. No other
+panel SHALL hold a table of keys.
+
+#### Scenario: The key
+- **WHEN** the grid has the focus and the reader presses `?`; and when the search field has it
+- **THEN** "About this PDF" opens with "Keys" open and focused; in the field the key is typed
+
+#### Scenario: Keys
+- **WHEN** the part is open with a mouse
+- **THEN** it names `?`, Home, End, Page Up, Ctrl, Space, Escape, `F` and `/`
+
+#### Scenario: By touch
+- **WHEN** the part is opened on a touch device
+- **THEN** it is called "By touch", its rows are Tap, Press and hold, Swipe and Pinch, and no key shows
+
+#### Scenario: Keys of an extension
+- **WHEN** an extension gives a row of keys
+- **THEN** the table holds it, with its keys drawn as keys
+
 #### Scenario: Before the PDF is read
 - **WHEN** the PDF is still loading
 - **THEN** the button cannot be activated

@@ -15,8 +15,6 @@ import { tagStyle } from './tagstyle.js';
 export class Tags {
   readonly #parts: ViewerParts;
   readonly state: {
-    /** The panel of tag chips is open. */
-    open: boolean;
     /** The list of tags under the search box while a word that begins with # is typed. */
     list: TagList | null;
     /** Pinned tags: their slides carry an edge in the tag's colour. For this deck and visit only. */
@@ -25,7 +23,7 @@ export class Tags {
 
   constructor(parts: ViewerParts) {
     this.#parts = parts;
-    this.state = drawn(parts, { open: false, list: null as TagList | null, pins: new Set<string>() as ReadonlySet<string> });
+    this.state = drawn(parts, { list: null as TagList | null, pins: new Set<string>() as ReadonlySet<string> });
   }
 
   /** A new PDF: no list, no pins. */
@@ -69,8 +67,8 @@ export class Tags {
     const name = `Tags${active > 0 ? `: ${active} in use` : ''}`;
     return html`
       <button class="tool ${active > 0 ? 'counted' : ''}" data-testid="tags-toggle" aria-label=${name} title=${name}
-        aria-expanded=${this.state.open ? 'true' : 'false'}
-        @click=${() => { this.state.open = !this.state.open; }}>${icons.tag}${active > 0
+        aria-expanded=${this.#parts.panels.state.tags ? 'true' : 'false'}
+        @click=${() => this.#parts.panels.show('tags')}>${icons.tag}${active > 0
           ? html`<span class="count" data-testid="tags-count">${active}</span>` : nothing}</button>`;
   }
 
@@ -198,7 +196,7 @@ export class Tags {
     return renderTagPanel({
       model, counts: this.#counts(), totals: this.#totals(model), parsed: this.#parts.search.index?.parse(this.#parts.search.query) ?? null,
       pins: this.state.pins, feet: this.#parts.extensions.tags().filter(({ part }) => part.foot).map(({ ext }) => ext.id), chip: (tag, leaveOut) => this.#chip(tag, leaveOut), pin: (key) => this.#togglePin(key),
-      close: () => { this.state.open = false; },
+      close: () => { this.#parts.panels.state.tags = false; },
     });
   }
 }

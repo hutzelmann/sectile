@@ -348,6 +348,31 @@ test.describe('asking an assistant', () => {
     await expect(shown(page).getByTestId('edit-tag')).toBeFocused();
   });
 
+  test('a pasted answer stays when the dialog closes by Escape or a press beside it, until its tags are added', async ({ page }) => {
+    const dialog = shown(page).getByTestId('tag-ask');
+    const box = shown(page).getByTestId('tag-answer');
+    // The tag field closed with the dialog: the line asks for sections first, and "Tags" there leads back.
+    const again = async () => {
+      await shown(page).getByTestId('edit-ask').click();
+      await shown(page).getByTestId('structure').getByTestId('ask-tags').click();
+    };
+    await box.fill(ANSWER);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await again();
+    await expect(box).toHaveValue(ANSWER);
+    // A press beside the dialog, on its backdrop.
+    await page.mouse.click(5, 5);
+    await expect(dialog).toHaveCount(0);
+    await again();
+    await expect(box).toHaveValue(ANSWER);
+    await shown(page).getByTestId('tag-answer-add').click();
+    await expect(line(page)).toHaveText('2 tags on 3 pages added.');
+    // Added, it is not offered a second time.
+    await again();
+    await expect(box).toHaveValue('');
+  });
+
   test('the prompt is copied; an answer is checked at once and adds its tags as one step, which takes nothing away', async ({ page, context, browserName }) => {
     if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     else await page.evaluate(() => { navigator.clipboard.writeText = async () => {}; });

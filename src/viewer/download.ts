@@ -19,14 +19,14 @@ export function downloadControl(parts: ViewerParts): TemplateResult | typeof not
   return html`
             <button class="tool" aria-label="Download the PDFs" title="Download the PDFs" data-testid="download"
               aria-expanded=${panels.state.downloads ? 'true' : 'false'}
-              @click=${() => panels.toggleDownloads()}>${icons.download}</button>`;
+              @click=${() => panels.show('downloads')}>${icons.download}</button>`;
 }
 
 export function downloadList(parts: ViewerParts): TemplateResult | typeof nothing {
   const { host: { noDownload }, document: { files }, panels } = parts;
   if (!panels.state.downloads || noDownload || files.length < 2) return nothing;
   return html`
-          <nav class="popover downloads" data-testid="downloads" aria-label="Download the PDFs">
+          <nav class="popover downloads" data-testid="downloads" aria-label="Download the PDFs" tabindex="-1">
             <ul>${files.map(({ url, name }) => html`
               <li><a href=${url} download=${name}>${name}</a></li>`)}</ul>
           </nav>`;

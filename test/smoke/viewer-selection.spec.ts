@@ -99,12 +99,28 @@ test.describe('selecting slides', () => {
       await expect(page.getByTestId('note')).toHaveText('Copied the slide numbers: 0:02-0:04, 0:08');
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('0:02-0:04, 0:08');
     }
+    // The words of the phone's strip, and no "–" or "×" beside them.
+    await expect(page.getByTestId('selection').locator('.selection-range button')).toHaveText(['Copy', 'Clear']);
+    await expect(page.getByTestId('selection').locator('.selection-head button, .selection-range svg')).toHaveCount(0);
     await page.getByTestId('selection-clear').click();
     await expect(page.locator('.tile.selected')).toHaveCount(0);
     await expect(page.getByTestId('selection')).toHaveCount(0);
     expect(hash(page)).toBe('');
+  });
 
+  test('Escape closes the open panel first and clears the selection only with none open (scenario: Escape)', async ({ page }) => {
+    await openDeck(page);
     await tile(page, '0:02').locator('.thumb').click();
+    await tile(page, '0:04').locator('.thumb').click({ modifiers: ['Shift'] });
+    await expect(page.getByTestId('selection')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('selection')).toHaveCount(0);
+    expect(await selectedLabels(page)).toEqual(['0:02', '0:03', '0:04']);
+    // Another panel as well: again the panel goes, and the selection stays.
+    await page.getByTestId('info-toggle').click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('info')).toHaveCount(0);
+    expect(await selectedLabels(page)).toEqual(['0:02', '0:03', '0:04']);
     await page.keyboard.press('Escape');
     await expect(page.locator('.tile.selected')).toHaveCount(0);
   });
@@ -172,7 +188,7 @@ test.describe('selecting slides', () => {
     expect(box.x).toBeGreaterThan(1280 / 2);
 
     // Hidden, the selection stays and the button still tells how many slides it holds.
-    await page.getByTestId('selection-hide').click();
+    await toggle.click();
     await expect(panel).toHaveCount(0);
     await expect(toggle).toHaveText('3');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');

@@ -156,7 +156,7 @@ export const lightboxRest = css`
     .leave:hover {
       background: rgb(60 64 72 / 0.9);
     }
-    /* Out of reach too: a tap where the button was only brings it back. */
+    /* Out of reach too: a tap where the button was steps and brings it back, and does not leave. */
     .idle .leave:not(:hover, :focus-visible) {
       opacity: 0;
       pointer-events: none;

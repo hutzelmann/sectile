@@ -17,9 +17,25 @@ export const panels = css`
   .info-panel {
     width: min(500px, 100%);
   }
-  /* It takes focus on opening only to hand it on to its rows. */
-  .info-panel:focus {
-    outline: none;
+  .info-keys {
+    margin-top: 10px;
+    padding-top: 9px;
+    border-top: 1px solid var(--_border);
+  }
+  .info-keys summary {
+    cursor: pointer;
+  }
+  /* Where a finger points, what a finger can do stands in the place of the keys. */
+  .by-touch {
+    display: none;
+  }
+  @media (pointer: coarse) {
+    .by-keys {
+      display: none;
+    }
+    .by-touch {
+      display: revert;
+    }
   }
   .info-head {
     display: flex;

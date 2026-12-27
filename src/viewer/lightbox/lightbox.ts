@@ -358,8 +358,8 @@ export class SectileLightbox extends LitElement {
   }
 
   #onPointerDown(event: PointerEvent): void {
-    this.#presentation.pointerType = event.pointerType;
     if (event.pointerType === 'mouse') return;
+    this.#presentation.press();
     this.#pointers++;
     // Two fingers are a pinch, not a swipe.
     this.#swipe = this.#pointers === 1 ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
@@ -367,6 +367,7 @@ export class SectileLightbox extends LitElement {
 
   #onPointerUp(event: PointerEvent): void {
     if (event.pointerType === 'mouse') return;
+    this.#presentation.lift(event.timeStamp);
     this.#pointers = Math.max(0, this.#pointers - 1);
     const start = this.#swipe;
     this.#swipe = null;
@@ -374,10 +375,8 @@ export class SectileLightbox extends LitElement {
     if (!start || start.id !== event.pointerId) return;
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
-    const swiped = Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5;
-    if (!this.presenting) {
-      if (swiped) this.step(dx < 0 ? 1 : -1);
-    } else if (!swiped) this.#presentation.wake();
+    if (Math.abs(dx) <= 48 || Math.abs(dx) <= Math.abs(dy) * 1.5) return;
+    if (!this.presenting) this.step(dx < 0 ? 1 : -1);
     else this.#presentation.perform(this.#presentation.state.blank !== null ? { kind: 'resume' } : { kind: 'step', direction: dx < 0 ? 1 : -1 });
   }
 
@@ -537,7 +536,7 @@ export class SectileLightbox extends LitElement {
             <div class="spoken" aria-live="polite">${blank !== null ? `Screen is ${blank}`
               : `${name}${steps > 1 && position ? `, step ${position.step + 1} of ${steps}` : ''}`}</div>
             <button class="tool leave" title="Leave the presentation (Esc)" aria-label="Leave the presentation"
-              data-testid="present-leave" @click=${() => this.#presentation.leave()}>${icons.leave}</button>` : html`
+              data-testid="present-leave">${icons.leave}</button>` : html`
           <button class="nav prev" aria-label=${this.#leadsTo('Previous', -1)} title=${this.#leadsTo('Previous', -1)} aria-disabled=${first ? 'true' : 'false'}
             @click=${() => this.step(-1)}>${icons.prev}</button>
           <button class="nav next" aria-label=${this.#leadsTo('Next', 1)} title=${this.#leadsTo('Next', 1)} aria-disabled=${last ? 'true' : 'false'}

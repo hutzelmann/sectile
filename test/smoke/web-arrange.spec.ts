@@ -184,11 +184,11 @@ test('what the visitor did last wins over a sections file, and a later file over
 });
 
 test.describe('with one, nine and forty PDFs', () => {
-  test('one PDF has nothing to arrange', async ({ page }) => {
+  test('one PDF has the menu that every PDF has, and no cross', async ({ page }) => {
     await pick(page, 'plain.pdf');
     await covered(page, 1);
-    await expect(page.getByTestId('move')).toHaveCount(0);
-    await expect(page.getByTestId('remove')).toHaveCount(1);
+    await expect(page.getByTestId('move')).toHaveCount(1);
+    await expect(page.getByTestId('remove')).toHaveCount(0);
   });
 
   test('forty PDFs are one group that keeps its order, also when one is removed while they are read', async ({ page }) => {

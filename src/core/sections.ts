@@ -20,8 +20,12 @@
  * words of whoever wrote it; `group: -` is a PDF that stands alone; `shown: separately` says that the PDFs of its group open
  * each alone. A block may hold header lines alone. Key lines of a later version are skipped.
  * A line `tag example: 4, 9-11` gives pages of the PDF a tag (see `pagetags.ts`).
+ * `parts: 1, 40` names the pages at which a heading of the first level wraps chapters, and
+ * `parts: -` says that none does: the names are then not asked (see `isPartTitle`). It is
+ * written only where the names would say otherwise.
  */
 import type { RawOutlineItem } from './model.js';
+import { isPartTitle } from './structure.js';
 import { nameKey } from './namekey.js';
 import { parseTagLine, tagLines, type PageTag, type TagLine } from './pagetags.js';
 
@@ -34,6 +38,8 @@ export interface SectionsLine {
   page: number;
   /** '' for a slide without a title. */
   title: string;
+  /** Whether the entry is a part, where the block has a line `parts:`. */
+  part?: boolean;
 }
 
 export interface SectionsBlock {
@@ -58,7 +64,7 @@ export interface SectionsFile {
   files: SectionsBlock[];
 }
 
-const KEY = /^(sectile|title|file|pages|group|kind|shown)[ \t]*:(.*)$/i;
+const KEY = /^(sectile|title|file|pages|group|kind|shown|parts)[ \t]*:(.*)$/i;
 /** `tag example: 4, 9-11`; also read with a colon after `tag`. */
 const TAG = /^[ \t]*tag(?:[ \t]*:|[ \t])(.*)$/i;
 const ENTRY = /^([ \t]*)(?:[-*•][ \t]+)?(\d+)[.:)]?(?:[ \t]+(.*))?$/;
@@ -91,6 +97,9 @@ function about(block: SectionsBlock, name: 'group' | 'kind' | 'shown', value: st
 export function parseSections(text: string): SectionsFile {
   const result: SectionsFile = { version: null, title: null, files: [] };
   let current: SectionsBlock | null = null;
+  // What the block says of its parts, and the least indentation so far: an entry on it is of the first level.
+  let parts = null as number[] | null;
+  let least = Infinity;
   const block = (): SectionsBlock => {
     if (!current) {
       current = { file: null, pages: null, title: null, lines: [] };
@@ -100,6 +109,7 @@ export function parseSections(text: string): SectionsFile {
   };
   const key = (name: string, value: string) => {
     if (name === 'sectile') result.version = count(value);
+    else if (name === 'parts') parts = (value.match(/\d+/g) ?? []).map(Number);
     else if (name === 'pages') block().pages = count(value);
     else if (name === 'title') {
       if (current) current.title = value || null;
@@ -109,6 +119,8 @@ export function parseSections(text: string): SectionsFile {
       if (current) about(current, name, value);
     } else {
       current = null;
+      parts = null;
+      least = Infinity;
       block().file = value || null;
     }
   };
@@ -127,8 +139,10 @@ export function parseSections(text: string): SectionsFile {
     }
     const entry = ENTRY.exec(raw);
     if (!entry) continue;
-    const [, indent, page, title = ''] = entry;
-    block().lines.push({ line, indent: indent.replaceAll('\t', '  ').length, page: Number(page), title: title.trim() });
+    const [, space, page, title = ''] = entry;
+    const indent = space.replaceAll('\t', '  ').length;
+    least = Math.min(least, indent);
+    block().lines.push({ line, indent, page: Number(page), title: title.trim(), ...(parts ? { part: indent === least && parts.includes(Number(page)) } : {}) });
   }
   return result;
 }
@@ -149,9 +163,9 @@ export function versionProblem({ version }: SectionsFile): SectionsProblem | nul
 function treeOf(lines: readonly SectionsLine[]): RawOutlineItem[] {
   const root: RawOutlineItem[] = [];
   const open: { indent: number; item: RawOutlineItem }[] = [];
-  for (const { indent, page, title } of lines) {
+  for (const { indent, page, title, part } of lines) {
     while (open.length > 0 && open[open.length - 1].indent >= indent) open.pop();
-    const item: RawOutlineItem = { title, page: page - 1, children: [] };
+    const item: RawOutlineItem = { title, page: page - 1, children: [], ...(part === undefined ? {} : { part }) };
     (open.length > 0 ? open[open.length - 1].item.children : root).push(item);
     open.push({ indent, item });
   }
@@ -445,6 +459,19 @@ function entryLines(items: readonly RawOutlineItem[], depth: number): string[] {
   });
 }
 
+/**
+ * The line `parts:` of an outline, where it says of a heading otherwise than the names would;
+ * none else. `top`: the entries stand at the top or in a part, where a part can stand.
+ */
+function partsLine(items: readonly RawOutlineItem[]): string[] {
+  const otherwise = (list: readonly RawOutlineItem[], top: boolean): boolean => list.filter(isHeading).some((item) => {
+    const named = top && isPartTitle(item.title, item.children.filter(isHeading).map((child) => child.title));
+    return (top && (item.part ?? named)) !== named || otherwise(item.children, named);
+  });
+  if (!otherwise(items, true)) return [];
+  return [`parts: ${items.flatMap((item) => (item.part && item.page !== null ? [item.page + 1] : [])).join(', ') || '-'}`];
+}
+
 /** The text of a sections file, in exactly the form of the format. */
 export function formatSections({ title, files }: SectionsToWrite): string {
   const head = ['sectile: 1', ...(title ? [`title: ${oneLine(title)}`] : [])];
@@ -455,6 +482,7 @@ export function formatSections({ title, files }: SectionsToWrite): string {
     ...(typeof block.group === 'string' ? [`group: ${oneLine(block.group) || '-'}`] : []),
     ...(block.kind ? [`kind: ${oneLine(block.kind)}`] : []),
     ...(block.separately ? ['shown: separately'] : []),
+    ...partsLine(block.items),
     ...tagLines(block.tags ?? []),
     ...entryLines(block.items, 0),
   ]);

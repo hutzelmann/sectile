@@ -126,10 +126,10 @@ export class GridKeys {
     if (event.key === 'Tab') return this.#tab(active, event.shiftKey);
     if (active.matches(FOLDS)) return this.#foldKey(event, active);
     const tile = active.closest<HTMLElement>('.tile');
-    // On the grid itself an arrow comes in at a page; with a selection the keys go on from it.
-    if (active === scroller && this.#selection.size === 0) return this.#comeIn(event);
+    // On the grid itself an arrow comes in at a page, which Enter enlarges; with a selection the keys go on from it.
     const onGrid = active === scroller;
-    const from = tile ? Number(tile.dataset.frame) : onGrid ? this.#selection.cursor() : null;
+    if (onGrid && this.#selection.size === 0 && event.key !== 'Enter') return this.#comeIn(event);
+    const from = tile ? Number(tile.dataset.frame) : onGrid ? this.#stand() : null;
     if (from === null) return false;
     const move = selectionMoveOf(event);
     // Also at the end of the grid the key is the grid's: it does not scroll away.
@@ -137,12 +137,17 @@ export class GridKeys {
     return move !== null || (onGrid && this.#open(event, from));
   }
 
+  /** The page the keys stand on while the grid itself has the focus: that of the selection, else the one Tab would come in at. */
+  #stand(): number | null {
+    return this.#selection.size === 0 ? this.home() : this.#selection.cursor();
+  }
+
   /** A plain arrow while the grid itself has the focus and nothing is selected: to the page Tab would come in at. */
   #comeIn(event: KeyboardEvent): boolean {
     return event.key.startsWith('Arrow') && !event.ctrlKey && !event.shiftKey && this.enter();
   }
 
-  /** Enter while the grid itself has the focus: enlarges the page the keys of the selection stand on. */
+  /** Enter while the grid itself has the focus: enlarges the page the keys stand on. */
   #open(event: KeyboardEvent, from: number): boolean {
     const frame = this.#parts.document.model?.frames[from];
     if (event.key !== 'Enter' || event.ctrlKey || event.shiftKey || !frame) return false;

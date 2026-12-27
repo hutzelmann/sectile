@@ -94,9 +94,10 @@ export class Missing implements ReactiveController {
   /** Once all text is read: whether the titles of a given outline stand on their pages. */
   hostUpdated(): void {
     this.#syncDialog();
-    const { host, document: { model }, search, text } = this.#parts;
+    const { host, document: { model }, search, text, panels } = this.#parts;
     const { outline } = host;
-    if (!outline || !model || search.progress < 1 || this.#fit?.outline === outline) return;
+    if (this.#fit && this.#fit.outline !== outline) this.#dropFit();
+    if (!outline || !model || search.progress < 1 || this.#fit) return;
     const pageTexts = Array.from({ length: model.numPages }, () => '');
     for (const frame of model.frames) for (const page of deckPages(model, frame)) pageTexts[page] = text.texts[frame.index] ?? '';
     const fit = titleFit(outline, pageTexts);
@@ -105,9 +106,16 @@ export class Missing implements ReactiveController {
       detail: { share: fit.share, off: fit.off, shift: fit.better?.shift ?? null }, bubbles: true, composed: true,
     }));
     // Said in the place of the note about the answer: its "Undo" stays within reach.
-    if (this.#fit.misfit) this.#parts.panels.say(this.#fit.misfit.sentence, this.#undo);
+    if (this.#fit.misfit) panels.say(this.#fit.misfit.sentence, this.#undo);
     // The panel and "About this PDF" say it too.
     host.requestUpdate();
+  }
+
+  /** The sections a note speaks of went or changed: the note goes with them. */
+  #dropFit(): void {
+    const { panels } = this.#parts;
+    if (this.#fit?.misfit && panels.state.note === this.#fit.misfit.sentence) panels.say('');
+    this.#fit = null;
   }
 
   #shift = (): void => {
@@ -244,11 +252,11 @@ export class Missing implements ReactiveController {
   }
 
   #open(by: Opener): void {
-    const { panels, tags } = this.#parts;
+    const { panels } = this.#parts;
     // One thing to read at a time.
     panels.state.info = false;
     panels.state.options = false;
-    tags.state.open = false;
+    panels.state.tags = false;
     this.#used = true;
     // Asked anew each time: which of them show sections that were given may have changed.
     this.#asking = this.#several ?? this.#asking;
@@ -355,8 +363,7 @@ export class Missing implements ReactiveController {
     this.read(before.map((source) => ({ ...source, outline: null })));
     this.#answered('', names, false, true);
     this.close(false);
-    this.#undo = { label: 'Undo', run: () => { this.#undo = null; this.read(before); this.#answered('', [], true); } };
-    this.#parts.panels.say(`Sections removed from ${names.length} ${names.length === 1 ? 'PDF' : 'PDFs'}.`, this.#undo);
+    this.#done(`Sections removed from ${names.length} ${names.length === 1 ? 'PDF' : 'PDFs'}.`, '', () => this.read(before));
   };
 
   /** An answer for several PDFs: those it fits are read anew with their sections, and one press takes that back. */
@@ -372,8 +379,8 @@ export class Missing implements ReactiveController {
     this.#answered(text, fits.map(({ name }) => name));
     this.close(false);
     this.#applied = true;
-    this.#undo = { label: 'Undo', run: () => { this.#undo = null; this.#applied = false; this.read(before); this.#answered(text, [], true); } };
-    this.#added(`${headingsWords(fits.map((fit) => fit.items))} added to ${fits.length} ${fits.length === 1 ? 'PDF' : 'PDFs'}.${host.hostSaves ? ` ${host.hostSaves}` : ''}`);
+    this.#done(`${headingsWords(fits.map((fit) => fit.items))} added to ${fits.length} ${fits.length === 1 ? 'PDF' : 'PDFs'}.`, text, () => { this.#applied = false; this.read(before); }, host.hostSaves ?? '');
+    this.#showContents();
   };
 
   /** Another outline for the one PDF shown, from an extension; null brings its own bookmarks back. */
@@ -418,31 +425,41 @@ export class Missing implements ReactiveController {
     // The sections are there to be seen: the dialog goes, and one press takes them back.
     this.close(false);
     this.#applied = true;
-    this.#undo = {
-      label: 'Undo',
-      run: () => {
-        this.#undo = null;
-        this.#applied = false;
-        this.#pasted = before.pasted;
-        host.outline = before.outline;
-        this.#answered(event.detail.text, [], true);
-      },
+    const back = () => {
+      this.#applied = false;
+      this.#pasted = before.pasted;
+      host.outline = before.outline;
     };
-    this.#added(`${headingsWords([event.detail.items])} added. ${host.hostSaves ?? 'A reload forgets them unless you save them as a file.'}`);
+    this.#done(`${headingsWords([event.detail.items])} added.`, event.detail.text, back, host.hostSaves ?? 'A reload forgets them unless you save them as a file.');
+    this.#showContents();
   };
 
-  /** Sections were added: they are said with the way back, and the table of contents shows them. */
-  #added(note: string): void {
+  /** The dialog gave sections or took them away, which `back` undoes. An extension that takes this among its own steps says it
+   *  and takes it back; else the note says it, with `more`, and its "Undo" takes it back. With `more` null nothing is said here. */
+  #done(said: string, text: string, back: () => void, more: string | null = ''): void {
+    const run = () => { this.#undo = null; back(); this.#answered(text, [], true); };
+    const taken = this.#parts.extensions.answered(said, run);
+    // What an answer before offered to take back is not offered over this one.
+    if (taken) this.#undo = null;
+    if (taken || more === null) return;
+    this.#undo = { label: 'Undo', run };
+    this.#parts.panels.say(more ? `${said} ${more}` : said, this.#undo);
+  }
+
+  /** Sections were added: the table of contents shows them. */
+  #showContents(): void {
     const { panels, view } = this.#parts;
-    panels.say(note, this.#undo);
     // In a narrow viewer the contents would lie over the headings that have just come.
     if (!view.state.narrow && !panels.state.contents) panels.state.contents = true;
   }
 
   #remove = (): void => {
+    const { host } = this.#parts;
+    const before = host.outline;
     // The page around the viewer forgets them too.
     this.#answered('', [this.#name], false, true);
     this.#give(null);
+    this.#done('The sections are removed.', '', () => { host.outline = before; }, null);
   };
 
   /** Sets what the reader asked for in the panel. The button pressed goes with it: the panel keeps the focus. */

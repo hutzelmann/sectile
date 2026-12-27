@@ -41,9 +41,10 @@ export class Toolbar {
     const hasHeadings = (model?.headings.length ?? 0) > 0;
     // In a narrow viewer the button with words stands last, where the second row has room for it,
     // and the section in view after all tools, where it takes what room is left: read in the order seen.
+    // Else the button of the selection stands at the end of the section in view and takes its room from it: nothing else moves when a selection begins.
     const add = this.#parts.missing.addButton();
     const crumbs = this.#crumbs(model);
-    const [first, afterInfo, last] = this.#parts.view.state.narrow ? [nothing, add, crumbs] : [html`${add}${crumbs}`, nothing, nothing];
+    const [first, afterInfo, last] = this.#parts.view.state.narrow ? [nothing, add, crumbs] : [html`${add}<div class="where">${crumbs}${this.#parts.selection.button()}</div>`, nothing, nothing];
     return html`
         <div class="bar" role="group" aria-label="Viewer controls">
           <slot name="toolbar-start"></slot>
@@ -54,13 +55,12 @@ export class Toolbar {
           ${this.#parts.zoom.control(!!layout)}
           <span class="divider" aria-hidden="true"></span>
           ${hasHeadings ? this.#foldButton() : this.#parts.missing.button('fold')}
-          ${this.#parts.selection.button()}
           ${this.#barButton()}
           ${this.#parts.map.button(!!layout)}
           ${hasOverlays ? this.#overlaysButton() : nothing}
           <button class="tool" data-testid="info-toggle" aria-expanded=${this.#parts.panels.state.info ? 'true' : 'false'}
             aria-label="About this PDF" title="About this PDF" ?disabled=${!layout || !model}
-            @click=${() => this.#parts.panels.toggleInfo()}>${icons.info}</button>
+            @click=${() => this.#parts.panels.show('info')}>${icons.info}</button>
           ${downloadControl(this.#parts)}
           ${afterInfo}
           ${model ? this.#tools() : nothing}
@@ -133,7 +133,7 @@ export class Toolbar {
                 title="Clear the search and type a new one" @click=${() => this.#parts.search.clear()}>${icons.close}</button>`}
             <button class="search-options" data-testid="search-options" aria-label="Search options and syntax"
               title="Search options and syntax" aria-expanded=${this.#parts.panels.state.options ? 'true' : 'false'}
-              @click=${() => { this.#parts.panels.state.options = !this.#parts.panels.state.options; }}>${icons.options}</button>`;
+              @click=${() => this.#parts.panels.show('options')}>${icons.options}</button>`;
   }
 
   #foldButton(): TemplateResult {

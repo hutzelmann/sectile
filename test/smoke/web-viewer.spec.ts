@@ -397,4 +397,47 @@ test.describe('the tree behind the name of what is open', () => {
     await page.mouse.click(160, 620);
     await expect(page.getByTestId('deck-tree')).toBeHidden();
   });
+
+  /** A PDF of several open, its list of PDFs open over it; the second page of the first row, clear of that list. */
+  async function besideTree(page: Page) {
+    await open(page);
+    await pick(page, ...TALK);
+    await covered(page, 3);
+    await card(page, 'plain.pdf').click();
+    await shown(page, 'plain.pdf');
+    await deckSelect(page).click();
+    await expect(page.getByTestId('deck-tree')).toBeVisible();
+    return viewer(page).locator('.tile').last();
+  }
+
+  test('a click beside it closes it and does nothing else: the page under the pointer is not selected', async ({ page }) => {
+    const tile = await besideTree(page);
+    await tile.locator('.thumb').click();
+    await expect(page.getByTestId('deck-tree')).toBeHidden();
+    await expect(viewer(page).locator('.tile.selected')).toHaveCount(0);
+    // The next click is the reader's own.
+    await tile.locator('.thumb').click();
+    await expect(tile).toHaveClass(/selected/);
+    // Its own button closes it, and the button of a tool beside it is not pressed by the press that closes.
+    await deckSelect(page).click();
+    await deckSelect(page).click();
+    await expect(page.getByTestId('deck-tree')).toBeHidden();
+    await deckSelect(page).click();
+    await page.getByTestId('all-pdfs').click();
+    await expect(page.getByTestId('deck-tree')).toBeHidden();
+    await expect(viewer(page)).toBeVisible();
+  });
+
+  test.describe('by touch', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+    test('a tap beside it closes it and does nothing else: the page under the finger is not enlarged', async ({ page }) => {
+      const tile = await besideTree(page);
+      await tile.locator('.thumb').tap();
+      await expect(page.getByTestId('deck-tree')).toBeHidden();
+      await expect(page.locator('sectile-lightbox dialog[open]')).toHaveCount(0);
+      await tile.locator('.thumb').tap();
+      await expect(page.locator('sectile-lightbox dialog[open]')).toBeVisible();
+    });
+  });
 });

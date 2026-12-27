@@ -283,7 +283,12 @@ part SHALL be looked for, and a heading SHALL NOT be looked for at all: a name t
 slides anew is no wrong page. Where clearly fewer do than with all
 page numbers shifted by one to three pages, it SHALL say that the numbers look like printed
 slide numbers and offer to shift them. Where several titles do not stand on their pages, it
-SHALL say how many and where the first is. A PDF without text SHALL NOT be reported.
+SHALL say how many and where the first is. A PDF without text SHALL NOT be reported. A note
+that says so SHALL go when the sections it speaks of go.
+
+#### Scenario: The sections go
+- **WHEN** the note says that several titles are not on their pages, and the reader removes the sections
+- **THEN** the note is gone at once
 
 #### Scenario: A page was removed
 - **WHEN** sections made for 36 pages are given for a PDF of that name with 35 pages
@@ -655,7 +660,8 @@ them, before an answer can be given.
 #### Scenario: Told before
 - **WHEN** the reader renamed a heading and opens the dialog to ask an assistant again
 - **THEN** the dialog says "A new answer replaces the sections shown; what you changed in them
-  by hand goes with them.", and after an answer "Undo" brings the renamed heading back
+  by hand goes with them.", and after an answer "Undo" in the line of the editing brings the
+  renamed heading back
 
 ### Requirement: What is said where tags are missing
 Where a PDF has no tags, the panel that says what is missing SHALL say that tags come from the

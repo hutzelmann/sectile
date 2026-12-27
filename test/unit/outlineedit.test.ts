@@ -35,7 +35,7 @@ const TEXT = pdf(40, [
 
 /** What a model says of its headings and pages: enough to tell two models apart. */
 const shape = (model: DocumentModel) => ({
-  headings: model.headings.map((heading) => [heading.level, heading.title, heading.frameIndex, heading.frames.map((frame) => frame.index)]),
+  headings: model.headings.map((heading) => [heading.level, heading.title, heading.frameIndex, heading.frames.map((frame) => frame.index), heading.rank]),
   titles: model.frames.map((frame) => frame.title),
   owners: model.frames.map((frame) => frame.heading?.title ?? null),
 });
@@ -47,9 +47,10 @@ const done = (edited: Edited): OutlineEntry[] => {
 };
 const why = (edited: Edited): string | null => ('why' in edited ? edited.why : null);
 const at = (entries: readonly OutlineEntry[], title: string) => entries.findIndex((entry) => entry.heading && entry.title === title);
+const fileOf = (raw: RawDocument, entries: readonly OutlineEntry[]) => formatSections({ files: [{ file: 'a.pdf', pages: raw.numPages, items: outlineOfEntries(entries) }] });
 /** The model a list gives, read through a sections file as the web page saves and adds it. */
 function saved(raw: RawDocument, entries: readonly OutlineEntry[]): DocumentModel {
-  const text = formatSections({ files: [{ file: 'a.pdf', pages: raw.numPages, items: outlineOfEntries(entries) }] });
+  const text = fileOf(raw, entries);
   const { items, problems } = outlineOf(parseSections(text).files[0], { pages: raw.numPages, slides: raw.numPages });
   expect(problems).toEqual([]);
   return buildModel({ ...raw, outline: items });
@@ -328,5 +329,75 @@ describe('the heading of a PDF in an overview', () => {
   it('gives null for a PDF that is not in the overview', () => {
     const deck = buildDeckModel([{ raw: chapter, key: '1' }, { raw: plain, key: '2' }]);
     expect(ownHeadings(deck, 5, buildModel(chapter))).toBeNull();
+  });
+});
+
+describe('a change by hand keeps what each heading is', () => {
+  const ranks = (model: DocumentModel) => model.headings.map((heading) => `${heading.rank} ${heading.title}`);
+  /** The ranks after a change, with the names the change gave. */
+  const after = (raw: RawDocument, entries: readonly OutlineEntry[]) => ranks(rebuilt(raw, entries));
+  const renamed = (model: DocumentModel, from: string, to: string) => ranks(model).map((line) => (line.slice(2) === from ? `${line.slice(0, 2)}${to}` : line));
+
+  it.each([
+    ['0. Organization', 'Getting organised', 'parts: -'],
+    ['1. Introduction', 'Basics', 'parts: -'],
+    ['1. Introduction', '1. Basics', null],
+  ])('a chapter above numbered sections stays one when "%s" is called "%s", also in the file, which says it where needed: %s', async (from, to, line) => {
+    const raw = await rawFixture('deck.pdf');
+    const model = buildModel(raw);
+    const { entries } = entriesOf(model);
+    const next = renameEntry(entries, at(entries, from), to)!;
+    expect(after(raw, next)).toEqual(renamed(model, from, to));
+    expect(rebuilt(raw, next).parts).toBe(false);
+    expect(ranks(saved(raw, next))).toEqual(after(raw, next));
+    expect(fileOf(raw, next).split('\n').filter((each) => each.startsWith('parts'))).toEqual(line ? [line] : []);
+    // And the next change starts from what is shown.
+    expect(entriesOf(rebuilt(raw, next)).entries).toEqual(next);
+  });
+
+  it('a section given a number makes no part of its chapter', () => {
+    const { entries } = entriesOf(buildModel(DECK));
+    const next = renameEntry(entries, at(entries, 'Layers'), '1. Layers')!;
+    expect(after(DECK, next)).toEqual(['1 Networks', '2 1. Layers', '2 Rigging', '1 Storage', '2 Disks', '2 File systems']);
+  });
+
+  it('a part given a number stays a part, and its chapters stay chapters', async () => {
+    const raw = await rawFixture('parts.pdf');
+    const model = buildModel(raw);
+    const { entries } = entriesOf(model);
+    const next = renameEntry(entries, at(entries, 'Part I · Basics'), '1. Basics')!;
+    expect(after(raw, next)).toEqual(renamed(model, 'Part I · Basics', '1. Basics'));
+    expect(after(raw, next)).toContain('0 1. Basics');
+    // The file names the pages of both parts; without the change it has no such line.
+    expect(ranks(saved(raw, next))).toEqual(after(raw, next));
+    expect(fileOf(raw, next)).toMatch(/\npages: \d+\nparts: \d+, \d+\n\d/);
+    expect(ranks(saved(raw, entries))).toEqual(ranks(model));
+    expect(fileOf(raw, entries)).not.toContain('parts');
+  });
+
+  it('the line is read as written: "-" for none, pages for the first level only, and a block without it by its names', () => {
+    const read = (head: string) => {
+      const [block] = parseSections(`sectile: 1\nfile: a.pdf\npages: 9\n${head}1 Start\n  1 1. Dates\n    1\n  3 2. Rooms\n    3\n5 Soil\n  5 1. Sand\n    5\n`).files;
+      return ranks(buildModel({ ...pdf(9, []), outline: outlineOf(block, { pages: 9, slides: 9 }).items }));
+    };
+    expect(read('')).toEqual(['0 Start', '1 1. Dates', '1 2. Rooms', '0 Soil', '1 1. Sand']);
+    expect(read('parts: -\n')).toEqual(['1 Start', '2 1. Dates', '2 2. Rooms', '1 Soil', '2 1. Sand']);
+    expect(read('parts: 5\n')).toEqual(['1 Start', '2 1. Dates', '2 2. Rooms', '0 Soil', '1 1. Sand']);
+    expect(read('Parts : 1,5\n')).toEqual(['0 Start', '1 1. Dates', '1 2. Rooms', '0 Soil', '1 1. Sand']);
+  });
+
+  it('a heading moved by hand is no part, and one started by hand neither', async () => {
+    const raw = await rawFixture('parts.pdf');
+    const { entries } = entriesOf(buildModel(raw));
+    // Below the part before it, a part is a chapter with its chapters as sections.
+    const down = after(raw, done(shiftLevel(entries, at(entries, 'Part II · Practice'), 1)));
+    expect(down).toEqual(expect.arrayContaining(['0 Part I · Basics', '1 Part II · Practice', '2 3. Tools', '2 4. Cases']));
+    // Out of its part, a chapter is a chapter beside it.
+    const up = after(raw, done(shiftLevel(entries, at(entries, '1. Principles'), -1)));
+    expect(up).toEqual(expect.arrayContaining(['0 Part I · Basics', '1 1. Principles', '2 2. Methods', '0 Part II · Practice']));
+    const deck = entriesOf(buildModel(DECK)).entries;
+    const started = done(startSection(deck, 1, 'Overview'));
+    const numbered = renameEntry(started, at(started, 'Layers'), '1. Layers')!;
+    expect(after(DECK, numbered).slice(0, 3)).toEqual(['1 Networks', '2 Overview', '2 1. Layers']);
   });
 });

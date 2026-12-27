@@ -186,7 +186,8 @@ export function drawWhenFree(draw = drawKept) {
   return !waits;
 }
 // Closed by a press or a key: once that is over, so that the button pressed is still the one let go.
-for (const type of ['click', 'keyup']) document.addEventListener(type, () => setTimeout(() => { if (waits) drawWhenFree(); }));
+// Heard on the way down: the click that closed a menu goes no further (move.js).
+for (const type of ['click', 'keyup']) document.addEventListener(type, () => setTimeout(() => { if (waits) drawWhenFree(); }), true);
 
 /** Draws the blocks of the list; `open` opens the lecture of a key. */
 export function drawShelves(open = drawShelves.open) {
