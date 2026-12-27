@@ -47,6 +47,7 @@ Name the PDF.js worker script in `worker-src` (`pdfjs-dist/build/pdf.worker.min.
 | `no-read-titles` | flag | Do not [read titles from the pages](any-pdf.md#titles-read-from-the-pages). |
 | `toc-numbers` | `slides` (default), `pages` | Beside a heading in the contents: the number of its cards, or the page it starts on. |
 | `empty-sections` | `hide` (default), `keep` | Sections without a match under a search. |
+| `unmatched` | `hide` (default), `grey` | The pages a search does not find: left out, or kept in the overview greyed. |
 | `plain-previews` | flag | Do not sharpen and darken small previews. |
 | `related-only` | flag | Show only the selected pages and those linked with them. |
 | `missing-features` | `show` (default), `hide` | Whether the viewer offers to [add sections](sections.md) to a PDF without them. |
@@ -104,7 +105,7 @@ or `unreadable`.
 | `pagechange` | [the page shown](#the-page-shown), or `null` | Another page is shown enlarged, or none any more. |
 | `largeview` | `{ open }` | The enlarged page opened or closed. |
 | `selectionchange` | `{ labels, text, frames }` | The selection changed. `text` is the range text. On a touch screen a finger held on a page selects it, so the event comes from there too. |
-| `filter` | `{ query, count, total }` | The search result changed: cards shown, of all cards. |
+| `filter` | `{ query, count, total, unmatched }` | The search result changed: cards found, of all cards, and what becomes of the others (`hide` or `grey`). |
 | `outlinechange` | `{ given }` | The headings changed; `given`: they come from `outline`. |
 | `outlinecheck` | `{ share, off, shift }` | The titles of `outline` were looked for on their pages: the share found, the pages not found, a shift that would fit better. |
 | `sectionsanswer` | `{ text, names, undone, removed }` | The visitor added sections from an assistant's answer: all that was pasted, and the PDFs that got sections. `removed`: the sections given for the PDFs of `names` were removed. `undone`: the last of either was taken back. |

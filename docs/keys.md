@@ -15,6 +15,15 @@
 `/` goes to the search box, `Esc` clears it; the pages that were found stay in view. The panel
 behind the options button of the search box lists the syntax and, under **Keys**, the keys used most.
 
+Under a search a line below the toolbar asks what becomes of the other pages: **Hidden**, or
+**Greyed**. Greyed, they stay in the overview where they are and can be selected, enlarged and
+presented like any page, while the arrows of the enlarged page and of the presentation still
+go through the pages found only. `Enter` in the search box then goes to the next page found,
+`Shift+Enter` to the one before. **Present these** in that line, or `F` in the overview, presents
+the pages found. The button begins at the first of them, or where your talk stopped before
+its end, or at the one page found that you selected; `F` begins at the page the keys stand on,
+greyed or not, else at the one in view.
+
 ## Grid
 
 | Mouse or key | |
@@ -24,7 +33,8 @@ behind the options button of the search box lists the syntax and, under **Keys**
 | a finger held on a page for half a second | select it; while pages are selected a tap adds a page or takes it out, and **Clear** ends it: in the selection panel, or on a phone in the strip below the pages. A finger that rests and then scrolls selects nothing |
 | `+` `-`, Ctrl+wheel, pinch | zoom |
 | `Enter`, `Space`, `Shift+Space` on a page | enlarge, select or take out, extend |
-| `Ctrl+A`, `Esc` | select all pages shown, clear the selection |
+| `Ctrl+A`, `Esc` | select all pages, under a search those it found; clear the selection |
+| `F` | present, from the page the keys stand on or the one page selected, else from the first page found in view; `Esc` leads back to the overview |
 | `Ctrl+C` | copy the selection as its page range |
 
 Where a page installed [editing of sections](sections.md#correct-a-heading-yourself), as the web
@@ -41,7 +51,7 @@ page does:
 ### From page to page
 
 The arrows go from page to page, across headings, folded sections and from one PDF to the
-next. They move the focus, not the selection: what is selected stays until you press `Space`
+next, and through greyed pages as through any other. They move the focus, not the selection: what is selected stays until you press `Space`
 or `Esc`. `Shift` with one of these keys selects everything from where you began.
 
 | Key | To |
@@ -76,12 +86,14 @@ right after a PDF was opened.
 | `Home` `End` | first and last page |
 | `2:14` `Enter` | to the page with this label |
 | `F` | present on the full screen, and back |
-| `Esc` | close the enlarged page; while presenting, back to it |
+| `Esc` | close the enlarged page; while presenting, back to it, or to the overview where the presentation began there |
 | `Ctrl+A` | select the text of the enlarged page |
 | `B` | a changed page before and after, under [`sectile watch`](watch.md) |
 
 On touch, swipe to step. Under a search, stepping goes through the pages found, and the header
-says which of them is shown.
+says which of them is shown. To show another page in between while presenting: type its number
+and `Enter`; or `Esc`, click a greyed card and `F`. Going on, the talk continues where it left
+off: with the page found after the one you presented last, and one step back leads to that one.
 
 While presenting, a click steps forward too, and:
 

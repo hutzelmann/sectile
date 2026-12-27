@@ -69,6 +69,8 @@ export class SectileLightbox extends LitElement {
     doc: { attribute: false },
     thumbs: { attribute: false },
     order: { attribute: false },
+    greyed: { attribute: false },
+    resume: { attribute: false },
     position: { attribute: false },
     copyLinks: { type: Boolean },
     note: { type: String },
@@ -88,6 +90,10 @@ export class SectileLightbox extends LitElement {
   declare thumbs: ThumbnailSource | null;
   /** Frame indices that stepping moves through, in order (the frames shown in the grid). */
   declare order: readonly number[];
+  /** The frames outside `order` stand in the grid too, greyed. */
+  declare greyed: boolean;
+  /** The frame of `order` a presentation showed last: where a talk goes on after a frame outside it; null for none. */
+  declare resume: number | null;
   declare position: LightboxPosition | null;
   declare copyLinks: boolean;
   /** A short message to show over the slide, such as "Link copied". */
@@ -129,6 +135,8 @@ export class SectileLightbox extends LitElement {
     this.doc = null;
     this.thumbs = null;
     this.order = [];
+    this.greyed = false;
+    this.resume = null;
     this.position = null;
     this.copyLinks = false;
     this.note = '';
@@ -146,6 +154,11 @@ export class SectileLightbox extends LitElement {
   /** True while the slide is shown alone on the full screen. */
   get presenting(): boolean {
     return this.#presentation.state.presenting;
+  }
+
+  /** Shows the slide alone on the full screen; needs a click or key of the reader shortly before. */
+  present(): void {
+    this.#presentation.start();
   }
 
   get #stage(): HTMLElement | null {
@@ -277,9 +290,15 @@ export class SectileLightbox extends LitElement {
     this.dispatchEvent(new CustomEvent<LightboxPosition>('navigate', { detail: position }));
   }
 
-  /** The neighbouring frame in the stepping order, or null at the end. */
+  /**
+   * The neighbouring frame in the stepping order, or null at the end. From a frame outside the
+   * order, the talk goes on where it left off: forward to the frame after the one remembered,
+   * back to that one itself; with none remembered, by the place of the frame shown.
+   */
   #neighbour(frame: number, direction: 1 | -1): number | null {
     const order = this.order;
+    const left = this.resume === null ? -1 : order.indexOf(this.resume);
+    if (left >= 0 && !order.includes(frame)) return direction === 1 ? order[left + 1] ?? null : order[left];
     if (direction === 1) {
       for (const index of order) if (index > frame) return index;
       return null;
@@ -407,8 +426,25 @@ export class SectileLightbox extends LitElement {
     const frame = this.#frame;
     if (!frame || !this.model || this.#presentation.state.presenting || this.order.length >= this.model.frames.length) return '';
     const at = this.order.indexOf(frame.index);
-    if (at < 0) return '';
-    return this.order.length === 1 ? 'the only one shown' : `${at + 1} of the ${this.order.length} shown`;
+    const { length } = this.order;
+    // The others are in the grid too, greyed: these are found, not shown.
+    const word = this.greyed ? 'found' : 'shown';
+    if (at < 0) return length === 0 ? '' : length === 1 ? `not the one ${word}` : `not among the ${length} ${word}`;
+    return length === 1 ? `the only one ${word}` : `${at + 1} of the ${length} ${word}`;
+  }
+
+  /**
+   * The name of Previous and Next. On a frame outside the order it says where the button leads,
+   * as "Next: 2:11"; into another PDF with its name, as "Next: Storage, page 18".
+   */
+  #leadsTo(name: string, direction: 1 | -1): string {
+    const frame = this.#frame;
+    if (!frame || !this.model || this.order.includes(frame.index)) return name;
+    const other = this.#neighbour(frame.index, direction);
+    if (other === null) return name;
+    const to = this.model.frames[other];
+    const title = to.source === frame.source ? null : this.model.sources[to.source].title;
+    return `${name}: ${title ? `${title}, ${this.#words.word} ${to.label}` : to.label}`;
   }
 
   /** "step 3 of 3" while the slide shown is built up, else nothing. */
@@ -428,7 +464,7 @@ export class SectileLightbox extends LitElement {
     return html`
           <div class="where" aria-live="polite">
             ${place ? html`<span class="place" data-testid="lightbox-place">${place[0]} of ${place[1]}</span>` : nothing}
-            ${this.#among ? html`<span class="among" data-testid="lightbox-among">${this.#among}</span>` : nothing}
+            ${this.#among ? html`<span class="among ${this.#among.startsWith('not') ? 'outside' : ''}" data-testid="lightbox-among">${this.#among}</span>` : nothing}
             ${step ? html`<span class="steps">${step}</span>${partElements(this.parts, 'steps')}` : nothing}
             <span class="label" data-testid="lightbox-label" ?hidden=${place !== null && label === String(place[0])}>${label}</span>
             <span class="path" data-testid="lightbox-path">${trail}</span>
@@ -502,9 +538,9 @@ export class SectileLightbox extends LitElement {
               : `${name}${steps > 1 && position ? `, step ${position.step + 1} of ${steps}` : ''}`}</div>
             <button class="tool leave" title="Leave the presentation (Esc)" aria-label="Leave the presentation"
               data-testid="present-leave" @click=${() => this.#presentation.leave()}>${icons.leave}</button>` : html`
-          <button class="nav prev" aria-label="Previous" aria-disabled=${first ? 'true' : 'false'}
+          <button class="nav prev" aria-label=${this.#leadsTo('Previous', -1)} title=${this.#leadsTo('Previous', -1)} aria-disabled=${first ? 'true' : 'false'}
             @click=${() => this.step(-1)}>${icons.prev}</button>
-          <button class="nav next" aria-label="Next" aria-disabled=${last ? 'true' : 'false'}
+          <button class="nav next" aria-label=${this.#leadsTo('Next', 1)} title=${this.#leadsTo('Next', 1)} aria-disabled=${last ? 'true' : 'false'}
             @click=${() => this.step(1)}>${icons.next}</button>`}
           <div class="note" role="status" data-testid="lightbox-note" ?hidden=${note === ''}>${note}</div>
         </div>

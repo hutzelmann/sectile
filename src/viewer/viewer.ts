@@ -80,6 +80,7 @@ export class SectileViewer extends LitElement {
     hostSections: { type: Boolean, attribute: 'host-sections' },
     hostSaves: { attribute: 'host-saves' },
     emptySections: { type: String, attribute: 'empty-sections' },
+    unmatched: { type: String },
     tocNumbers: { type: String, attribute: 'toc-numbers' },
     plainPreviews: { type: Boolean, attribute: 'plain-previews' },
     noReadTitles: { type: Boolean, attribute: 'no-read-titles' },
@@ -146,6 +147,8 @@ export class SectileViewer extends LitElement {
    * `keep` leaves their headings and puts a placeholder where their slides were.
    */
   declare emptySections: 'hide' | 'keep';
+  /** What a search does with the pages that do not match: `hide` (default), or `grey`: they stay in the overview, greyed. */
+  declare unmatched: 'hide' | 'grey';
   /**
    * What the contents show beside a heading: `slides` (default), the number of its slides, for
    * work on a deck; `pages`, the label of the page it starts on, as PDF readers do, for readers.
@@ -258,9 +261,7 @@ export class SectileViewer extends LitElement {
 
   constructor() {
     super();
-    this.src = null;
-    this.sources = null;
-    this.deckTitle = null;
+    this.src = this.sources = this.deckTitle = null;
     this.leafBookmarks = 'auto';
     this.structure = 'auto';
     this.outline = this.pageTags = null;
@@ -275,7 +276,7 @@ export class SectileViewer extends LitElement {
     this.noDownload = false;
     this.hostSections = false;
     this.hostSaves = null;
-    this.emptySections = 'hide';
+    this.emptySections = this.unmatched = 'hide';
     this.tocNumbers = 'slides';
     this.plainPreviews = false;
     this.noReadTitles = false;
@@ -462,9 +463,6 @@ export class SectileViewer extends LitElement {
     const active = (this.renderRoot as ShadowRoot).activeElement;
     this.#focusKey = active?.getAttribute('data-fk') ?? null;
 
-    const layoutKeys = [
-      'model', 'tileWidth', 'rowWidth', 'collapsed', 'piled', 'unfolded', 'matches', 'overlays', 'emptySections',
-    ];
     // Relations first: with "related only" they decide which slides the layout holds.
     let refiltered = false;
     if (has('selected') || has('links') || has('model') || has('relatedOnly')) {
@@ -472,8 +470,7 @@ export class SectileViewer extends LitElement {
       refiltered = this.#search.filter();
     }
     if (['_extRevision', 'model'].some(has)) refiltered = this.#search.filter() || refiltered;
-    const relaid = !this.#view.layout || refiltered || layoutKeys.some(has);
-    if (relaid) this.#view.relayout();
+    const relaid = this.#view.update(has, refiltered);
     this.#map.update(has, relaid);
     this.#scrolling.apply();
     this.#dirty.clear();
@@ -574,14 +571,14 @@ export class SectileViewer extends LitElement {
           .read=${this.#text.titles}
           .doc=${this.#document.pages}
           .thumbs=${this.#previews.source}
-          .order=${this.#opening.state.position ? this.#search.order() : []}
+          .order=${this.#opening.state.position ? this.#search.order() : []} .greyed=${this.unmatched === 'grey'} .resume=${this.#opening.state.resume}
           .position=${this.#opening.state.position}
           .copyLinks=${this.deepLinks}
           .note=${this.#panels.state.note}
           .pictureOf=${this.#document.pictureOf}
           .revision=${this._extRevision} .parts=${this.#extensions.lightboxParts()} .extensionStyles=${this.#extensions.styleSheets()} @ext-key=${this.#opening.onExtensionKey}
           @navigate=${this.#opening.onNavigate}
-          @presenting=${() => this.#opening.announce()}
+          @presenting=${() => this.#opening.onPresenting()}
           @close=${this.#opening.close}
           @copy-link=${(event: CustomEvent<number>) => this.#address.copyLink(event.detail)}
         ></sectile-lightbox>`;

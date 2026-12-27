@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- A search can keep the pages it does not find: under a search, a line below the toolbar asks
+  about the **other pages**, **Hidden** (as before) or **Greyed**. Greyed, they stay in the
+  overview where they are and can be selected, tagged, enlarged and presented like any page; the
+  enlarged page and the presentation still go through the pages found only. After a greyed
+  page shown in between, a talk goes on where it left off: with the page found after the one
+  presented last, and a step back leads to that one. Without a presentation before, a greyed
+  page leads on to the next page found after it. The enlarged page says "not among the 7
+  found". The choice holds until the page is reloaded; a host page sets it with the attribute
+  `unmatched="grey"`, and the `filter` event says it as `unmatched`.
+- **Present these 7** in that line, or `F` in the overview, presents the pages found. The button
+  begins at the first of them, wherever the view stands; where a talk stopped before its end, it
+  goes on there, and one page found that is selected is where it begins. `F` begins at the page chosen, else at the first one
+  found in view. `Esc` then leads back to the overview, so that another page is three steps
+  away: `Esc`, click it, `F`.
+- In a large overview of several PDFs: the switch between **Hidden** and **Greyed** keeps the
+  first page found that is in view where it stood (before, the view could end at the head of a
+  PDF with no page found in sight); a query typed among greyed pages goes to the next page
+  found when none is in view; and the buttons of the enlarged page name the PDF they lead into
+  when it is another one ("Next: Storage, page 18").
+- Under a search, headings say how many of their pages were found ("2 of 13"), and `Enter` in
+  the search box goes to the next page found among the greyed ones. `Ctrl+A` selects the pages
+  found.
 - In an overview of several PDFs without sections, **+ Section** starts the first section below
   its PDF, which keeps its name, and the name of the section can be typed at once. Before, the
   section became the name of the PDF and no field came.

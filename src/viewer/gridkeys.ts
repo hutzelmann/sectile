@@ -70,7 +70,7 @@ export class GridKeys {
     const at = this.#at;
     if (at !== null) {
       if (shown(at)) return at;
-      const order = this.#parts.search.order().filter(shown);
+      const order = this.#parts.search.order(true).filter(shown);
       const near = order.find((frame) => frame > at) ?? order[order.length - 1];
       if (near !== undefined) return near;
     }

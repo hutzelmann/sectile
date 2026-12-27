@@ -80,14 +80,19 @@ function renderInfo({ model, name, bytes, structure, read, go, others }: InfoPan
 
 /** The panel below the search box: what to do with empty sections, and the syntax. */
 function renderOptions(
-  tag: Tag | null, keepEmpty: boolean, onKeepEmpty: (keep: boolean) => void, lacking: boolean,
+  tag: Tag | null, keepEmpty: boolean, onKeepEmpty: (keep: boolean) => void, lacking: boolean, grey: boolean, onGrey: (grey: boolean) => void,
 ): TemplateResult {
   return html`
     <div class="popover search-panel" data-testid="search-panel" role="group" aria-label="Search options">
       <label class="switch">
-        <input type="checkbox" data-testid="keep-empty" .checked=${keepEmpty}
+        <input type="checkbox" data-testid="keep-others" .checked=${grey}
+          @change=${(event: Event) => onGrey((event.target as HTMLInputElement).checked)} />
+        <span>Keep the pages not found in the overview, greyed</span>
+      </label>
+      <label class="switch">
+        <input type="checkbox" data-testid="keep-empty" .checked=${keepEmpty} ?disabled=${grey}
           @change=${(event: Event) => onKeepEmpty((event.target as HTMLInputElement).checked)} />
-        <span>Keep sections without a match, with a placeholder${lacking ? ' (this PDF has no sections)' : ''}</span>
+        <span>Keep sections without a match, with a placeholder${lacking ? ' (this PDF has no sections)' : grey ? ' (while the other pages are hidden)' : ''}</span>
       </label>
       <table class="syntax">
         <caption>How to search</caption>
@@ -103,7 +108,8 @@ function renderOptions(
       </table>
       <table class="syntax" data-testid="keys-help">
         <caption>Keys</caption>
-        <tr><th><kbd>/</kbd></th><td>to the search; <kbd>↓</kbd> goes on to the pages, <kbd>Esc</kbd> empties it</td></tr>
+        <tr><th><kbd>/</kbd></th><td>to the search; <kbd>↓</kbd> goes on to the pages, <kbd>Enter</kbd> to the next page found among greyed ones, <kbd>Esc</kbd> empties it</td></tr>
+        <tr><th><kbd>F</kbd></th><td>presents, from the page chosen; <kbd>Esc</kbd> leads back</td></tr>
         <tr><th><kbd>Enter</kbd></th><td>enlarges what has the focus; the arrows go on, <kbd>Esc</kbd> closes</td></tr>
         <tr data-testid="arrows-help"><th><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></th><td>from page to page; <kbd>Tab</kbd> leaves the pages, <kbd>Shift</kbd> <kbd>Tab</kbd> goes to the heading</td></tr>
         <tr><th><kbd>Space</kbd></th><td>selects it; <kbd>Ctrl</kbd> <kbd>C</kbd> copies the numbers of the selection</td></tr>
@@ -355,6 +361,6 @@ export class Panels implements ReactiveController {
     return renderOptions(this.#parts.document.model?.tags[0] ?? null, this.#parts.host.emptySections === 'keep', (keep) => {
       this.#parts.scroll.keepPlace();
       this.#parts.host.emptySections = keep ? 'keep' : 'hide';
-    }, this.#parts.missing.dimmed);
+    }, this.#parts.missing.dimmed, this.#parts.search.greys, (grey) => this.#parts.search.treat(grey ? 'grey' : 'hide'));
   }
 }

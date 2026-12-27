@@ -28,13 +28,15 @@ export interface Pile {
   imageHeight: number;
   captionHeight: number;
   pins: TemplateResult | typeof nothing;
+  /** None of its pages was found by the search. */
+  dim: boolean;
   open(): void;
   deco: Decorated;
 }
 
 export function renderPile(pile: Pile): TemplateResult {
   const { heading, cover, decided, sheets, width, deco } = pile;
-  const words = deco.label;
+  const words = deco.label + (pile.dim ? ', nothing found' : '');
   const count = deco.at('caption');
   const pins = html`${pile.pins}${deco.at('edge')}`;
   const frames = heading.frames;
@@ -56,7 +58,7 @@ export function renderPile(pile: Pile): TemplateResult {
     // The caption names the group where a slide's names its title; the pages go to the tooltip.
     const { number, rest } = titleNumber(heading.title);
     return html`
-      <button class="stub in-folder ${small} ${deco.class}" style=${style} ${dataAttributes(deco.data)}
+      <button class="stub in-folder ${small} ${pile.dim ? 'dim' : ''} ${deco.class}" style=${style} ${dataAttributes(deco.data)}
         data-stub=${heading.id} data-fk="p${heading.id}" data-sheets=${sheets} data-cover=${cover.label}
         ?data-decided=${decided}
         aria-expanded="false" aria-label="${heading.title}: show the ${slides}${words}" title="${heading.title}: ${pages}, ${slides}${words}"
@@ -73,7 +75,7 @@ export function renderPile(pile: Pile): TemplateResult {
   }
   if (pile.kind === 'own') {
     return html`
-      <button class="stub own ${small} ${deco.class}" style=${style} ${dataAttributes(deco.data)}
+      <button class="stub own ${small} ${pile.dim ? 'dim' : ''} ${deco.class}" style=${style} ${dataAttributes(deco.data)}
         data-pile=${heading.id} data-fk="p${heading.id}" data-sheets=${sheets} data-cover=${cover.label}
         ?data-decided=${decided}
         aria-expanded="false" aria-label="${heading.title}: show the ${slides}${words}" title="${heading.title}: show the ${slides}${words}"
@@ -88,7 +90,7 @@ export function renderPile(pile: Pile): TemplateResult {
       </button>`;
   }
   return html`
-    <div class="stub ${small} ${deco.class}" style=${style} ${dataAttributes(deco.data)}
+    <div class="stub ${small} ${pile.dim ? 'dim' : ''} ${deco.class}" style=${style} ${dataAttributes(deco.data)}
       data-stub=${heading.id} data-sheets=${sheets} data-cover=${cover.label}
       ?data-decided=${decided}
       aria-hidden="true" title="${heading.title}: show the ${slides}${words}"

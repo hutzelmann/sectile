@@ -169,7 +169,7 @@ export class SlideSelection {
    */
   key(event: KeyboardEvent): boolean {
     if ((event.key === 'a' || event.key === 'A') && (event.ctrlKey || event.metaKey) && !event.altKey && this.#parts.document.model) {
-      // Select everything that is shown, as in a file manager.
+      // Select everything, as in a file manager; under a search what it found, however the rest is shown.
       this.set(new Set(this.#parts.search.order()), this.#anchor);
       return true;
     }
@@ -247,7 +247,7 @@ export class SlideSelection {
   #before: { selected: Set<number>; anchor: number | null } | null = null;
 
   #clickSelect(frameIndex: number, toggle: boolean, extend: boolean): void {
-    const next = clickSelection(this.state.selected, this.#anchor, frameIndex, { toggle, extend }, this.#parts.search.order());
+    const next = clickSelection(this.state.selected, this.#anchor, frameIndex, { toggle, extend }, this.#parts.search.order(true));
     this.set(next.selected, next.anchor);
     this.#last = frameIndex;
   }

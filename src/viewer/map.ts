@@ -67,11 +67,11 @@ export class DeckMap {
 
   /** What the map draws, anew when something it shows changed. */
   update(has: (key: string) => boolean, relaid: boolean): void {
-    const drawn = ['marked', 'map', 'selected', 'links', '_extRevision'];
+    const drawn = ['marked', 'map', 'selected', 'links', '_extRevision', 'matches'];
     if (relaid || drawn.some(has)) {
       // Under a search the map keeps the whole deck and shades what does not match, so the
       // reader sees where in the lecture the matches lie.
-      this.#layout = this.#parts.view.layout && this.#parts.search.matches && this.state.map ? this.#parts.view.computeLayout(null) : this.#parts.view.layout;
+      this.#layout = this.#parts.view.layout && this.#parts.search.laid && this.state.map ? this.#parts.view.computeLayout(null) : this.#parts.view.layout;
       this.#geometry = this.#layout ? {
         layout: this.#layout, rowWidth: this.#parts.view.state.rowWidth, tileWidth: this.#parts.zoom.width, gap: this.#parts.zoom.gap,
         padding: this.#parts.view.padding, captionHeight: this.#parts.view.captionHeight, marked: this.#parts.navigate.state.marked, matches: this.#parts.search.matches,

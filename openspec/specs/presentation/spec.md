@@ -35,13 +35,14 @@ comparison SHALL be as it was. The slide SHALL be announced to assistive technol
   the earlier version again
 
 ### Requirement: Leaving the presentation
-Escape, `F` and an exit button SHALL lead back to the lightbox at the slide shown. The button
+Escape, `F` and an exit button SHALL lead back to where the presentation began: to the lightbox
+at the slide shown, or to the overview (see "Presenting from the overview"). The button
 SHALL show at the start, when the mouse moves, on a tap and on keyboard focus, and SHALL go after
 about two seconds, with the mouse pointer. When the lightbox is closed by the host, the
 presentation SHALL end.
 
 #### Scenario: Escape
-- **WHEN** the reader presents `0:04`, steps to `0:05` and presses Escape
+- **WHEN** the reader presents `0:04` from the lightbox, steps to `0:05` and presses Escape
 - **THEN** the lightbox shows `0:05` with its header, and a second Escape closes it
 
 #### Scenario: Button fades
@@ -57,7 +58,8 @@ Right, Down, Page Down, Space, Enter, `N` and a mouse click SHALL go one step fo
 Page Up, Shift+Space, Backspace and `P` one step back. Shift with any arrow key SHALL go by whole
 slides, to the fully built slide: with Right or Down forward, with Left or Up back. Home and End
 SHALL go to the first and the last slide. These keys are the lightbox's too (see lightbox). Swipes SHALL step as in the lightbox.
-Stepping SHALL go through the slides shown in the grid. A click on a link SHALL follow the link
+Stepping SHALL go through the slides a search found, as in the lightbox, also while the others
+stand in the grid greyed. A click on a link SHALL follow the link
 and not step; it SHALL show the step the lightbox shows for that link.
 
 #### Scenario: Keys
@@ -110,3 +112,61 @@ on leaving. A refusal SHALL NOT disturb the presentation.
 #### Scenario: Held and given back
 - **WHEN** the reader enters and leaves the presentation
 - **THEN** the screen lock was requested once and released
+
+### Requirement: Presenting from the overview
+Where the browser allows the full screen, the line of the search SHALL hold a button, and the
+overview the key `F`, that present the pages a search found, at the first step of a page. `F`
+SHALL begin at the page chosen (the card that has the focus when `F` is pressed, else the one
+page selected, found or not), else at the first page found that is in view or after it, else at
+the last page found. The button, which says "Present these 7", SHALL begin at the one page
+selected if it is among the pages found, else where a talk through these pages stopped before
+the last of them, else at the first page found, wherever the view stands. The page a talk was
+left on, which is selected by that, SHALL count as the talk's place and not as a page selected. Without
+a search `F` SHALL present all pages in the same way. The cancelable `select` event SHALL fire
+as for any page that is opened. Leaving a presentation begun this way SHALL lead back to the
+overview, at the page shown last, and not to the lightbox.
+
+#### Scenario: From the first
+- **WHEN** `anchor` finds 7 pages, the reader has scrolled to the last of them and activates
+  "Present these 7"
+- **THEN** the first page found fills the screen
+
+#### Scenario: On where it stopped
+- **WHEN** the reader has presented up to `1:02`, left the presentation, scrolled elsewhere and
+  activates "Present these 7" again
+- **THEN** `1:02` fills the screen
+
+#### Scenario: A page selected
+- **WHEN** one page found is selected and the reader activates "Present these 7"
+- **THEN** that page fills the screen
+
+#### Scenario: A greyed page selected
+- **WHEN** one greyed page is selected, as after it was enlarged, and the reader activates
+  "Present these 7"
+- **THEN** the talk goes on where it stopped, else the first page found fills the screen; `F`
+  with the focus on the greyed page presents that page
+
+#### Scenario: After the end
+- **WHEN** a talk was left on the last page found and the reader activates "Present these 7"
+- **THEN** the first page found fills the screen
+
+#### Scenario: Present these
+- **WHEN** `anchor` finds 7 pages, the grid stands at its top, nothing is selected and the
+  reader activates "Present these 7"
+- **THEN** the first page found fills the screen at its first step, and Right leads through the
+  7 pages found only
+
+#### Scenario: At the page chosen
+- **WHEN** the others are greyed, the reader clicks the greyed `0:05` and presses `F`
+- **THEN** `0:05` fills the screen, and Right shows the next page found after it, since no
+  presentation went before
+
+#### Scenario: Back to the overview
+- **WHEN** the reader presses Escape in a presentation begun from the overview
+- **THEN** the overview shows, with the page shown last in view, and no lightbox
+
+#### Scenario: Another page in between
+- **WHEN** the others are greyed and the reader, presenting the pages found, presses Escape,
+  clicks a greyed card and presses `F`
+- **THEN** that page fills the screen after these three steps, the search still holds, and
+  Right leads to the page found after the one the talk stood at

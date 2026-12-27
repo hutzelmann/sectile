@@ -7,6 +7,7 @@ import { SearchIndex } from '../core/search.js';
 import type { FilterDetail } from './details.js';
 import { throughFilters } from './filters.js';
 import { searchStatus } from './panels.js';
+import { presentFound } from './results.js';
 import { drawn, type ViewerParts } from './parts.js';
 
 export class Search implements ReactiveController {
@@ -22,6 +23,8 @@ export class Search implements ReactiveController {
   #index: SearchIndex | null = null;
   /** What the search alone lets through; `matches` is that, narrowed by "related only". */
   #found: Set<number> | null = null;
+  /** A query typed among greyed pages found nothing yet. */
+  #seeking = false;
   #lastQuery = '';
   /** The sentence of an extension's filter that left nothing. */
   #emptyNote: string | null = null;
@@ -49,6 +52,16 @@ export class Search implements ReactiveController {
     return this.state.matches;
   }
 
+  /** True where the pages outside the matches stay in the grid, greyed. */
+  get greys(): boolean {
+    return this.#parts.host.unmatched === 'grey';
+  }
+
+  /** The pages the grid lays out; null for all: without a filter, and where the others are greyed. */
+  get laid(): Set<number> | null {
+    return this.greys ? null : this.state.matches;
+  }
+
   get query(): string {
     return this.state.query;
   }
@@ -67,6 +80,9 @@ export class Search implements ReactiveController {
     this.#found = null;
     this.state.query = '';
     this.#lastQuery = '';
+    this.#at = null;
+    this.#parts.opening.left = null;
+    this.#parts.opening.forget();
     this.state.progress = 0;
   }
 
@@ -90,14 +106,42 @@ export class Search implements ReactiveController {
     // Down from the search field: to the pages, at the one the keys stand on.
     if (event.key === 'ArrowDown' && !event.ctrlKey && !event.altKey && !event.metaKey && (event.composedPath()[0] as Element).matches?.('input[type="search"]')
       && this.#parts.selection.keys.enter()) event.preventDefault();
+    if (event.key === 'Enter' && (event.composedPath()[0] as Element).matches?.('.search > input')) {
+      // Enter does not wait for the typing to pause. Among greyed pages it goes on to the next one found.
+      this.run();
+      if (this.greys) this.#next(event.shiftKey ? -1 : 1);
+      event.preventDefault();
+    }
     if (event.key !== 'Escape' || this.state.query === '') return;
     this.state.query = '';
     this.run();
     event.preventDefault();
   }
 
-  /** `/` goes to the search box; false for any other key. */
+  /** The page found that Enter went to last. */
+  #at: number | null = null;
+
+  /** Goes to the page found after (or before) the one gone to last, else after the top of the view; round the end. */
+  #next(direction: 1 | -1): void {
+    const found = this.order();
+    if (!this.state.matches || found.length === 0) return;
+    const top = this.#parts.scroll.topFrame() ?? 0;
+    let at = this.#at !== null ? found.indexOf(this.#at) : -1;
+    if (at < 0) {
+      const after = found.findIndex((index) => index >= top);
+      at = (after < 0 ? found.length : after) - (direction === 1 ? 1 : 0);
+    }
+    this.#at = found[(at + direction + found.length) % found.length];
+    this.#parts.navigate.reveal(this.#at, { mark: true, centre: true });
+  }
+
+  /** `/` goes to the search box, `F` presents from the overview; false for any other key. */
   key(event: KeyboardEvent): boolean {
+    if (event.key === 'f' || event.key === 'F') {
+      // The card that has the focus is the page chosen.
+      const tile = event.composedPath().find((element) => element instanceof HTMLElement && element.classList.contains('tile')) as HTMLElement | undefined;
+      return presentFound(this.#parts, tile ? Number(tile.dataset.frame) : null);
+    }
     if (event.key !== '/') return false;
     this.#parts.host.renderRoot.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
     return true;
@@ -131,6 +175,19 @@ export class Search implements ReactiveController {
     const typed = this.state.query.trim() !== this.#lastQuery;
     this.#lastQuery = this.state.query.trim();
     if (same) return;
+    this.#settle(typed, matches);
+    this.#found = matches;
+    if (typed) {
+      this.#at = null;
+      this.#parts.opening.forget();
+    }
+    this.filter();
+    this.#tell();
+  }
+
+  /** Where the view stands once the result has changed. */
+  #settle(typed: boolean, matches: ReadonlySet<number> | null): void {
+    if (typed) this.#seeking = false;
     if (typed && matches === null) {
       // The search is emptied: what was found stays in view, among all the others again.
       this.#parts.scroll.keepPlace();
@@ -138,18 +195,83 @@ export class Search implements ReactiveController {
       // A new query starts at the top with every section open: a folded section must not
       // hide a match. Results that only grow as slide text arrives keep the reader's place.
       this.#parts.folds.openAll();
-      this.#parts.scroll.show(null);
-      this.#parts.scroll.toTop();
+      if (this.greys) {
+        this.#seeking = !this.#toMatch(matches!);
+      } else {
+        this.#parts.scroll.show(null);
+        this.#parts.scroll.toTop();
+      }
+    } else if (this.greys && this.#seeking && matches) {
+      // Nothing was found when the query was typed: the first pages found as the text arrives come into view.
+      this.#seeking = !this.#toMatch(matches);
     } else {
       this.#parts.scroll.keepPlace();
     }
-    this.#found = matches;
-    this.filter();
-    const count = matches ? matches.size : model.frames.length;
+  }
+
+  #tell(): void {
+    const total = this.#parts.document.model?.frames.length ?? 0;
     this.#parts.host.dispatchEvent(new CustomEvent<FilterDetail>('filter', {
-      detail: { query: this.state.query.trim(), count, total: model.frames.length },
+      detail: { query: this.state.query.trim(), count: this.#found ? this.#found.size : total, total, unmatched: this.#parts.host.unmatched },
       bubbles: true, composed: true,
     }));
+  }
+
+  /**
+   * Among all the pages, greyed ones included, the place stays where a page found is in view;
+   * else the first one found after it comes into view, else the last one before it. False
+   * while nothing was found yet.
+   */
+  #toMatch(matches: ReadonlySet<number>): boolean {
+    const near = this.#near(matches);
+    if (near === null) this.#parts.scroll.keepPlace();
+    else this.#parts.scroll.show({ kind: 'frame', id: near, align: 'centre' });
+    return matches.size > 0;
+  }
+
+  /**
+   * The place to keep while pages come or go around it: that of the card the reader was at
+   * (the one selected alone, gone to, or enlarged last) where it is in view, else of what is
+   * at the top.
+   */
+  #chosenPlace(): ReturnType<ViewerParts['scroll']['anchorAt']> {
+    const root = this.#parts.host.renderRoot as ShadowRoot;
+    const view = root.querySelector('.scroller')?.getBoundingClientRect();
+    const { selection, opening } = this.#parts;
+    const card = (selection.state.selected.size === 1 ? root.querySelector('.tile.selected') : null) ?? root.querySelector('.tile.marked')
+      ?? (opening.left === null ? null : root.querySelector(`.tile[data-frame="${opening.left}"]`));
+    const seen = (tile: Element | null | undefined): DOMRect | null => {
+      const box = tile?.getBoundingClientRect();
+      return view && box && box.bottom > view.top && box.top < view.bottom ? box : null;
+    };
+    // Else the first page found that is in view: among greyed pages, or once they are gone, it is what the reader looks at.
+    const found = this.state.matches ? [...root.querySelectorAll('.tile:not(.dim)')].find((tile) => seen(tile)) : null;
+    const box = seen(card) ?? seen(found);
+    if (view && box) return this.#parts.scroll.anchorAt(Math.max(0, box.top - view.top) + 1, box.left + 1);
+    // No page found in view: the next one after the place, else the last one before it.
+    const near = this.#near(this.state.matches);
+    return near === null ? this.#parts.scroll.anchorAt(0) : { kind: 'frame', id: near, align: 'centre' };
+  }
+
+  /** The page found that follows what is in view, else the last one before it; null where one is in view, or none was found. */
+  #near(matches: ReadonlySet<number> | null): number | null {
+    const { scroll, view } = this.#parts;
+    if (!matches || matches.size === 0) return null;
+    const first = scroll.topFrame() ?? 0;
+    const last = scroll.anchorAt(Math.max(0, view.state.viewHeight - 1));
+    // A heading at the lower edge: the pages before it are in view.
+    const end = !last ? first : last.kind === 'frame' ? last.id : Math.max(first, this.#parts.document.model!.headings[last.id].frameIndex - 1);
+    const found = [...matches].sort((a, b) => a - b);
+    if (found.some((index) => index >= first && index <= end)) return null;
+    return found.find((index) => index > end) ?? found[found.length - 1];
+  }
+
+  /** The reader chose what becomes of the pages not found: what is at the top stays there. */
+  treat(unmatched: 'hide' | 'grey'): void {
+    if (unmatched === this.#parts.host.unmatched) return;
+    this.#parts.scroll.show(this.#chosenPlace());
+    this.#parts.host.unmatched = unmatched;
+    if (this.state.matches) this.#tell();
   }
 
   filter(): boolean {
@@ -168,15 +290,18 @@ export class Search implements ReactiveController {
       : before !== null && shown.size === before.size && [...shown].every((i) => before.has(i));
     if (same) return false;
     this.state.matches = shown;
+    // A filter that no longer lets the page through where the talk stood ends that place.
+    this.#parts.opening.forget(shown);
     return true;
   }
 
-  /** Frames that stepping in the lightbox moves through: those shown in the grid. */
-  order(): number[] {
+  /** Frames that stepping in the lightbox moves through: the matches; with `laid`, those the grid holds. */
+  order(laid = false): number[] {
     const model = this.#parts.document.model;
     if (!model) return [];
+    const through = laid ? this.laid : this.state.matches;
     const order: number[] = [];
-    for (const frame of model.frames) if (!this.state.matches || this.state.matches.has(frame.index)) order.push(frame.index);
+    for (const frame of model.frames) if (!through || through.has(frame.index)) order.push(frame.index);
     return order;
   }
 

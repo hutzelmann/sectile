@@ -66,7 +66,8 @@ test.describe('Tab and the grid', () => {
     await tile(page, '0:03').locator('.thumb').focus();
     await page.getByTestId('search').fill('cartography');
     await expect(page.getByTestId('search-status')).toContainText('13 of 54');
-    for (let i = 0; i < 12 && !(await inGrid(page)); i++) await page.keyboard.press('Tab');
+    // Under a search the line below the toolbar adds three stops on the way.
+    for (let i = 0; i < 16 && !(await inGrid(page)); i++) await page.keyboard.press('Tab');
     expect(await focused(page)).toBe('3:01 thumb');
     await page.getByTestId('search').focus();
     await page.keyboard.press('Escape');

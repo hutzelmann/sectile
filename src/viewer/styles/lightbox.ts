@@ -53,6 +53,13 @@ export const lightbox = css`
       opacity: 0.7;
       font-variant-numeric: tabular-nums;
     }
+    /* A page from outside the pages found: said as clearly as the place. */
+    .among.outside {
+      padding: 1px 8px;
+      border: 1px solid rgb(255 255 255 / 0.45);
+      border-radius: 999px;
+      opacity: 1;
+    }
     /* The place reads first; the card's number, where it differs, stands quietly after it. */
     .place {
       flex: none;

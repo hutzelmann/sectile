@@ -34,7 +34,7 @@ export class Navigate {
 
   scrollToHeading(heading: Heading): void {
     this.#parts.folds.openAround(heading.parent);
-    if (this.#parts.view.shown && !this.#parts.view.shown.has(heading.id)) {
+    if (this.#parts.search.laid && this.#parts.view.shown && !this.#parts.view.shown.has(heading.id)) {
       this.#parts.search.query = '';
       this.#parts.search.run();
     }
@@ -55,7 +55,7 @@ export class Navigate {
     this.#parts.folds.openAround(frame.heading);
     // A slide in a pile without a name: the pile opens.
     if (frame.heading) this.#parts.folds.unpile(frame.heading);
-    if (this.#parts.search.matches && !this.#parts.search.matches.has(frameIndex)) {
+    if (this.#parts.search.laid && !this.#parts.search.laid.has(frameIndex)) {
       // Hidden: by "related only", by an extension, by the search, or by several. Lift what hides it.
       if (this.#parts.host.relatedOnly) this.#parts.host.relatedOnly = false;
       this.#parts.extensions.lift(frameIndex);

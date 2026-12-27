@@ -15,11 +15,16 @@ export class Opening {
   readonly state: {
     /** The slide shown in the lightbox; null while it is closed. */
     position: LightboxPosition | null;
+    /**
+     * The page found that a presentation showed last: after a page from outside the search,
+     * the talk goes on from it. Null without one.
+     */
+    resume: number | null;
   };
 
   constructor(parts: ViewerParts) {
     this.#parts = parts;
-    this.state = drawn(parts, { position: null as LightboxPosition | null });
+    this.state = drawn(parts, { position: null as LightboxPosition | null, resume: null as number | null });
   }
 
   #large = false;
@@ -62,7 +67,8 @@ export class Opening {
    * index, or -1. Returns what to call once the new version is in place.
    */
   adopt(old: DocumentModel, model: DocumentModel, move: (index: number) => number): () => void {
-    const { position } = this.state;
+    const { position, resume } = this.state;
+    if (resume !== null) this.state.resume = move(resume) >= 0 ? move(resume) : null;
     const shown = position ? move(position.frame) : -1;
     // A talk goes on when its slide is gone: at the nearest one before, else after.
     let instead = -1;
@@ -86,6 +92,7 @@ export class Opening {
     if (!frame) return false;
     const last = frame.pages.length - 1;
     this.state.position = { frame: index, step: Math.min(last, Math.max(0, step ?? last)) };
+    this.#remember();
     return true;
   }
 
@@ -99,6 +106,7 @@ export class Opening {
     });
     if (!this.#parts.host.dispatchEvent(event)) return;
     this.state.position = { frame: frame.index, step };
+    this.#remember();
     if (this.#parts.host.deepLinks) this.#parts.address.write({ slide: frame.name });
   }
 
@@ -108,14 +116,49 @@ export class Opening {
 
   readonly onNavigate = (event: CustomEvent<LightboxPosition>): void => {
     this.state.position = event.detail;
+    this.#remember();
     const { host, address, document: { model } } = this.#parts;
     if (host.deepLinks && model) address.write({ slide: model.frames[event.detail.frame].name });
   };
 
+  /** The presentation was started from the overview: leaving it leads back there. */
+  fromOverview = false;
+  /** The page the large view was closed on last; null before, and for another PDF. */
+  left: number | null = null;
+
+  /** The presentation began or ended. */
+  onPresenting(): void {
+    this.announce();
+    this.#remember();
+    if (!this.#presenting && this.fromOverview) this.close();
+  }
+
+  get #presenting(): boolean {
+    return this.#parts.host.renderRoot.querySelector('sectile-lightbox')?.presenting ?? false;
+  }
+
+  /**
+   * A page found that is presented is where the talk stands; so is one that is enlarged once
+   * a talk has begun. A page from outside the search leaves that as it is.
+   */
+  #remember(): void {
+    const { position, resume } = this.state;
+    const matches = this.#parts.search.matches;
+    if (!position || !matches?.has(position.frame) || (resume === null && !this.#presenting)) return;
+    if (resume !== position.frame) this.state.resume = position.frame;
+  }
+
+  /** The talk has no place any more: another search, another PDF. With `unless`, only where these pages do not hold it. */
+  forget(unless: ReadonlySet<number> | null = null): void {
+    if (this.state.resume !== null && !unless?.has(this.state.resume)) this.state.resume = null;
+  }
+
   readonly close = (): void => {
     const position = this.state.position;
+    this.fromOverview = false;
     if (!position) return;
     this.state.position = null;
+    this.left = position.frame;
     // The address named the open slide; closed, it would only mark that slide on the next visit.
     if (this.#parts.host.deepLinks) this.#parts.address.write({ slide: null });
     // A single selected slide follows the reader to the slide they left the lightbox on;

@@ -84,6 +84,29 @@ export class Folds {
     return this.#counts;
   }
 
+  /** How many slides under a heading the search found; null without a search. */
+  found(id: number): number | null {
+    const matches = this.#parts.search.matches;
+    if (!matches) return null;
+    if (this.#foundFor !== matches) {
+      this.#foundFor = matches;
+      this.#found = new Map();
+      const frames = this.#parts.document.model?.frames ?? [];
+      for (const index of matches) for (let h = frames[index]?.heading ?? null; h; h = h.parent) this.#found.set(h.id, (this.#found.get(h.id) ?? 0) + 1);
+    }
+    return this.#found.get(id) ?? 0;
+  }
+
+  #found = new Map<number, number>();
+  #foundFor: ReadonlySet<number> | null = null;
+
+  /** The number beside a heading: its slides, and under a search how many of them were found ("3 of 16"). */
+  said(id: number): string {
+    const count = this.#counts.get(id) ?? 0;
+    const found = this.found(id);
+    return found === null || count === 0 ? String(count) : `${found} of ${count}`;
+  }
+
   /** Opens every section and pile, so that none hides a match of a search. */
   openAll(): void {
     if (this.state.collapsed.size > 0) this.state.collapsed = new Set();

@@ -178,7 +178,7 @@ export class Trays {
     const deco = decorated(this.#parts.extensions.decorate(groupTarget(heading, 'tab', true)));
     const button = html`
       <button class="heading-button" data-fk="h${heading.id}" aria-expanded="false"
-        data-count=${this.#parts.folds.counts.get(heading.id) ?? 0} aria-label=${heading.title + deco.label} title=${heading.title}
+        data-count=${this.#parts.folds.said(heading.id)} aria-label=${heading.title + deco.label} title=${heading.title}
         @click=${() => this.#parts.folds.openFolder(heading, 'all')}>
         <span class="chevron">${icons.chevron}</span>
         <span class="heading-text">${heading.title}</span>
@@ -212,7 +212,7 @@ export class Trays {
     const deco = decorated(this.#parts.extensions.decorate(groupTarget(heading, 'name', collapsed)));
     const button = html`
       <button class="heading-button" data-fk="h${heading.id}" aria-expanded=${collapsed ? 'false' : 'true'}
-        data-count=${this.#parts.folds.counts.get(heading.id) ?? 0} aria-label=${heading.title + deco.label} title=${heading.title}
+        data-count=${this.#parts.folds.said(heading.id)} aria-label=${heading.title + deco.label} title=${heading.title}
         @click=${() => this.#parts.folds.toggle(heading)}>
         <span class="chevron ${collapsed ? '' : 'open'}">${icons.chevron}</span>
         <span class="heading-text">${heading.title}</span>

@@ -11,7 +11,7 @@ test.describe('search', () => {
     await expect(page.getByRole('heading')).toHaveText(['2. Tidal Modelling', '1. Tidal Modelling part 1']);
     await expect(page.getByTestId('search-status')).toHaveText('1 of 54');
     const filters = await page.evaluate(() => (window as unknown as { __filters: { count: number }[] }).__filters);
-    expect(filters[filters.length - 1]).toEqual({ query: 'keelbaot', count: 1, total: 54 });
+    expect(filters[filters.length - 1]).toEqual({ query: 'keelbaot', count: 1, total: 54, unmatched: 'hide' });
 
     // Large, the slide says that it is the only one shown: "Next" has nowhere to go.
     await tile(page, '2:03').locator('.thumb').dblclick();

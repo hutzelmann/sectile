@@ -146,7 +146,7 @@ test.describe('chips edit the query', () => {
     await chip(page, 'exam').locator('.facet-main').click();
     await expect(search(page)).toHaveValue('grading #exam');
     await expect.poll(() => labels(page)).toEqual(['1:13']);
-    await expect.poll(() => filters(page).then((list) => list.at(-1))).toEqual({ query: 'grading #exam', count: 1, total: 54 });
+    await expect.poll(() => filters(page).then((list) => list.at(-1))).toEqual({ query: 'grading #exam', count: 1, total: 54, unmatched: 'hide' });
     await expect(chip(page, 'exam')).toHaveClass(/\brequired\b/);
     await expect(chip(page, 'exam').locator('.facet-main')).toHaveAttribute('aria-pressed', 'true');
   });

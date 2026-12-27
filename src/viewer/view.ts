@@ -115,6 +115,26 @@ export class GridView implements ReactiveController {
     this.#parts.scroll.pushedBy(shift);
   }
 
+  /** True while the layout holds every page: without a filter, or with the pages not found greyed. */
+  #whole = false;
+
+  /**
+   * Lays the grid out anew where what it depends on changed; true when it did. Where only the
+   * matches changed and the grid holds every page anyway, greyed or not, no row moves.
+   */
+  update(has: (key: string) => boolean, refiltered: boolean): boolean {
+    const keys = ['model', 'tileWidth', 'rowWidth', 'collapsed', 'piled', 'unfolded', 'overlays', 'emptySections', 'unmatched'];
+    const other = !this.#layout || keys.some(has);
+    if (!other && !refiltered && !has('matches')) return false;
+    const model = this.#parts.document.model;
+    if (!other && model && this.#whole && this.#parts.search.laid === null) {
+      this.#shown = visibleHeadings(model, this.#parts.search.matches);
+      return false;
+    }
+    this.relayout();
+    return true;
+  }
+
   relayout(): void {
     const model = this.#parts.document.model;
     if (!model || !this.#parts.previews.source || this.state.rowWidth <= 0) {
@@ -122,7 +142,8 @@ export class GridView implements ReactiveController {
       return;
     }
     this.#shown = visibleHeadings(model, this.#parts.search.matches);
-    this.#layout = this.computeLayout(this.#parts.search.matches);
+    this.#whole = this.#parts.search.laid === null;
+    this.#layout = this.computeLayout(this.#parts.search.laid);
   }
 
   /** The grid as it is laid out for these matches; `null` lays out the whole deck. */

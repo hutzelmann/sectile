@@ -25,8 +25,8 @@ test.describe('robustness', () => {
     }
     const filters = await page.evaluate(() => (window as unknown as { __filters: { query: string; count: number; total: number }[] }).__filters);
     expect(filters.map((f) => f.query)).toEqual(queries);
-    expect(filters[2]).toEqual({ query: 'zzzzqqqq', count: 0, total: 54 });
-    expect(filters[3]).toEqual({ query: '', count: 54, total: 54 });
+    expect(filters[2]).toEqual({ query: 'zzzzqqqq', count: 0, total: 54, unmatched: 'hide' });
+    expect(filters[3]).toEqual({ query: '', count: 54, total: 54, unmatched: 'hide' });
   });
 
   test('works again after the element was removed and added back', async ({ page }) => {

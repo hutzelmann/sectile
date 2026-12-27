@@ -8,6 +8,7 @@ import { downloadControl } from './download.js';
 import { icons } from './icons.js';
 import { drawn, type ViewerParts } from './parts.js';
 import { iconOf } from './pieces.js';
+import { renderResults } from './results.js';
 import { barName, renderBarButton } from './surfaces.js';
 import { readStoredFlag, storeFlag } from './util.js';
 
@@ -180,7 +181,8 @@ export class Toolbar {
     const open = this.state.changes && entries.length > 0;
     // A section that shows always needs no open bar; alone, it names the bar.
     const always = this.#parts.surfaces.always();
-    return html`
+    // The line of the search stands first, next to the search box it belongs to.
+    return html`${renderResults(this.#parts)}
       <div class="changes" data-testid="changes" role="group" aria-label=${open || always === null ? barName(entries) : always}
         ?hidden=${!open && always === null}>
       ${this.#parts.surfaces.renderSections(open)}

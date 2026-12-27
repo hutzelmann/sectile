@@ -124,7 +124,9 @@ shorter: a few letters tell more than none.
 - **THEN** it ends in an ellipsis on the same line and the card is no taller than its neighbours
 
 ### Requirement: Headings show the size of their section
-A heading in the grid SHALL show the number of slides below it, sub-sections included. The number
+A heading in the grid SHALL show the number of slides below it, sub-sections included. While a
+search or filter holds it SHALL show how many of them were found as well, "3 of 16", whether the
+others are hidden or greyed. The number
 SHALL NOT be part of the heading's text or accessible name. The name of a group SHALL show the
 number as well, unless the part of the row that carries the name is narrower than 120 CSS pixels.
 
@@ -140,6 +142,11 @@ number as well, unless the part of the row that carries the name is narrower tha
 - **WHEN** the reader zooms out as far as possible and the first row of a group holds one of its
   tiles
 - **THEN** that name shows no number
+
+#### Scenario: Under a search
+- **WHEN** the reader types `anchor` on the fixture deck
+- **THEN** the heading "0. Organization" shows "2 of 13", with the others hidden and with the
+  others greyed, and 13 again once the search is cleared
 
 ### Requirement: Overlay steps collapsed
 With `overlays` set to `collapse` (the default), a frame with several steps SHALL be shown as one
@@ -207,7 +214,8 @@ last without Shift up to this one; with Ctrl as well, that range SHALL be added 
 
 ### Requirement: Selecting slides with the keyboard
 Space on a focused tile SHALL add it to the selection or remove it, Shift+Space SHALL extend the
-selection to it, Ctrl+A SHALL select all slides shown, and Escape SHALL clear the selection.
+selection to it, Ctrl+A SHALL select all slides, under a search those it found, whether the
+others are hidden or greyed, and Escape SHALL clear the selection.
 
 #### Scenario: Space and Shift+Space
 - **WHEN** the reader presses Space on `0:02`, moves focus to `0:04` and presses Shift+Space
@@ -217,14 +225,23 @@ selection to it, Ctrl+A SHALL select all slides shown, and Escape SHALL clear th
 - **WHEN** a search shows the thirteen slides of one chapter and the reader presses Ctrl+A
 - **THEN** those thirteen slides are selected
 
+#### Scenario: Select all among greyed pages
+- **WHEN** `anchor` finds 7 pages, the others are greyed and the reader presses Ctrl+A
+- **THEN** the 7 pages found are selected and no greyed one
+
 ### Requirement: Selection follows what is shown
 Selected tiles SHALL be marked in the grid and in the map. Under a search, a range SHALL take in
-only the slides shown.
+only the slides in the grid: those found, and where the others are greyed, the greyed ones
+between as well. The arrow keys SHALL move through the slides in the grid in the same way.
 
 #### Scenario: Range under a filter
 - **WHEN** a search shows three slides far apart and the reader clicks the first and Shift-clicks
   the last
 - **THEN** those three slides are selected and no hidden one
+
+#### Scenario: Range among greyed pages
+- **WHEN** the others are greyed and the reader clicks `0:03` and Shift-clicks `0:06`
+- **THEN** `0:03` to `0:06` are selected, the greyed ones between included
 
 ### Requirement: Selection as a page range
 The selection SHALL be available as text: the page labels in document order, three or more

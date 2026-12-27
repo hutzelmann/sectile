@@ -75,7 +75,7 @@ export class Grid {
       const deco = decorated(this.#parts.extensions.decorate(groupTarget(heading, 'row', row.collapsed)));
       const button = html`
         <button class="heading-button" data-fk="h${heading.id}" aria-expanded=${row.collapsed ? 'false' : 'true'}
-          data-count=${this.#parts.folds.counts.get(heading.id) ?? 0} aria-label=${heading.title + deco.label}
+          data-count=${this.#parts.folds.said(heading.id)} aria-label=${heading.title + deco.label}
           @click=${() => this.#parts.folds.toggle(heading)}>
           <span class="chevron ${row.collapsed ? '' : 'open'}">${icons.chevron}</span>
           <span class="heading-text">${heading.title}</span>
@@ -152,7 +152,7 @@ export class Grid {
       decided: frames.length === 1 || this.#parts.previews.coverKnown(heading.id),
       pins: this.#parts.tags.pinEdge(this.#parts.tags.pileTags(heading)),
       deco: decorated(this.#parts.extensions.decorate(groupTarget(heading, 'pile', true))),
-      kind: section ? 'folder' : cell.own ? 'own' : 'group',
+      kind: section ? 'folder' : cell.own ? 'own' : 'group', dim: this.#parts.search.greys && this.#parts.folds.found(heading.id) === 0,
       word: cardWord(this.#parts.document.model),
       open: section ? () => this.#parts.folds.openFolder(section, heading) : cell.own ? () => this.#parts.folds.openPile(heading) : () => this.#parts.folds.toggle(heading),
     })}</div>`;
@@ -163,6 +163,11 @@ export class Grid {
     const model = this.#parts.document.model!;
     const word = cardWord(model);
     return model.sources.length > 1 ? `${model.sources[source].title}, ${word} ${label}` : `${word === 'slide' ? 'Slide' : 'Page'} ${label}`;
+  }
+
+  /** Not found by the search and kept in the grid: greyed, and said so. */
+  #lost(frame: Frame): { mark: string; words: string } {
+    return this.#parts.search.matches?.has(frame.index) === false ? { mark: 'dim', words: ', not found' } : { mark: '', words: '' };
   }
 
   #tile(tile: TileSpec): TemplateResult {
@@ -182,11 +187,12 @@ export class Grid {
     const size = caption <= 26 ? 'small' : 'large';
     const only = whole ? null : step;
     const deco = decorated(this.#parts.extensions.decorate({ kind: 'slide', frame, step: only, small: size === 'small' }));
+    const lost = this.#lost(frame);
     return html`
-      <div class="tile ${size} ${this.#parts.navigate.state.marked === frame.index ? 'marked' : ''} ${selected ? 'selected' : ''} ${linkTo ? 'link-to' : ''} ${linkFrom ? 'link-from' : ''} ${deco.class}" role="gridcell" aria-selected=${selected ? 'true' : 'false'} style="width:${width}px;--_image-height:${imageHeight}px" ${dataAttributes(deco.data)}
+      <div class="tile ${size} ${lost.mark} ${this.#parts.navigate.state.marked === frame.index ? 'marked' : ''} ${selected ? 'selected' : ''} ${linkTo ? 'link-to' : ''} ${linkFrom ? 'link-from' : ''} ${deco.class}" role="gridcell" aria-selected=${selected ? 'true' : 'false'} style="width:${width}px;--_image-height:${imageHeight}px" ${dataAttributes(deco.data)}
         data-frame=${frame.index} data-label=${frame.label} data-step=${step}>
         ${deco.at('strip')}${deco.at('picture')}
-        <button class="thumb" data-fk="t${key}" style="height:${imageHeight}px" aria-label=${name + deco.label} title=${title ?? frame.label}
+        <button class="thumb" data-fk="t${key}" style="height:${imageHeight}px" aria-label=${name + deco.label + lost.words} title=${title ?? frame.label}
           aria-pressed=${selected ? 'true' : 'false'}
           @click=${(event: MouseEvent) => this.#parts.selection.click(event, tile)}
           @dblclick=${() => this.#parts.selection.doubleClick(tile)}
@@ -211,7 +217,7 @@ export class Grid {
     const linkFrom = this.#parts.selection.relations.from.has(frame.index);
     const title = this.#parts.text.titleOf(frame) ?? '';
     // What stands directly before a page: its title is not said as loudly again.
-    const matches = this.#parts.search.matches;
+    const matches = this.#parts.search.laid;
     const before = nameBefore(this.#parts.document.model!, frame, (each) => this.#parts.text.titleOf(each), (each) => !matches || matches.has(each.index));
     // Said again it stands quietly, so that what differs is seen first and no page looks nameless.
     const caption = captionName(title, before);

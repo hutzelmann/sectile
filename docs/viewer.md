@@ -25,7 +25,12 @@ contents, the map or the window change its width.
 Double-click a page to enlarge it. Links on it work, and its text can be selected and copied.
 
 - The header says where you are, such as "5 of 54"; under a search also which of the pages
-  found, such as "2 of the 3 shown".
+  found, such as "2 of the 3 shown". Where the search keeps the other pages greyed, one of
+  them can be enlarged too: the header then says "not among the 3 found", and Next leads to
+  the next page found after it. After a presentation, Next leads on from the page found that
+  you presented last, so a talk continues where it left off; the button then says where it
+  leads ("Next: 2:11"), with the name of the PDF where that is another one of the overview
+  ("Next: Storage, page 18").
 - Step with the keys, a swipe, or the Previous and Next buttons.
 - **Present:** the button in the corner, or `F`, shows the page alone on the full screen. The
   button is missing where the browser allows no full screen: on an iPhone, and in an `<iframe>`

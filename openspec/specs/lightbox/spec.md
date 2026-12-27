@@ -88,10 +88,16 @@ the grid behind SHALL NOT react to them.
 - **THEN** the next step or slide is shown
 
 ### Requirement: Stepping follows the search filter
-While a search filter is active, stepping SHALL move through the frames shown in the grid only.
+While a search filter is active, stepping SHALL move through the frames it found only, also
+while the others stand in the grid greyed. From a frame that was not found, a step forward SHALL
+lead to the next frame found after its place and a step back to the one found before it,
+unless a talk stands elsewhere (see "A talk goes on where it left off").
 Outside the presentation the lightbox SHALL then say, after the place in the PDF, which of the
-frames shown this one is: "2 of the 3 shown", or "the only one shown". While every frame is
-shown it SHALL say nothing of the kind.
+frames found this one is: "2 of the 3 shown", or "the only one shown"; while the others are
+greyed "2 of the 3 found", or "the only one found". On a frame that was not found it SHALL say
+so, set off from the rest: "not among the 3 found" ("shown" while the others are hidden). While
+every frame is shown and none greyed it SHALL say nothing of the kind. Closing the lightbox on a
+greyed frame SHALL keep the search.
 
 #### Scenario: Filtered grid
 - **WHEN** a query leaves the frames `1:04` and `3:02` in the grid, `1:04` is open and the reader
@@ -102,6 +108,78 @@ shown it SHALL say nothing of the kind.
 - **WHEN** a query leaves one frame in the grid and it is opened
 - **THEN** the lightbox says "the only one shown"; once the query is cleared and a frame is
   opened, it says nothing of the kind
+
+#### Scenario: A greyed page
+- **WHEN** `anchor` finds `0:03` and `0:08` among others, the others are greyed and the reader
+  opens the greyed `0:05`
+- **THEN** the lightbox says "not among the 7 found"; Right shows `0:08` and "2 of the 7 found",
+  and from `0:05` Left shows `0:03`
+
+#### Scenario: Closing on a greyed page
+- **WHEN** the reader closes the lightbox on the greyed `0:05`
+- **THEN** the query is still `anchor`, and `0:05` is in view, greyed
+
+### Requirement: A talk goes on where it left off
+While a search or filter holds, the viewer SHALL remember the frame found that a presentation
+showed last. From a frame that was not found, a step forward SHALL then lead to the frame found
+after the remembered one, and a step back to the remembered one itself, whatever the place of
+the frame shown; several frames from outside in a row SHALL keep it. It SHALL hold on the way
+over the overview and for a frame reached by its number, and in the lightbox once a presentation
+went before; a frame found that is shown then is the new place. It SHALL end when the query
+changes, when a filter no longer lets the remembered frame through, and when another PDF or
+overview is opened. With nothing remembered, the step SHALL go by the place of the frame shown.
+After the last frame found, a step forward from a frame outside SHALL do nothing, as on that
+last frame. On a frame that was not found, the names of the lightbox's Previous and Next SHALL
+say where they lead, as "Next: 2:11"; where that is in another PDF of the overview than the
+frame shown, with the name of that PDF, as "Next: Storage, page 18".
+
+#### Scenario: On after a page in between
+- **WHEN** `anchor` finds `0:03`, `0:08`, `1:02`, `2:11` and three more, the others are greyed,
+  the reader presents up to `1:02`, types `3:01`, a page not found far behind, and steps forward
+- **THEN** `2:11` shows, the page found after `1:02`
+
+#### Scenario: Back to where the talk stood
+- **WHEN** the talk stands at `2:11`, the reader types `0:05` and steps back
+- **THEN** `2:11` shows
+
+#### Scenario: Two in a row
+- **WHEN** the talk stands at `0:08`, the reader types `3:01`, then `0:05`, and steps on
+- **THEN** the second step of `0:05` shows, then `1:02`
+
+#### Scenario: Steps
+- **WHEN** the talk stands at `2:11`, a page of three steps, the reader types `0:04` and steps
+  back
+- **THEN** `2:11` shows fully built, at step 3 of 3
+
+#### Scenario: At the end
+- **WHEN** the talk stands at `3:10`, the last page found, the reader types `0:05` and steps
+  forward
+- **THEN** `0:05` stays, and a step back shows `3:10`
+
+#### Scenario: Named
+- **WHEN** the talk stood at `2:11`, the reader has left it for the overview and enlarges the
+  greyed `0:05`
+- **THEN** the buttons are named "Previous: 2:11" and "Next: 3:04", and on `3:04` "Next" again
+
+#### Scenario: Into another PDF
+- **WHEN** five PDFs are one overview, the only page found is page 6 of "Backups", and the
+  reader enlarges a greyed slide of the PDF after it
+- **THEN** the button back is named "Previous: Backups, slide 6", and Next is named "Next"
+
+#### Scenario: Within the PDF
+- **WHEN** the reader enlarges a greyed page of "Backups" before that page
+- **THEN** the button is named "Next: 6"
+
+#### Scenario: Another query
+- **WHEN** the reader then searches for another phrase that finds `0:03` and `2:11` and
+  enlarges `0:05`
+- **THEN** the buttons are named "Previous: 0:03" and "Next: 2:11": by the place of `0:05`
+
+#### Scenario: Several PDFs, a page in between
+- **WHEN** several PDFs are one overview, a talk through the pages found in the second PDF
+  stands at its second page found, and the reader presents a greyed page of the first PDF by
+  way of the overview and steps forward
+- **THEN** the third page found shows, and a step back from there the second
 
 ### Requirement: Closing
 Escape or a click outside the slide SHALL close the lightbox, and the grid SHALL then show the

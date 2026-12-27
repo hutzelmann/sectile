@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { presentKey, type PresentState } from '../../src/core/present.js';
+import { presentFirst, presentStart } from '../../src/viewer/start.js';
 
 const plain: PresentState = { typed: '', blank: null, labels: ['iv', '0:01', '2:14', 'A-1', 'B-1'] };
 const press = (key: string, state: Partial<PresentState> = {}, shift = false) => presentKey(key, shift, { ...plain, ...state });
@@ -64,5 +65,58 @@ describe('keys of the presentation', () => {
       expect(press(key, { typed: '2' }), key).toBeNull();
       expect(press(key, { blank: 'black' }), key).toBeNull();
     }
+  });
+});
+
+describe('where a presentation from the overview starts', () => {
+  const found = [3, 8, 20];
+
+  it('at the one page selected, also one that was not found', () => {
+    expect(presentStart(found, new Set([8]), 0)).toBe(8);
+    expect(presentStart(found, new Set([5]), 0)).toBe(5);
+  });
+
+  it('at the first page found in view or after it, with none or several selected', () => {
+    expect(presentStart(found, new Set(), 4)).toBe(8);
+    expect(presentStart(found, new Set(), 8)).toBe(8);
+    expect(presentStart(found, new Set([3, 20]), 9)).toBe(20);
+    expect(presentStart(found, new Set(), null)).toBe(3);
+  });
+
+  it('at the last page found when none follows, and nowhere when none was found', () => {
+    expect(presentStart(found, new Set(), 30)).toBe(20);
+    expect(presentStart([], new Set(), 0)).toBeNull();
+  });
+});
+
+describe('where "Present these" starts', () => {
+  const found = [3, 8, 20];
+
+  it('at the first page found, wherever the view stands', () => {
+    expect(presentFirst(found, new Set(), null)).toBe(3);
+    expect(presentFirst(found, new Set([3, 20]), null)).toBe(3);
+    expect(presentFirst([], new Set(), null)).toBeNull();
+  });
+
+  it('where a talk through these pages stopped; a place that is not among them does not count', () => {
+    expect(presentFirst(found, new Set(), 8)).toBe(8);
+    expect(presentFirst(found, new Set(), 9)).toBe(3);
+  });
+
+  it('at the first again after a talk that ran to the last of them, which is selected by leaving there', () => {
+    expect(presentFirst(found, new Set(), 20)).toBe(3);
+    expect(presentFirst(found, new Set([20]), 20)).toBe(3);
+    expect(presentFirst(found, new Set([8]), 8)).toBe(8);
+    expect(presentFirst([3], new Set(), 3)).toBe(3);
+  });
+
+  it('at the one page selected before all else, where it is one of them', () => {
+    expect(presentFirst(found, new Set([8]), 3)).toBe(8);
+    expect(presentFirst(found, new Set([20]), null)).toBe(20);
+  });
+
+  it('a page selected that was not found does not count: on where the talk stopped, else at the first', () => {
+    expect(presentFirst(found, new Set([5]), 8)).toBe(8);
+    expect(presentFirst(found, new Set([5]), null)).toBe(3);
   });
 });
