@@ -126,6 +126,8 @@ profile.describe('a later visit', () => {
     await expect(page.getByTestId('lecture').getByRole('heading')).toHaveText('Systems');
     await page.getByTestId('lecture-open').click();
     await expect(page.locator('sectile-viewer:not([hidden]) canvas.preview[data-ready]').first()).toBeVisible({ timeout: 20000 });
+    // That the overview is open is written a moment later: a browser closed before would not have it.
+    await kept(page);
     await context.close();
 
     // Switched off in the second visit: the third finds nothing, in the profile itself.
