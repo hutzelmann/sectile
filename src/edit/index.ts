@@ -125,7 +125,9 @@ export function editing(options: EditingOptions = {}): EditingExtension {
     keys: [
       ['`F2`', 'while editing, on a heading of the table of contents: renames it; `Enter` keeps, `Esc` leaves'],
       ['`T`', 'while editing: opens the field for the tags of the selected pages'],
-      ['`Ctrl` `Z`', 'takes back the last change to the sections or tags'],
+      ['`Tab`', 'while editing, on a page: to its “+ Section”, which starts a section there'],
+      ['`Esc`', 'while editing: ends it, once no name is typed and no menu or field is open'],
+      ['`Ctrl` `Z`', 'undoes the last change to the sections or tags'],
     ],
     // Said with what else the PDF cannot give: tags can be made here.
     missing: (deck) => (deck.model.tags.length === 0 ? [{ name: 'tags of your own', why: '“Edit” in the toolbar adds them.' }] : []),

@@ -8,13 +8,15 @@ them: the list has a switch, **Keep on this device**. It is off unless you switc
 - **On**, the page keeps in this browser: the PDFs, their names, groups and order, sections and
   tags you added, whether a group is shown separately, and the place where you were. What you
   change later is kept by itself. The line at the switch says how much is kept, such as
-  "Kept: 9 PDFs, 31 MB", and that anyone who uses this browser can open them.
+  "Kept: 9 PDFs, 31 MB", and then either that anyone who uses this browser can open them or,
+  once you named, grouped or gave sections, whether that work is saved as a file.
 - **At your next visit** the start page offers them by name. **Open** shows the list as you left
   it, and the PDF or overview that was open, at its place. Nothing opens by itself.
 - **Off** removes everything kept at once. The list stays on the page until you reload.
 - **Remove** on the start page removes everything kept; it asks first, since it cannot be taken
   back. Your own files stay untouched: what is kept is a copy. In a kept list, removing a PDF
-  or **Remove all** removes it from the device too, and **Undo** keeps it again.
+  or **Remove all** removes it from the device too, and each **Undo** keeps what it brings
+  back again.
 - The page keeps **one list**. PDFs you add on the start page without opening what is kept are
   a list of their own, which is not kept; switching on there asks before it replaces the other.
 - **One tab** at a time: while the kept list is open in one tab, another tab says so and
@@ -45,7 +47,9 @@ Nothing is uploaded: what is kept stays in the storage of this browser.
 | Offers them again next time. Not for shared devices. | Off. Nothing is kept. |
 | Kept so far: “Tides”, 4 PDFs. Not these PDFs. | Off. Another list is kept, not the one shown. |
 | Keeping… | A change is being written. |
-| Kept: 4 PDFs, 31 MB. Anyone who uses this browser can open them. | Everything shown is kept. |
+| Kept: 4 PDFs, 31 MB. Anyone who uses this browser can open them. | Everything shown is kept. There is no work a file would hold. |
+| Kept: 4 PDFs, 31 MB. Not yet saved as a file. | Everything shown is kept, with names, groups, sections or tags that are in no file: **Save** has its dot. |
+| Kept: 4 PDFs, 31 MB. Saved as a file. | Everything shown is kept, and that work is in a file too. |
 | Your last changes are not kept: no room in this browser. | The list as it was before is still kept. Make room, then **Try again**. |
 | Not kept: no room in this browser for 31 MB. | Switching on failed. Nothing is kept. |
 | Not kept: this browser does not allow it here. | The browser refuses its storage, as some do with strict settings. |

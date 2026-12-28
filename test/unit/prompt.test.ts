@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { pdfFacts, type PdfFacts } from '../../src/core/features.js';
 import { buildModel } from '../../src/core/model.js';
-import { carried, carryLines, sectionsPrompt } from '../../src/core/prompt.js';
+import { askSends, carried, carryLines, sectionsPrompt } from '../../src/core/prompt.js';
 import { outlineOf, parseSections } from '../../src/core/sections.js';
 import { rawFixture } from './helpers.js';
 
@@ -116,6 +116,11 @@ describe('the prompt for the PDFs of a lecture', () => {
     const prompt = sectionsPrompt([lecture[0], { ...lecture[1], sectioned: true }]);
     expect(prompt).toMatch(/^os-2-storage\.pdf: 52 .*; it has its sections: give its header lines only, no entries$/m);
     expect(prompt).not.toMatch(/^os-1-networks\.pdf: .*it has its sections/m);
+  });
+
+  it('says that all PDFs are attached where some are asked for their names only', () => {
+    expect(askSends(true, 4)).toBe('Attach the 4 PDFs there too. They are sent to the assistant and may leave your device.');
+    expect(askSends(true, 4, true)).toBe('Attach the 4 PDFs there too, also those that have sections: the assistant says what each is called. They are sent to the assistant and may leave your device.');
   });
 
   it('says none of this about one PDF', () => {

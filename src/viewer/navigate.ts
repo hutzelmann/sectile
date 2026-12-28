@@ -42,7 +42,7 @@ export class Navigate {
     // Among several groups or folders in a row, a ring says which one was meant. A section
     // with a row of its own gets none; the ring is drawn only where a row of tiles holds it.
     this.state.ringed = isGroup(heading) || fitsFolder(heading) ? heading.id : null;
-    if (this.#parts.view.state.narrow) this.#parts.panels.state.contents = false;
+    this.#parts.panels.uncover();
     this.#parts.host.requestUpdate();
   }
 

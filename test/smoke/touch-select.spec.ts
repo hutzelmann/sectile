@@ -147,6 +147,10 @@ test.describe('a finger held on a page', () => {
     await expect(page.getByTestId('keys-help').locator('summary .by-touch')).toHaveText('By touch');
     await expect(page.getByTestId('keys-help').locator('summary .by-keys')).toBeHidden();
     await expect(page.getByTestId('touch-help').locator('th')).toHaveText(['Tap', 'Press and hold', 'Swipe', 'Pinch']);
+    // The two large views are named too: what a tap, a finger that rests and a swipe do there.
+    await expect(page.getByTestId('touch-help').locator('td')).toHaveText([
+      /Beside the enlarged page it closes it; in a presentation it goes on$/, /in a presentation it shows the button that leaves$/,
+      /^on the enlarged page and in a presentation: to the left goes on, to the right goes back$/, 'zooms']);
     await expect(page.getByTestId('keys-help').locator('kbd').first()).toBeHidden();
     await page.reload();
     await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();

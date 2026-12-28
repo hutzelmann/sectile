@@ -46,7 +46,7 @@ read to its end. A feature that needs nothing from the PDF SHALL never be drawn 
 
 #### Scenario: Pressed
 - **WHEN** the reader presses the contents control of such a PDF, or focuses it and presses Enter
-- **THEN** the dialog "Add sections" opens, the focus is on its first step, and no table of
+- **THEN** the dialog "Add sections with an assistant" opens, the focus is on its first step, and no table of
   contents opens
 
 #### Scenario: A PDF with sections
@@ -86,7 +86,8 @@ leads back.
 - **WHEN** editing is installed, the dialog for sections is open, and the reader presses
   "Tags" and then "Sections"
 - **THEN** the dialog for tags is open with "Tags" pressed and the dialog for sections closed,
-  and then the dialog for sections is open again; both are titled "Ask an assistant"
+  and then the dialog for sections is open again; the first is titled "Add tags with an
+  assistant", the second "Add sections with an assistant"
 
 #### Scenario: Only tags are missing
 - **WHEN** a PDF has sections and steps but no tags
@@ -165,7 +166,7 @@ and no sentence is added.
 ### Requirement: Sections from a pasted text
 The reader SHALL be able to paste the answer and have its sections shown in place of the PDF's
 bookmarks. What is pasted SHALL be checked at once, without a further press: the dialog SHALL
-say what was found ("4 chapters, 4 sections for 36 pages") and offer "Add these sections", which
+say what was found ("4 chapters, 4 sections for 36 pages") and offer "Use these sections", which
 closes the dialog with the sections in view and the table of contents open. A few entries on
 one level SHALL be taken as headings, each over its pages up to the next; one entry for nearly
 every page SHALL be refused, and in a PDF of fewer than 8 pages that the answer names, only one
@@ -176,7 +177,10 @@ change nothing and SHALL be kept; each problem SHALL be named with its line besi
 with a button "Copy for the assistant" and, under it, the sentence it copies to send back,
 on two lines at most and whole in its tooltip. Of an answer for
 several PDFs, what fits SHALL be offered and what does not SHALL be named by PDF. One press
-SHALL take back what was shown. What looks wrong in the result (one chapter that holds nearly
+SHALL take back what was shown. The note, or the line of editing, SHALL say what the answer
+did: "4 chapters added." where the PDF had no sections, and "4 chapters replaced the sections."
+where it had some, its own or added ones ("… added to 2 PDFs.", "… replaced the sections of 2
+PDFs." for several). What looks wrong in the result (one chapter that holds nearly
 everything, a chapter per slide, a heading without slides, many slides missing from the list)
 SHALL be said and SHALL NOT stop it. An answer that names another PDF and is taken all the same
 SHALL be said with both names ("The answer names … It is taken for …."), so that an answer
@@ -204,6 +208,11 @@ written for another PDF is seen as one.
 #### Scenario: Mend
 - **WHEN** the pasted text was made for another number of pages
 - **THEN** the dialog says so, shows a sentence for the assistant and copies it on a press
+
+#### Scenario: Replaced
+- **WHEN** a PDF shows sections and an answer with two chapters is taken for it; and when its
+  sections were removed before, so that it shows none
+- **THEN** it says "2 chapters replaced the sections."; and "2 chapters added."
 
 #### Scenario: Undo
 - **WHEN** the reader presses "Undo" in the note that says what was added
@@ -381,7 +390,7 @@ PDF shown, for when it is opened again, and for the other PDFs it holds sections
 #### Scenario: One PDF lacks sections
 - **WHEN** sections were added for two PDFs, those of `plain.pdf` are removed again, and the
   visitor opens the offer
-- **THEN** the dialog "Add sections" begins "plain.pdf has no sections yet: it gets chapters, a
+- **THEN** the dialog "Add sections with an assistant" begins "plain.pdf has no sections yet: it gets chapters, a
   table of contents, and sections you can collapse."
 
 #### Scenario: A PDF that was not asked about
@@ -448,14 +457,19 @@ SHALL stay where they are: the PDFs stay shown, and one press SHALL take the cha
 removal back. On the web page the list SHALL offer the same: once no PDF lacks sections, a
 quiet "Change sections" in the place of the offer; while some PDF lacks sections and others had
 theirs added, a quiet button beside the offer, for those others, and each of the two SHALL say
-which PDFs it is for: one PDF by the name its card shows ("Get sections for “Tides”", "Change
-sections of “Tides”"), several by their number ("Get sections for the 2 PDFs without them",
+which PDFs it is for: one PDF by the name its card shows ("Add sections for “Tides”", "Change
+sections of “Tides”"), several by their number ("Add sections for the 2 PDFs without them",
 "Change sections of the 2 PDFs that have them"); and "Change sections"
 in the menu of a PDF for that PDF alone. None of them SHALL be drawn like the button that opens PDFs. A new answer there
 SHALL replace the sections of the PDFs it names and SHALL leave what the PDFs are called and
 how they are grouped. What is changed or removed in the viewer SHALL be so in the list, and the
 other way round; a line of the list that offers to take an earlier answer back SHALL go then.
-Where an answer replaces sections, the button that takes it SHALL say "Replace the sections".
+The button that takes an answer SHALL say "Use these sections", also where it replaces sections,
+and "Use these titles" where the answer holds titles alone.
+The dialog SHALL be titled by what it is for, in the words of the button that leads to it and
+the same in the list and in the viewer: "Add sections with an assistant", and "Change sections
+with an assistant" where sections can be changed. The offer of the list SHALL read "Add sections
+with an AI assistant".
 A PDF with good bookmarks of its own SHALL have no such entry.
 
 #### Scenario: A joined overview
@@ -485,12 +499,18 @@ A PDF with good bookmarks of its own SHALL have no such entry.
 
 #### Scenario: Beside the offer
 - **WHEN** one PDF of the list lacks sections and another had its sections added
-- **THEN** "Get sections for “plain.pdf”" and a quiet "Change sections of “untitled-deck.pdf”"
-  stand side by side, and the second opens the dialog "Change sections" for the PDF that has them
+- **THEN** "Add sections for “plain.pdf”" and a quiet "Change sections of “untitled-deck.pdf”"
+  stand side by side, and the second opens the dialog "Change sections with an assistant" for the
+  PDF that has them
+
+#### Scenario: One name for the assistant
+- **WHEN** the list offers sections, and the dialog is opened from the list and from the viewer
+- **THEN** the offer reads "Add sections with an AI assistant", both dialogs are titled "Add
+  sections with an assistant", and nothing is called "Ask an assistant" or "Get sections"
 
 #### Scenario: Several on either side
 - **WHEN** two PDFs of the list lack sections and two had theirs added
-- **THEN** the buttons read "Get sections for the 2 PDFs without them" and "Change sections of
+- **THEN** the buttons read "Add sections for the 2 PDFs without them" and "Change sections of
   the 2 PDFs that have them"
 
 #### Scenario: Bookmarks of its own
@@ -620,14 +640,15 @@ heading over slides that carry added words SHALL NOT count.
 
 ### Requirement: With editing installed, the line of editing leads to the dialog
 Where a page installed editing of sections, the foot of the table of contents SHALL hold
-neither "Edit" nor "Change sections"; in reading it SHALL hold nothing. While editing, "Ask an
-assistant" in the line under the toolbar SHALL offer what "Change sections" offered: it SHALL
+neither "Edit" nor "Change sections"; in reading it SHALL hold nothing. While editing, a button
+in the line under the toolbar SHALL offer what "Change sections" offered, and SHALL say what
+the assistant is asked for: "Ask for sections". It SHALL
 open the dialog with the steps, at the steps for a new answer where sections were added; the
 dialog SHALL then hold neither the result nor "Remove sections". Where the extension asks an
-assistant for tags too, the dialog for sections and the one for tags SHALL both be titled "Ask
-an assistant"; the switch "Sections | Tags" says which is asked for. While
-the tag field is open, and where the dialog for sections offers nothing, it SHALL open the
-dialog for tags instead (see `reader-tags`). The foot SHALL then hold only the way to remove
+assistant for tags too, the switch "Sections | Tags" in the dialog for sections and in the one
+for tags leads to the other. While
+the tag field is open, and where the dialog for sections offers nothing, the button SHALL read
+"Ask for tags" and SHALL open the dialog for tags instead (see `reader-tags`). The foot SHALL then hold only the way to remove
 sections that are not in the PDF, and only where there are such: for one PDF "Remove sections",
 which brings the PDF's own bookmarks back and can be taken back with "Undo"; for several PDFs
 "Remove sections…", which opens the dialog, where it says of which PDFs. A viewer without
@@ -636,7 +657,7 @@ editing SHALL keep "Change sections" at the foot.
 #### Scenario: Added sections, editing installed
 - **WHEN** sections were added to a PDF and the table of contents is open
 - **THEN** the foot holds nothing; after "Edit" in the toolbar it holds "Remove sections"
-  alone, and "Ask an assistant" in the line opens the dialog at the steps for a new answer,
+  alone, and "Ask for sections" in the line opens the dialog at the steps for a new answer,
   without a result and without "Remove sections"
 
 #### Scenario: Several PDFs
@@ -645,8 +666,9 @@ editing SHALL keep "Change sections" at the foot.
   sections"
 
 #### Scenario: The tag field is open
-- **WHEN** the reader has opened the tag field and presses "Ask an assistant"
-- **THEN** the dialog for tags opens, titled "Ask an assistant"
+- **WHEN** the reader has opened the tag field
+- **THEN** the button in the line reads "Ask for tags", and it opens the dialog for
+  tags, titled "Add tags with an assistant"
 
 #### Scenario: Without editing
 - **WHEN** the same PDF is shown in a viewer without editing
@@ -654,13 +676,14 @@ editing SHALL keep "Change sections" at the foot.
 
 ### Requirement: A new answer says that it replaces changes by hand
 Where a page installed editing of sections and the dialog says that a new answer replaces
-sections, it SHALL say in the same line that what the reader changed in them by hand goes with
-them, before an answer can be given.
+sections, it SHALL say in the same line that what the reader changed in them by hand is lost,
+before an answer can be given; the list of the web page SHALL say it of the PDFs it changes in
+the same words.
 
 #### Scenario: Told before
 - **WHEN** the reader renamed a heading and opens the dialog to ask an assistant again
-- **THEN** the dialog says "A new answer replaces the sections shown; what you changed in them
-  by hand goes with them.", and after an answer "Undo" in the line of the editing brings the
+- **THEN** the dialog says "A new answer replaces the sections shown: what you changed in them
+  by hand is lost.", and after an answer "Undo" in the line of the editing brings the
   renamed heading back
 
 ### Requirement: What is said where tags are missing

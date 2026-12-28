@@ -155,9 +155,9 @@ test.describe('same name, same file', () => {
     await pick(page, 'talk_part1.pdf', 'plain.pdf');
     await expect(cards(page)).toHaveCount(2);
     await pick(page, 'talk_part1.pdf');
-    await expect(status(page)).toHaveText('No PDF added. Not added: talk_part1.pdf (already open).');
+    await expect(status(page)).toHaveText('No PDF added. Not added: talk_part1.pdf (already in the list).');
     await expect(cards(page)).toHaveCount(2);
-    await expect(page.getByTestId('refused')).toContainText('talk_part1.pdf (already open)');
+    await expect(page.getByTestId('refused')).toContainText('talk_part1.pdf (already in the list)');
   });
 });
 
@@ -170,9 +170,11 @@ test.describe('removing', () => {
   const names = (page: Page) => cards(page).evaluateAll((all) => all.map((one) => (one as HTMLElement).dataset.name));
 
   test('removes one and offers to undo it (scenarios: Remove one, Undo)', async ({ page }) => {
+    // The note calls the PDF what its card calls it.
+    await expect(card(page, 'talk_part1.pdf').locator('.label')).toHaveText('Harbour Timetables');
     await removeCard(page, 'talk_part1.pdf');
     await expect(cards(page)).toHaveCount(2);
-    await expect(status(page)).toContainText('Removed talk_part1.pdf.');
+    await expect(status(page)).toContainText('Removed Harbour Timetables.');
     await expect(card(page, 'talk_part2.pdf')).toBeFocused();
     await page.getByTestId('undo').click();
     expect(await names(page)).toEqual(TALK);
@@ -182,7 +184,7 @@ test.describe('removing', () => {
     await shown(page, 'talk_part1.pdf');
   });
 
-  test('offers the undo until the collection changes', async ({ page }) => {
+  test('offers the undo over a PDF opened meanwhile, and after PDFs are added', async ({ page }) => {
     await page.clock.install();
     await removeCard(page, 'plain.pdf');
     await expect(page.getByTestId('add')).toBeFocused();
@@ -193,6 +195,9 @@ test.describe('removing', () => {
     await expect(page.getByTestId('undo')).toBeVisible();
     await pick(page, 'talk_notes.pdf');
     await expect(cards(page)).toHaveCount(3);
+    await page.getByTestId('undo').click();
+    await expect(cards(page)).toHaveCount(4);
+    await expect(card(page, 'plain.pdf')).toBeVisible();
     await expect(page.getByTestId('undo')).toHaveCount(0);
   });
 

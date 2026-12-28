@@ -83,6 +83,6 @@ export const NEEDS: Readonly<Record<Need, { name: string; gives: string; holds: 
   tags: {
     name: 'Tags',
     gives: 'filters by kind of page, such as exercises',
-    holds: 'A tool writes them into the PDF as the record `SectileTags`, or a sections file beside the PDF gives them; sectile’s documentation describes both.',
+    holds: 'A tool writes them into the PDF as a record called SectileTags, or a sections file beside the PDF gives them; sectile’s documentation describes both.',
   },
 };

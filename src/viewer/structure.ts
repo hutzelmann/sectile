@@ -159,7 +159,7 @@ export class SectileStructure extends LitElement {
 
   /** What a new answer takes with it, where the reader can change sections by hand. */
   get #lost(): string {
-    return this.byHand ? '; what you changed in them by hand goes with them' : '';
+    return this.byHand ? ': what you changed in them by hand is lost' : '';
   }
 
   /** Puts the focus on the step to do, where the steps are shown. */

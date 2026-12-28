@@ -41,6 +41,8 @@ export function begin(state: EditState): void {
   ctx?.refresh({ keepPlace: true });
 }
 
+const toEdit = (viewer: HTMLElement): void => (viewer.shadowRoot?.querySelector<HTMLElement>('[data-testid="edit-tool"]') ?? viewer).focus({ preventScroll: true });
+
 /** Ends editing; every change stays. With `focus` it goes to "Edit". */
 export function end(state: EditState, focus = true): void {
   if (!state.on) return;
@@ -54,10 +56,8 @@ export function end(state: EditState, focus = true): void {
   // What the page has to say of the changes, such as how they are kept.
   const note = state.acts > 0 ? state.afterDone?.() : null;
   if (note) ctx?.say(note);
-  if (!focus || !ctx) return;
-  const root = ctx.element.shadowRoot;
-  // Once the foot is drawn anew.
-  requestAnimationFrame(() => (root?.querySelector<HTMLElement>('[data-testid="edit-tool"]') ?? ctx.element).focus({ preventScroll: true }));
+  // At once, not with the next picture: a key pressed before that would find the focus outside the viewer and be lost.
+  if (focus && ctx) toEdit(ctx.element);
 }
 
 /** The foot of the table of contents while editing: the way to remove sections that are not in the PDF. */
@@ -72,10 +72,11 @@ export function drawFoot(state: EditState, host: HTMLElement): void {
   render(state.on ? editing : nothing, host);
 }
 
-/** "Ask an assistant" in the line: for tags while their field is open or where sections cannot be asked for, else for sections. */
+/** The assistant in the line: for tags while their field is open or where sections cannot be asked for, else for sections. */
+const asksTags = (state: EditState, work: TagWork): boolean => work.open || !(state.ctx?.element as Sections | undefined)?.sectionsOffer;
+
 function ask(state: EditState, work: TagWork): void {
-  const element = state.ctx?.element as Sections | undefined;
-  if (work.open || !element?.sectionsOffer || !element.openSections?.(true)) showAsk(work);
+  if (asksTags(state, work) || !(state.ctx!.element as Sections).openSections?.(true)) showAsk(work);
 }
 
 const ACTIONS: readonly { action: Action; words: string }[] = [
@@ -210,16 +211,16 @@ export function drawEntries(state: EditState, host: HTMLElement): void {
   if (box.bottom > within.bottom && box.top - box.height - 30 > within.top) menu.classList.add('up');
 }
 
-/** The line under the toolbar: that editing is on, what happened last, and the one "Undo" and "Done". */
+/** The line under the toolbar: that editing is on, what happened last, and "Done" before the one "Undo": the button that acts stands first, as everywhere. */
 export function drawLine(state: EditState, host: HTMLElement, work: TagWork): void {
   const none = state.undoable === 0;
   render(html`
     <span class="edit-what">${unsafeHTML(PENCIL)}<span>Editing</span></span>
     <span class="edit-said" role="status" aria-live="polite" data-testid="edit-said">${state.line}</span>
     ${tagTool(work)}
-    <button class="edit-ask" data-testid="edit-ask" aria-haspopup="dialog" title="Sections or tags from an AI assistant" @click=${() => ask(state, work)}>Ask an assistant</button>
-    <button class="edit-undo" data-testid="edit-undo" aria-disabled=${none ? 'true' : 'false'} title=${none ? 'Nothing to take back yet' : 'Take back the last change'}
-      @click=${() => { state.undo(); }}>Undo</button>
-    <button class="edit-done" data-testid="edit-done" title="Leave editing. Nothing is discarded." @click=${() => end(state)}>Done</button>`, host);
+    <button class="edit-ask" data-testid="edit-ask" aria-haspopup="dialog" title="An AI assistant writes them" @click=${() => ask(state, work)}>Ask for ${asksTags(state, work) ? 'tags' : 'sections'}</button>
+    <button class="edit-done" data-testid="edit-done" title="Leave editing. Nothing is discarded." @click=${() => end(state)}>Done</button>
+    <button class="edit-undo" data-testid="edit-undo" aria-disabled=${none ? 'true' : 'false'} title=${none ? 'Nothing to undo yet' : 'Undo the last change'}
+      @click=${() => { state.undo(); }}>Undo</button>`, host);
   afterLine(work, host);
 }

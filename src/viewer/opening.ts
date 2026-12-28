@@ -106,6 +106,7 @@ export class Opening {
     });
     if (!this.#parts.host.dispatchEvent(event)) return;
     this.state.position = { frame: frame.index, step };
+    this.#parts.selection.enlarged();
     this.#remember();
     if (this.#parts.host.deepLinks) this.#parts.address.write({ slide: frame.name });
   }
@@ -144,6 +145,7 @@ export class Opening {
   #remember(): void {
     const { position, resume } = this.state;
     const matches = this.#parts.search.matches;
+    if (position && !this.#outside(position.frame)) this.#inGrid = position.frame;
     if (!position || !matches?.has(position.frame) || (resume === null && !this.#presenting)) return;
     if (resume !== position.frame) this.state.resume = position.frame;
   }
@@ -153,11 +155,22 @@ export class Opening {
     if (this.state.resume !== null && !unless?.has(this.state.resume)) this.state.resume = null;
   }
 
+  /** The page shown last that the grid holds. */
+  #inGrid: number | null = null;
+
+  /** A page the search did not find and the grid does not hold: a link led there. */
+  #outside(frame: number): boolean {
+    const { found, laid } = this.#parts.search;
+    return !!found && !!laid && !found.has(frame) && !laid.has(frame);
+  }
+
   readonly close = (): void => {
-    const position = this.state.position;
+    const shown = this.state.position;
     this.fromOverview = false;
-    if (!position) return;
+    if (!shown) return;
     this.state.position = null;
+    // Closing never empties the search: from a page it hides, the grid goes back to the one shown last that it holds.
+    const position = this.#outside(shown.frame) && this.#inGrid !== null && !this.#outside(this.#inGrid) ? { frame: this.#inGrid } : shown;
     this.left = position.frame;
     // The address named the open slide; closed, it would only mark that slide on the next visit.
     if (this.#parts.host.deepLinks) this.#parts.address.write({ slide: null });

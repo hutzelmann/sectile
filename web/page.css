@@ -15,6 +15,13 @@
   /* The strip of messages at the lower edge: dark on a light page, and raised from a dark one, not a light bar. */
   --note: light-dark(#1c2024, #2c3138);
   --note-fg: light-dark(#f6f7f9, #e8eaed);
+  /* What the viewer and the steps of the assistant take from the page, so that both are of one colour. */
+  --sectile-accent: var(--accent);
+  --sectile-accent-fg: var(--accent-fg);
+  --sectile-fg: var(--fg);
+  --sectile-muted: var(--muted);
+  --sectile-note: var(--note);
+  --sectile-note-fg: var(--note-fg);
   font-family: system-ui, sans-serif;
   line-height: 1.45;
 }
@@ -34,7 +41,7 @@ header {
   justify-content: space-between;
   border-bottom: 1px solid var(--border);
 }
-.name { display: flex; gap: 0.5rem; align-items: center; font-weight: 650; }
+.name { display: flex; gap: 0.5rem; align-items: center; font-weight: 600; }
 main { flex: 1 0 auto; }
 footer { border-top: 1px solid var(--border); color: var(--muted); font-size: 0.875rem; text-align: center; }
 footer p { margin: 0.25rem 0; text-wrap: balance; }
@@ -93,7 +100,7 @@ h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 1rem; text-wrap: balance;
 .kept-what { flex: 1 1 14rem; min-width: 0; }
 .kept h2 { margin: 0; font-size: 0.875rem; font-weight: 500; color: var(--muted); }
 .kept p { margin: 0; }
-.kept-name { font-size: 1.125rem; font-weight: 650; overflow-wrap: anywhere; }
+.kept-name { font-size: 1.125rem; font-weight: 600; overflow-wrap: anywhere; }
 .kept-facts { color: var(--muted); font-size: 0.9375rem; }
 .kept-ask { display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding-top: 0.75rem; border-top: 1px solid var(--border); }
 .kept-ask p { flex: 1 1 14rem; }
@@ -109,7 +116,7 @@ h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 1rem; text-wrap: balance;
   padding: 0 1rem 2.5rem;
   color: var(--accent);
   font-size: 1.5rem;
-  font-weight: 650;
+  font-weight: 600;
 }
 body:has(#veil:not([hidden])) .drop {
   z-index: 31;
@@ -362,13 +369,9 @@ dialog#ask {
   background: var(--card);
   color: var(--fg);
   box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
-  --sectile-accent: var(--accent);
-  --sectile-accent-fg: var(--accent-fg);
-  --sectile-fg: var(--fg);
-  --sectile-muted: var(--muted);
 }
 dialog#ask::backdrop { background: rgb(0 0 0 / 0.35); }
-dialog#ask h2 { margin: 0 2.5rem 0.5rem 0; font-size: 1.125rem; }
+dialog#ask h2 { margin: 0 2.5rem 0.5rem 0; font-size: 1.125rem; font-weight: 600; }
 dialog#ask p { margin: 0 0 0.5rem; }
 .quiet-text { color: var(--muted); font-size: 0.875rem; }
 .dialog-close {
@@ -422,14 +425,15 @@ dialog#ask p { margin: 0 0 0.5rem; }
   overflow-wrap: anywhere;
 }
 .note span { min-width: 0; }
-.note button { flex: none; color: var(--fg); }
-/* The cross of a message that stays: drawn on the strip itself, as large to hit as any button. */
-.note .close { display: grid; place-items: center; width: 2.75rem; padding: 0; border-color: transparent; background: transparent; color: var(--note-fg); }
+/* Its buttons are drawn on the strip itself, as the viewer draws those of its note. */
+.note button { flex: none; border-color: currentColor; background: transparent; font-weight: 600; }
+/* The cross of a message that stays: as large to hit as any button. */
+.note .close { display: grid; place-items: center; width: 2.75rem; padding: 0; border-color: transparent; }
 .note:focus-visible { outline-offset: -4px; outline-color: var(--note-fg); }
 .note button:focus-visible { outline-color: var(--note-fg); }
 html:has(.note:not(:empty)) { scroll-padding-bottom: 6rem; }
-/* A note with "Undo" is about the list: in the viewer it waits for the list. */
-body.deck .note:has(button) { display: none; }
+/* Over an overview the viewer has the one note (status.js); what is about the list waits for the list. */
+body.deck .note { display: none; }
 /* Empty, it stays in the page, so that what is written into it is announced. */
 .note:empty { padding-block: 0; }
 
@@ -451,12 +455,13 @@ sectile-viewer::part(doc-title) { display: none; }
   align-items: center;
   gap: 0.25rem;
   width: 100%;
-  min-height: 34px;
-  height: 34px;
+  /* In the viewer's toolbar it has the height and the corners of its tools, for a mouse and for a finger. */
+  min-height: 0;
+  height: var(--_tool);
   padding: 0 0.4rem 0 0.6rem;
   font-size: 13px;
   font-weight: 600;
-  border-radius: 6px;
+  border-radius: var(--_radius-small);
 }
 .where-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }
 .where > button svg { flex: none; }
@@ -515,10 +520,6 @@ sectile-viewer::part(doc-title) { display: none; }
   [data-testid="all-pdfs"] .dot { position: static; }
   .tool-word { display: inline; }
 }
-/* For a finger the buttons of the page in the toolbar are as large as its tools. */
-@media (pointer: coarse) {
-  .where > button { min-height: 40px; height: 40px; }
-}
 /* On a phone it fills the first row between "All PDFs" and "Add PDFs", so that the tools begin on the next one. */
 @media (max-width: 480px) {
   .where { flex: 1 0 calc(100% - 90px); max-width: 100%; }
@@ -539,7 +540,7 @@ sectile-viewer::part(doc-title) { display: none; }
   border: 4px dashed var(--accent);
   background: color-mix(in srgb, var(--bg) 85%, transparent);
   font-size: 1.5rem;
-  font-weight: 650;
+  font-weight: 600;
   pointer-events: none;
 }
 

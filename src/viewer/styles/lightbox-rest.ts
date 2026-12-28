@@ -88,9 +88,9 @@ export const lightboxRest = css`
     .nav {
       position: absolute;
       top: 50%;
-      width: 44px;
-      height: 44px;
-      margin-top: -22px;
+      width: var(--_large);
+      height: var(--_large);
+      margin-top: calc(var(--_large) / -2);
       border-radius: 50%;
       background: rgb(20 22 26 / 0.6);
       color: #fff;
@@ -146,8 +146,8 @@ export const lightboxRest = css`
       z-index: 3;
       top: 16px;
       right: 16px;
-      width: 44px;
-      height: 44px;
+      width: var(--_large);
+      height: var(--_large);
       background: rgb(20 22 26 / 0.75);
       color: #fff;
       box-shadow: 0 0 0 1px rgb(255 255 255 / 0.3);
@@ -172,7 +172,7 @@ export const lightboxRest = css`
       transform: translateX(-50%);
       max-width: 90%;
       padding: 8px 14px;
-      border-radius: 8px;
+      border-radius: var(--_radius);
       background: #f1f3f5;
       color: #16181c;
       box-shadow: 0 2px 12px rgb(0 0 0 / 0.4);

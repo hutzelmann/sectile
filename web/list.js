@@ -1,6 +1,6 @@
 // The list: one card per PDF, by shelf, and the files that were not added.
 import { formatSize, nameKey } from './sectile.js';
-import { cardName, lectureNote, otherName, problemText, readyNote } from './collection.js';
+import { cardName, lectureNote, problemText, readyNote, reasonOf } from './collection.js';
 import { $, byTest, element } from './dom.js';
 import { cardTool, renameButton } from './move.js';
 import { setApart } from './arrange.js';
@@ -94,14 +94,20 @@ export function updateCard(entry) {
   if (focused) item.querySelector('.card-tool').focus();
 }
 
-/** What a lecture's PDFs are once separated, or a shelf's once combined; drawn anew, the focus stays. */
-function change(set, key, add, focus) {
-  if (add) set.add(key);
-  else set.delete(key);
-  // A group formed, shown as one or separately: work that only a saved file keeps.
+/** A group was formed, or is shown as one or separately: drawn anew, the focus stays, and the line says `note` and nothing of before. */
+function shownAs(focus, note = '') {
+  // Work that only a saved file keeps.
   touch();
   drawShelves();
+  say(note);
   $(focus)?.focus();
+}
+
+/** What a lecture's PDFs are once separated, or a shelf's once combined. */
+function change(set, key, add, focus, note) {
+  if (add) set.add(key);
+  else set.delete(key);
+  shownAs(focus, note);
 }
 
 function actionButton(testId, words, action, look = 'quiet') {
@@ -126,21 +132,22 @@ function actionsOf(block, open, several) {
   }
   // A group the visitor arranged keeps its arrangement while it is shown as separate PDFs.
   const own = block.lecture.by === 'own';
-  const apart = (is, focus) => () => { setApart(block.key, is); touch(); drawShelves(); $(focus)?.focus(); };
+  const apart = (is, focus, note) => () => { setApart(block.key, is); shownAs(focus, note); };
   if (!block.combined) {
     return [actionButton('lecture-combine', `Combine ${block.entries.length} PDFs into one overview`,
       own ? apart(false, inBlock(at, 'lecture-open')) : () => change(state.apart, block.key, false, inBlock(at, 'lecture-open')), '')];
   }
-  // One combined by hand goes back to being its shelf; a proposed one is remembered as separated.
-  const separate = own ? apart(true, inBlock(at, 'lecture-combine')) : () => (block.shelf
-    ? change(state.joined, block.shelf.key, false, inBlock(at, 'lecture-combine'))
-    : change(state.apart, block.key, true, inBlock(at, 'lecture-combine')));
   // The heading stays over them: said, so that the group is not taken for gone or for unchanged.
-  const apartNote = () => { separate(); say(`${block.entries.length} PDFs are shown separately: each opens alone. They stay together under their heading.`); };
+  const note = `${block.entries.length} PDFs are shown separately: each opens alone. They stay together under their heading.`;
+  // One combined by hand goes back to being its shelf; a proposed one is remembered as separated.
+  const separate = own ? apart(true, inBlock(at, 'lecture-combine'), note) : () => (block.shelf
+    ? change(state.joined, block.shelf.key, false, inBlock(at, 'lecture-combine'), note)
+    : change(state.apart, block.key, true, inBlock(at, 'lecture-combine'), note));
   return [
     // One blue button on the page: where several groups can be opened, each is drawn as strong as the others, and none filled.
     actionButton('lecture-open', 'Open as one overview', () => open(block.key), several ? 'main' : 'primary'),
-    actionButton('lecture-separate', 'Show separately', apartNote),
+    // One PDF is not shown separately.
+    ...(block.entries.length > 1 ? [actionButton('lecture-separate', 'Show separately', separate)] : []),
   ];
 }
 
@@ -221,12 +228,10 @@ export function drawReady() {
   byTest('open-only').hidden = onlyPdf() === null;
 }
 
-const REFUSALS = { 'not-pdf': 'not a PDF', duplicate: 'already open' };
-
 export function drawRefused() {
   const section = $('#refused');
   section.hidden = state.refused.length === 0;
   section.querySelector('ul').replaceChildren(
-    ...state.refused.map(({ name, reason, of }) =>
-      element('li', {}, `${name} (${REFUSALS[reason]}${otherName(name, of) ? ` as ${of}` : ''})`)));
+    ...state.refused.map((one) =>
+      element('li', {}, `${one.name} (${reasonOf(one)})`)));
 }

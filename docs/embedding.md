@@ -108,7 +108,7 @@ or `unreadable`.
 | `filter` | `{ query, count, total, unmatched }` | The search result changed: cards found, of all cards, and what becomes of the others (`hide` or `grey`). |
 | `outlinechange` | `{ given }` | The headings changed; `given`: they come from `outline`. |
 | `outlinecheck` | `{ share, off, shift }` | The titles of `outline` were looked for on their pages: the share found, the pages not found, a shift that would fit better. |
-| `sectionsanswer` | `{ text, names, undone, removed }` | The visitor added sections from an assistant's answer: all that was pasted, and the PDFs that got sections. `removed`: the sections given for the PDFs of `names` were removed. `undone`: the last of either was taken back. |
+| `sectionsanswer` | `{ text, names, undone, removed }` | The visitor added sections from an assistant's answer: all that was pasted, and the PDFs that got sections. `removed`: the sections given for the PDFs of `names` were removed. `undone`: the last of either was undone. |
 | `bartoggle` | `{ open }` | The visitor opened or closed the bar under the toolbar. |
 
 If your page closes the bar with `barOpen`, stop writing it once `bartoggle` fires: the visitor
@@ -128,13 +128,13 @@ viewer.addEventListener('sectionsedit', ({ detail }) => keep(detail.name, detail
 
 The reader then finds **Edit** at the end of the toolbar
 ([what it offers](sections.md#correct-a-heading-yourself)), for every PDF; "Change sections"
-moves into the line of editing, as **Ask an assistant**, and **Remove sections** from the
+moves into the line of editing, as **Ask for sections**, and **Remove sections** from the
 dialog to below the table of contents.
 The tag button stands in every PDF, with **Add tags** or **Edit tags** at the foot of its panel
 ([tags of the reader's own](tags.md#add-your-own-tags)); while they edit, a tap on a touch
 screen selects a page.
-The PDF is never changed, and the viewer keeps nothing: after every change and every change
-taken back it fires `sectionsedit`, once for each PDF touched, and your page keeps what it says.
+The PDF is never changed, and the viewer keeps nothing: after every change and every
+undo it fires `sectionsedit`, once for each PDF touched, and your page keeps what it says.
 
 | Detail of `sectionsedit` | |
 |---|---|
@@ -144,7 +144,7 @@ taken back it fires `sectionsedit`, once for each PDF touched, and your page kee
 | `outline` | its sections now, as for the property `outline`; `null`: its own bookmarks |
 | `tags` | the tags added to its pages now, as for the property `pageTags`; those the PDF brings are not among them |
 | `text` | both as the text of a [sections file](sections.md#the-sections-file) for this PDF |
-| `undoable` | how many changes can still be taken back |
+| `undoable` | how many changes can still be undone |
 
 Give the kept `outline` and `tags` (or the block of `text`) back when the PDF is shown again.
 One step may touch several PDFs, such as a tag on pages of two: each gets its event with the
@@ -213,6 +213,7 @@ element; use `light-dark()` for a value per setting.
 | `--sectile-tray` | the surface behind a subsection |
 | `--sectile-fg`, `--sectile-muted`, `--sectile-border`, `--sectile-hover` | text, quiet text, hairlines, hover |
 | `--sectile-accent`, `--sectile-accent-fg` | what can be acted on; text on it |
+| `--sectile-note`, `--sectile-note-fg` | the note below the grid; text on it |
 | `--sectile-mark` | the page gone to |
 | `--sectile-link-to`, `--sectile-link-from` | pages linked with the selection |
 | `--sectile-chapter-0` to `--sectile-chapter-5` | the chapter backgrounds |

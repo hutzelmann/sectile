@@ -32,9 +32,12 @@ test.describe('lectures in the list', () => {
     const combine = page.getByTestId('lecture-combine');
     await expect(combine).toHaveText('Combine 4 PDFs into one overview');
     await expect(combine).toBeFocused();
+    await expect(page.getByTestId('status')).toContainText('4 PDFs are shown separately');
     await combine.click();
     await expect(lecture(page)).toHaveCount(1);
     await expect(page.getByTestId('lecture-open')).toBeFocused();
+    // The line follows the state: combined again, it no longer says that they are separate.
+    await expect(page.getByTestId('status')).toBeEmpty();
   });
 
   test('opens it as one overview, and Back leads to the list', async ({ page }) => {

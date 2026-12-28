@@ -2,7 +2,8 @@
  * The search: the query, which slides it and the filters let through, and what the search box
  * says about it.
  */
-import { html, type ReactiveController, type TemplateResult } from 'lit';
+import type { ReactiveController } from 'lit';
+import { cardWord } from '../core/model.js';
 import { SearchIndex } from '../core/search.js';
 import type { FilterDetail } from './details.js';
 import { throughFilters } from './filters.js';
@@ -306,13 +307,11 @@ export class Search implements ReactiveController {
   }
 
   /** Why the grid is empty. */
-  emptyWords(): string | TemplateResult {
+  emptyWords(): string {
     const query = this.state.query.trim();
-    if (query === '') {
-      if (this.#emptyNote !== null) return this.#emptyNote;
-    }
-    return html`No page matches “${query}”.
-      ${this.state.progress < 1 ? ' The text is still being read.' : ''}`;
+    const word = cardWord(this.#parts.document.model);
+    if (query === '') return this.#emptyNote ?? `No ${word} shown.`;
+    return `No ${word} matches “${query}”.${this.state.progress < 1 ? ' The text is still being read.' : ''}`;
   }
 
   status(): string {

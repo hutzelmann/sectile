@@ -1,6 +1,6 @@
 // What the page knows of the PDFs it was given: in memory only, gone with the page.
 import { groupTitle } from './sectile.js';
-import { lecturesOf, stemOf } from './collection.js';
+import { lecturesOf, memberTitle, stemOf } from './collection.js';
 import { headed, ownSections } from './headings.js';
 
 /** @typedef {{ id: number, file: File, name: string, size: number, modified: number,
@@ -9,7 +9,7 @@ import { headed, ownSections } from './headings.js';
  *   problem: null | 'password' | 'damaged' | 'unreadable', place: object | null,
  *   stored?: number }} Entry: `stored` is its number in the browser's storage, where it is kept there */
 export const state = {
-  entries: [], open: null, view: 'empty', refused: [], removed: null, sections: new Map(),
+  entries: [], open: null, view: 'empty', refused: [], removed: [], sections: new Map(),
   // The last sections file that speaks of several PDFs.
   lectureFile: null,
   // What the visitor separated (keys of lectures) and combined (keys of shelves).
@@ -58,14 +58,14 @@ function titleRead(block, common) {
 
 /**
  * What a group is called: what the visitor typed, else what a sections file says, else what its
- * PDFs say themselves, else what their names share; failing all, the count of its PDFs.
+ * PDFs say themselves, else what their names share; failing all, the count of its PDFs, or the name of its one PDF.
  */
 function nameOf(block) {
   const { lecture } = block;
   const own = lecture.by === 'own' ? state.pinned.find((group) => group.key === lecture.key) : null;
   if (lecture.title && (own?.typed || own?.said || lecture.by === 'sections')) return lecture.title;
   return titleRead(block, lecture.title ?? block.shelf?.name ?? null)
-    ?? (block.entries.length === 1 ? '1 PDF' : `${block.entries.length} PDFs`);
+    ?? (block.entries.length === 1 ? lecture.sources[0].title ?? memberTitle(lecture.sources[0].name) : `${block.entries.length} PDFs`);
 }
 
 /** The blocks of the list in order, lectures and shelves, each with its name and its entries. */

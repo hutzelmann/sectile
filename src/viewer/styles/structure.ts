@@ -16,7 +16,7 @@ export const structureStyles = css`
   h2 {
     margin: 0 0 8px;
     font-size: 14px;
-    font-weight: 650;
+    font-weight: var(--_bold);
   }
   p {
     margin: 0 0 8px;
@@ -34,7 +34,7 @@ export const structureStyles = css`
     padding: 0;
     color: var(--_muted);
     font-size: 11px;
-    font-weight: 600;
+    font-weight: var(--_bold);
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
@@ -50,12 +50,12 @@ export const structureStyles = css`
     background: var(--_accent-soft);
     color: var(--_accent);
     font-size: 11px;
-    font-weight: 600;
+    font-weight: var(--_bold);
   }
   fieldset small {
     display: block;
     color: var(--_muted);
-    font-size: 12px;
+    font-size: var(--_text-small);
   }
   .stacked {
     display: block;
@@ -64,7 +64,7 @@ export const structureStyles = css`
     border-top: 1px solid var(--_border);
     color: var(--_muted);
     font-size: 11px;
-    font-weight: 600;
+    font-weight: var(--_bold);
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
@@ -91,7 +91,7 @@ export const structureStyles = css`
     margin: 0;
   }
   [role='status'] {
-    font-weight: 600;
+    font-weight: var(--_bold);
   }
   label {
     display: flex;
@@ -105,7 +105,7 @@ export const structureStyles = css`
   }
   .quiet {
     color: var(--_muted);
-    font-size: 12px;
+    font-size: var(--_text-small);
   }
   textarea {
     display: block;
@@ -117,11 +117,12 @@ export const structureStyles = css`
     border-radius: var(--_radius-small);
     background: var(--_bg);
     color: var(--_fg);
-    font: 12px/1.45 var(--_mono);
+    font: var(--_text-small)/1.45 var(--_mono);
     resize: vertical;
   }
   button {
-    padding: 6px 12px;
+    min-height: var(--_small);
+    padding: 2px 12px;
     border: 1px solid var(--_border);
     border-radius: var(--_radius-small);
     background: var(--_hover);
@@ -133,7 +134,7 @@ export const structureStyles = css`
     border-color: transparent;
     background: var(--_accent);
     color: var(--_accent-fg);
-    font-weight: 600;
+    font-weight: var(--_bold);
   }
   details {
     margin-top: 12px;
@@ -142,7 +143,7 @@ export const structureStyles = css`
   }
   summary {
     cursor: pointer;
-    font-weight: 600;
+    font-weight: var(--_bold);
   }
   ul {
     margin: 8px 0 0;

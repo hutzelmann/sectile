@@ -83,7 +83,7 @@
               <span class="drag-hint" data-testid="drag-hint">or drag them here</span>
             </p>
             <p class="together">Add several at once: PDFs that belong together become one overview.
-              <span class="again" data-testid="again">A file you saved here before goes in with its PDFs.</span></p>
+              <span class="again" data-testid="again">A file you saved with “Save” is added together with its PDFs.</span></p>
           </div>
           <!-- The words of the veil, in the place the files are dragged to. -->
           <p class="drop-now" data-testid="drop-now" aria-hidden="true">Drop to add PDFs</p>
@@ -124,7 +124,7 @@
           </div>
           <div id="gain" data-testid="gain" hidden>
             <p>Give your PDFs chapters and a table of contents.</p>
-            <button type="button" data-testid="ask-open" aria-haspopup="dialog">Get sections with an AI assistant</button>
+            <button type="button" data-testid="ask-open" aria-haspopup="dialog">Add sections with an AI assistant</button>
             <button type="button" class="quiet" data-testid="ask-change" aria-haspopup="dialog" hidden>Change sections</button>
           </div>
         </div>
@@ -150,7 +150,7 @@
     <input type="file" id="picker" class="unseen" data-testid="picker" multiple
       accept="application/pdf,.pdf,.txt,text/plain" tabindex="-1" aria-hidden="true" />
     <dialog id="ask" data-testid="ask-dialog" aria-labelledby="ask-title">
-      <h2 id="ask-title">Add sections</h2>
+      <h2 id="ask-title">Add sections with an assistant</h2>
       <p id="ask-lead">Your PDFs get chapters, a table of contents, and sections you can collapse.</p>
       <div id="ask-change" hidden>
         <p></p>

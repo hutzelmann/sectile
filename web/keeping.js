@@ -5,7 +5,7 @@
 // once the last change is written. The start page offers what an earlier visit kept (offer.js).
 import { formatSize } from './sectile.js';
 import { byTest } from './dom.js';
-import { drawSave, unsaved, workText } from './save.js';
+import { drawSave, unsaved, workState, workText } from './save.js';
 import { blocks, entryById, keepHooks, state } from './state.js';
 import { say } from './status.js';
 import { KeepError, NAME, clear, look, supported, write, writeLast } from './store.js';
@@ -125,6 +125,8 @@ const NOT_KEPT = {
   refused: () => 'Not kept: this browser does not allow it here.',
 };
 const OFF = 'Offers them again next time. Not for shared devices.';
+/** Kept is not saved: where there is work, the line says of both where it stands. */
+const AND = { unsaved: 'Not yet saved as a file.', saved: 'Saved as a file.', none: 'Anyone who uses this browser can open them.' };
 
 function words(how) {
   if (how === 'failed') return keep.refusal;
@@ -133,7 +135,7 @@ function words(how) {
   if (how === 'writing') return 'Keeping…';
   if (how === 'behind') return BEHIND[keep.failure] ?? BEHIND.refused;
   const bytes = state.entries.reduce((sum, entry) => sum + entry.size, 0);
-  return `Kept: ${pdfs(state.entries.length)}, ${formatSize(bytes)}. Anyone who uses this browser can open them.`;
+  return `Kept: ${pdfs(state.entries.length)}, ${formatSize(bytes)}. ${AND[workState()]}`;
 }
 
 /** Draws the switch and its line, and "Save" with them: its question on leaving follows what is kept. */

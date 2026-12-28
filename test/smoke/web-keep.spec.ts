@@ -108,8 +108,9 @@ test.describe('on', () => {
     await page.getByTestId('sections-show').click();
     await expect(status(page)).toContainText('Added sections');
     await kept(page);
-    // Kept is not saved: the dot stays, but leaving loses nothing.
+    // Kept is not saved: the dot stays, but leaving loses nothing. The line at the switch says both in one sentence.
     await expect(save(page)).toHaveAttribute('data-state', 'unsaved');
+    await expect(line(page)).toHaveText(/^Kept: 5 PDFs, [\d.,]+\s[kM]B\. Not yet saved as a file\.$/);
     await expect(save(page)).toHaveAttribute('title', /^Kept on this device, and in no file yet\. Saves names, groups, order, added sections and tags as one file\./);
     expect(await asks(page)).toBe(false);
     const { record } = await stored(page);
@@ -136,6 +137,7 @@ test.describe('on', () => {
     expect(readFileSync(await (await download).path(), 'utf8')).toContain('group: Systems in practice');
     await expect(save(page)).toHaveAttribute('data-state', 'saved');
     await kept(page);
+    await expect(line(page)).toHaveText(/^Kept: 5 PDFs, [\d.,]+\s[kM]B\. Saved as a file\.$/);
     expect((await stored(page)).record!.unsaved).toBe(false);
   });
 
@@ -217,7 +219,7 @@ test.describe('removing', () => {
     await chapters(page);
     await keepOn(page);
     await removeCard(page, OS[3]);
-    await expect(status(page)).toContainText(`Removed ${OS[3]}, also from this device. Your file stays untouched.`);
+    await expect(status(page)).toContainText('Removed Backups, also from this device. Your file stays untouched.');
     await kept(page);
     let now = await stored(page);
     expect(now.record!.pdfs.map((pdf) => pdf.name)).toEqual(OS.slice(0, 3));
@@ -248,7 +250,7 @@ test.describe('removing', () => {
         for (const id of under) { const box = await boxOf(id); expect(box.y + box.height, id).toBeLessThanOrEqual(note.y); }
       };
       await removeCard(page, OS[3]);
-      await expect(status(page)).toContainText(`Removed ${OS[3]}, also from this device. Your file stays untouched.`);
+      await expect(status(page)).toContainText('Removed Backups, also from this device. Your file stays untouched.');
       await page.evaluate(() => window.scrollTo(0, 0));
       await fits('keep-switch', 'remove-all');
       await page.getByTestId('undo').click();

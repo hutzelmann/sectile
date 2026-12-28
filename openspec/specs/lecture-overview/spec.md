@@ -65,6 +65,7 @@ A lecture SHALL never open by itself: files that are exactly one lecture stand i
 it, and the control that opens it has the focus once all of them are read.
 Under its title a lecture SHALL say the count of its PDFs and of their pages, with "1 PDF" for
 one; where it is called by its count alone ("7 PDFs"), the count SHALL NOT be said a second time.
+A group of one PDF SHALL NOT offer to be shown separately.
 
 #### Scenario: Chapters and exams added
 - **WHEN** the four chapter PDFs and the two exams are added
@@ -86,7 +87,8 @@ one action. A shelf of two or more landscape PDFs that was not proposed SHALL of
 them. The choice SHALL count as work that only a saved file keeps: "Save" SHALL write it, and
 the sections file added again SHALL show the group as it was saved, as one or separately.
 "Show separately" SHALL say what it did, as the heading stays over the PDFs: that they are
-shown separately, each opening alone, and that they stay together under their heading.
+shown separately, each opening alone, and that they stay together under their heading. The
+status line SHALL NOT say so any longer once they are combined again.
 
 #### Scenario: Separate
 - **WHEN** "Show separately" is chosen on a lecture of four PDFs
@@ -96,7 +98,7 @@ shown separately, each opening alone, and that they stay together under their he
 
 #### Scenario: Combine again
 - **WHEN** "Combine" is chosen on that shelf
-- **THEN** the lecture block is shown again
+- **THEN** the lecture block is shown again and the status line is empty
 
 #### Scenario: Saved and added again
 - **WHEN** a group is shown separately, the reader presses "Save", reloads, and adds the PDFs
@@ -240,7 +242,8 @@ SHALL keep them: the prompt asks for its header lines only.
 #### Scenario: One PDF has sections, one has none
 - **WHEN** a lecture of one PDF with sections and one without is open
 - **THEN** the toolbar offers "Add sections", and the prompt asks for the sections of the second
-  PDF and for the header lines alone of the first
+  PDF and for the header lines alone of the first; the second step says to attach both, "also
+  those that have sections: the assistant says what each is called"
 
 ### Requirement: No comparison of a lecture
 The comparison with an earlier version SHALL offer nothing in a deck of several PDFs.
@@ -260,7 +263,9 @@ does and not by its file name where the card shows another, and the focus SHALL 
 the PDF moved. The order of a group SHALL be the order of its chapters in the overview, with
 its PDFs numbered from 1 as they stand.
 
-A group left with one PDF SHALL be no group. What the visitor arranged SHALL stay when more
+A group SHALL stay, with what it is called, as long as one PDF is left in it, and the menu of
+every other PDF SHALL offer to move that PDF into it; a group left without a PDF SHALL be
+gone. What the visitor arranged SHALL stay when more
 PDFs are added and when the visitor comes back from the viewer; a PDF that the names put beside
 those of an arranged group SHALL join it at its end, and a PDF taken out SHALL NOT be put back
 by its name. Of the visitor's arrangement and a sections file that names several PDFs, the
@@ -279,8 +284,13 @@ PDFs, unless the list is kept on this device.
 - **THEN** it is the first PDF of that group, and the page shows no veil for dropped files
 
 #### Scenario: Taken out
-- **WHEN** the visitor takes one of two PDFs out of a group
-- **THEN** both stand with the other PDFs and the group is gone
+- **WHEN** the visitor takes one of two PDFs out of a group they called "Harbour talk"
+- **THEN** the other PDF stays under "Harbour talk" and can be opened from there, and the menu
+  of the PDF taken out offers "Move to “Harbour talk”"
+
+#### Scenario: The last PDF taken out
+- **WHEN** the visitor takes the one PDF of a group out of it
+- **THEN** the group is gone
 
 #### Scenario: A move taken back
 - **WHEN** the visitor takes a PDF out of a group and chooses "Undo" in the status line
@@ -324,7 +334,8 @@ it, and SHALL hold long names and its foot within a screen 320 px wide.
 ### Requirement: A group is called by what its PDFs say
 A group SHALL be called, in this order of what there is: what the visitor typed; the title a
 sections file gives it; a title read from its PDFs; what their file names share; and failing
-all, the count of its PDFs ("7 PDFs"), never a made-up word. A title read from the PDFs SHALL
+all, the count of its PDFs ("7 PDFs"), never a made-up word. A group of one PDF SHALL be
+called, failing all else, as that PDF is called in it, and never "1 PDF". A title read from the PDFs SHALL
 be, in this order: a name in quotation marks after a word such as "Lecture" that the first
 pages share; the largest line that the first pages share; the first-page title of a PDF that
 opens the group (numbered 0, or called an introduction); a title in the metadata that all

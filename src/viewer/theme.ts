@@ -66,7 +66,7 @@ export const theme = css`
     --_lightbox-bg: var(--sectile-lightbox-bg, rgb(11 12 15 / 0.96));
     --_lightbox-fg: var(--sectile-lightbox-fg, #f1f3f5);
     --_map-slide: var(--sectile-map-slide, light-dark(#ffffff, #c9ced6));
-    --_map-view: var(--sectile-map-view, light-dark(rgb(15 95 208 / 0.2), rgb(116 173 255 / 0.25)));
+    --_map-view: var(--sectile-map-view, color-mix(in srgb, var(--_accent) 22%, transparent));
 
     /*
      * Chapter backgrounds, in turn: whisper tints. All six have the same lightness and the
@@ -92,10 +92,27 @@ export const theme = css`
     --_card-radius: var(--sectile-radius, 0px);
     --_radius: 8px;
     --_radius-small: 7px;
+    /* Three heights of buttons: a tool of the toolbar, a small one in a line or a panel, a large one over a page. */
+    --_tool: 34px;
+    --_small: 28px;
+    --_large: 44px;
+    /* Beside the 13 px of the text one small size, and one bold weight. */
+    --_text-small: 12px;
+    --_bold: 600;
+    /* The note: dark on a light viewer, and raised from a dark one, not a light bar. */
+    --_note: var(--sectile-note, light-dark(#1c2024, #2c3138));
+    --_note-fg: var(--sectile-note-fg, light-dark(#f6f7f9, #e8eaed));
     --_font: var(--sectile-font, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif);
     --_mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-family: var(--_font);
     font-size: 13px;
+  }
+  /* The one rule for a finger: no button is under 40. A mouse keeps the compact sizes. */
+  @media (pointer: coarse) {
+    :host {
+      --_tool: 40px;
+      --_small: 40px;
+    }
   }
   .icon {
     flex: none;

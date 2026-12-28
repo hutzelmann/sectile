@@ -16,10 +16,12 @@ Add the PDFs. They are listed as cards with their first page; adding opens nothi
   under their heading. **Save** keeps that too. **Combine … PDFs into one overview** puts landscape PDFs together.
 - The "…" menu of a card moves it within its group, into another group, out of its group, or to
   the start of a new one. Dragging does the same, and a note offers **Undo**. The order of the
-  cards is the order of the chapters.
-- **Remove**, the last entry of that menu, and **Remove all** act at once. The note with
-  **Undo** stays until you change something else or close it, and `Ctrl+Z` (on a Mac `Cmd+Z`)
-  presses its **Undo**.
+  cards is the order of the chapters. A group keeps its name as long as one PDF is left in it,
+  so a PDF taken out moves back with one step.
+- **Remove**, the last entry of that menu, and **Remove all** act at once. **Undo** takes
+  removals back one after the other, the last first, also after you added PDFs; the note says
+  how many are left and stays until you close it. `Ctrl+Z` (on a Mac `Cmd+Z`) presses its
+  **Undo**.
 - **Rename** changes what a group is called.
 - **Save**, beside **Add PDFs** at the top of the list, writes names, groups, order and sections
   as one [sections file](sections.md#the-sections-file). The page keeps nothing by itself:
@@ -42,7 +44,7 @@ By the first of these that exists:
 3. a title its PDFs share on their first pages;
 4. a title in their metadata, unless a program wrote it;
 5. what their file names have in common;
-6. their count, such as "7 PDFs".
+6. their count, such as "7 PDFs"; a group of one PDF is called as that PDF.
 
 ### What the tab is called
 

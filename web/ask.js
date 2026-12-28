@@ -45,7 +45,7 @@ export function drawOffer() {
   button.classList.toggle('quiet', !gain);
   // Where some PDFs lack sections and others had theirs added, each of the two buttons says which PDFs it is for.
   const mixed = gain && have.length > 0 && !state.asked;
-  button.textContent = state.asked ? 'Paste the answer' : mixed ? `Get sections for ${whichOf(lacking(), 'without them')}` : gain ? 'Get sections with an AI assistant' : 'Change sections';
+  button.textContent = state.asked ? 'Paste the answer' : mixed ? `Add sections for ${whichOf(lacking(), 'without them')}` : gain ? 'Add sections with an AI assistant' : 'Change sections';
   button.onclick = () => open(state.asked ? changing : gain ? null : have.map((entry) => entry.id));
   // Some PDFs lack sections and others had theirs added: the way to change those stays beside the offer.
   const change = byTest('ask-change');
@@ -111,14 +111,14 @@ function prepare(ids) {
   // Sections that were added are asked for again; else of a PDF that has its own only the header lines.
   const pdfs = ids ? state.entries.filter((entry) => ids.includes(entry.id)).map(({ name, pages }) => ({ name, pages, added: true })) : askedPdfs();
   ask.pdfs = pdfs;
-  $('#ask-title').textContent = ids ? 'Change sections' : 'Add sections';
+  $('#ask-title').textContent = `${ids ? 'Change' : 'Add'} sections with an assistant`;
   $('#ask-lead').hidden = Boolean(ids);
   $('#ask-lead').textContent = leadOf(pdfs);
   $('#ask-change').hidden = !ids;
   $('#ask-several').hidden = Boolean(ids) || pdfs.length < 2;
   if (ids) {
     const one = pdfs.length === 1;
-    $('#ask-change p').textContent = `${one ? pdfs[0].name : `${pdfs.length} PDFs`}: the sections were added here. A new answer replaces ${one ? 'them' : 'those of the PDFs it names'}, with everything you changed in them.`;
+    $('#ask-change p').textContent = `${one ? pdfs[0].name : `${pdfs.length} PDFs`}: the sections were added here. A new answer replaces ${one ? 'them' : 'those of the PDFs it names'}: what you changed in them by hand is lost.`;
     byTest('ask-remove').textContent = one ? 'Remove sections' : `Remove the sections of all ${pdfs.length}`;
   }
   // Known to belong together only where the list shows all of them as one group.

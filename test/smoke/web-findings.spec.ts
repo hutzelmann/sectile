@@ -28,7 +28,7 @@ test.describe('what a visitor met', () => {
   test('says which open PDF a file repeats', async ({ page }) => {
     await pick(page, 'talk_part1.pdf', 'plain.pdf');
     await page.getByTestId('picker').setInputFiles([asFile('copy.pdf', readFileSync(fixture('plain.pdf')))]);
-    await expect(status(page)).toContainText('copy.pdf (already open as plain.pdf)');
+    await expect(status(page)).toContainText('copy.pdf (already in the list as plain.pdf)');
   });
 
   test('shows the list from its top after files were added', async ({ page }) => {

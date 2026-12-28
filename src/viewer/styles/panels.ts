@@ -50,12 +50,12 @@ export const panels = css`
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-weight: 600;
+    font-weight: var(--_bold);
   }
   .info-size {
     flex: none;
     color: var(--_muted);
-    font-size: 12px;
+    font-size: var(--_text-small);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
@@ -67,7 +67,7 @@ export const panels = css`
     width: 100%;
     margin-top: 4px;
     border-collapse: collapse;
-    font-size: 12px;
+    font-size: var(--_text-small);
     font-variant-numeric: tabular-nums;
   }
   .info-table th, .info-table td {
@@ -90,7 +90,7 @@ export const panels = css`
     padding-top: 8px;
     color: var(--_muted);
     font-size: 11px;
-    font-weight: 600;
+    font-weight: var(--_bold);
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
@@ -99,7 +99,7 @@ export const panels = css`
   }
   .info-table tfoot th, .info-table tfoot td {
     border-top: 2px solid var(--_border);
-    font-weight: 650;
+    font-weight: var(--_bold);
   }
   /* A phone: the numbers move closer, so the titles keep a few words. */
   .narrow .info-table th, .narrow .info-table td {
@@ -125,7 +125,7 @@ export const panels = css`
   }
   .info-table .part th {
     font-size: 11px;
-    font-weight: 650;
+    font-weight: var(--_bold);
     letter-spacing: 0.09em;
     text-transform: uppercase;
   }
@@ -164,7 +164,7 @@ export const panels = css`
   }
   code {
     font-family: var(--_mono);
-    font-size: 11.5px;
+    font-size: 11px;
     padding: 2px 5px;
     border-radius: 4px;
     background: var(--_hover);

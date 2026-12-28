@@ -16,7 +16,7 @@ export const changes = css`
     padding: 4px 12px 4px 16px;
     background: var(--_bar-bg);
     box-shadow: 0 1px 0 var(--_border);
-    font-size: 12.5px;
+    font-size: var(--_text-small);
   }
   .changes[hidden] {
     display: none;
@@ -28,7 +28,7 @@ export const changes = css`
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-weight: 600;
+    font-weight: var(--_bold);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
@@ -39,7 +39,7 @@ export const changes = css`
     background: var(--_change);
   }
   button.tally {
-    height: 26px;
+    height: var(--_small);
     padding: 0 8px;
     margin: 0 -8px;
     border: 0;
@@ -51,23 +51,23 @@ export const changes = css`
     background: var(--_hover);
   }
   .changes .tool {
-    width: 28px;
-    height: 28px;
+    width: var(--_small);
+    height: var(--_small);
   }
   .changes-toggle, ::slotted(button), ::slotted(select) {
     flex: none;
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    height: 26px;
+    height: var(--_small);
     padding: 0 10px;
     border: 0;
     border-radius: 999px;
     background: var(--_hover);
     color: var(--_fg);
     font: inherit;
-    font-size: 12px;
-    font-weight: 600;
+    font-size: var(--_text-small);
+    font-weight: var(--_bold);
     cursor: pointer;
   }
   .changes-toggle .icon {
@@ -80,7 +80,7 @@ export const changes = css`
   }
   ::slotted(span) {
     color: var(--_muted);
-    font-size: 12px;
+    font-size: var(--_text-small);
     white-space: nowrap;
   }
 `;

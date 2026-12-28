@@ -32,7 +32,7 @@ greyed or not, else at the one in view.
 | Mouse or key | |
 |---|---|
 | click, Ctrl+click, Shift+click | select, add or remove, extend |
-| double click, or a tap with a finger | enlarge the page; a mouse is told so once, with its first click |
+| double click, or a tap with a finger | enlarge the page; a mouse is told so once, with its first single click |
 | a finger held on a page for half a second | select it; while pages are selected a tap adds a page or takes it out, and **Clear** ends it: in the selection panel, which the button with the number of selected pages opens and hides, or on a phone in the strip below the pages. A finger that rests and then scrolls selects nothing |
 | `+` `-`, Ctrl+wheel, pinch | zoom |
 | `Enter`, `Space`, `Shift+Space` on a page | enlarge, select or take out, extend |
@@ -49,8 +49,9 @@ page does:
 |---|---|
 | `F2` on a heading of the table of contents, while editing | rename it; `Enter` keeps, `Esc` leaves |
 | `Enter` on **…**, `↑` `↓`, `Esc` | open the menu of a heading or of a tag you added, move in it, close it |
+| `Tab` on a page, while editing | to its **+ Section**, which starts a section there |
 | `T`, while editing | open the field for the tags of the selected pages; `↑` `↓` move in its list, `Enter` takes the entry, `Esc` closes it |
-| `Ctrl+Z` | take back the last change to the sections or tags |
+| `Ctrl+Z` | undo the last change to the sections or tags |
 | `Esc` | end editing, once no name is typed and no menu or field is open |
 
 ### From page to page
@@ -75,14 +76,17 @@ then leaves the pages. `↓` in the search box goes to the pages as well, and so
 right after a PDF was opened: the page it would come in at has the ring already, and `Enter`
 enlarges it.
 
-A panel opened from the toolbar takes the focus, so that `Tab` goes on inside it; `Esc` closes
-it and puts the focus back on its button. A click or tap beside an open panel or menu closes
-it and does nothing else.
+A panel takes the focus when it opens, so that `Tab` goes on inside it; `Esc` closes it and
+puts the focus back where it was: on its button, or on the page from which a key such as `?`
+opened it. When what has the focus vanishes, as the button of the selection does after
+**Clear**, the focus goes to the page the keys stand on: the keys work at once. A click or tap beside an open panel or menu closes
+it and does nothing else, on a page as on a button of the toolbar; only a button that opens a
+panel or a menu itself does so at once.
 
 | Key | |
 |---|---|
 | `Shift+Tab` on a page | to the heading it stands under; `Enter` or `Space` folds it |
-| `↑` `↓`, `Home` `End` on a heading | to the heading, group or pile before and after, the first and last |
+| `↑` `↓`, `Home` `End` on a heading among the pages | to the heading, group or pile before and after, the first and last; not in the table of contents, where `Tab` goes from heading to heading |
 | `Tab` on a heading | to what it offers while editing, then back to the page |
 | `Shift+Tab` on a heading | out of the pages, to the toolbar |
 
@@ -100,7 +104,8 @@ it and does nothing else.
 | `Ctrl+A` | select the text of the enlarged page |
 | `B` | a changed page before and after, under [`sectile watch`](watch.md) |
 
-On touch, swipe to step. Under a search, stepping goes through the pages found, and the header
+On touch, swipe to step: to the left goes on, to the right goes back. A tap beside the enlarged
+page closes it. Under a search, stepping goes through the pages found, and the header
 says which of them is shown. To show another page in between while presenting: type its number
 and `Enter`; or `Esc`, click a greyed card and `F`. Going on, the talk continues where it left
 off: with the page found after the one you presented last, and one step back leads to that one.

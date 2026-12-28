@@ -48,9 +48,9 @@ export class DeckMap {
 
   /** The toolbar's button; `ready` once the grid is laid out. */
   button(ready: boolean): TemplateResult {
-    return html`<button class="tool" data-testid="minimap-toggle" aria-pressed=${this.state.map ? 'true' : 'false'}
+    return html`<button class="tool roomy" data-testid="minimap-toggle" aria-pressed=${this.state.map ? 'true' : 'false'}
             aria-label="Map of the PDF" title="Map of the PDF" ?disabled=${!ready}
-            @click=${() => this.#toggle()}>${icons.map}</button>`;
+            @click=${() => this.#toggle()}>${icons.map}<span class="word">Map</span></button>`;
   }
 
   render(): TemplateResult | typeof nothing {

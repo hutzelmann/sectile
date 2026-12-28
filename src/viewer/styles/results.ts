@@ -16,14 +16,14 @@ export const results = css`
     padding: 4px 12px 4px 16px;
     background: var(--_bar-bg);
     box-shadow: 0 1px 0 var(--_border);
-    font-size: 12.5px;
+    font-size: var(--_text-small);
   }
   .narrow .results {
     gap: 4px 10px;
     padding: 4px 8px 4px 12px;
   }
   .results-count {
-    font-weight: 600;
+    font-weight: var(--_bold);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
@@ -37,7 +37,7 @@ export const results = css`
     color: var(--_muted);
   }
   .others button, .results-present {
-    height: 28px;
+    height: var(--_small);
     padding: 0 10px;
     border: 1px solid var(--_card-border);
     background: var(--_card);
@@ -61,7 +61,7 @@ export const results = css`
     border-color: var(--_accent);
     background: var(--_accent);
     color: var(--_accent-fg);
-    font-weight: 600;
+    font-weight: var(--_bold);
   }
   .others button[aria-pressed='true']::before {
     content: '✓ ';
@@ -72,16 +72,11 @@ export const results = css`
     gap: 6px;
     margin-left: auto;
     border-radius: var(--_radius-small);
-    font-weight: 600;
+    font-weight: var(--_bold);
   }
   .results-present .icon {
     width: 15px;
     height: 15px;
-  }
-  @media (pointer: coarse) {
-    .others button, .results-present {
-      height: 40px;
-    }
   }
 
   /* ---------------------------------------------------------------- not found */

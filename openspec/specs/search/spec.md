@@ -370,7 +370,13 @@ hold the same choice as a switch. In a narrow viewer the line SHALL be one row, 
 
 #### Scenario: Nothing found
 - **WHEN** the others are greyed and the reader types a word no page holds
-- **THEN** every card is greyed and the line says that no page matches the word
+- **THEN** every card is greyed and the line says that no page matches the word, or no slide
+  where the PDF has slides that build up
+
+#### Scenario: Nothing found, said once
+- **WHEN** the others are hidden and the reader types a word no page holds
+- **THEN** the empty grid says that no page (or slide) matches the word, and the line above it
+  does not say it a second time
 
 #### Scenario: Phone
 - **WHEN** the web page shows several PDFs 360 pixels wide by touch and the reader searches

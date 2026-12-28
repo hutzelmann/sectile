@@ -66,9 +66,9 @@ export class Tags {
     const active = model.tags.filter((tag) => this.state.pins.has(tag.key) || (parsed !== null && tagState(parsed, tag.key) !== null)).length;
     const name = `Tags${active > 0 ? `: ${active} in use` : ''}`;
     return html`
-      <button class="tool ${active > 0 ? 'counted' : ''}" data-testid="tags-toggle" aria-label=${name} title=${name}
+      <button class="tool roomy late ${active > 0 ? 'counted' : ''}" data-testid="tags-toggle" aria-label=${name} title=${name}
         aria-expanded=${this.#parts.panels.state.tags ? 'true' : 'false'}
-        @click=${() => this.#parts.panels.show('tags')}>${icons.tag}${active > 0
+        @click=${() => this.#parts.panels.show('tags')}>${icons.tag}<span class="word">Tags</span>${active > 0
           ? html`<span class="count" data-testid="tags-count">${active}</span>` : nothing}</button>`;
   }
 
@@ -82,6 +82,7 @@ export class Tags {
     const state = tagState(index.parse(this.#parts.search.query), tag.key);
     this.#parts.search.query = state ? removeTagTerms(this.#parts.search.query, tag.key) : addTagTerm(this.#parts.search.query, tag.key, leaveOut);
     this.#parts.search.run();
+    this.#parts.panels.uncover();
   }
 
   /** Opens, narrows or closes the tag list for the word at the caret. */

@@ -40,7 +40,8 @@ const grouped = (block) => block?.kind === 'lecture';
 /** The block as a group of the visitor's: made now, from what the block holds, or brought up to it. */
 function pin(block) {
   const members = block.entries.map(({ entry }, i) => ({ id: entry.id, title: block.lecture.sources[i].title }));
-  for (const { id, title } of members) if (title) called.set(id, title);
+  // Also where it had no title there: then its card says what the PDF says itself, as before.
+  for (const { id, title } of members) called.set(id, title);
   let group = state.pinned.find((one) => one.key === block.key);
   if (!group) {
     // What a sections file called it stays its name; what the names share is only where a title is looked for.
@@ -51,15 +52,14 @@ function pin(block) {
   return group;
 }
 
-/** Takes a PDF out of the group it is in; a group left with one PDF is none. */
+/** Takes a PDF out of its group, which stays with its name while a PDF is left in it: the way back. One PDF is not shown separately. */
 function leave(id) {
   const block = blockOf(id);
   if (!grouped(block)) return;
   const group = pin(block);
   group.members = group.members.filter((member) => member.id !== id);
-  if (group.members.length > 1) return;
-  for (const member of group.members) state.alone.add(member.id);
-  state.pinned = state.pinned.filter((one) => one !== group);
+  if (group.members.length === 1) group.apart = false;
+  if (group.members.length === 0) state.pinned = state.pinned.filter((one) => one !== group);
 }
 
 /** Moves a PDF by one place within its group. */

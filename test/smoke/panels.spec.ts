@@ -10,6 +10,12 @@ const focused = (page: Page): Promise<string | null> => page.evaluate(() => {
   return el?.getAttribute('data-testid') ?? el?.tagName.toLowerCase() ?? null;
 });
 
+/** The label of the page that has the focus; null where none has it. */
+const focusedPage = (page: Page): Promise<string | null> => page.evaluate(() => {
+  const active = document.querySelector('sectile-viewer')!.shadowRoot!.activeElement;
+  return active?.closest<HTMLElement>('.tile')?.dataset.label ?? null;
+});
+
 /** The panels that pop out of the toolbar: the button, the panel and what Tab reaches first in it. */
 const POPPED = [
   { button: 'search-options', panel: 'search-panel', first: 'keep-empty' },
@@ -65,6 +71,35 @@ test.describe('a press beside an open panel or menu', () => {
     await context.close();
   });
 
+  test('on a control of the toolbar only closes it, unless that control opens a panel itself (scenario: On the toolbar)', async ({ page }) => {
+    await openDeck(page, './?file=tags.pdf');
+    const fold = page.getByTestId('collapse-all');
+    const step = (await fold.getAttribute('data-step'))!;
+    for (const { button, panel } of POPPED) {
+      await page.getByTestId(button).click();
+      await expect(page.getByTestId(panel)).toBeVisible();
+      await fold.click();
+      await expect(page.getByTestId(panel)).toHaveCount(0);
+      await expect(fold, button).toHaveAttribute('data-step', step);
+    }
+    // The next press is the button's own.
+    await fold.click();
+    await expect(fold).not.toHaveAttribute('data-step', step);
+    // Typing goes on beside a panel, and a button that opens one acts: in a wide viewer the two stand side by side.
+    await page.getByTestId('search-options').click();
+    await page.getByTestId('search').click();
+    await expect(page.getByTestId('search')).toBeFocused();
+    await expect(page.getByTestId('search-panel')).toBeVisible();
+    await page.getByTestId('info-toggle').click();
+    await expect(page.getByTestId('info')).toBeVisible();
+    await expect(page.getByTestId('search-panel')).toBeVisible();
+    // A click made by a key belongs to no press: the button acts.
+    await fold.focus();
+    const now = (await fold.getAttribute('data-step'))!;
+    await page.keyboard.press('Enter');
+    await expect(fold).not.toHaveAttribute('data-step', now);
+  });
+
   test('holds for a menu that an extension or the page closes itself, known by its button (scenario: A menu of others)', async ({ page }) => {
     await openDeck(page);
     // As a page does it: a control in the toolbar that opens something, and closes it on a press elsewhere.
@@ -89,6 +124,69 @@ test.describe('a press beside an open panel or menu', () => {
     await expect(page.getByTestId('structure')).toBeHidden();
     expect(await selection(page)).toBe('');
     await expect(dialog(page)).toBeHidden();
+  });
+});
+
+test.describe('a panel that covers the pages of a narrow viewer', () => {
+  test.use({ viewport: { width: 390, height: 780 }, hasTouch: true });
+
+  test('closes when another opens, and when it has done its work (scenarios: One at a time, Work done)', async ({ page }) => {
+    await openDeck(page, './?file=tags.pdf');
+    const toc = page.getByTestId('toc');
+    // Every pair replaces each other, the table of contents among them.
+    await page.getByTestId('toc-toggle').tap();
+    await expect(toc).toBeVisible();
+    await page.getByTestId('info-toggle').tap();
+    await expect(page.getByTestId('info')).toBeVisible();
+    await expect(toc).toHaveCount(0);
+    await page.getByTestId('toc-toggle').tap();
+    await expect(toc).toBeVisible();
+    await expect(page.getByTestId('info')).toHaveCount(0);
+    await page.getByTestId('tags-toggle').tap();
+    await expect(page.getByTestId('tag-panel')).toBeVisible();
+    await expect(toc).toHaveCount(0);
+    await page.getByTestId('search-options').tap();
+    await expect(page.getByTestId('search-panel')).toBeVisible();
+    await expect(page.getByTestId('tag-panel')).toHaveCount(0);
+
+    // A tag chosen: the panel goes and the pages found show.
+    await page.getByTestId('tags-toggle').tap();
+    await page.locator('[data-testid="tag-panel"] .facet-main').first().tap();
+    await expect(page.getByTestId('tag-panel')).toHaveCount(0);
+    await expect(page.getByTestId('search')).toHaveValue(/^#\S+ ?$/);
+    await expect(page.getByTestId('tags-count')).toHaveText('1');
+    // A heading chosen in the table of contents.
+    await page.getByTestId('search-clear').tap();
+    await page.getByTestId('toc-toggle').tap();
+    await toc.locator('.toc-entry').nth(1).tap();
+    await expect(toc).toHaveCount(0);
+  });
+
+  test('closes under a tap on another control of the toolbar, which does nothing else (scenario: On the toolbar)', async ({ page }) => {
+    await openDeck(page, './?file=tags.pdf');
+    const fold = page.getByTestId('collapse-all');
+    const step = (await fold.getAttribute('data-step'))!;
+    for (const [button, panel] of [['toc-toggle', 'toc'], ['search-options', 'search-panel'], ['tags-toggle', 'tag-panel'], ['info-toggle', 'info']]) {
+      await page.getByTestId(button).tap();
+      await expect(page.getByTestId(panel)).toBeVisible();
+      await fold.tap();
+      await expect(page.getByTestId(panel)).toHaveCount(0);
+      await expect(fold, button).toHaveAttribute('data-step', step);
+    }
+    await fold.tap();
+    await expect(fold).not.toHaveAttribute('data-step', step);
+  });
+
+  test('stays open in a wide viewer, where it covers little: tag after tag, and the contents beside "About this PDF"', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 780 });
+    await openDeck(page, './?file=tags.pdf');
+    await page.getByTestId('toc-toggle').click();
+    await page.getByTestId('tags-toggle').click();
+    await page.locator('[data-testid="tag-panel"] .facet-main').first().click();
+    await expect(page.getByTestId('tag-panel')).toBeVisible();
+    await page.getByTestId('info-toggle').click();
+    await expect(page.getByTestId('info')).toBeVisible();
+    await expect(page.getByTestId('toc')).toBeVisible();
   });
 });
 
@@ -120,6 +218,67 @@ test.describe('the focus of a panel that pops out of the toolbar', () => {
     // The search key works from there.
     await page.keyboard.press('/');
     expect(await focused(page)).toBe('search');
+  });
+
+  test('goes back to the page a key opened the panel from, and stays on a page while a panel closes (scenario: From a page)', async ({ page }) => {
+    await openDeck(page, './?file=tags.pdf');
+    await tile(page, '0:03').locator('.thumb').focus();
+    await page.keyboard.press('?');
+    await expect.poll(() => focused(page)).toBe('summary');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('info')).toHaveCount(0);
+    await expect.poll(() => focusedPage(page)).toBe('0:03');
+    // The table of contents follows the same rule: back to its button from inside, and no move from a page.
+    await page.getByTestId('toc-toggle').focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer')!.shadowRoot!.activeElement?.className ?? '')).toContain('toc-entry');
+    await page.keyboard.press('Escape');
+    await expect.poll(() => focused(page)).toBe('toc-toggle');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('toc')).toBeVisible();
+    await tile(page, '0:03').locator('.thumb').focus();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('toc')).toHaveCount(0);
+    expect(await focusedPage(page)).toBe('0:03');
+  });
+
+  test('is never lost when what had it vanishes: it goes to the page the keys stand on, and ? and the arrows work at once (scenario: Never lost)', async ({ page }) => {
+    await openDeck(page, './?file=tags.pdf');
+    // A selection made by the mouse, cleared by Escape on its button.
+    await tile(page, '0:02').locator('.thumb').click();
+    await page.getByTestId('selection-toggle').focus();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('selection-toggle')).toHaveCount(0);
+    await expect.poll(() => focusedPage(page)).toBe('0:02');
+    await page.keyboard.press('?');
+    await expect(page.getByTestId('keys-help')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect.poll(() => focusedPage(page)).toBe('0:02');
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => focusedPage(page)).toBe('0:03');
+    // Made by the keyboard, and ended with "Clear" in its panel, which vanishes with its button.
+    await page.keyboard.press('Space');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Space');
+    expect(await selection(page)).toBe('0:03, 0:04');
+    await page.getByTestId('selection-toggle').focus();
+    await page.keyboard.press('Enter');
+    await page.getByTestId('selection-clear').focus();
+    await page.keyboard.press('Enter');
+    expect(await selection(page)).toBe('');
+    await expect.poll(() => focusedPage(page)).toBe('0:04');
+    await page.keyboard.press('ArrowLeft');
+    await expect.poll(() => focusedPage(page)).toBe('0:03');
+    await page.keyboard.press('?');
+    await expect(page.getByTestId('keys-help')).toBeVisible();
+    // By the mouse alone: the click on "Clear" leaves the keys alive too.
+    await page.keyboard.press('Escape');
+    await tile(page, '0:06').locator('.thumb').click();
+    // The panel is remembered as open.
+    await page.getByTestId('selection-clear').click();
+    await expect.poll(() => focusedPage(page)).toBe('0:06');
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => focusedPage(page)).toBe('0:07');
   });
 });
 
@@ -193,6 +352,22 @@ test.describe('a mouse', () => {
       await expect(tile(page, '0:02')).toHaveClass(/selected/);
       await expect(page.getByTestId('note')).toBeHidden();
     }
+  });
+
+  test('is not told so by its own double click, and the line goes when a page is enlarged (scenario: Not told to who knows)', async ({ page }) => {
+    await openDeck(page);
+    await tile(page, '0:02').locator('.thumb').dblclick();
+    await expect(dialog(page)).toBeVisible();
+    // Longer than the line waits for a second click.
+    await page.waitForTimeout(800);
+    await expect(page.getByTestId('note')).toBeHidden();
+    await page.keyboard.press('Escape');
+    // Not shown, it is still to be said: with the first click that stays alone.
+    await tile(page, '0:03').locator('.thumb').click();
+    await expect(page.getByTestId('note')).toHaveText('Double-click a slide to enlarge it. ? shows the keys.');
+    await page.keyboard.press('Enter');
+    await expect(dialog(page)).toBeVisible();
+    await expect(page.getByTestId('note')).toBeHidden();
   });
 });
 

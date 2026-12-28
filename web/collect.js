@@ -4,8 +4,8 @@ import { probeNext } from './covers.js';
 import { byTest } from './dom.js';
 import { drawReady, drawRefused, drawShelves, drawWhenFree, listHeld, updateCard } from './list.js';
 import { takeSections } from './sections.js';
-import { blocks, keepHooks, state } from './state.js';
-import { say } from './status.js';
+import { blocks, keepHooks, state, touch } from './state.js';
+import { resting, say } from './status.js';
 import { openLecture, render, showList } from './views.js';
 import { fillWhere } from './viewer.js';
 
@@ -72,7 +72,7 @@ function waitedFor(entries) {
 
 /** Says what came of the files given, and returns the sentence. */
 function tellAdded(entries, { refused, ignored, about }) {
-  const note = [intakeNote(entries.length, refused, ignored), about].filter(Boolean).join(' ');
+  const note = [intakeNote(entries.length, refused, ignored, 0, state.view === 'deck'), about].filter(Boolean).join(' ');
   // In the list the PDFs themselves and the line above them show what came: the note is for
   // what they do not show (nothing added, a file refused or ignored, sections), and for the viewer.
   const shown = state.view !== 'deck' && entries.length > 0 && refused.length === 0 && ignored === 0 && !about;
@@ -84,7 +84,6 @@ function tellAdded(entries, { refused, ignored, about }) {
 
 export function add(given) {
   adding = adding.then(async () => {
-    dropRemoved();
     const candidates = [];
     for (const { file, fromFolder } of given) candidates.push(await examine(file, fromFolder));
     const { accepted, refused, ignored, sections } = intake(state.entries, candidates);
@@ -113,7 +112,7 @@ async function recount(entries, { refused, ignored, about, note }) {
   if (unopened === 0 || (said !== '' && said !== note)) return;
   // In the list the line above the PDFs and the card itself say which file cannot be opened: the note does not say it a third time.
   const inList = state.view === 'list';
-  say([intakeNote(entries.length - unopened, refused, ignored, inList ? 0 : unopened), about].filter(Boolean).join(' '));
+  say([intakeNote(entries.length - unopened, refused, ignored, inList ? 0 : unopened, state.view === 'deck'), about].filter(Boolean).join(' '));
 }
 
 /**
@@ -122,7 +121,6 @@ async function recount(entries, { refused, ignored, about, note }) {
  */
 export function addKept(items, text) {
   adding = adding.then(async () => {
-    dropRemoved();
     const entries = items.map(({ file, name, key, stored }) => Object.assign(entryOf(file, name, key), { stored }));
     state.entries.push(...entries);
     if (text) await takeSections([new File([text], 'kept.sections.txt', { type: 'text/plain' })]);
@@ -189,31 +187,35 @@ async function show(added) {
 
 // ---------------------------------------------------------------- removing
 
-/** What was removed can no longer be taken back: its addresses are given up. */
-function dropRemoved() {
-  for (const { entry } of state.removed ?? []) if (entry.url) URL.revokeObjectURL(entry.url);
-  state.removed = null;
-}
+/** Says the removal that "Undo" takes back next, and how many there are: whenever the line has nothing else to say. */
+resting.say = () => {
+  const last = state.removed.at(-1)?.removed;
+  if (!last) return;
+  // Where the list is kept on this device, what leaves the list leaves the device too: said.
+  const also = keepHooks.also(last.length);
+  const more = state.removed.length > 1 ? ` ${state.removed.length} removals can be undone.` : '';
+  // Closed, it is not offered again: the PDFs stay removed.
+  say(`Removed ${last.length === 1 ? last[0].label : `${last.length} PDFs`}${also}.${more}`, undoRemove, true, (from) => { state.removed = []; from?.focus(); });
+};
 
-/** Removes at once; the status line offers to undo it until the collection changes again. */
+/** Removes at once; the status line offers to undo it, one removal after the other, until it is closed. */
 export function removeEntries(ids) {
-  dropRemoved();
   // The card after the first one removed, as the list shows them.
-  const shown = blocks().flatMap((block) => block.entries).map(({ entry }) => entry.id);
+  const cards = blocks().flatMap((block) => block.entries);
+  const shown = cards.map(({ entry }) => entry.id);
   const next = shown.slice(shown.findIndex((id) => ids.includes(id))).find((id) => !ids.includes(id));
-  const removed = state.entries.map((entry, index) => ({ entry, index })).filter(({ entry }) => ids.includes(entry.id));
+  // One PDF is called what its card says.
+  const removed = state.entries.map((entry, index) => ({ entry, index, label: cards.find((card) => card.entry === entry)?.label ?? entry.name })).filter(({ entry }) => ids.includes(entry.id));
   if (removed.length === 0) return;
   // Nobody reads the first page of what is gone: whoever waits for it goes on.
   for (const { entry } of removed) entry.settle();
   state.entries = state.entries.filter((entry) => !ids.includes(entry.id));
-  state.removed = removed;
   // With the last PDF the sections go too; taking that back brings them back.
-  state.removedSections = state.entries.length === 0 ? { sections: state.sections, lectureFile: state.lectureFile, work: state.work, saved: state.saved } : null;
+  const sections = state.entries.length === 0 ? { sections: state.sections, lectureFile: state.lectureFile, work: state.work, saved: state.saved } : null;
+  state.removed.push({ removed, sections });
   // Nothing is left to save or to lose.
-  if (state.removedSections) Object.assign(state, { sections: new Map(), lectureFile: null, work: 0, saved: 0 });
-  // Where the list is kept on this device, what leaves the list leaves the device too: said.
-  const also = keepHooks.also(removed.length);
-  say(removed.length === 1 ? `Removed ${removed[0].entry.name}${also}.` : `Removed ${removed.length} PDFs${also}.`, undoRemove);
+  if (sections) Object.assign(state, { sections: new Map(), lectureFile: null, work: 0, saved: 0 });
+  say('');
   if (state.entries.length === 0) {
     state.view = 'empty';
     render();
@@ -224,11 +226,15 @@ export function removeEntries(ids) {
   }
 }
 
+/** Brings back what was removed last, at its place, beside all that was done since. */
 function undoRemove() {
-  const removed = state.removed;
+  const { removed, sections } = state.removed.pop() ?? {};
   if (!removed) return;
-  state.removed = null;
-  if (state.removedSections) Object.assign(state, state.removedSections);
+  if (sections) {
+    Object.assign(state, { sections: new Map([...sections.sections, ...state.sections]), lectureFile: state.lectureFile ?? sections.lectureFile });
+    if (state.work === 0) Object.assign(state, { work: sections.work, saved: sections.saved });
+    else if (sections.work !== 0) touch();
+  }
   for (const { entry, index } of removed) state.entries.splice(index, 0, entry);
   say('');
   showList(removed[0].entry.id);

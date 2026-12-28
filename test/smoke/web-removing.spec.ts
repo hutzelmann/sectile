@@ -5,6 +5,8 @@ import { card, cards, covered, open, pick, removeCard, status, test } from './we
 const itemOf = (page: Page, name: string) => page.locator('#shelves li', { has: page.locator(`[data-name="${name}"]`) });
 const menuOf = (page: Page, name: string) => itemOf(page, name).getByTestId('move');
 const menu = (page: Page) => page.locator('.move-menu');
+/** The file names of the cards, in the order of the list. */
+const names = (page: Page) => page.locator('#shelves li [data-name]').evaluateAll((all) => all.map((one) => one.getAttribute('data-name') ?? ''));
 const middle = async (target: Locator) => {
   const box = (await target.boundingBox())!;
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -112,6 +114,8 @@ test.describe('removing in the list', () => {
     await expect(menu(page).getByRole('menuitem')).toHaveText(['Start a group with this PDF', 'Rename', 'Remove']);
     await menu(page).getByTestId('remove').click();
     await expect(status(page)).toContainText('Removed plain.pdf.');
+    // The one place that names the key of the list.
+    await expect(page.getByTestId('undo')).toHaveAttribute('title', 'Undo (Ctrl+Z)');
     await page.getByTestId('undo').click();
     await expect(cards(page)).toHaveCount(1);
   });
@@ -142,7 +146,7 @@ test.describe('removing in the list', () => {
     await expect(cards(page)).toHaveCount(3);
   });
 
-  test('the note of "Remove all" stays on the start page until PDFs are added', async ({ page }) => {
+  test('the note of "Remove all" stays on the start page, and PDFs added do not end it: "Undo" brings all back beside them', async ({ page }) => {
     await page.clock.install();
     await two(page);
     await page.getByTestId('remove-all').click();
@@ -151,7 +155,89 @@ test.describe('removing in the list', () => {
     await expect(page.getByTestId('status-close')).toBeVisible();
     await pick(page, 'small.pdf');
     await expect(cards(page)).toHaveCount(1);
+    await expect(status(page)).toContainText('Removed 2 PDFs.');
+    // "Remove all" is one step.
+    await page.getByTestId('undo').click();
+    await expect(cards(page)).toHaveCount(3);
+    expect((await names(page)).sort()).toEqual(['plain.pdf', 'small.pdf', 'talk_part1.pdf']);
     await expect(page.getByTestId('undo')).toHaveCount(0);
+  });
+
+  test('"Undo" takes back one removal after the other, each PDF at its place, and keeps what was done since', async ({ page }) => {
+    await open(page);
+    await pick(page, 'talk_part1.pdf', 'plain.pdf', 'small.pdf', 'sheet.pdf');
+    await covered(page, 4);
+    const before = await names(page);
+    const without = (...gone: string[]) => before.filter((name) => !gone.includes(name));
+    await removeCard(page, 'plain.pdf');
+    await expect(status(page)).toHaveText(/^Removed plain\.pdf\.Undo/);
+    await removeCard(page, 'small.pdf');
+    await expect(status(page)).toContainText('Removed small.pdf. 2 removals can be undone.');
+    await removeCard(page, 'talk_part1.pdf');
+    await expect(status(page)).toContainText('Removed talk_part1.pdf. 3 removals can be undone.');
+    // A PDF added meanwhile ends nothing, and stays.
+    await pick(page, 'handout.pdf');
+    await expect(cards(page)).toHaveCount(2);
+    await expect(status(page)).toContainText('3 removals can be undone.');
+    await page.getByTestId('undo').click();
+    await expect(cards(page)).toHaveCount(3);
+    const rest = async () => (await names(page)).filter((name) => name !== 'handout.pdf');
+    expect(await rest()).toEqual(without('plain.pdf', 'small.pdf'));
+    await expect(status(page)).toContainText('Removed small.pdf. 2 removals can be undone.');
+    await page.keyboard.press('Control+z');
+    await expect(cards(page)).toHaveCount(4);
+    expect(await rest()).toEqual(without('plain.pdf'));
+    await expect(status(page)).toHaveText(/^Removed plain\.pdf\.Undo/);
+    await page.keyboard.press('Control+z');
+    await expect(cards(page)).toHaveCount(5);
+    expect(await rest()).toEqual(before);
+    await expect(status(page)).toBeEmpty();
+  });
+
+  test('a move has its own "Undo"; the removals before it are offered again after it, and not once the note is closed', async ({ page }) => {
+    await open(page);
+    await pick(page, 'talk_part1.pdf', 'plain.pdf', 'small.pdf');
+    await covered(page, 3);
+    await removeCard(page, 'small.pdf');
+    await menuOf(page, 'plain.pdf').click();
+    await menu(page).locator('[data-move="begin"]').click();
+    await expect(status(page)).not.toContainText('Removed');
+    // Taken back, the move leaves the line to the removal; so does its cross.
+    await page.keyboard.press('Control+z');
+    await expect(status(page)).toHaveText(/^Removed small\.pdf\.Undo/);
+    await expect(cards(page)).toHaveCount(2);
+    await menuOf(page, 'plain.pdf').click();
+    await menu(page).locator('[data-move="begin"]').click();
+    await page.getByTestId('status-close').click();
+    await expect(status(page)).toHaveText(/^Removed small\.pdf\.Undo/);
+    // The cross of the removal ends it: what is removed next counts alone.
+    await page.getByTestId('status-close').click();
+    await expect(status(page)).toBeEmpty();
+    await removeCard(page, 'plain.pdf');
+    // The note calls the PDF what its card calls it: in a group, without the ending.
+    await expect(status(page)).toHaveText(/^Removed plain\.Undo/);
+    await page.getByTestId('undo').click();
+    await expect(cards(page)).toHaveCount(2);
+    await expect(status(page)).toBeEmpty();
+  });
+
+  test('in a kept list each PDF brought back is kept again, also after a reload', async ({ page }) => {
+    await chapters(page);
+    await keepOn(page);
+    const all = await names(page);
+    await removeCard(page, all[1]);
+    await removeCard(page, all[3]);
+    await expect(status(page)).toContainText(`Removed Backups, also from this device. Your file stays untouched. 2 removals can be undone.`);
+    await pick(page, 'plain.pdf');
+    await expect(cards(page)).toHaveCount(3);
+    await page.getByTestId('undo').click();
+    await page.getByTestId('undo').click();
+    await expect(cards(page)).toHaveCount(5);
+    await kept(page);
+    await page.reload();
+    await page.getByTestId('kept-open').click();
+    await expect(cards(page)).toHaveCount(5);
+    expect((await names(page)).sort()).toEqual([...all, 'plain.pdf'].sort());
   });
 
   test('Tab reaches "Undo" before the list, not behind the footer', async ({ page }) => {

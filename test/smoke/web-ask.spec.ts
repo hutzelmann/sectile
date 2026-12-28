@@ -55,7 +55,7 @@ test.describe('in the list', () => {
     await expect(page.locator('#list button:visible').filter({ hasText: /^(Remove all|Add PDFs|Save)$/ })).toHaveText(['Remove all', 'Add PDFs', 'Save']);
     await expect(page.locator('.bar button')).toHaveText(['Remove all', 'Add PDFs', 'Save']);
     await expect(page.getByTestId('gain')).toHaveText(/^\s*Give your PDFs chapters and a table of contents\./);
-    await expect(page.getByTestId('ask-open')).toHaveText('Get sections with an AI assistant');
+    await expect(page.getByTestId('ask-open')).toHaveText('Add sections with an AI assistant');
   });
 
   test('leads by mouse from the prompt to the sections, with what came to keep or undo', async ({ page, browserName }) => {
@@ -66,6 +66,8 @@ test.describe('in the list', () => {
     await page.getByTestId('prompt-copy').click();
     await expect(page.getByTestId('prompt-copy')).toHaveText('Copied');
     await expect(page.getByTestId('step-2')).toHaveAttribute('aria-current', 'step');
+    // The prompt asks about the PDF that has sections too, and the step says so: all three are attached.
+    await expect(page.getByTestId('step-attach')).toHaveText('Attach the 3 PDFs there too, also those that have sections: the assistant says what each is called. They are sent to the assistant and may leave your device.');
     if (browserName === 'chromium') {
       const text = await page.evaluate(() => navigator.clipboard.readText());
       // The PDFs with their names and page counts; of the one that has sections only its header lines are asked.
@@ -108,7 +110,7 @@ test.describe('in the list', () => {
     await page.getByTestId('undo').click();
     await expect(note).toHaveText(/^Undone\.\s*Redo\s*$/);
     await expect(page.getByTestId('redo')).toBeFocused();
-    await expect(page.getByTestId('ask-open')).toHaveText('Get sections with an AI assistant');
+    await expect(page.getByTestId('ask-open')).toHaveText('Add sections with an AI assistant');
     await page.getByTestId('redo').click();
     await expect(page.getByTestId('undo')).toBeFocused();
     await expect(page.getByTestId('ask-open')).toHaveText('Change sections');
@@ -148,11 +150,11 @@ test.describe('in the list', () => {
     // Titles alone are an answer.
     await box(page).fill(answer('file: plain.pdf\npages: 5\ntitle: Plain Notes\n', 'file: untitled-deck.pdf\npages: 36\ntitle: Tides\n'));
     await expect(page.getByTestId('answer-found')).toContainText('Titles for 2 PDFs');
-    await expect(page.getByTestId('sections-show')).toHaveText('Add these titles');
+    await expect(page.getByTestId('sections-show')).toHaveText('Use these titles');
     await expect(page.getByTestId('sections-problems')).toHaveCount(0);
     await box(page).fill(RICH);
     await expect(page.getByTestId('sections-problems')).toHaveCount(0);
-    await expect(page.getByTestId('sections-show')).toHaveText('Add these sections');
+    await expect(page.getByTestId('sections-show')).toHaveText('Use these sections');
     await page.getByTestId('sections-show').click();
     await expect(page.getByTestId('status')).toContainText('Added sections for 1 PDF, titles for 3 PDFs, 1 group.');
     await namedAsSaid(page);

@@ -2,20 +2,20 @@
 // their groups are called, which belong together, what they are, and the sections added. The
 // page keeps nothing; this file, added again with the PDFs, brings it all back.
 import { formatSections } from './sectile.js';
-import { sectionsFor, stemOf, tagsFor } from './collection.js';
+import { COUNTED, sectionsFor, stemOf, tagsFor } from './collection.js';
 import { byTest } from './dom.js';
 import { say } from './status.js';
 import { blocks, canOpen, keepHooks, state } from './state.js';
 import { allButton } from './viewer.js';
-
-/** A group called by its count has no name to write down. */
-const NEUTRAL = /^\d+ PDFs?$/;
 
 /** Whether there is anything a file would keep: sections, names or groups the PDFs do not hold. */
 const known = () => state.sections.size > 0 || state.pinned.length > 0 || state.work !== 0;
 
 /** Whether the reader did something that only a file keeps, and has not saved it since. */
 export const unsaved = () => state.entries.length > 0 && state.work !== state.saved;
+
+/** Where the work stands: nothing a file would keep, not saved, or saved. */
+export const workState = () => (unsaved() ? 'unsaved' : known() ? 'saved' : 'none');
 
 const button = byTest('save-all');
 const USE = 'Add that file next time together with the PDFs.';
@@ -37,7 +37,7 @@ function ask(event) {
  * name), or saved. The question on leaving is there exactly as long as the dot.
  */
 export function drawSave() {
-  const what = unsaved() ? 'unsaved' : known() ? 'saved' : 'none';
+  const what = workState();
   button.dataset.state = what;
   // Kept in the browser is not saved: the dot stays, and the words say both.
   const kept = keepHooks.safe();
@@ -62,7 +62,7 @@ function groupNames(groups) {
   const names = new Map();
   groups.forEach((block, at) => {
     const taken = [...names.values()];
-    const name = NEUTRAL.test(block.name) ? `Group ${at + 1}` : block.name;
+    const name = COUNTED.test(block.name) ? `Group ${at + 1}` : block.name;
     names.set(block, taken.includes(name) ? `${name} (${at + 1})` : name);
   });
   return names;
@@ -87,7 +87,7 @@ function everything() {
       items: sectionsFor(state.sections, { name: entry.name, pages: entry.pages, alone: false })?.items ?? [],
     };
   });
-  const title = one && !NEUTRAL.test(groups[0].name) ? groups[0].name : null;
+  const title = one && !COUNTED.test(groups[0].name) ? groups[0].name : null;
   return { title, text: formatSections({ title, files }) };
 }
 

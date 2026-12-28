@@ -148,7 +148,7 @@ test.describe('the panel about what is missing', () => {
     // The button with words says what one gets; the dashed ones lead to the same place.
     await expect(page.getByTestId('sections-add')).toHaveText('Add sections');
     await page.getByTestId('toc-toggle').click();
-    await expect(panel(page)).toHaveAccessibleName('Add sections');
+    await expect(panel(page)).toHaveAccessibleName('Add sections with an assistant');
     await expect(panel(page)).toHaveJSProperty('open', true);
     await expect(page.getByTestId('prompt-copy')).toBeFocused();
     await expect(panel(page)).toContainText('This PDF has no sections. It has a bookmark for every page, all on one level.');
@@ -367,7 +367,7 @@ test.describe('sections from a pasted text', () => {
     await page.getByTestId('toc-toggle').click();
     await box(page).fill('```\nsectile: 1\nfile: flat-deck.pdf\npages: 36\n1 Start\n  1 First\n3 Next\n  3 Third\n  11 Exerc');
     await expect(page.getByTestId('answer-warnings')).toContainText('The last entry is page 11 of 36. The answer may be cut off.');
-    await expect(page.getByTestId('sections-show')).toHaveText('Add these sections');
+    await expect(page.getByTestId('sections-show')).toHaveText('Use these sections');
   });
 
   test('take a few entries on one level as headings, and refuse one per page', async ({ page }) => {
@@ -542,10 +542,30 @@ test.describe('sections that no longer fit', () => {
     await paste(page, 'flat-deck.pdf', sectionsText('flat-deck'));
     // Once all text is read, the note still says only what was added.
     await expect(page.getByTestId('search-status')).toHaveText('');
-    await expect(page.getByTestId('note')).toHaveText(/^4 chapters, 4 sections added\. A reload forgets them unless you save them as a file\.\s*Undo$/);
+    await expect(page.getByTestId('note')).toHaveText(/^4 chapters, 4 sections added\. A reload forgets them unless you save them as a file\.\s*Undo\s*$/);
+    // After "Undo" stands the cross that closes the note, which has no words.
+    await expect(page.getByTestId('note-close')).toHaveAccessibleName('Close this message');
     await again(page);
     await expect(page.getByTestId('sections-result')).toBeVisible();
     await expect(page.getByTestId('sections-misfit')).toHaveCount(0);
+  });
+
+  test('the note that offers "Undo" stays until it is closed, and the next note takes its place; a note without goes by itself', async ({ page }) => {
+    await page.clock.install();
+    await paste(page, 'flat-deck.pdf', sectionsText('flat-deck'));
+    await expect(page.getByTestId('note-action')).toHaveText('Undo');
+    await page.clock.fastForward(60_000);
+    await expect(page.getByTestId('note')).toContainText('4 chapters, 4 sections added.');
+    await page.getByTestId('note-close').click();
+    await expect(page.getByTestId('note')).toBeHidden();
+    // Offered again, the next thing said stands in its place, without its button, and goes after a few seconds.
+    await paste(page, 'flat-deck.pdf', sectionsText('flat-deck'));
+    await expect(page.getByTestId('note-action')).toBeVisible();
+    await page.evaluate(() => document.querySelector('sectile-viewer')!.notify('Said next.'));
+    await expect(page.getByTestId('note')).toHaveText('Said next.');
+    await expect(page.getByTestId('note-action')).toHaveCount(0);
+    await page.clock.fastForward(6000);
+    await expect(page.getByTestId('note')).toBeHidden();
   });
 });
 

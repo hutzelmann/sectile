@@ -8,10 +8,10 @@ export const tagStyles = `
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 28px;
+  min-height: var(--_small);
   padding: 0 12px;
   border: 1px solid var(--_border);
-  border-radius: 7px;
+  border-radius: var(--_radius-small);
   background: var(--_card);
   cursor: pointer;
 }
@@ -27,7 +27,7 @@ export const tagStyles = `
   box-sizing: border-box;
   width: min(320px, calc(100vw - 24px));
   padding: 10px;
-  border-radius: 10px;
+  border-radius: var(--_radius);
   background: var(--_card);
   color: var(--_fg);
   box-shadow: var(--_shadow-panel), var(--_ring);
@@ -39,10 +39,11 @@ export const tagStyles = `
   color: var(--_muted);
 }
 .tag-clear {
+  min-height: var(--_small);
   margin-left: 6px;
   padding: 0 6px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--_radius-small);
   background: transparent;
   color: var(--_accent);
   font: inherit;
@@ -53,15 +54,15 @@ export const tagStyles = `
 }
 .tag-how {
   display: block;
-  font-size: 12px;
+  font-size: var(--_text-small);
 }
 .tag-typed, .tag-name, .tag-wanted {
   box-sizing: border-box;
   width: 100%;
-  height: 32px;
+  height: var(--_tool);
   padding: 0 8px;
   border: 1px solid var(--_border);
-  border-radius: 6px;
+  border-radius: var(--_radius-small);
   background: var(--_bar-bg);
   color: inherit;
   font: inherit;
@@ -81,7 +82,7 @@ export const tagStyles = `
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  border-radius: 6px;
+  border-radius: var(--_radius-small);
 }
 /* The entry that Enter takes. */
 .tag-offer.active {
@@ -93,10 +94,10 @@ export const tagStyles = `
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 32px;
+  min-height: var(--_small);
   padding: 0 6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--_radius-small);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -116,7 +117,7 @@ export const tagStyles = `
 .tag-pick small {
   margin-left: auto;
   color: var(--_muted);
-  font-size: 12px;
+  font-size: var(--_text-small);
   white-space: nowrap;
 }
 .tag-label {
@@ -127,7 +128,7 @@ export const tagStyles = `
 }
 .tag-new .tag-label {
   color: var(--_accent);
-  font-weight: 600;
+  font-weight: var(--_bold);
 }
 /* The box says how many of the selected carry the tag: all, some, none. */
 .tag-box {
@@ -166,10 +167,10 @@ export const tagStyles = `
   flex: none;
   display: inline-grid;
   place-items: center;
-  width: 30px;
-  height: 28px;
+  width: var(--_small);
+  height: var(--_small);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--_radius-small);
   background: transparent;
   color: var(--_muted);
   cursor: pointer;
@@ -185,11 +186,11 @@ export const tagStyles = `
   gap: 6px;
   padding: 2px 6px 8px 28px;
 }
-.tag-acts button, .tag-foot-row button {
-  min-height: 28px;
+.tag-acts button {
+  min-height: var(--_small);
   padding: 0 10px;
   border: 1px solid var(--_border);
-  border-radius: 6px;
+  border-radius: var(--_radius-small);
   background: var(--_card);
   color: inherit;
   font: inherit;
@@ -210,14 +211,6 @@ export const tagStyles = `
   margin: 8px 0 0;
   color: var(--_tone-error);
 }
-.tag-foot-row {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--_border);
-}
 /* The entry at the foot of the tag panel, and what the panel says without tags. */
 .tags-none {
   margin: 0;
@@ -231,10 +224,10 @@ export const tagStyles = `
   align-items: center;
   gap: 6px;
   width: 100%;
-  min-height: 34px;
+  min-height: var(--_tool);
   padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--_radius-small);
   background: transparent;
   color: var(--_muted);
   font: inherit;
@@ -251,7 +244,7 @@ export const tagStyles = `
 }
 .tag-ask .quiet, .tag-ask summary {
   color: var(--_muted);
-  font-size: 12px;
+  font-size: var(--_text-small);
 }
 .tag-ask ol {
   margin: 12px 0 0;
@@ -275,8 +268,8 @@ export const tagStyles = `
   height: 24px;
   border: 1px solid var(--_border);
   border-radius: 50%;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--_text-small);
+  font-weight: var(--_bold);
   line-height: 22px;
   text-align: center;
 }
@@ -299,7 +292,7 @@ export const tagStyles = `
 .tag-ask ol > li > strong, .tag-ask ol > li > label {
   display: block;
   margin: 0 0 4px;
-  font-weight: 600;
+  font-weight: var(--_bold);
 }
 .tag-wanted-label {
   margin-top: 8px;
@@ -320,7 +313,7 @@ export const tagStyles = `
   padding: 0;
   color: var(--_muted);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: var(--_bold);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -341,7 +334,7 @@ export const tagStyles = `
   background: var(--_accent-soft);
   color: var(--_accent);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: var(--_bold);
 }
 .tag-ask-actions {
   display: flex;
@@ -351,8 +344,8 @@ export const tagStyles = `
   margin: 6px 0;
 }
 .tag-ask ol button {
-  min-height: 32px;
-  padding: 6px 12px;
+  min-height: var(--_small);
+  padding: 2px 12px;
   border: 1px solid var(--_border);
   border-radius: var(--_radius-small);
   background: var(--_hover);
@@ -364,7 +357,7 @@ export const tagStyles = `
   border-color: transparent;
   background: var(--_accent);
   color: var(--_accent-fg);
-  font-weight: 600;
+  font-weight: var(--_bold);
 }
 .tag-ask details {
   margin-top: 6px;
@@ -382,18 +375,31 @@ export const tagStyles = `
   border-radius: var(--_radius-small);
   background: var(--_bg);
   color: var(--_fg);
-  font: 12px/1.45 var(--_mono);
+  font: var(--_text-small)/1.45 var(--_mono);
   resize: vertical;
 }
-.tag-fits {
-  font-weight: 600;
+/* What the answer gives, with the button that takes it, and what is wrong in it: as in the dialog for sections. */
+.tag-found {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--_radius-small);
+  background: color-mix(in srgb, var(--_tone-success) 14%, transparent);
+  color: var(--_fg);
+  font-weight: var(--_bold);
 }
-.tag-warnings, .tag-problems {
-  padding-left: 18px;
-  list-style: disc;
+.tag-ask .tag-warnings, .tag-ask .tag-problems {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--_radius-small);
+  background: color-mix(in srgb, var(--_tone-warning, #b7791f) 16%, transparent);
+  color: var(--_fg);
+  list-style: disc inside;
 }
-.tag-warnings {
-  color: var(--_muted);
+.tag-ask .tag-problems {
+  background: color-mix(in srgb, var(--_tone-error) 14%, transparent);
 }
 /* The field says how many pages are selected and clears them: the strip of the selection below a narrow grid would say it twice, and the grid needs the room. */
 .root:has(.tag-field) .selection.strip {
@@ -414,28 +420,6 @@ export const tagStyles = `
   }
   .tag-offers {
     max-height: 22vh;
-  }
-}
-@media (pointer: coarse) {
-  .edit-tag {
-    min-height: 36px;
-  }
-  .tag-pick, .tag-typed, .tag-name {
-    min-height: 44px;
-  }
-  .tag-clear {
-    min-height: 36px;
-    padding: 0 10px;
-  }
-  .tag-more {
-    width: 44px;
-    height: 44px;
-  }
-  .tag-acts button, .tag-foot-row button, .tags-foot button {
-    min-height: 40px;
-  }
-  .tag-ask ol button {
-    min-height: 44px;
   }
 }
 `;

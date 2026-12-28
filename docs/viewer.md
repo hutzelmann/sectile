@@ -57,9 +57,14 @@ Double-click a page to enlarge it. Links on it work, and its text can be selecte
   the whole PDF, whatever is searched or folded. Its part **Keys** lists the [keys](keys.md);
   `?` opens it.
 
+A panel closes by its button, by Escape and by a press beside it. On a phone, where a panel
+covers the pages, it also closes when you have chosen a tag or a heading, and when you open
+another one.
+
 ## Folding
 
-Click a heading to fold what is below it. One toolbar button folds more with each use:
+Click a heading to fold what is below it. One toolbar button folds more with each use, and says
+what the next press does ("Fold", "Collapse", "Expand") where the toolbar has room for words:
 
 1. **Pages into piles.** Each subsection becomes a pile, with one of its pages on top. The
    piles of a section lie side by side in a folder with the section's name on its tab.

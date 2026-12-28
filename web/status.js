@@ -11,23 +11,29 @@ status.addEventListener('focusin', (event) => { if (!status.contains(event.relat
 
 const CROSS = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
+/** What the line says when it has nothing else to say: set by the list, for what was removed and can still be taken back. */
+export const resting = { say: () => {} };
+
 /**
  * Writes the one status line, which shows it for a while, or as long as the pointer or the
  * focus is on it. With `undo` it offers to take back what it says (a function, or a button of
  * another name: `{ label, testId, run }`). Such a line does not go by itself: it stays until the
  * collection changes again, or, with `stays` false, until the next thing is done, and it has a
- * cross. So has a line with `closed`, which is called when the reader closes it; without it the
- * focus goes back to where it was.
+ * cross. So has a line with `closed`, which is called when the reader closes it, with what had
+ * the focus before; without it the focus goes back there. Over an overview the viewer says it, in its own note, so that
+ * there is one note in one place; a line with `undo` is about the list and waits for the list.
  */
 export function say(text, undo, stays = Boolean(undo), closed = null) {
   clearTimeout(noteTimer);
   status.replaceChildren();
   status.dataset.stays = String(stays);
-  if (!text) return;
+  if (!text) return resting.say();
+  if (!undo) $('main sectile-viewer:not([hidden])')?.notify(text);
   status.append(element('span', {}, text));
   const action = typeof undo === 'function' ? { label: 'Undo', testId: 'undo', run: undo } : undo;
   if (action) {
-    const button = element('button', { type: 'button', 'data-testid': action.testId }, action.label);
+    // The one place that names the key of the list: see the listener below.
+    const button = element('button', { type: 'button', 'data-testid': action.testId, ...(action.testId === 'undo' ? { title: 'Undo (Ctrl+Z)' } : {}) }, action.label);
     button.addEventListener('click', action.run);
     status.append(button);
   }
@@ -35,16 +41,16 @@ export function say(text, undo, stays = Boolean(undo), closed = null) {
     const cross = element('button', { type: 'button', class: 'close', 'data-testid': 'status-close', 'aria-label': 'Close this message', title: 'Close' });
     cross.innerHTML = CROSS;
     cross.addEventListener('click', () => {
-      say('');
-      if (closed) closed();
+      if (closed) closed(from);
       else from?.focus();
+      say('');
     });
     status.append(cross);
     return;
   }
   const fade = () => {
     if (status.matches(':hover, :focus-within')) noteTimer = setTimeout(fade, NOTE_MS);
-    else status.replaceChildren();
+    else say('');
   };
   noteTimer = setTimeout(fade, NOTE_MS);
 }

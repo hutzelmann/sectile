@@ -146,13 +146,28 @@ export class SlideSelection {
   /**
    * Says once how a page is enlarged and selected, which nothing on the page shows: where a finger points when a
    * PDF is shown, and to a mouse with its first click (`clicked`), which selected where it may have meant to enlarge.
+   * That click may be half of a double click, and who double-clicks knows it: said once the click has stayed alone.
    */
   hint(clicked = false): void {
     const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
     if (readStoredFlag(HINT_STORAGE_KEY) || coarse === clicked || this.#parts.extensions.tapSelects()) return;
-    storeFlag(HINT_STORAGE_KEY, true);
     const word = cardWord(this.#parts.host.model);
-    this.#parts.panels.say(coarse ? `Tap a ${word} to enlarge it. Press and hold to select it.` : `Double-click a ${word} to enlarge it. ? shows the keys.`);
+    const say = () => {
+      storeFlag(HINT_STORAGE_KEY, true);
+      this.#parts.panels.say(coarse ? `Tap a ${word} to enlarge it. Press and hold to select it.` : `Double-click a ${word} to enlarge it. ? shows the keys.`);
+    };
+    clearTimeout(this.#hintTimer);
+    // Later, it takes the place of no newer note: the next click says it then.
+    if (clicked) this.#hintTimer = window.setTimeout(() => { if (this.#parts.panels.state.note === '') say(); }, 500);
+    else say();
+  }
+
+  #hintTimer = 0;
+
+  /** A page is enlarged: the line that says how goes, and does not come. */
+  enlarged(): void {
+    clearTimeout(this.#hintTimer);
+    if (this.#parts.panels.state.note.startsWith('Double-click a ')) this.#parts.panels.say('');
   }
 
   doubleClick(tile: TileSpec): void {

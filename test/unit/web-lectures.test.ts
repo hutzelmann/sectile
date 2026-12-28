@@ -89,4 +89,13 @@ describe('the blocks of the web page\'s list', () => {
       ['names', 'net-1.pdf', 'net-2.pdf'], ['sections', 'talk-b.pdf', 'talk-a.pdf']]);
     expect(lectureNote(lectures[1])).toBe('2 PDFs · 20 pages · 1 more PDF is not here');
   });
+
+  it('says the count once: not again under a group that is called by it', () => {
+    const [one, two] = [[entry('a.pdf')], [entry('a.pdf'), entry('b.pdf')]].map((list) =>
+      lectureIn(lecturesOf(list.map((file, id) => ({ ...file, id })), { pinned: [{ key: 'own:1', title: null, members: list.map((_, id) => ({ id, title: null })) }] })));
+    expect(lectureNote({ ...two, name: '2 PDFs' })).toBe('20 pages');
+    // A group of one PDF is called as that PDF; a name that happens to read "1 PDF" is a name.
+    expect(lectureNote({ ...one, name: 'a' })).toBe('1 PDF · 10 pages');
+    expect(lectureNote({ ...one, name: '1 PDF' })).toBe('1 PDF · 10 pages');
+  });
 });

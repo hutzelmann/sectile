@@ -379,7 +379,7 @@ export class EditState {
     if (!step) return false;
     this.menu = this.renaming = null;
     this.acts++;
-    this.said = `Taken back: ${step.undone}`;
+    this.said = `Undone: ${step.undone}`;
     this.#undoing = true;
     step.back();
     this.#undoing = false;

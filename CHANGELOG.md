@@ -26,10 +26,52 @@
   a line `parts:`, written only where the names would be read otherwise. In an overview of
   several PDFs, a PDF named by its one chapter keeps that name when a second chapter is added
   by hand.
-- While editing, sections that "Ask an assistant" adds, replaces or removes are one step of the
+- While editing, sections that an assistant's answer adds, replaces or removes are one step of the
   same "Undo", and the line says what happened (`answered` for extensions). The note that
   titles are not on their pages goes with its sections. The answer pasted for tags stays when
   the dialog closes, until its tags are added.
+- "Undo" in the list undoes removals one after the other, the last first, also after PDFs were
+  added; "Remove all" is one step, and the note says how many can be undone. With "Keep on this
+  device" on, a PDF brought back is kept again.
+- One note: the same dark strip in the list and in the viewer, in both themes, and never two at
+  once. A note that offers "Undo" stays until the next one and has a cross; any other goes
+  after a few seconds. PDFs added while an overview is open are "added to the list: All PDFs".
+  The hint for tapping is not shown while editing.
+- The viewer on the page has the page's blue. Sizes, corners, type and weight of the viewer
+  come from a few tokens (`--sectile-note`, `--sectile-note-fg` are new for a host), the dialog
+  has one title size and one cross, and on a phone nothing to hit in the viewer is under 40 px.
+- The fold, map, steps, tag and "About" buttons carry a word where the toolbar has room, in
+  this order, while the section in view keeps 120 px; scrolling changes no word. The fold
+  button says what the next press does ("Fold", "Collapse", "Expand").
+- On a phone a panel that covers the pages closes when a tag or a heading is chosen and when
+  another panel opens. The tag field of editing has no "Close" button; "Tag" and Escape close
+  it. The editing line has "Done" before "Undo".
+- The assistant has one name: "Add sections with an AI assistant" in the list, dialogs titled
+  "Add sections with an assistant", "Change sections with an assistant" and "Add tags with an
+  assistant", and "Ask for sections" or "Ask for tags" in the editing line. An answer is taken
+  with "Use these sections", "Use these titles" or "Use these tags", and both dialogs show the
+  result alike. The step that attaches PDFs says that those with sections are attached too.
+- Words: a search that finds nothing says so once, with "page" or "slide" as the PDF has;
+  "Undo" gives "Undone" everywhere; a PDF given twice is "already in the list"; clearer
+  sentences on the start page, in "About this PDF" and where a new answer replaces changes
+  made by hand. The line at "Keep on this device" says whether the kept work is saved as a
+  file.
+- A group keeps its name while one PDF is left in it, and a group of one is named after its
+  PDF.
+- A double click is no longer told that a double click enlarges, and that line goes when a
+  page is enlarged.
+- Fixed: when editing ends, the focus goes to "Edit" at once; a key pressed right after Escape
+  or "Done", such as Ctrl+Z, is no longer lost.
+- A press on a toolbar button beside an open panel only closes the panel, in the viewer as in
+  the page; a button that opens a panel itself acts.
+- The focus is never lost when what had it vanishes: it goes to the page the keys stand on. A
+  panel gives the focus back to where it was before it opened.
+- "By touch" says what a tap, a swipe and a resting finger do in a presentation and beside the
+  enlarged page. The table of keys names Tab to "+ Section" and the Escape that ends editing;
+  the "Undo" of the list names Ctrl+Z.
+- Fixed: closing an enlarged page that a link led to no longer empties the search.
+- An answer that replaces sections says "replaced"; the note after a removal calls the PDF
+  what its card calls it.
 - **Keep on this device.** The list of the web page has a switch, off unless you switch it on.
   On, the page keeps your PDFs in this browser, with names, groups, order, sections, tags and
   the place where you were, and keeps what you change later by itself. At the next visit the

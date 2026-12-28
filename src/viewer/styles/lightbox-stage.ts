@@ -12,16 +12,17 @@ export const lightboxStage = css`
       align-items: center;
       justify-content: center;
       border: 0;
-      border-radius: 6px;
+      border-radius: var(--_radius-small);
       background: transparent;
       color: inherit;
+      font: inherit;
       cursor: pointer;
     }
     .tool {
-      width: 36px;
-      height: 36px;
+      width: var(--_tool);
+      height: var(--_tool);
       flex: none;
-      border-radius: 8px;
+      border-radius: var(--_radius);
     }
     .tool:hover, .nav:hover:not([aria-disabled='true']) {
       background: rgb(255 255 255 / 0.16);

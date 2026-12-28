@@ -80,7 +80,7 @@ test('a PDF without tags offers "Add tags" behind the tag button; pages selected
   await expect(page.locator('sectile-viewer:not([hidden]) [data-testid="pin-edge"]')).toHaveCount(2);
   await page.screenshot({ path: 'test-results/look-field.png' });
   await undo(page).click();
-  await expect(line(page)).toHaveText('Taken back: 2 pages are no longer tagged “Example”.');
+  await expect(line(page)).toHaveText('Undone: 2 pages are no longer tagged “Example”.');
   await expect.poll(() => tagsOfPages(page)).toEqual(['', '', '', '', '']);
 });
 
@@ -126,7 +126,7 @@ test('by keyboard: T opens the field, Enter takes the first tag in use and never
   await expect(field(page)).toHaveCount(0);
   // Ctrl+Z takes back, one step at a time, and so does "Undo" after it.
   await page.keyboard.press('ControlOrMeta+z');
-  await expect(line(page)).toHaveText('Taken back: 1 page is no longer tagged “ex”.');
+  await expect(line(page)).toHaveText('Undone: 1 page is no longer tagged “ex”.');
   await undo(page).click();
   await undo(page).click();
   await expect.poll(() => tagsOfPages(page)).toEqual(['', '', '', '', '']);
@@ -243,6 +243,9 @@ test('tags are work that "Save" keeps as lines of the sections file, and the fil
   await shown(page).getByTestId('search').fill('#worked-example');
   await expect(thumbs(page)).toHaveCount(3);
   await shown(page).getByTestId('search').fill('');
+  // Beside the open tag panel "All PDFs" only closes it; the next press leads to the list.
+  await page.getByTestId('all-pdfs').click();
+  await expect(shown(page).getByTestId('tag-panel')).toHaveCount(0);
   await page.getByTestId('all-pdfs').click();
   const text = await saved(page);
   expect(text).toBe('sectile: 1\n\nfile: plain.pdf\npages: 5\ntag Worked example: 1-3\n');
@@ -265,14 +268,14 @@ test('"Ask an assistant" in the line asks for sections; "Sections | Tags" in eit
   await shown(page).getByTestId('edit-tool').click();
   await shown(page).getByTestId('edit-ask').click();
   await expect(sections).toHaveJSProperty('open', true);
-  // Both dialogs are called the same: the switch says which of the two is asked for.
-  await expect(sections.getByRole('heading')).toHaveText('Ask an assistant');
+  // Each dialog is called by what it is for, as the button that opened it; the switch leads to the other.
+  await expect(sections.getByRole('heading')).toHaveText('Add sections with an assistant');
   await expect(sections.getByTestId('ask-sections')).toHaveAttribute('aria-pressed', 'true');
   await expect(sections.getByTestId('ask-tags')).toHaveAttribute('aria-pressed', 'false');
   await sections.getByTestId('ask-tags').click();
   await expect(tags).toBeVisible();
   await expect(sections).toHaveJSProperty('open', false);
-  await expect(tags.getByRole('heading')).toHaveText('Ask an assistant');
+  await expect(tags.getByRole('heading')).toHaveText('Add tags with an assistant');
   await expect(tags.getByTestId('ask-tags')).toHaveAttribute('aria-pressed', 'true');
   await expect(tags.getByTestId('ask-sections')).toHaveAttribute('aria-pressed', 'false');
   await tags.getByTestId('ask-sections').click();
@@ -316,9 +319,10 @@ test.describe('asking an assistant', () => {
     await page.keyboard.press('Enter');
     // While the tag field is open, "Ask an assistant" in the line asks for tags.
     await expect(shown(page).getByTestId('tag-ask-open')).toHaveCount(0);
+    await expect(shown(page).getByTestId('edit-ask')).toHaveText('Ask for tags');
     await shown(page).getByTestId('edit-ask').click();
     await expect(shown(page).getByTestId('tag-ask')).toBeVisible();
-    await expect(shown(page).getByTestId('tag-ask').getByRole('heading')).toHaveText('Ask an assistant');
+    await expect(shown(page).getByTestId('tag-ask').getByRole('heading')).toHaveText('Add tags with an assistant');
   });
 
   test('the dialog says what happens and what is sent, in the sentences of the sections dialog, and that an answer may miss pages', async ({ page }) => {
@@ -389,6 +393,8 @@ test.describe('asking an assistant', () => {
     await expect(shown(page).getByTestId('tag-answer-add')).toHaveCount(0);
     await shown(page).getByTestId('tag-answer').fill(ANSWER);
     await expect(shown(page).getByTestId('tag-answer-fits')).toHaveText('2 tags on 3 pages: Example 2, Exercise 2');
+    // As in the dialog for sections: what the answer gives and the button that takes it are one box.
+    await expect(shown(page).locator('.tag-found').getByTestId('tag-answer-add')).toHaveText('Use these tags');
     await shown(page).getByTestId('tag-answer-add').click();
     await expect(shown(page).getByTestId('tag-ask')).toHaveCount(0);
     await expect(line(page)).toHaveText('2 tags on 3 pages added.');
@@ -396,7 +402,7 @@ test.describe('asking an assistant', () => {
     await expect.poll(() => tagsOfPages(page)).toEqual(['example', 'example exercise', 'example exercise', '', '']);
     await expect(save(page)).toHaveAttribute('data-state', 'unsaved');
     await undo(page).click();
-    await expect(line(page)).toHaveText('Taken back: The 2 tags of the answer are gone again.');
+    await expect(line(page)).toHaveText('Undone: The 2 tags of the answer are gone again.');
     await expect.poll(() => tagsOfPages(page)).toEqual(['', 'example', '', '', '']);
   });
 });
@@ -487,7 +493,11 @@ test.describe('on touch', () => {
   test('while editing a tap selects a page; after "Done" a tap enlarges it again; the field fits 390 px', async ({ page }) => {
     await shown(page).getByTestId('tags-toggle').tap();
     await shown(page).getByTestId('tags-edit').tap();
-    await shown(page).getByTestId('tag-close').tap();
+    await shown(page).getByTestId('edit-tag').tap();
+    // The button for the assistant says what it asks for, and the buttons of the line keep one row.
+    await expect(shown(page).getByTestId('edit-ask')).toHaveText('Ask for sections');
+    const tops = await Promise.all(['edit-tag', 'edit-ask', 'edit-undo', 'edit-done'].map(async (id) => (await shown(page).getByTestId(id).boundingBox())!.y));
+    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(12);
     await thumbs(page).nth(0).tap();
     await thumbs(page).nth(1).tap();
     await expect(page.locator('sectile-lightbox dialog')).toBeHidden();
@@ -503,14 +513,14 @@ test.describe('on touch', () => {
     await shown(page).getByTestId('tag-clear').tap();
     await expect(shown(page).getByTestId('tag-for')).toContainText('Select pages to tag them.');
     await expect(shown(page).getByTestId('tag-for')).toContainText('To enlarge a page, press “Done” first.');
-    await shown(page).getByTestId('tag-close').tap();
+    await shown(page).getByTestId('edit-tag').tap();
     await thumbs(page).nth(0).tap();
     await thumbs(page).nth(1).tap();
     // A second tap takes a page out of the selection.
     await thumbs(page).nth(1).tap();
     await shown(page).getByTestId('edit-tag').tap();
     await expect(shown(page).getByTestId('tag-for')).toContainText('1 page selected');
-    await shown(page).getByTestId('tag-close').tap();
+    await shown(page).getByTestId('edit-tag').tap();
     await done(page).tap();
     await thumbs(page).nth(0).tap();
     await expect(page.locator('sectile-lightbox dialog')).toBeVisible();

@@ -1408,17 +1408,43 @@ SHALL NOT select the page under it, enlarge it or start a long press, by mouse, 
 This SHALL hold for every panel that pops out of the toolbar, for the table of contents where
 it covers the grid, for a panel or menu of an extension, for a control the page put into the
 toolbar that closes on a press elsewhere (known by its `aria-expanded`), and for the backdrop
-of the dialog. A press on another button of the toolbar MAY open that one, and the grid SHALL
-scroll beside an open panel. The selection panel SHALL stay open under presses into the grid.
+of the dialog. The grid SHALL scroll beside an open panel. The selection panel SHALL stay open
+under presses into the grid.
+
+One rule SHALL hold for a press on a control beside what is open, in the toolbar and in the
+page around the viewer: a control that itself opens a panel or a menu (it says so with
+`aria-haspopup`, or in the toolbar with `aria-expanded`) SHALL act, and what was open SHALL
+close where one is open at a time; any other control SHALL only close what is open and SHALL do
+nothing else, so that the next press is its own. In a viewer at least 640 px wide the panels
+that share the row at the top right MAY stay open together. A press into the search box SHALL
+close nothing: typing goes on beside a panel. A button pressed by a key SHALL act, and so SHALL
+the controls of the bars below the toolbar, where the work on what a panel shows goes on, as
+"Undo" while editing in the table of contents.
 
 Every panel that pops out of the toolbar (search options, tags, "About this PDF", the PDFs to
 download, the selection) SHALL follow one rule for the focus: opening it SHALL move the focus
 into the panel, so that Tab reaches what it holds next, and closing it while the focus is
-inside SHALL give the focus back to its button. A panel taller than the grid SHALL scroll.
+inside SHALL give the focus back to what had it before the panel opened: its button, or the page
+from which a key opened it. A panel that closes while the focus is elsewhere SHALL leave it
+there. The table of contents SHALL follow the same rule. A panel taller than the grid SHALL scroll.
+
+The focus SHALL never be lost: when what has it vanishes (the button of the selection after
+"Clear" or Escape, a panel, a menu, anything of the viewer), the focus SHALL go to the page the
+keys stand on, else to the grid, so that the keys of the viewer work at once.
 
 Escape SHALL close, in this order: an open menu or panel of an extension, then the open panels
 of the viewer, then the table of contents; only with none of them open SHALL it clear the
 selection. Under an enlarged page Escape is that page's.
+
+One rule says how a panel closes, the table of contents among them: by its button, by Escape and
+by a press beside it, and it SHALL need no button of its own for that, neither a cross nor
+"Close". In a narrow viewer, where a panel covers the pages, it SHALL also close when it has
+done its work (a tag chosen in the tag panel, a heading chosen in the table of contents or in
+"About this PDF") and when another panel opens, so that one is open at a time. In a wider
+viewer the tag panel SHALL stay open while tags are chosen and the table of contents beside the
+other panels. Two stay under a press beside them, because pages are pressed while they are
+open: the selection panel and the tag field of editing; both close by their button and by
+Escape.
 
 #### Scenario: Beside a panel
 - **WHEN** the search options, the tags or "About this PDF" are open and the reader clicks a page
@@ -1429,6 +1455,13 @@ selection. Under an enlarged page Escape is that page's.
   390 px wide and the reader taps a page beside them
 - **THEN** it is closed and no page is enlarged; with nothing open the same tap enlarges
 
+#### Scenario: On the toolbar
+- **WHEN** the search options, the tags, "About this PDF" or, in a viewer 390 px wide, the table
+  of contents are open and the reader presses the button that folds the sections
+- **THEN** the panel is closed and no section is folded; the next press folds. A press on "About
+  this PDF" while the search options are open opens it, beside them in a viewer 1280 px wide and
+  in their place in one 390 px wide; a click into the search box leaves the options open
+
 #### Scenario: A menu of others
 - **WHEN** the page's control in the toolbar is expanded and closes on the press, and that press
   is on a page
@@ -1438,11 +1471,32 @@ selection. Under an enlarged page Escape is that page's.
 - **WHEN** the dialog for sections is open and the reader clicks beside it, over a page
 - **THEN** the dialog is closed and nothing is selected
 
+#### Scenario: One at a time
+- **WHEN** the table of contents is open in a viewer 390 px wide and the reader taps "About this
+  PDF", then the button of the contents, then the tag button, then the search options
+- **THEN** each time the one tapped is open and the one before is closed
+
+#### Scenario: Work done
+- **WHEN** the reader taps a tag in the tag panel of a viewer 390 px wide
+- **THEN** the panel is closed, the tag is in the search and the pages found show; in a viewer
+  1280 px wide the panel stays open for the next tag
+
 #### Scenario: One rule
 - **WHEN** the reader opens the search options, the tags, "About this PDF" or the selection with
   Enter on its button, presses Tab and then Escape
 - **THEN** the focus was in the panel, then on what it holds, and is on the button again, with
   the panel closed; `/` then goes to the search
+
+#### Scenario: From a page
+- **WHEN** the focus is on page `0:03` and the reader presses `?` and then Escape
+- **THEN** the table of keys was open with the focus on it, and the focus is on `0:03` again;
+  Escape while the table of contents is open and the focus is on a page closes the contents and
+  leaves the focus on that page
+
+#### Scenario: Never lost
+- **WHEN** a page is selected, by a click or by Space, and the selection is cleared with Escape
+  on its button or with "Clear" in its panel, by key or by mouse
+- **THEN** the focus is on the page the keys stand on, and `?` and the arrows work at once
 
 #### Scenario: Escape
 - **WHEN** three pages are selected, the selection panel is open and the reader presses Escape
@@ -1501,7 +1555,11 @@ when a PDF is shown: "Tap a page to enlarge it. Press and hold to select it." (w
 where slides build up over pages). The part "Keys" of "About this PDF" SHALL say the same
 there. Where the pointer is a mouse, neither SHALL show; instead the note SHALL say once per
 browser, with the first plain click that selects a page: "Double-click a page to enlarge it.
-? shows the keys." One of the two lines shown, neither SHALL show again.
+? shows the keys." A click that is the first half of a double click SHALL NOT bring the line,
+and it then still counts as not said; the line SHALL go when a page is enlarged.
+One of the two lines shown, neither SHALL show again. While an extension has
+a tap select (editing), the line for a finger SHALL NOT be shown, also when it was said just
+before: what a tap does is said there by the extension, and two notes would contradict.
 
 #### Scenario: Told once
 - **WHEN** a PDF is shown on a touch device for the first time, and then again after a reload
@@ -1510,6 +1568,11 @@ browser, with the first plain click that selects a page: "Double-click a page to
 #### Scenario: Told once, to a mouse
 - **WHEN** the reader clicks a page with a mouse for the first time, and again after a reload
 - **THEN** the note says that a double click enlarges the first time and nothing the second
+
+#### Scenario: Not told to who knows
+- **WHEN** the reader's first click on a page is a double click, and later a single one
+- **THEN** no note lies over the enlarged page, the single click brings the line, and it goes
+  when a page is then enlarged
 
 ### Requirement: Roles of a grid
 For assistive technology the pages SHALL be a grid: the sheet with role `grid`, a name ("Slides"

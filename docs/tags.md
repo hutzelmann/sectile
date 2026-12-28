@@ -49,10 +49,10 @@ no longer. While you edit, every card shows the edge of its tags.
 
 ### Let an AI assistant propose them
 
-**Ask an assistant** in the line of editing opens three steps, as for sections: copy a prompt,
-give it to a chat assistant you use, paste its answer. While the tag field is open it asks for
-tags; else it asks for sections, and **Sections | Tags** at the top of the dialog, which is
-called **Ask an assistant** either way, switches. In
+The button for the assistant in the line of editing opens three steps, as for sections: copy a
+prompt, give it to a chat assistant you use, paste its answer. While the tag field is open it
+reads **Ask for tags** and opens **Add tags with an assistant**; else it reads
+**Ask for sections**, and **Sections | Tags** at the top of the dialog switches. In
 the first step, name the tags you want, or leave the field empty
 and the assistant proposes a few kinds of page that come back in different chapters. What you
 give the assistant, the PDF or the first words of every page in the prompt, is sent to it and

@@ -147,7 +147,7 @@ test.describe('titles read from the slides', () => {
     await expect(tile(page, '3')).toBeVisible();
     await viewerDo(page, (viewer) => viewer.search(''));
     await page.getByTestId('info-toggle').click();
-    await expect(page.getByTestId('info-read-titles')).toHaveText('Titles read from the pages: 11 of 14');
+    await expect(page.getByTestId('info-read-titles')).toHaveText('11 of 14 pages have no title in the PDF: it is read from the page.');
   });
 });
 

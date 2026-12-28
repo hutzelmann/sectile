@@ -61,7 +61,7 @@ export const grid = css`
   }
   .tile.selected .label, .tile.link-to .label, .tile.link-from .label, .tile.marked .label {
     color: var(--_state);
-    font-weight: 650;
+    font-weight: var(--_bold);
   }
   .tile {
     user-select: none;
@@ -151,8 +151,8 @@ export const grid = css`
   .title {
     flex: 1;
     min-width: 0;
-    font-size: 12.5px;
-    font-weight: 600;
+    font-size: var(--_text-small);
+    font-weight: var(--_bold);
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -187,7 +187,7 @@ export const grid = css`
     background: var(--_accent-soft);
     color: var(--_accent);
     font-size: 11px;
-    font-weight: 650;
+    font-weight: var(--_bold);
     font-variant-numeric: tabular-nums;
   }
   .badge .icon {
@@ -225,7 +225,7 @@ export const grid = css`
     width: 26px;
     height: 26px;
     padding: 0;
-    border-radius: 6px;
+    border-radius: var(--_radius-small);
     background: rgb(22 26 31 / 0.72);
     color: #fff;
     opacity: 0;

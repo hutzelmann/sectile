@@ -105,7 +105,8 @@ While such work is not saved, and only then, the
 page SHALL make the browser ask before it is left or reloaded: never for PDFs merely added,
 never after saving, and not once the work was taken back or all PDFs were removed. Where the
 list is kept on this device, the dot SHALL stay while the work is in no file, and the tooltip
-SHALL say that it is kept on this device and in no file yet; the browser SHALL
+SHALL say that it is kept on this device and in no file yet, and the line at the switch SHALL
+say both in one sentence (see "Keep on this device"); the browser SHALL
 NOT ask while everything is kept, and SHALL ask again while a change could not be kept. While a PDF
 or an overview is shown, the button "All PDFs" in the toolbar, which leads to "Save", SHALL
 carry the same dot while work is not saved, with "All PDFs: not saved yet" as its accessible
@@ -145,7 +146,7 @@ The empty page SHALL be one composition around one area to put PDFs in: a headin
 what the page does, and the area with a button that opens the file picker. A click anywhere in
 the area SHALL open the picker too. In one sentence at the area it SHALL say that several PDFs
 can be added at once and that those of one lecture become one overview, and after it that a
-file saved here before is added together with its PDFs; a drawing MAY show the
+file saved with "Save" is added together with its PDFs; a drawing MAY show the
 same and SHALL be hidden from a screen reader. That files stay on the device SHALL be said
 once on the page. It SHALL use plain words for lecturers and students and give no list of tips.
 A hint to drag files SHALL show only where a pointer that can drag is present.
@@ -157,7 +158,7 @@ A hint to drag files SHALL show only where a pointer that can drag is present.
 
 #### Scenario: How saved work comes back
 - **WHEN** the page is opened
-- **THEN** the area says "A file you saved here before goes in with its PDFs."
+- **THEN** the area says "A file you saved with “Save” is added together with its PDFs."
 
 #### Scenario: Phone
 - **WHEN** the page is opened in a phone-sized browser with touch and no hover
@@ -191,8 +192,8 @@ every view: the first PDFs, more PDFs later, several at once.
 #### Scenario: Adding while a PDF is open
 - **WHEN** a PDF is open in the viewer and the visitor chooses another with "Add PDFs" in the
   toolbar
-- **THEN** the open PDF stays shown, a note says "1 PDF added", and the toolbar's list of PDFs
-  holds both
+- **THEN** the open PDF stays shown, the viewer's note says "1 PDF added to the list: All
+  PDFs.", the page's own line shows nothing beside it, and the toolbar's list of PDFs holds both
 
 ### Requirement: Dropping files
 The page SHALL accept PDFs dropped anywhere on it, in every view. While files are dragged over
@@ -322,19 +323,29 @@ open.
 
 #### Scenario: The same file twice
 - **WHEN** a PDF that is already in the list is chosen again
-- **THEN** the list is unchanged, and a note says it is already open
+- **THEN** the list is unchanged, and a note says it is already in the list
 
 ### Requirement: Removing
 The visitor SHALL be able to remove one PDF or all PDFs. Removing SHALL act at once and SHALL
-offer to undo it until the collection changes again. Removing all SHALL lead to the empty page.
+offer to undo it. Removing all SHALL lead to the empty page.
+Removals SHALL be taken back one after the other, the last first, and "Remove all" as one step:
+"Undo" SHALL bring the PDFs removed last back at their place and keep all that was done since,
+also PDFs added meanwhile; the note SHALL then offer the removal before it, and SHALL say how
+many can be undone where that is more than one ("Removed b.pdf. 2 removals can be
+undone."). Adding PDFs SHALL NOT end it. Nothing else SHALL join them: a move or a name keeps its
+own "Undo", and the line SHALL offer the removals again whenever it has nothing else to say,
+such as after that "Undo" or its cross. The cross of the note about a removal SHALL end the
+offer for all removals before it.
 What can be taken back is done at once and offers "Undo"; what cannot be taken back asks first
 (see "Keep on this device").
 
-The note that offers "Undo" SHALL NOT go by itself: it SHALL stay until the collection changes
-again or the reader closes it with its cross, which gives the focus back to where it was. It
+The note that offers "Undo" SHALL NOT go by itself: it SHALL stay until the reader closes it
+with its cross, which gives the focus back to where it was. It
 SHALL NOT cover the end of the list for good: scrolled to its end, the page shows its last PDF
 above the note. Ctrl+Z, or Cmd+Z, SHALL press the "Undo" that the list or the start page shows,
-unless a text field has the focus, where the key takes back what was typed. The note SHALL
+unless a text field has the focus, where the key takes back what was typed; the tooltip of
+that "Undo" SHALL name the key, and nothing else on the page lists keys. The note about one
+PDF SHALL call it what its card calls it. The note SHALL
 come before the list for the Tab key, so that "Undo" is reached from the bar of the list
 without going through the PDFs and the footer, and SHALL be drawn at the lower edge.
 
@@ -346,15 +357,23 @@ page) SHALL have one look, red words, defined once, and so be told from "Cancel"
 
 #### Scenario: Remove one
 - **WHEN** the visitor removes one of three PDFs
-- **THEN** two cards remain and a note offers "Undo"
+- **THEN** two cards remain and a note offers "Undo"; it says "Removed" and the title the card
+  showed, not the name of the file below it
 
 #### Scenario: Undo
 - **WHEN** the visitor then activates "Undo"
 - **THEN** three cards are shown, in the same order as before
 
+#### Scenario: Undo, one after the other
+- **WHEN** the visitor removes `a.pdf`, then `b.pdf`, adds `c.pdf`, and activates "Undo" twice
+- **THEN** the note first says "Removed b.pdf. 2 removals can be undone."; the first "Undo"
+  brings back `b.pdf` and the note says "Removed a.pdf."; the second brings back `a.pdf`, each
+  at its place, `c.pdf` stays, and the note is gone
+
 #### Scenario: Remove all
 - **WHEN** the visitor removes all PDFs
-- **THEN** the empty page is shown
+- **THEN** the empty page is shown, and one "Undo" brings all of them back, beside PDFs added
+  meanwhile
 
 #### Scenario: The note stays
 - **WHEN** the visitor removes a PDF and waits ten minutes
@@ -499,7 +518,9 @@ another card SHALL open that menu instead. Scrolling beside an open menu SHALL s
 and a button pressed by a key afterwards SHALL act. While the dialog of the list is open, a
 press beside it SHALL press nothing under it. The same SHALL hold for the toolbar's list of
 PDFs over an open PDF: a press beside it SHALL close it and SHALL neither select nor enlarge
-the page under it, nor press a tool; a press on its own button SHALL close it.
+the page under it, nor press a tool; a press on its own button SHALL close it. The page and
+the viewer SHALL follow one rule for a press on a control (slide-grid, "Panels and menus of the
+viewer"): only a control that itself opens a panel or a menu SHALL act, and what was open closes.
 
 #### Scenario: Beside the menu, on "Remove all"
 - **WHEN** the visitor opens the menu of a card and taps "Remove all" beside it
@@ -514,11 +535,23 @@ the page under it, nor press a tool; a press on its own button SHALL close it.
 - **WHEN** the visitor opens the toolbar's list of PDFs and taps a page beside it
 - **THEN** the list is closed and the page is not enlarged; the next tap enlarges it
 
+#### Scenario: On the toolbar
+- **WHEN** the toolbar's list of PDFs is open and the visitor presses "About this PDF", then the
+  button of the list again, then "All PDFs"
+- **THEN** "About this PDF" opens and the list closes; the list opens beside it; "All PDFs"
+  closes both and the PDF stays shown, and the next press leads to the list of all PDFs
+
 ### Requirement: Keyboard and screen readers
 Every action of the page SHALL be possible with the keyboard alone. Buttons and cards SHALL
 have names that say what they act on. What was added, refused or removed SHALL be announced in
 one status line. The line SHALL have colours of its own, dark on the light page and raised
-from the dark one. A note that sections came for PDFs that are not here yet SHALL stay until
+from the dark one, and its buttons SHALL be drawn on it in its own colour. While an overview is
+shown, what the line says SHALL be said by the viewer's note, in the same colours, and the line
+itself SHALL NOT be shown beside it: there is one note in one place; a line that offers "Undo"
+is about the list and SHALL wait for the list. PDFs added while an overview is shown are not
+seen there, so the note SHALL say where they are: "2 PDFs added to the list: All PDFs." The
+page SHALL give its accent, its colours of text and those of the note to the viewer and to the
+steps of the assistant, so that a filled button is of one blue everywhere on the page. A note that sections came for PDFs that are not here yet SHALL stay until
 the reader closes it with its cross, since nothing else on the page remembers them. When such a PDF is added later, the note SHALL say that the sections kept for it are added to it. After each
 action the focus SHALL be on what the visitor acts on next.
 
@@ -663,7 +696,7 @@ or in an overview, and in the list where the name of a PDF changed. The page SHA
 viewer that it keeps what is added there (`host-saves`): the dialog for sections and the note
 after an answer SHALL say that "Save" in the list of the PDFs keeps them as a file, and the
 dialog SHALL offer no "Save as file". The viewer's quiet "Sections" button SHALL NOT show:
-"Edit" and then "Ask an assistant" lead to the dialog.
+"Edit" and then "Ask for sections" lead to the dialog.
 
 #### Scenario: Opened again
 - **WHEN** the reader renames a heading of a PDF, goes back to the list and opens the PDF again
@@ -674,7 +707,7 @@ dialog SHALL offer no "Save as file". The viewer's quiet "Sections" button SHALL
 - **THEN** the heading stands on the new level there too
 
 #### Scenario: Where they are kept
-- **WHEN** sections were added to a PDF, and the reader presses "Edit" and "Ask an assistant"
+- **WHEN** sections were added to a PDF, and the reader presses "Edit" and "Ask for sections"
 - **THEN** the dialog says "They are not in the PDF. “Save” in the list of your PDFs keeps them
   as a file.", and holds no "Save as file"
 
@@ -754,7 +787,9 @@ page SHALL keep in this browser the PDFs byte for byte, what "Save" would write 
 order, sections, tags, and whether a group is shown separately), whether that work is in a
 file, what was open, and the place in each PDF and overview. The line SHALL then say how much
 is kept and who can open it: "Kept: 4 PDFs, 31 MB. Anyone who uses this browser can open
-them." The size SHALL be said in this line only. Nothing SHALL be sent anywhere. Previews and
+them." Where the list holds work that a file would keep, the line SHALL say in the place of
+that last sentence where the work stands: "Not yet saved as a file." while "Save" has its dot,
+and "Saved as a file." once it is saved. The size SHALL be said in this line only. Nothing SHALL be sent anywhere. Previews and
 text of the pages SHALL NOT be kept. A browser that lacks what the keeping needs SHALL NOT be
 shown the switch.
 
@@ -762,6 +797,11 @@ shown the switch.
 - **WHEN** PDFs are in the list
 - **THEN** the switch is off, is named "Keep on this device" and described by "Offers them
   again next time. Not for shared devices."
+
+#### Scenario: Kept and not saved
+- **WHEN** the list is kept, sections are added, and then "Save" is pressed
+- **THEN** the line reads "Kept: 5 PDFs," with their size and "Not yet saved as a file.", and
+  after "Save" it ends "Saved as a file."
 
 #### Scenario: On
 - **WHEN** the reader switches it on for four PDFs
@@ -870,7 +910,7 @@ left.
 Switching off SHALL remove everything kept at once, leave the list in the page as it is, and
 say "No longer kept on this device."; nothing is asked, since nothing is lost. A PDF removed
 from a kept list SHALL leave the storage too, the note SHALL say so and that the files stay untouched ("…, also from this
-device"), and "Undo" SHALL keep it again. "Remove all" SHALL remove everything kept and say
+device"), and "Undo" SHALL keep it again, for each removal that is taken back. "Remove all" SHALL remove everything kept and say
 so; "Undo" SHALL keep it again; PDFs added afterwards SHALL NOT be kept until the switch is
 switched on for them. "Remove" on the start page SHALL ask in its row, since it cannot be
 taken back, and SHALL say so: how many PDFs, and, where the work is in no file, that names, groups and sections

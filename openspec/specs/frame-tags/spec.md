@@ -49,7 +49,9 @@ move when it opens or closes.
 ### Requirement: Opening the tag panel
 A tag button in the toolbar, beside the search box and looking like the other tools, SHALL open
 and close the panel. The panel SHALL start closed, on every screen. It SHALL close on Escape and
-on a click into the grid, and stay open while the reader uses its chips. The button SHALL show
+on a click into the grid, and stay open while the reader uses its chips, except in a narrow
+viewer, where it covers the pages and closes when a tag is chosen (see "Panels and menus of the
+viewer"). The button SHALL show
 how many tags are in the query or pinned, when there are any. Its name SHALL be "Tags", and
 "Tags: 3 in use" with such a count.
 

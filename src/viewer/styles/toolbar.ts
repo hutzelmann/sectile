@@ -44,8 +44,8 @@ export const toolbar = css`
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 34px;
-    height: 34px;
+    width: var(--_tool);
+    height: var(--_tool);
     flex: none;
     border: 0;
     border-radius: var(--_radius-small);
@@ -59,8 +59,17 @@ export const toolbar = css`
   .narrow .tool.brief span, .bar[data-brief] .tool.brief span {
     display: none;
   }
+  /* The word of a tool that its icon names too: shown while the bar has room for it (see .tool.worded). */
+  .tool:not([data-word]) .word {
+    display: none;
+  }
+  /* The fold button keeps its width while its word changes with each press: nothing after it moves. */
+  .tool[data-step] .word {
+    min-width: 4.3em;
+    text-align: left;
+  }
   .narrow .tool.worded.brief, .bar[data-brief] .tool.worded.brief {
-    width: 34px;
+    width: var(--_tool);
     padding: 0;
   }
   .tool:hover:not(:disabled) {
@@ -80,8 +89,8 @@ export const toolbar = css`
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 34px;
-    height: 34px;
+    width: var(--_tool);
+    height: var(--_tool);
     flex: none;
     box-sizing: border-box;
     padding: 0;
@@ -109,8 +118,8 @@ export const toolbar = css`
     padding: 0 9px 0 8px;
     background: var(--_accent-soft);
     color: var(--_accent);
-    font-size: 12px;
-    font-weight: 650;
+    font-size: var(--_text-small);
+    font-weight: var(--_bold);
     font-variant-numeric: tabular-nums;
   }
   .tool.counted[aria-expanded='false'] {
@@ -181,7 +190,7 @@ export const toolbar = css`
     border: 0;
     background: transparent;
     padding: 4px 6px;
-    border-radius: 6px;
+    border-radius: var(--_radius-small);
     color: var(--_muted);
     cursor: pointer;
     overflow: hidden;
@@ -191,7 +200,7 @@ export const toolbar = css`
   }
   .crumb:last-of-type {
     color: var(--_fg);
-    font-weight: 600;
+    font-weight: var(--_bold);
     flex-shrink: 0.3;
   }
   .crumb:hover {
@@ -204,7 +213,7 @@ export const toolbar = css`
   }
   .doc-title {
     padding: 4px 6px;
-    font-weight: 600;
+    font-weight: var(--_bold);
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -232,11 +241,15 @@ export const toolbar = css`
     flex: 1 1 160px;
     min-width: 160px;
   }
+  /* The buttons in the field are small buttons, and the field leaves them their room. */
+  .search {
+    --_in: calc((var(--_tool) - var(--_small)) / 2);
+  }
   .search > input {
     width: 100%;
-    height: 34px;
+    height: var(--_tool);
     box-sizing: border-box;
-    padding: 0 34px 0 34px;
+    padding: 0 calc(var(--_small) + 6px) 0 34px;
     border: 0;
     border-radius: var(--_radius-small);
     background: var(--_hover);
@@ -258,38 +271,41 @@ export const toolbar = css`
     display: none;
   }
   .search.has-status > input {
-    padding-right: 124px;
+    padding-right: calc(var(--_small) + 96px);
   }
   .narrow .search.has-status > input {
-    padding-right: 88px;
+    padding-right: calc(var(--_small) + 60px);
   }
   /* A filled field has a cross to empty it, left of the options button. */
   .search.filled > input {
-    padding-right: 60px;
+    padding-right: calc(2 * var(--_small) + 4px);
   }
   .search.filled.has-status > input {
-    padding-right: 150px;
+    padding-right: calc(2 * var(--_small) + 94px);
   }
   .narrow .search.filled.has-status > input {
-    padding-right: 114px;
+    padding-right: calc(2 * var(--_small) + 58px);
   }
   .search.filled .search-status {
-    right: 62px;
+    right: calc(2 * var(--_small) + 6px);
   }
-  .search-clear {
+  .search-clear, .search-options {
     position: absolute;
-    right: 32px;
-    top: 4px;
-    width: 26px;
-    height: 26px;
+    right: var(--_in);
+    top: var(--_in);
+    width: var(--_small);
+    height: var(--_small);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     border: 0;
-    border-radius: 5px;
+    border-radius: var(--_radius-small);
     background: transparent;
     color: var(--_muted);
     cursor: pointer;
+  }
+  .search-clear {
+    right: calc(var(--_in) + var(--_small) + 2px);
   }
   .search-clear .icon {
     width: 14px;
@@ -302,7 +318,7 @@ export const toolbar = css`
   .search-icon {
     position: absolute;
     left: 9px;
-    top: 9px;
+    top: calc(var(--_tool) / 2 - 8px);
     display: inline-flex;
     color: var(--_muted);
     pointer-events: none;
@@ -313,9 +329,9 @@ export const toolbar = css`
   }
   .search-status {
     position: absolute;
-    right: 36px;
+    right: calc(var(--_small) + 8px);
     top: 0;
-    line-height: 34px;
+    line-height: var(--_tool);
     font-size: 11px;
     color: var(--_muted);
     pointer-events: none;
@@ -323,21 +339,6 @@ export const toolbar = css`
   }
   .search-status:empty {
     display: none;
-  }
-  .search-options {
-    position: absolute;
-    right: 4px;
-    top: 4px;
-    width: 26px;
-    height: 26px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border: 0;
-    border-radius: 5px;
-    background: transparent;
-    color: var(--_muted);
-    cursor: pointer;
   }
   .search-options .icon {
     width: 16px;
@@ -369,14 +370,14 @@ export const toolbar = css`
     margin-top: 12px;
     border-collapse: collapse;
     width: 100%;
-    font-size: 12px;
+    font-size: var(--_text-small);
   }
   .syntax caption {
     text-align: left;
     padding-bottom: 6px;
     color: var(--_muted);
     font-size: 11px;
-    font-weight: 600;
+    font-weight: var(--_bold);
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
@@ -390,33 +391,5 @@ export const toolbar = css`
   .syntax td {
     color: var(--_muted);
     padding: 4px 0;
-  }
-  /* For a finger the tools are larger to hit; a mouse keeps the compact bar. */
-  @media (pointer: coarse) {
-    .tool, .narrow .tool.worded.brief, .bar[data-brief] .tool.worded.brief,
-    slot[name='toolbar-start']::slotted(a), slot[name='toolbar-start']::slotted(button) {
-      width: 40px;
-      height: 40px;
-    }
-    .tool.worded {
-      width: auto;
-    }
-    .search > input {
-      height: 40px;
-    }
-    .search-options, .search-clear {
-      top: 4px;
-      width: 32px;
-      height: 32px;
-    }
-    .search-clear {
-      right: 38px;
-    }
-    .search-icon {
-      top: 12px;
-    }
-    .search-status {
-      line-height: 40px;
-    }
   }
 `;

@@ -7,6 +7,7 @@ import { cardWord, type DocumentModel, type Heading } from '../core/model.js';
 import type { Tag } from '../core/tags.js';
 import { countName, deckStatistics, formatSize, outsideName, type StatisticsCounts } from '../core/statistics.js';
 import { drawn, type ViewerParts } from './parts.js';
+import { icons } from './icons.js';
 import { keysHelp } from './keyshelp.js';
 import { chapterStrong, readStoredFlag, storeFlag, titleOf } from './util.js';
 
@@ -40,6 +41,7 @@ function renderInfo({ model, name, bytes, structure, read, go, others, keys }: I
     ${cell(row.slides)}
     ${columns.pages ? cell(row.pages) : nothing}`;
   const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+  const word = columns.pages ? 'slide' : 'page';
   return html`
     <div class="popover info-panel" data-testid="info" role="group" aria-label="About this PDF" tabindex="-1">
       <div class="info-head">
@@ -47,7 +49,7 @@ function renderInfo({ model, name, bytes, structure, read, go, others, keys }: I
         <span class="info-size" data-testid="info-size">${[size, reading].filter(Boolean).join(' · ')}</span>
       </div>
       ${stats.rows.length === 0 ? html`
-        <p class="info-line" data-testid="info-line">${plural(stats.total.slides, columns.pages ? 'slide' : 'page')}${columns.pages
+        <p class="info-line" data-testid="info-line">${plural(stats.total.slides, word)}${columns.pages
           ? ` · ${plural(stats.total.pages, 'page')}` : ''}</p>` : html`
         <table class="info-table" data-testid="info-table">
           <thead>
@@ -78,7 +80,7 @@ function renderInfo({ model, name, bytes, structure, read, go, others, keys }: I
       ${others}
       <!-- Known only once the text is read: it comes last, so that nothing above it moves under the pointer when it appears. -->
       ${named === 0 ? nothing : html`
-        <p class="info-line" data-testid="info-read-titles">Titles read from the pages: ${named} of ${model.frames.length}</p>`}
+        <p class="info-line" data-testid="info-read-titles">${named} of ${plural(model.frames.length, word)} ${named === 1 ? 'has' : 'have'} no title in the PDF: it is read from the ${word}.</p>`}
     </div>`;
 }
 
@@ -197,6 +199,14 @@ const POPPED = {
   downloads: ['downloads', 'download'], selection: ['selection', 'selection-toggle'],
 } as const;
 type Popped = keyof typeof POPPED;
+/** The panels that lie over the pages in a narrow viewer; the selection has a strip of its own there. */
+const COVERING = ['options', 'tags', 'info', 'downloads', 'contents'] as const;
+
+/**
+ * What opens a panel or a menu itself: a control that says so, and in the toolbar every one that is marked as
+ * expanded or not. The page's `closesBeside` (web/dom.js) knows them by the same.
+ */
+const OPENS = '[aria-haspopup], .bar [aria-expanded]';
 
 const SELECTION_STORAGE_KEY = 'sectile.selection';
 
@@ -227,35 +237,56 @@ export class Panels implements ReactiveController {
   }
 
   /**
-   * A press went into the grid: what lies over it goes, and the contents where they cover it. True when something
-   * of the viewer's went. Such a press does nothing else: see `spent`.
+   * A press beside what is open, into the grid or (`bar`) on the toolbar: what lies over the
+   * grid goes, and the contents where they cover it. True when something of the viewer's went. Such a press does
+   * nothing else: see `spent`. One rule for what was pressed: a control that itself opens a panel or a menu acts,
+   * and where one is open at a time what was open closes; any other control only closes. Typing goes on beside a panel.
    */
-  pressed(event: PointerEvent): boolean {
+  pressed(event: PointerEvent, bar = false): boolean {
     const { host, view, missing, extensions } = this.#parts;
+    const target = event.target as Element;
+    const opener = target.closest?.(OPENS) ?? null;
+    this.#pressed = null;
+    if (bar && this.#leaves(target, opener)) return false;
     // Before anything closes: a menu of an extension or of the page closes by itself, and is known by its button.
     const open = [host.renderRoot, host].flatMap((within) => [...within.querySelectorAll('[aria-expanded="true"]:not(.heading-button)')]);
-    // The button of a panel in the grid opens and closes it itself.
-    let closed = !(event.target as Element).closest?.('[aria-haspopup]') && extensions.closePanel(false);
+    let closed = !opener && extensions.closePanel(false);
     closed = missing.close(false) || closed;
-    for (const name of ['options', 'tags', 'info', 'downloads', ...(view.state.narrow ? ['contents'] as const : [])] as const) {
+    for (const name of view.state.narrow ? COVERING : COVERING.slice(0, -1)) {
       closed ||= this.state[name];
       this.state[name] = false;
     }
-    this.#pressed = { open, closed };
+    if (!opener) this.#pressed = { open, closed };
     return closed;
   }
 
+  /** What a press on the toolbar leaves open: a field is typed in beside a panel, a button closes its own panel itself, and in a wide viewer the panels stand beside each other. */
+  #leaves(target: Element, opener: Element | null): boolean {
+    return target.matches('input') || (opener !== null && (!this.#parts.view.state.narrow || opener.getAttribute('aria-expanded') === 'true'));
+  }
+
+  /** A press on the toolbar; listens at the root of the viewer, before every control. The bars below it are where the work on a panel goes on: their controls act. */
+  readonly beside = {
+    capture: true,
+    handleEvent: (event: PointerEvent): void => {
+      // A press that ended in no click, as one that scrolled, spends no later one.
+      this.#pressed = null;
+      if (event.composedPath().some((node) => node instanceof Element && node.matches('.bar'))) this.pressed(event, true);
+    },
+  };
+
   /**
    * The one place for a press beside what is open, by mouse, finger and pen: the click of a press that closed a
-   * panel or a menu goes no further, so that it selects and enlarges nothing. Listens in the grid, before the pages.
+   * panel or a menu goes no further, so that it selects and enlarges nothing and no button acts. Listens at the
+   * root of the viewer, before the pages and the controls.
    */
   readonly spent = {
     capture: true,
     handleEvent: (event: MouseEvent): void => {
       const pressed = this.#pressed;
       this.#pressed = null;
-      // A click made with a key belongs to no press; the button of a menu opens its own.
-      if (!pressed || event.detail === 0 || (event.target as Element).closest?.('[aria-haspopup]')) return;
+      // A click made with a key belongs to no press.
+      if (!pressed || event.detail === 0) return;
       if (!pressed.closed && pressed.open.every((button) => button.getAttribute('aria-expanded') === 'true')) return;
       event.stopPropagation();
       event.preventDefault();
@@ -276,24 +307,57 @@ export class Panels implements ReactiveController {
   }
 
   /**
-   * Opens or closes a panel that pops out of the toolbar. One rule for all of them: opening moves the focus into
-   * the panel, so that what it holds comes next for the keyboard; closing it with the focus inside gives the
-   * focus back to its button.
+   * Opens or closes a panel that pops out of the toolbar. One rule for all of them: see `#moveFocus`.
    */
   show(name: Popped, open = !this.state[name]): Promise<void> {
     const [panel, button] = POPPED[name];
-    const inside = this.#find(panel)?.contains((this.#parts.host.renderRoot as ShadowRoot).activeElement) ?? false;
-    this.state[name] = open;
-    // Kept as the reader's choice.
-    if (name === 'selection') storeFlag(SELECTION_STORAGE_KEY, open);
-    // One thing to read at a time.
-    if (open && (name === 'info' || name === 'downloads')) {
-      this.#parts.missing.close(false);
-      for (const other of name === 'info' ? ['downloads'] as const : ['info', 'options', 'tags'] as const) this.state[other] = false;
-    }
-    return this.#parts.host.updateComplete.then(() => {
-      (open ? this.#find(panel) : inside ? this.#find(button) : null)?.focus({ preventScroll: true });
+    return this.#moveFocus(name, open, panel, button, () => {
+      this.state[name] = open;
+      // Kept as the reader's choice.
+      if (name === 'selection') storeFlag(SELECTION_STORAGE_KEY, open);
+      if (open) this.uncover(name);
+      // One thing to read at a time.
+      if (open && (name === 'info' || name === 'downloads')) {
+        this.#parts.missing.close(false);
+        for (const other of name === 'info' ? ['downloads'] as const : ['info', 'options', 'tags'] as const) this.state[other] = false;
+      }
     });
+  }
+
+  /** What had the focus when each panel opened. */
+  readonly #from = new Map<string, Element | null>();
+
+  /**
+   * The one rule of the focus for every panel, around the `change` that opens or closes it: opening moves the focus into
+   * the panel (to `into`), so that what it holds comes next for the keyboard; closing it with the focus inside
+   * gives the focus back to what had it before the panel opened: the page from which a key opened it, or its
+   * button. A panel that closes while the focus is elsewhere leaves it there.
+   */
+  #moveFocus(name: Popped | 'contents', open: boolean, panel: string, button: string, change: () => void, into = () => this.#find(panel)): Promise<void> {
+    const active = (this.#parts.host.renderRoot as ShadowRoot).activeElement;
+    const inside = this.#find(panel)?.contains(active) ?? false;
+    if (open && !inside) this.#from.set(name, active);
+    change();
+    return this.#parts.host.updateComplete.then(() => {
+      const from = this.#from.get(name);
+      const back = from instanceof HTMLElement && from.isConnected ? from : this.#find(button);
+      // The entry of the contents that is in view is scrolled to.
+      (open ? into() : inside ? back : null)?.focus({ preventScroll: !open || name !== 'contents' });
+    });
+  }
+
+  /**
+   * In a narrow viewer a panel lies over the pages: the one place where such a panel closes because it has done
+   * its work (a tag or a heading chosen) or because another one opens.
+   */
+  uncover(opening?: Popped | 'contents'): void {
+    if (!this.#parts.view.state.narrow) return;
+    this.#parts.missing.close(false);
+    for (const name of COVERING) {
+      if (name === opening || !this.state[name]) continue;
+      if (name === 'contents') this.state.contents = false;
+      else void this.show(name, false);
+    }
   }
 
   /** Escape closes the contents, `?` opens the table of keys; false for any other key. */
@@ -313,33 +377,30 @@ export class Panels implements ReactiveController {
 
   toggleContents(): void {
     this.#parts.scroll.keepPlace();
-    this.state.contents = !this.state.contents;
-    const open = this.state.contents;
-    // In a narrow viewer the contents lie where the panel is.
-    if (open && this.#parts.view.state.narrow) this.#parts.missing.close(false);
-    void this.#parts.host.updateComplete.then(() => {
-      const target = open
-        ? this.#parts.host.renderRoot.querySelector<HTMLElement>('.toc-entry[aria-current]')
-          ?? this.#parts.host.renderRoot.querySelector<HTMLElement>('.toc-entry')
-        : this.#find('toc-toggle');
-      target?.focus({ preventScroll: !open });
-    });
+    const open = !this.state.contents;
+    void this.#moveFocus('contents', open, 'toc', 'toc-toggle', () => {
+      this.state.contents = open;
+      if (open) this.uncover('contents');
+    }, () => this.#parts.host.renderRoot.querySelector<HTMLElement>('.toc-entry[aria-current]') ?? this.#parts.host.renderRoot.querySelector<HTMLElement>('.toc-entry'));
   }
 
   say(note: string, action: { label: string; run(): void } | null = null): void {
     this.state.note = note;
     this.state.noteAction = action;
     clearTimeout(this.#noteTimer);
-    // A note that offers something stays longer: it has to be read and reached.
-    this.#noteTimer = window.setTimeout(() => { this.state.note = ''; this.state.noteAction = null; }, action ? 12000 : 5000);
+    // A note that offers something has to be read and reached: it stays until the next one or until it is closed. Any other goes by itself.
+    if (!action) this.#noteTimer = window.setTimeout(() => { this.state.note = ''; }, 5000);
   }
 
-  /** The note at the bottom, with its button where it offers one; below it, in a narrow viewer, the strip of the selection. */
+  /** The one note at the bottom, a newer in the place of an older, with its button and a cross where it offers something; below it, in a narrow viewer, the strip of the selection. */
   note(): TemplateResult {
-    const { note, noteAction } = this.state;
+    const { noteAction } = this.state;
+    // What a tap does is said by the extension that has it select: the hint for tapping is not shown beside it.
+    const note = this.state.note.startsWith('Tap a ') && this.#parts.extensions.tapSelects() ? '' : this.state.note;
     // The strip stands last, at the edge: a note that comes and goes above it does not move "Copy" and "Clear" from under a finger.
-    return html`<div class="note" role="status" data-testid="note" ?hidden=${note === ''}>${note}${noteAction ? html`
-      <button data-testid="note-action" @click=${() => { noteAction.run(); this.say(''); }}>${noteAction.label}</button>` : nothing}</div>${this.#parts.selection.panel(true)}`;
+    return html`<div class="note" role="status" data-testid="note" ?hidden=${note === ''}><span>${note}</span>${noteAction ? html`
+      <button data-testid="note-action" @click=${() => { noteAction.run(); this.say(''); }}>${noteAction.label}</button>
+      <button class="close" data-testid="note-close" aria-label="Close this message" title="Close" @click=${() => this.say('')}>${icons.close}</button>` : nothing}</div>${this.#parts.selection.panel(true)}`;
   }
 
   info(model: DocumentModel): TemplateResult {
@@ -347,10 +408,7 @@ export class Panels implements ReactiveController {
       model, name: model.title ?? this.#parts.document.name, bytes: this.#parts.document.bytes, structure: this.#parts.document.structure,
       read: this.#parts.text.titles,
       others: this.#parts.missing.others(), keys: this.#parts.extensions.keys(),
-      go: (heading) => {
-        if (this.#parts.view.state.narrow) this.state.info = false;
-        this.#parts.navigate.scrollToHeading(heading);
-      },
+      go: (heading) => this.#parts.navigate.scrollToHeading(heading),
     });
   }
 
@@ -369,7 +427,7 @@ export class Panels implements ReactiveController {
       go: (heading) => this.#parts.navigate.scrollToHeading(heading),
       goPart: (frame) => {
         this.#parts.navigate.reveal(frame, { mark: true });
-        if (this.#parts.view.state.narrow) this.state.contents = false;
+        this.uncover();
       },
     });
   }

@@ -36,7 +36,9 @@ test.describe('search', () => {
   test('says when nothing matches', async ({ page }) => {
     await openDeck(page);
     await page.getByTestId('search').fill('zzzzqqqq');
-    await expect(page.getByTestId('empty')).toContainText('No page matches');
+    // Said once, in the empty grid, with the word the PDF has: the line above it does not repeat it.
+    await expect(page.getByTestId('empty')).toHaveText('No slide matches “zzzzqqqq”.');
+    await expect(page.getByTestId('results')).toHaveCount(0);
     await expect(page.locator('.tile')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(tile(page, '0:02')).toBeVisible();
@@ -149,5 +151,36 @@ test.describe('search syntax and options', () => {
     // The host can set the same by attribute.
     await page.evaluate(() => document.querySelector('sectile-viewer')!.setAttribute('empty-sections', 'hide'));
     await expect(page.locator('.ghost')).toHaveCount(0);
+  });
+
+  test('stays when an enlarged page is closed that a link led to and the search did not find (scenario: Closing on a page that is not shown)', async ({ page }) => {
+    await openDeck(page);
+    await textRead(page);
+    const search = page.getByTestId('search');
+    // Found: 2:02 alone, which links to 0:02.
+    await search.fill('"Go to chapter"');
+    await expect(page.locator('.tile')).toHaveCount(1);
+    const follow = async () => {
+      await tile(page, '2:02').locator('.thumb').dblclick();
+      await page.locator('sectile-lightbox a.pdf-link').first().click();
+      await expect(lightboxLabel(page)).toContainText('0:02');
+      await expect(page.getByTestId('lightbox-among')).toHaveText('not the one shown');
+    };
+    const kept = async () => {
+      await expect(page.locator('sectile-lightbox dialog')).toBeHidden();
+      await expect(search).toHaveValue('"Go to chapter"');
+      await expect(page.locator('.tile')).toHaveCount(1);
+      // The page found last is where the keys go on.
+      await expect(tile(page, '2:02').locator('.thumb')).toBeFocused();
+    };
+    await follow();
+    await page.getByTestId('lightbox-close').click();
+    await kept();
+    await follow();
+    await page.keyboard.press('Escape');
+    await kept();
+    await follow();
+    await page.locator('sectile-lightbox dialog').click({ position: { x: 5, y: 300 } });
+    await kept();
   });
 });

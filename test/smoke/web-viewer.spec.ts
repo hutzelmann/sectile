@@ -84,6 +84,33 @@ test.describe('one PDF in the viewer', () => {
     await expect(treeChosen(page)).toHaveText('Fair-tide Defaults');
   });
 
+  test('a press beside what is open follows one rule in the page and in the viewer (scenario: On the toolbar)', async ({ page }) => {
+    await pick(page, 'deck.pdf', 'plain.pdf');
+    await covered(page, 2);
+    await card(page, 'deck.pdf').click();
+    await shown(page, 'deck.pdf');
+    const tree = page.getByTestId('deck-tree');
+    const info = viewer(page).getByTestId('info');
+    // The page's list of PDFs is open: a button of the viewer that opens a panel acts, and the list closes.
+    await deckSelect(page).click();
+    await expect(tree).toBeVisible();
+    await viewer(page).getByTestId('info-toggle').click();
+    await expect(tree).toBeHidden();
+    await expect(info).toBeVisible();
+    // A panel of the viewer is open: the page's button that opens the list acts, in a wide viewer beside it.
+    await deckSelect(page).click();
+    await expect(tree).toBeVisible();
+    await expect(info).toBeVisible();
+    // Any other control only closes, the list and the panel alike: "All PDFs" leads nowhere with that press.
+    const all = page.getByTestId('all-pdfs');
+    await all.click();
+    await expect(tree).toBeHidden();
+    await expect(info).toHaveCount(0);
+    await shown(page, 'deck.pdf');
+    await all.click();
+    await expect(card(page, 'deck.pdf')).toBeVisible();
+  });
+
   test('a press in the open list of PDFs is not lost when another PDF is read meanwhile', async ({ page }) => {
     await pick(page, 'talk_part1.pdf', 'talk_part2.pdf');
     await covered(page, 2);
@@ -236,7 +263,9 @@ test.describe('adding while a PDF is open', () => {
       expect([icon.width, icon.height].map(Math.round)).toEqual([18, 18]);
     }
     await chooseAfter(page, () => page.getByTestId('deck-add').click(), fixture('plain.pdf'));
-    await expect(status(page)).toHaveText('1 PDF added.');
+    // Said by the viewer's note, with where the PDF is: the page's own line shows nothing beside it.
+    await expect(page.locator('sectile-viewer:not([hidden])').getByTestId('note')).toHaveText('1 PDF added to the list: All PDFs.');
+    await expect(status(page)).toBeHidden();
     await expect(treePdfs(page)).toHaveText(['plain.pdf', 'talk_part1.pdf']);
     await expect(deckSelect(page)).toBeVisible();
     await shown(page, 'talk_part1.pdf');

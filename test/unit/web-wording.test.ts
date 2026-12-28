@@ -17,6 +17,27 @@ describe('wording of the web page', () => {
     expect(shown().match(/\b(lectures?|lecturers?|students?|decks?|slides?|course)\b/gi)).toBeNull();
   });
 
+  /** What a source file can show: its text without comments. */
+  const source = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, ' ');
+
+  it('calls the assistant by what it is asked for, and the dialog as its button (scenario: One name for the assistant)', () => {
+    const page = shown();
+    expect(page).toContain('Add sections with an AI assistant');
+    expect(page).toContain('Add sections with an assistant');
+    expect(source('web/ask.js')).toContain("`${ids ? 'Change' : 'Add'} sections with an assistant`");
+    expect(source('src/viewer/missing.ts')).toContain("`${this.offer === 'change' ? 'Change' : 'Add'} sections with an assistant`");
+    expect(source('src/edit/tagask.ts')).toContain('>Add tags with an assistant</h2>');
+    for (const file of ['web/index.html', 'web/ask.js', 'src/viewer/ask.ts', 'src/viewer/missing.ts', 'src/viewer/structure.ts', 'src/edit/tagask.ts', 'src/edit/view.ts']) {
+      expect(source(file).match(/Get sections|Ask an assistant|Add these (sections|titles|tags)|Replace the sections/g), file).toBeNull();
+    }
+  });
+
+  it('has one word for an act and its result, and for a PDF of the list (scenario: Words of the interface)', () => {
+    for (const file of ['web/ask.js', 'web/collection.js', 'web/list.js', 'src/edit/state.ts', 'src/edit/view.ts']) {
+      expect(source(file).match(/Taken back|[Tt]ake back|already open/g), file).toBeNull();
+    }
+  });
+
   it('says you, and never I or we (scenario: Words of the interface)', () => {
     expect(shown().match(/\b(I|me|my|we|us|our)\b/g)).toBeNull();
   });

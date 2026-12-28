@@ -22,11 +22,15 @@ too.
 "About this PDF" SHALL hold a part "Keys", closed at first, with the one table of keys of the
 viewer: those of the search, the presentation, the pages (arrows, Home and End, the page keys,
 Ctrl and Shift with them, Space, Ctrl+A, Ctrl+C, Enter), the headings, the zoom, Escape, the
-mouse, and the enlarged page; and the rows an extension adds, such as F2 and Ctrl+Z of editing.
+mouse, and the enlarged page; and the rows an extension adds, such as those of editing: F2,
+T, Ctrl+Z, Tab from a page to its "+ Section", and Escape, which ends editing. The row of the
+headings SHALL say that it is about the headings among the pages.
 The key `?` SHALL open the panel with that part open and the focus on it, unless a text field
 has the focus. Where the device's pointer is a finger the part SHALL be called "By touch" and
-SHALL hold only what a finger can do (tap, press and hold, swipe, pinch) and no keys. No other
-panel SHALL hold a table of keys.
+SHALL hold only what a finger can do (tap, press and hold, swipe, pinch) and no keys, in the
+grid and in the two large views: beside the enlarged page a tap closes it; in a presentation a
+tap goes on, a swipe to the right goes back, and a finger that rests shows the button that
+leaves. No other panel SHALL hold a table of keys.
 
 #### Scenario: The key
 - **WHEN** the grid has the focus and the reader presses `?`; and when the search field has it
@@ -38,7 +42,13 @@ panel SHALL hold a table of keys.
 
 #### Scenario: By touch
 - **WHEN** the part is opened on a touch device
-- **THEN** it is called "By touch", its rows are Tap, Press and hold, Swipe and Pinch, and no key shows
+- **THEN** it is called "By touch", its rows are Tap, Press and hold, Swipe and Pinch, they say
+  what each does in the presentation too, and no key shows
+
+#### Scenario: Keys of editing
+- **WHEN** the reader edits and opens the table with `?` from a page
+- **THEN** it says that Tab on a page leads to its "+ Section" and that Escape ends editing, and
+  both do so; Escape first closes the table and gives the focus back to the page
 
 #### Scenario: Keys of an extension
 - **WHEN** an extension gives a row of keys

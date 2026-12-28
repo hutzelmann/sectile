@@ -32,10 +32,36 @@ export class GridKeys {
   #at: number | null = null;
   /** What folds and gets the focus once it is drawn: the first of these that is there. */
   #wanted: string[] = [];
+  /** What had the focus before the drawing; null while the viewer had none. */
+  #held: { key: string | null } | null = null;
 
   constructor(parts: ViewerParts, selection: KeysSelection) {
     this.#parts = parts;
     this.#selection = selection;
+  }
+
+  /** Before a drawing: whether the viewer has the focus, and the key of what has it. */
+  hold(): void {
+    const active = this.#root.activeElement;
+    this.#held = active ? { key: active.getAttribute('data-fk') } : null;
+  }
+
+  /**
+   * The one rule for a focus that a drawing took away, because what had it is gone (the button of the
+   * selection, a panel, a menu) or was moved: it goes to the same thing drawn anew, else to the page the
+   * keys stand on, else to the grid. So the keys of the viewer never go dead.
+   */
+  #keep(sheet: HTMLElement): void {
+    const held = this.#held;
+    this.#held = null;
+    const { activeElement, body } = sheet.ownerDocument;
+    // Not where the focus stayed in the viewer, nor where the page gave it to something of its own.
+    if (!held || this.#root.activeElement || (activeElement && activeElement !== body)) return;
+    const stand = this.#stand();
+    const target = (held.key === null ? null : sheet.querySelector<HTMLElement>(`[data-fk="${held.key}"]`))
+      ?? (stand === null ? null : sheet.querySelector<HTMLElement>(`.tile[data-frame="${stand}"] .thumb`))
+      ?? sheet.closest<HTMLElement>('.scroller');
+    target?.focus({ preventScroll: true });
   }
 
   /** Another PDF: no page visited. */
@@ -101,6 +127,7 @@ export class GridKeys {
     const sheet = this.#root.querySelector<HTMLElement>('.sheet');
     if (!sheet) return;
     this.#takeWanted(sheet);
+    this.#keep(sheet);
     const active = this.#root.activeElement;
     const home = this.home();
     const scope = active && sheet.contains(active)

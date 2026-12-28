@@ -36,7 +36,7 @@ export const selection = css`
     max-height: 100%;
     overflow-y: auto;
     padding: 12px;
-    border-radius: 8px;
+    border-radius: var(--_radius);
     background: var(--_card);
     box-shadow: 0 0 0 1px var(--_card-border), var(--_shadow-panel);
     pointer-events: auto;
@@ -60,7 +60,7 @@ export const selection = css`
     flex: 1;
     color: var(--_muted);
     font-size: 11px;
-    font-weight: 600;
+    font-weight: var(--_bold);
     letter-spacing: 0.05em;
     text-transform: uppercase;
   }
@@ -75,11 +75,11 @@ export const selection = css`
     max-height: 4.6em;
     overflow-y: auto;
     padding: 5px 8px;
-    border-radius: 6px;
+    border-radius: var(--_radius-small);
     background: var(--_hover);
     font-family: var(--_mono);
-    font-size: 12.5px;
-    font-weight: 600;
+    font-size: var(--_text-small);
+    font-weight: var(--_bold);
     line-height: 1.45;
     overflow-wrap: anywhere;
     user-select: all;
@@ -94,13 +94,13 @@ export const selection = css`
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    height: 26px;
+    height: var(--_small);
     padding: 0 10px 0 7px;
     border: 0;
     border-radius: 999px;
     color: #fff;
-    font-size: 12px;
-    font-weight: 600;
+    font-size: var(--_text-small);
+    font-weight: var(--_bold);
     cursor: pointer;
   }
   .relation .icon {
@@ -117,14 +117,14 @@ export const selection = css`
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    height: 26px;
+    height: var(--_small);
     padding: 0 10px 0 8px;
     border: 0;
     border-radius: 999px;
     background: var(--_hover);
     color: var(--_fg);
-    font-size: 12px;
-    font-weight: 600;
+    font-size: var(--_text-small);
+    font-weight: var(--_bold);
     cursor: pointer;
   }
   .selection-toggle .icon {
@@ -137,13 +137,13 @@ export const selection = css`
   }
   .selection-button {
     flex: none;
-    height: 30px;
+    height: var(--_small);
     padding: 0 14px;
     border: 0;
     border-radius: 999px;
     background: var(--_accent);
     color: var(--_accent-fg);
-    font-weight: 600;
+    font-weight: var(--_bold);
     cursor: pointer;
   }
   .selection-button:hover {
@@ -154,8 +154,8 @@ export const selection = css`
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 26px;
-    height: 26px;
+    width: var(--_small);
+    height: var(--_small);
     border: 0;
     border-radius: 50%;
     background: transparent;
@@ -174,12 +174,6 @@ export const selection = css`
   .selection-button.plain {
     background: var(--_hover);
     color: var(--_fg);
-  }
-  /* For a finger both buttons are large enough to hit. */
-  @media (pointer: coarse) {
-    .selection-button {
-      min-height: 40px;
-    }
   }
 
   /*
@@ -206,7 +200,7 @@ export const selection = css`
     flex: none;
     order: 1;
     letter-spacing: 0;
-    font-size: 12.5px;
+    font-size: var(--_text-small);
     text-transform: none;
     color: var(--_fg);
   }
@@ -216,6 +210,7 @@ export const selection = css`
     overflow: auto hidden;
     white-space: nowrap;
   }
+  /* The strip is a phone's, also where the browser does not say that a finger points. */
   .strip .selection-button {
     order: 3;
     min-height: 40px;

@@ -118,7 +118,7 @@ export class SectileAsk extends LitElement {
         </li>
         <li class=${step(2)} data-testid="step-2" aria-current=${now === 2 ? 'step' : nothing}>
           <strong>${ASK_STEP}</strong>
-          <span data-testid="step-attach">${askSends(this.attach, this.pdfs.length)}</span>
+          <span data-testid="step-attach">${askSends(this.attach, this.pdfs.length, this.pdfs.some((pdf) => pdf.sectioned))}</span>
         </li>
         <li class=${step(3)} data-testid="step-3" aria-current=${now === 3 ? 'step' : nothing}>
           <label for="pasted">Paste the answer here</label>
@@ -133,13 +133,11 @@ export class SectileAsk extends LitElement {
   /** What the pasted text gives, what of it does not fit and how to mend it. */
   #feedback(read: Answer) {
     const found = answerSummary(read, this.pdfs);
-    // Sections that were given before are replaced, and the button says so.
-    const replaces = read.fits.some((fit) => this.pdfs.find((pdf) => pdf.name === fit.name)?.added);
     return html`
       ${found === null ? nothing : html`
         <div class="found" data-testid="answer-found">
           <span role="status">${found}</span>
-          <button class="primary" data-testid="sections-show" @click=${() => this.#show(read)}>${read.fits.length === 0 ? 'Add these titles' : replaces ? 'Replace the sections' : 'Add these sections'}</button>
+          <button class="primary" data-testid="sections-show" @click=${() => this.#show(read)}>${read.fits.length === 0 ? 'Use these titles' : 'Use these sections'}</button>
         </div>`}
       ${found === null && read.problems.length === 0 ? html`<p class="quiet" role="status" data-testid="answer-none">The answer names no chapters or sections.</p>` : nothing}
       ${read.warnings.length === 0 ? nothing : html`
@@ -147,7 +145,7 @@ export class SectileAsk extends LitElement {
       ${this.#repeats(read)}
       ${read.problems.length === 0 ? nothing : html`
         <div class="problems" data-testid="sections-problems" role="alert">
-          ${found === null ? nothing : html`<p>The rest does not fit yet. Add what fits now, or have it mended first:</p>`}
+          ${found === null ? nothing : html`<p>The rest does not fit yet. Use what fits now, or have it mended first:</p>`}
           <ul>${read.problems.map((problem) => html`<li>${problem}</li>`)}</ul>
           ${this.attach && this.choice && read.fits.length === 0
             ? html`<p data-testid="answer-unread">If the assistant could not read the PDF, choose in step 1 that the prompt carries the text, and copy it again.</p>` : nothing}
@@ -164,7 +162,7 @@ export class SectileAsk extends LitElement {
     if (!finding) return nothing;
     return html`
       <div class="warnings names" data-testid="answer-names" role="status">
-        <span>${finding} You can add the sections as they are.</span>
+        <span>${finding} You can use the sections as they are.</span>
         <button data-testid="names-copy" @click=${async () => { this.named = await this.#write(BETTER_NAMES); }}>${this.named ? 'Copied' : 'Copy the request for better names'}</button>
       </div>`;
   }

@@ -17,7 +17,7 @@ const KEYS: readonly Row[] = [
   ['`Ctrl` `←` `→`', 'the first page of the section before and after; `Ctrl` `↑` `↓` of the chapter'],
   ['`Shift`', 'with a key that moves: selects everything from where you began'],
   ['`Space`', 'selects the page or takes it out, `Shift` `Space` extends; `Ctrl` `A` selects all, `Ctrl` `C` copies the numbers of the selection'],
-  ['`↑` `↓` `Home` `End`', 'on a heading: to the heading before and after, the first and last; `Enter` folds it'],
+  ['`↑` `↓` `Home` `End`', 'on a heading among the pages: to the heading before and after, the first and last; `Enter` folds it'],
   ['`+` `-`', 'zoom, as `Ctrl` with the wheel'],
   ['`Esc`', 'closes a menu, then a panel; with neither open it clears the selection'],
   ['Click', 'selects; with `Ctrl` it adds or takes out, with `Shift` it extends. A double click enlarges'],
@@ -28,9 +28,9 @@ const KEYS: readonly Row[] = [
 
 /** What a finger can do; shown in the place of the keys where a finger points. */
 const TOUCH: readonly Row[] = [
-  ['Tap', 'enlarges a page; while pages are selected it adds a page or takes it out'],
-  ['Press and hold', 'selects a page'],
-  ['Swipe', 'on the enlarged page: to the next page and the one before'],
+  ['Tap', 'enlarges a page; while pages are selected it adds a page or takes it out. Beside the enlarged page it closes it; in a presentation it goes on'],
+  ['Press and hold', 'selects a page; in a presentation it shows the button that leaves'],
+  ['Swipe', 'on the enlarged page and in a presentation: to the left goes on, to the right goes back'],
   ['Pinch', 'zooms'],
 ];
 

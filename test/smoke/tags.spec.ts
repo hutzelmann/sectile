@@ -97,6 +97,8 @@ test.describe('tag panel', () => {
     await expect(page.getByTestId('tags-count')).toHaveCount(0);
     await search(page).fill('#exam -#grapnel');
     await expect(page.getByTestId('tags-count')).toHaveText('2');
+    // The line of the search takes its height above the panel when the search has run: the chip is pointed at where it then stands.
+    await expect(page.getByTestId('results')).toBeVisible();
     await openPanel(page);
     await chip(page, 'example').hover();
     await chip(page, 'example').getByTestId('tag-pin').click();
@@ -327,6 +329,10 @@ test.describe('pinned tags', () => {
     await openPanel(page);
     await chip(page, 'exam').hover();
     await pin(page, 'exam').click();
+    // A press on a button of the toolbar beside the open panel only closes it; the next one is the button's.
+    await page.getByTestId('overlays-toggle').click();
+    await expect(page.getByTestId('tag-panel')).toHaveCount(0);
+    await expect(page.getByTestId('overlays-toggle')).toHaveAttribute('aria-pressed', 'false');
     await page.getByTestId('overlays-toggle').click();
     await page.evaluate(() => (document.querySelector('sectile-viewer') as unknown as { goTo(label: string): boolean }).goTo('1:03'));
     await expect(page.locator('.tile[data-label="1:03"] [data-testid="pin-edge"]')).toHaveCount(3);

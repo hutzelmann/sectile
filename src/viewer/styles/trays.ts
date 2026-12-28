@@ -47,11 +47,11 @@ export const trays = css`
     margin: 0;
     padding: 0 3px;
     font-size: 13px;
-    font-weight: 600;
+    font-weight: var(--_bold);
     white-space: nowrap;
   }
   .group-name.small {
-    font-size: 12px;
+    font-size: var(--_text-small);
   }
   .group-name.rank-4, .group-name.rank-5, .group-name.rank-6 {
     color: var(--_muted);
@@ -65,7 +65,7 @@ export const trays = css`
   .group-name .heading-button::after {
     margin-left: 2px;
     padding: 0 6px;
-    font-size: 10.5px;
+    font-size: 11px;
   }
   .group-name.no-count .heading-button::after {
     display: none;

@@ -94,12 +94,16 @@ describe('wording', () => {
     const refused = [{ name: 'notes.txt', reason: 'not-pdf' as const }, { name: 'week1.pdf', reason: 'duplicate' as const }];
     expect(intakeNote(1, [], 0)).toBe('1 PDF added.');
     expect(intakeNote(7, [], 0)).toBe('7 PDFs added.');
-    expect(intakeNote(2, refused, 0)).toBe('2 PDFs added. Not added: notes.txt (not a PDF), week1.pdf (already open).');
+    expect(intakeNote(2, refused, 0)).toBe('2 PDFs added. Not added: notes.txt (not a PDF), week1.pdf (already in the list).');
     expect(intakeNote(0, refused.slice(0, 1), 0)).toBe('No PDF added. Not added: notes.txt (not a PDF).');
     expect(intakeNote(1, [], 12)).toBe('1 PDF added. 12 other files in the folder were ignored.');
     expect(intakeNote(1, [], 1)).toBe('1 PDF added. 1 other file in the folder was ignored.');
     expect(intakeNote(0, [], 0, 2)).toBe('No PDF added. 2 files cannot be opened: see their cards.');
     expect(intakeNote(0, [], 0)).toBe('');
+    // Over an overview the PDFs added are not seen: the sentence says where they are.
+    expect(intakeNote(2, [], 0, 0, true)).toBe('2 PDFs added to the list: All PDFs.');
+    expect(intakeNote(1, refused.slice(0, 1), 0, 0, true)).toBe('1 PDF added to the list: All PDFs. Not added: notes.txt (not a PDF).');
+    expect(intakeNote(0, refused.slice(0, 1), 0, 0, true)).toBe('No PDF added. Not added: notes.txt (not a PDF).');
   });
 
   it('names a card', () => {

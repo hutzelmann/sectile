@@ -34,9 +34,12 @@ export function presentFound(parts: ViewerParts, chosen: number | null = null, t
   return true;
 }
 
-/** "5 of 54 pages shown" where the search box does not say the count: a filter without a query, or one that narrows it. */
+/**
+ * "5 of 54 pages shown" where the search box does not say the count: a filter without a query, or one that narrows it.
+ * That nothing is found is said once: by the empty grid, and here where the grid keeps its pages, greyed.
+ */
 function countWords(parts: ViewerParts, count: number, total: number, word: string): string {
-  if (count === 0) return parts.search.query.trim() === '' ? `No ${word} shown` : `No ${word} matches “${parts.search.query.trim()}”`;
+  if (count === 0) return parts.view.layout?.rows.length === 0 ? '' : parts.search.emptyWords();
   if (parts.search.found?.size === count) return '';
   return parts.view.state.narrow ? `${count}/${total}` : `${count} of ${total} ${word}s shown`;
 }
@@ -61,6 +64,7 @@ export function renderResults(parts: ViewerParts): TemplateResult | typeof nothi
   const count = matches.size;
   const said = countWords(parts, count, model.frames.length, word);
   const some = count > 0 && count < model.frames.length;
+  if (said === '' && count === 0) return nothing;
   return html`
         <div class="results" data-testid="results" role="group" aria-label="Search result">
           ${said === '' ? nothing : html`<span class="results-count" role="status" data-testid="results-count">${said}</span>`}

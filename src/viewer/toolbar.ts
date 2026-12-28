@@ -13,6 +13,8 @@ import { barName, renderBarButton } from './surfaces.js';
 import { readStoredFlag, storeFlag } from './util.js';
 
 const STORAGE_KEY = 'sectile.changes';
+/** The width in px the section in view keeps, with the button of the selection, while a tool shows its word: what it starts to shrink from. */
+const ROOM = 120;
 
 export class Toolbar {
   readonly #parts: ViewerParts;
@@ -58,9 +60,9 @@ export class Toolbar {
           ${this.#barButton()}
           ${this.#parts.map.button(!!layout)}
           ${hasOverlays ? this.#overlaysButton() : nothing}
-          <button class="tool" data-testid="info-toggle" aria-expanded=${this.#parts.panels.state.info ? 'true' : 'false'}
+          <button class="tool roomy late" data-testid="info-toggle" aria-expanded=${this.#parts.panels.state.info ? 'true' : 'false'}
             aria-label="About this PDF" title="About this PDF" ?disabled=${!layout || !model}
-            @click=${() => this.#parts.panels.show('info')}>${icons.info}</button>
+            @click=${() => this.#parts.panels.show('info')}>${icons.info}<span class="word">About</span></button>
           ${downloadControl(this.#parts)}
           ${afterInfo}
           ${model ? this.#tools() : nothing}
@@ -138,20 +140,22 @@ export class Toolbar {
 
   #foldButton(): TemplateResult {
     const foldStep = this.#parts.folds.step;
-    const foldName = foldStep === 'open' ? 'Expand all sections' : foldStep === 'piles' ? 'Fold sections into piles' : 'Collapse all sections';
+    // Name, word and icon say what the next press does.
+    const [foldName, word, icon] = foldStep === 'open' ? ['Expand all sections', 'Expand', icons.expand]
+      : foldStep === 'piles' ? ['Fold sections into piles', 'Fold', icons.foldGroups] : ['Collapse all sections', 'Collapse', icons.collapse];
     return html`
-            <button class="tool" data-testid="collapse-all" data-step=${foldStep} aria-label=${foldName} title=${foldName}
+            <button class="tool roomy" data-testid="collapse-all" data-step=${foldStep} aria-label=${foldName} title=${foldName}
               @click=${() => this.#parts.folds.fold(foldStep)}>
-              ${foldStep === 'open' ? icons.expand : foldStep === 'piles' ? icons.foldGroups : icons.collapse}
+              ${icon}<span class="word">${word}</span>
             </button>`;
   }
 
   #overlaysButton(): TemplateResult {
     return html`
-            <button class="tool" data-testid="overlays-toggle" aria-pressed=${this.#parts.host.overlays === 'expand' ? 'true' : 'false'}
+            <button class="tool roomy" data-testid="overlays-toggle" aria-pressed=${this.#parts.host.overlays === 'expand' ? 'true' : 'false'}
               aria-label="Show every overlay step" title="Show every overlay step"
               @click=${() => { this.#parts.scroll.keepPlace(); this.#parts.host.overlays = this.#parts.host.overlays === 'expand' ? 'collapse' : 'expand'; }}>
-              ${icons.layers}
+              ${icons.layers}<span class="word">Steps</span>
             </button>`;
   }
 
@@ -198,12 +202,20 @@ export class Toolbar {
   #fit(): void {
     const bar = this.#parts.host.renderRoot.querySelector<HTMLElement>('.bar');
     const zoom = bar?.querySelector<HTMLElement>('.zoom');
+    // Not in a narrow viewer, where the section in view stands by itself.
+    const where = bar?.querySelector<HTMLElement>('.where');
     if (!bar) return;
     // Measured as one row: the zoom control gives way first, and shows that room is short.
     const short = () => bar.scrollWidth > bar.clientWidth + 1 || (zoom ? zoom.scrollWidth > zoom.clientWidth + 1 : false);
     bar.removeAttribute('data-tight');
     bar.removeAttribute('data-brief');
-    // The words that only repeat an icon go first; a second row comes when that is not enough.
+    // The words of the tools that are known by their icon too: as many as fit before the search box and the section
+    // in view get narrow, those of Tags and About last. The room is measured, not the name in it: scrolling changes no word.
+    for (const tool of bar.querySelectorAll('[data-word]')) tool.removeAttribute('data-word');
+    const tools = where ? [...bar.querySelectorAll('.roomy:not(.late)'), ...bar.querySelectorAll('.roomy.late')] : [];
+    // The first that does not fit loses its word again, and ends the row of them.
+    tools.find((tool) => tool.toggleAttribute('data-word', true) && (short() || where!.getBoundingClientRect().width < ROOM - 0.1))?.removeAttribute('data-word');
+    // Then the words that only repeat an icon go; a second row comes when that is not enough.
     if (!short()) return;
     bar.setAttribute('data-brief', '');
     bar.toggleAttribute('data-tight', short());

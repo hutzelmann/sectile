@@ -51,7 +51,7 @@ test('the search, "Greyed" and a selection are not kept; the place, a tag and a 
   await viewer(page).getByTestId('tag-typed').fill('Example');
   await page.keyboard.press('Enter');
   // A section begun at a greyed page.
-  await viewer(page).getByTestId('tag-close').click();
+  await viewer(page).getByTestId('edit-tag').click();
   await viewer(page).locator('.tile.dim .edit-start-here').first().click();
   await name(page).fill('Between');
   await page.keyboard.press('Enter');
@@ -105,7 +105,7 @@ test.describe('on a phone', () => {
     await expect(viewer(page).getByTestId('tag-for')).toContainText(/^\s*1 (page|slide) selected/);
     await viewer(page).getByTestId('tag-typed').fill('Held');
     await viewer(page).getByTestId('tag-add').tap();
-    await viewer(page).getByTestId('tag-close').tap();
+    await viewer(page).getByTestId('edit-tag').tap();
     await viewer(page).locator('.tile.dim .edit-start-here').first().tap();
     await name(page).fill('Between');
     await page.keyboard.press('Enter');

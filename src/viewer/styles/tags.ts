@@ -11,7 +11,7 @@ export const tags = css`
     width: min(460px, 100%);
     max-height: min(60vh, 520px);
     overflow-y: auto;
-    font-size: 12.5px;
+    font-size: var(--_text-small);
   }
   .facet-group {
     display: flex;
@@ -23,8 +23,8 @@ export const tags = css`
     flex-basis: 100%;
     margin: 0 2px;
     color: var(--_muted);
-    font-size: 10.5px;
-    font-weight: 600;
+    font-size: 11px;
+    font-weight: var(--_bold);
     letter-spacing: 0.05em;
     text-transform: uppercase;
   }
@@ -32,7 +32,7 @@ export const tags = css`
     flex: none;
     display: inline-flex;
     align-items: center;
-    height: 26px;
+    height: var(--_small);
     border-radius: 999px;
     background: color-mix(in srgb, var(--_tag) 10%, transparent);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--_tag) 35%, transparent);
@@ -90,9 +90,9 @@ export const tags = css`
     visibility: hidden;
     align-items: center;
     justify-content: center;
-    width: 22px;
-    height: 22px;
-    margin: 0 2px 0 -4px;
+    width: var(--_small);
+    height: var(--_small);
+    margin: 0 0 0 -6px;
     padding: 0;
     border: 0;
     border-radius: 50%;
@@ -146,7 +146,7 @@ export const tags = css`
   .tag-list {
     position: absolute;
     z-index: 6;
-    top: 38px;
+    top: calc(var(--_tool) + 4px);
     left: 0;
     min-width: 100%;
     width: max-content;
@@ -157,7 +157,7 @@ export const tags = css`
     margin: 0;
     padding: 4px;
     list-style: none;
-    border-radius: 8px;
+    border-radius: var(--_radius);
     background: var(--_card);
     box-shadow: 0 0 0 1px var(--_card-border), var(--_shadow-panel);
     font-size: 13px;
@@ -167,7 +167,7 @@ export const tags = css`
     align-items: center;
     gap: 8px;
     padding: 6px 8px;
-    border-radius: 5px;
+    border-radius: var(--_radius-small);
     cursor: pointer;
   }
   .tag-option:hover {
@@ -182,6 +182,6 @@ export const tags = css`
   }
   .tag-option-key {
     color: var(--_muted);
-    font-size: 11.5px;
+    font-size: 11px;
   }
 `;

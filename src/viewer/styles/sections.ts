@@ -23,7 +23,7 @@ export const sections = css`
     align-items: flex-end;
     box-sizing: border-box;
     padding-bottom: 10px;
-    font-weight: 600;
+    font-weight: var(--_bold);
   }
   .heading.rank-1 {
     padding-bottom: 14px;
@@ -41,8 +41,8 @@ export const sections = css`
     padding-top: 18px;
     padding-bottom: 0;
     color: var(--_muted);
-    font-size: 12px;
-    font-weight: 650;
+    font-size: var(--_text-small);
+    font-weight: var(--_bold);
     letter-spacing: 0.09em;
     text-transform: uppercase;
   }
@@ -65,7 +65,7 @@ export const sections = css`
   }
   .heading.rank-2 {
     font-size: 17px;
-    font-weight: 650;
+    font-weight: var(--_bold);
     letter-spacing: -0.005em;
   }
   .heading.rank-3 {
@@ -112,7 +112,7 @@ export const sections = css`
     background: var(--_hover);
     color: var(--_muted);
     font-size: 11px;
-    font-weight: 600;
+    font-weight: var(--_bold);
     letter-spacing: 0;
     font-variant-numeric: tabular-nums;
   }

@@ -30,8 +30,8 @@ test.describe('removing while a first page is being read', () => {
     await expect(cards(page)).toHaveCount(1);
     await pick(page, 'article.pdf');
     await expect(card(page, 'article.pdf')).toBeVisible();
-    // The list shows what came: no note repeats it.
-    await expect(status(page)).toHaveText('');
+    // The list shows what came: no note repeats it, and the removal can still be taken back.
+    await expect(status(page)).toHaveText(/^Removed plain\.pdf\.Undo/);
     release();
     await expect(page.locator('[data-testid="card"] canvas')).toHaveCount(2);
     forgive(errors);

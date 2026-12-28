@@ -96,8 +96,9 @@ Outside the presentation the lightbox SHALL then say, after the place in the PDF
 frames found this one is: "2 of the 3 shown", or "the only one shown"; while the others are
 greyed "2 of the 3 found", or "the only one found". On a frame that was not found it SHALL say
 so, set off from the rest: "not among the 3 found" ("shown" while the others are hidden). While
-every frame is shown and none greyed it SHALL say nothing of the kind. Closing the lightbox on a
-greyed frame SHALL keep the search.
+every frame is shown and none greyed it SHALL say nothing of the kind. Closing the lightbox
+SHALL keep the search, however it is closed: on a greyed frame, and on a frame the search hides
+that a link on a page led to; the grid SHALL then show the frame viewed last that it holds.
 
 #### Scenario: Filtered grid
 - **WHEN** a query leaves the frames `1:04` and `3:02` in the grid, `1:04` is open and the reader
@@ -118,6 +119,12 @@ greyed frame SHALL keep the search.
 #### Scenario: Closing on a greyed page
 - **WHEN** the reader closes the lightbox on the greyed `0:05`
 - **THEN** the query is still `anchor`, and `0:05` is in view, greyed
+
+#### Scenario: Closing on a page that is not shown
+- **WHEN** a search shows `2:02` alone, the reader enlarges it, follows its link to `0:02`, which
+  the lightbox calls "not the one shown", and closes there by the cross, by Escape or by a click
+  beside the page
+- **THEN** the query is as typed, the grid still shows `2:02` alone, and the focus is on it
 
 ### Requirement: A talk goes on where it left off
 While a search or filter holds, the viewer SHALL remember the frame found that a presentation
@@ -183,7 +190,7 @@ frame shown, with the name of that PDF, as "Next: Storage, page 18".
 
 ### Requirement: Closing
 Escape or a click outside the slide SHALL close the lightbox, and the grid SHALL then show the
-frame last viewed. The Escape that leaves a presentation SHALL NOT close the lightbox as well,
+frame last viewed, unless the search hides it (see "Stepping follows the search filter"). The Escape that leaves a presentation SHALL NOT close the lightbox as well,
 also when the key is held down. A press that starts on the slide and is released beside it, as
 when selecting text, SHALL NOT close the lightbox.
 

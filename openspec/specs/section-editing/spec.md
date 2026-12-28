@@ -51,8 +51,8 @@ viewer is at least 640 px wide, beginning SHALL open the table of contents, wher
 to work on stand; in a narrower viewer, where it would lie over the pages, it SHALL stay as it
 is. While editing, a line under the toolbar SHALL say "Editing" (not in a window up to 600 px wide,
 where "Edit" pressed above says it and its buttons keep one row) and, until something was changed, that
-the PDF itself is not changed; it SHALL hold "Tag", "Ask an assistant", "Undo" and "Done", in
-this order, also while the table of contents is closed. "Done" SHALL stand nowhere else and SHALL
+the PDF itself is not changed; it SHALL hold "Tag", "Ask for sections" (or "Ask for tags", see `missing-structure`), "Done" and "Undo", in
+this order (the button that acts before the one that undoes, as everywhere), also while the table of contents is closed. "Done" SHALL stand nowhere else and SHALL
 end editing; Escape SHALL end it while no name is typed and no menu or tag field is open. The toolbar SHALL
 show no other button of the mode. "Done" and "Edit" pressed again SHALL leave every change as
 it is: they save nothing and discard nothing. The enlarged page and the presentation SHALL be
@@ -92,9 +92,9 @@ move with the arrow keys and close with Escape, with the focus back on its butto
 that is not possible SHALL be drawn as not available and SHALL say why. Every heading between
 the page previews SHALL have a small button that opens the table of contents at its entry.
 Every card of a page that does not begin a section SHALL have a button "+ Section" in its
-caption (also in a PDF without any heading; not in one whose bookmarks name several parts of one page), which SHALL NOT cover the picture and whose target SHALL be at least 24 px, and 44 px
+caption (also in a PDF without any heading; not in one whose bookmarks name several parts of one page), which SHALL NOT cover the picture and whose target SHALL be at least 28 px, and 40 px
 high where the pointer is a finger: the button is drawn 32 px high there, and the button at a
-heading 36 px wide and 32 px high.
+heading keeps its size and takes the finger on 40 px around it.
 
 #### Scenario: The menu by keyboard
 - **WHEN** the reader tabs to the "…" of a heading, presses Enter, moves to "One level down"
@@ -295,7 +295,7 @@ Sections that the dialog adds, replaces or removes while editing SHALL be one st
 "Undo" for it, and the changes made before it SHALL still be taken back after it.
 
 #### Scenario: An answer while editing
-- **WHEN** the reader renames a heading, and "Ask an assistant" in the line replaces the sections
+- **WHEN** the reader renames a heading, and "Ask for sections" in the line replaces the sections
 - **THEN** the line says what was added and no longer the renaming, exactly one "Undo" is in
   view, and it brings the renamed heading back, and pressed again the old name
 
@@ -357,7 +357,7 @@ read again, give the same headings over the same pages, with the same titles of 
 "Edit" SHALL stand for every PDF shown. A PDF without any heading SHALL be editable: its first
 section is started at a page, and "Add sections" stays in the toolbar as the way to an
 assistant's answer. In a PDF whose bookmarks name several parts of one page, editing SHALL hold
-the line with "Tag", "Ask an assistant", "Undo" and "Done", for its tags (see `reader-tags`),
+the line with "Tag", "Ask for tags", "Done" and "Undo", for its tags (see `reader-tags`),
 and nothing that changes headings.
 
 #### Scenario: No headings

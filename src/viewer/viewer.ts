@@ -459,9 +459,7 @@ export class SectileViewer extends LitElement {
     this.#map.fromHost(changed);
     this.#zoom.update(changed, this.#dirty);
 
-    // Re-rendering rows can move the focused control in the DOM, which makes it lose focus.
-    const active = (this.renderRoot as ShadowRoot).activeElement;
-    this.#focusKey = active?.getAttribute('data-fk') ?? null;
+    this.#selection.keys.hold();
 
     // Relations first: with "related only" they decide which slides the layout holds.
     let refiltered = false;
@@ -485,9 +483,6 @@ export class SectileViewer extends LitElement {
     this.#previews.wantCovers();
     this.#previews.paint();
     this.#opening.announce(); this.#selection.keys.apply();
-    if (this.#focusKey !== null && !(this.renderRoot as ShadowRoot).activeElement) {
-      this.renderRoot.querySelector<HTMLElement>(`[data-fk="${this.#focusKey}"]`)?.focus({ preventScroll: true });
-    }
     const frame = this.#scrolling.takeFocus();
     if (frame !== null) {
       // Closing the dialog restores focus to where it was before; move it afterwards.
@@ -497,8 +492,6 @@ export class SectileViewer extends LitElement {
       });
     }
   }
-
-  #focusKey: string | null = null;
 
   /** An extension's data changed. */
   #refresh(keepPlace: boolean, show: number | undefined): void {
@@ -543,7 +536,7 @@ export class SectileViewer extends LitElement {
     const current = crumbs[crumbs.length - 1] ?? null;
 
     return html`
-      <div class="root ${this.#view.state.narrow ? 'narrow' : ''}" @keydown=${this.#onKeyDown}>
+      <div class="root ${this.#view.state.narrow ? 'narrow' : ''}" @keydown=${this.#onKeyDown} @pointerdown=${this.#panels.beside} @click=${this.#panels.spent}>
         ${this.#toolbar.render()}
 
         ${this.#toolbar.changesBar()}

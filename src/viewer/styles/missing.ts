@@ -19,12 +19,12 @@ export const missing = css`
     color: var(--_muted);
   }
   /* The button with words: it says what one gets, and stands out while that is missing. */
-  .tool.worded {
+  .tool.worded, .tool[data-word] {
     width: auto;
     gap: 6px;
     padding: 0 10px;
     font: inherit;
-    font-weight: 600;
+    font-weight: var(--_bold);
     white-space: nowrap;
   }
   .tool.worded.call {
@@ -51,9 +51,9 @@ export const missing = css`
     background: rgb(0 0 0 / 0.35);
   }
   .assist-dialog h2 {
-    margin: 0 32px 8px 0;
-    font-size: 16px;
-    font-weight: 650;
+    margin: 0 var(--_large) 8px 0;
+    font-size: 18px;
+    font-weight: var(--_bold);
   }
   /* Sections or tags: what the assistant is asked for. */
   .ask-kinds {
@@ -64,14 +64,14 @@ export const missing = css`
     background: var(--_hover);
   }
   .ask-kinds button {
-    min-height: 28px;
+    min-height: var(--_small);
     padding: 0 14px;
     border: 0;
     border-radius: calc(var(--_radius-small) - 2px);
     background: transparent;
     color: var(--_muted);
     font: inherit;
-    font-weight: 600;
+    font-weight: var(--_bold);
     cursor: pointer;
   }
   .ask-kinds button[aria-pressed='true'] {
@@ -79,19 +79,14 @@ export const missing = css`
     color: var(--_fg);
     box-shadow: 0 0 0 1px var(--_border);
   }
-  @media (pointer: coarse) {
-    .ask-kinds button {
-      min-height: 40px;
-    }
-  }
   .dialog-close {
     position: absolute;
-    top: 10px;
-    right: 10px;
+    top: 8px;
+    right: 8px;
     display: grid;
     place-items: center;
-    width: 32px;
-    height: 32px;
+    width: var(--_large);
+    height: var(--_large);
     padding: 0;
     border: 0;
     border-radius: var(--_radius-small);

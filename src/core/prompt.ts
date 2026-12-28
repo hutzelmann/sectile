@@ -294,11 +294,13 @@ export const askIntro = (several = false): string => `An AI assistant writes the
 /** What the second step of such a dialog is called. */
 export const ASK_STEP = 'Paste it into an AI chat assistant you use';
 
-/** What is sent to the assistant, said with that step: the PDFs where they are attached, else the text in the prompt. */
-export function askSends(attach: boolean, pdfs: number): string {
+/** What is sent to the assistant, said with that step: the PDFs where they are attached, else the text in the prompt. `sectioned`: some of them have sections and are asked for their names only. */
+export function askSends(attach: boolean, pdfs: number, sectioned = false): string {
   const which = pdfs > 1 ? `the ${pdfs} PDFs` : 'the PDF';
+  // Those that have sections are asked about too: the reader would else attach only the others.
+  const all = sectioned ? ', also those that have sections: the assistant says what each is called' : '';
   return attach
-    ? `Attach ${which} there too. ${pdfs > 1 ? 'They are' : 'It is'} sent to the assistant and may leave your device.`
+    ? `Attach ${which} there too${all}. ${pdfs > 1 ? 'They are' : 'It is'} sent to the assistant and may leave your device.`
     : `Do not attach ${which}: the prompt holds what the assistant needs. That text is sent to the assistant and may leave your device.`;
 }
 

@@ -44,8 +44,8 @@ export const lightbox = css`
       padding: 2px 8px;
       border-radius: 999px;
       background: rgb(255 255 255 / 0.14);
-      font-size: 12px;
-      font-weight: 600;
+      font-size: var(--_text-small);
+      font-weight: var(--_bold);
       font-variant-numeric: tabular-nums;
     }
     .steps, .among {
@@ -63,7 +63,7 @@ export const lightbox = css`
     /* The place reads first; the card's number, where it differs, stands quietly after it. */
     .place {
       flex: none;
-      font-weight: 600;
+      font-weight: var(--_bold);
       font-variant-numeric: tabular-nums;
     }
     .place ~ .label {

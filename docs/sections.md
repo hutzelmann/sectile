@@ -30,8 +30,8 @@ for every page. On the web page the dialog has no **Save as file**: **Save** at 
 list keeps the sections, with everything else you did there.
 
 Sections that were added can be changed wherever you see them: **Change sections** stands at
-the foot of the table of contents (on the web page: **Edit** in the toolbar, then **Ask an
-assistant**). The dialog then begins with the steps, under one line that says what a new answer
+the foot of the table of contents (on the web page: **Edit** in the toolbar, then **Ask for
+sections**). The dialog then begins with the steps, under one line that says what a new answer
 replaces. A new answer replaces the sections it is for, and **Undo**
 brings the ones before back. A PDF with good bookmarks of its own has no such entry.
 
@@ -53,7 +53,7 @@ it would cover the pages, it stays as it is), a line under the toolbar says **Ed
   you type another name.
 
 The line says what you did and holds **Tag** (for [tags of your own](tags.md#add-your-own-tags)),
-**Ask an assistant**, **Undo** and **Done**. **Undo** takes back step by step (`Ctrl+Z`, on a Mac
+**Ask for sections**, **Done** and **Undo**. **Undo** undoes step by step (`Ctrl+Z`, on a Mac
 `Cmd+Z`). **Done** ends editing, and so do `Esc` and **Edit** pressed again; nothing is
 discarded, and a note says once that the changes are not saved yet.
 
@@ -76,10 +76,10 @@ discarded, and a note says once that the changes are not saved yet.
   rest.
 - A PDF without any heading can be edited too: **+ Section** on a page starts its first
   section.
-- **Ask an assistant** in the line leads to the steps for a new answer; **Sections | Tags** at
-  the top of that dialog switches to the steps for tags, and both dialogs are called **Ask an
-  assistant**. A new answer replaces the sections shown, and what you changed in them by hand
-  goes with them; the dialog says so in its first line.
+- **Ask for sections** in the line leads to the steps for a new answer, in the dialog
+  **Change sections with an assistant**; **Sections | Tags** at the top of that dialog switches
+  to the steps for tags. A new answer replaces the sections shown, and what you changed in them
+  by hand is lost; the dialog says so in its first line.
 - **Remove sections** stands below the table of contents while you edit, where sections were
   added. For several PDFs it reads **Remove sections…** and opens the dialog, which says for
   which PDFs.
@@ -94,7 +94,7 @@ sections file, as it does for an answer.
 ### Several PDFs
 
 Several PDFs shown as one have the same steps, with one prompt and one answer for all. On the
-web page, **Get sections with an AI assistant** above the list does the same. Changing works
+web page, **Add sections with an AI assistant** above the list does the same. Changing works
 the same way: a new answer replaces the sections of the PDFs it names and leaves the others, and
 **Remove the added sections of both PDFs** (or "of all 3 PDFs"), at the end of the dialog, takes them away from all, and says so on the button. An answer
 pasted in an open overview that names the PDFs or the whole otherwise shows there at once.
@@ -109,7 +109,7 @@ asked about is not taken.
 
 Once every PDF of the list has sections, a quiet **Change sections** takes the place of the
 offer; while some still lack them, it stands beside the offer, and both buttons say which PDFs
-they are for: **Get sections for the 2 PDFs without them**, **Change sections of “Tides”**. The "…" menu of a PDF has the
+they are for: **Add sections for the 2 PDFs without them**, **Change sections of “Tides”**. The "…" menu of a PDF has the
 same for that PDF alone. A card says **Sections added**, or **Sections changed** where the PDF
 has sections of its own.
 

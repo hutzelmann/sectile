@@ -10,7 +10,7 @@ export const editStyles = `
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-weight: 650;
+  font-weight: var(--_bold);
 }
 /* What happened is read in full: it wraps, and where the line is narrow it has a row of its own. */
 .edit-said {
@@ -26,7 +26,7 @@ export const editStyles = `
     order: 1;
     flex-basis: 100%;
   }
-  .edit-undo {
+  .edit-done {
     margin-left: auto;
   }
   /* "Edit" pressed above says it: a pencil alone would look like one more button. */
@@ -36,10 +36,10 @@ export const editStyles = `
 }
 .edit-ask, .edit-undo, .edit-done {
   flex: none;
-  min-height: 28px;
+  min-height: var(--_small);
   padding: 0 12px;
   border: 1px solid var(--_border);
-  border-radius: 7px;
+  border-radius: var(--_radius-small);
   background: var(--_card);
   cursor: pointer;
 }
@@ -47,7 +47,7 @@ export const editStyles = `
   border-color: var(--_accent);
   background: var(--_accent);
   color: var(--_accent-fg);
-  font-weight: 600;
+  font-weight: var(--_bold);
 }
 .edit-undo[aria-disabled="true"] {
   color: var(--_muted);
@@ -71,18 +71,18 @@ export const editStyles = `
 }
 .edit-row.rank-1 {
   margin-top: 6px;
-  font-weight: 650;
+  font-weight: var(--_bold);
 }
 .edit-row:first-child {
   margin-top: 0;
 }
 .edit-row.rank-3, .edit-row.rank-4 {
-  font-size: 12px;
+  font-size: var(--_text-small);
 }
 .edit-entry {
   flex: 1;
   min-width: 0;
-  min-height: 30px;
+  min-height: var(--_small);
   padding: 0;
   border: 0;
   background: transparent;
@@ -104,7 +104,7 @@ export const editStyles = `
   margin: 2px 0 2px -7px;
   padding: 0 6px;
   border: 1px solid var(--_accent);
-  border-radius: 5px;
+  border-radius: var(--_radius-small);
   background: var(--_card);
   font-weight: inherit;
 }
@@ -112,10 +112,10 @@ export const editStyles = `
   flex: none;
   display: inline-grid;
   place-items: center;
-  width: 30px;
-  height: 28px;
+  width: var(--_small);
+  height: var(--_small);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--_radius-small);
   background: transparent;
   color: var(--_muted);
   cursor: pointer;
@@ -124,11 +124,11 @@ export const editStyles = `
   flex: none;
   display: inline-grid;
   place-items: center;
-  width: 30px;
-  height: 26px;
+  width: var(--_small);
+  height: var(--_small);
   margin-left: 4px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--_radius-small);
   background: var(--_accent);
   color: var(--_accent-fg);
   cursor: pointer;
@@ -145,7 +145,7 @@ export const editStyles = `
   width: max-content;
   max-width: min(260px, calc(100% - 8px));
   padding: 4px;
-  border-radius: 8px;
+  border-radius: var(--_radius);
   background: var(--_card);
   box-shadow: var(--_shadow-panel), var(--_ring);
   font-size: 13px;
@@ -161,10 +161,10 @@ export const editStyles = `
   align-items: center;
   gap: 0 12px;
   width: 100%;
-  min-height: 32px;
+  min-height: var(--_small);
   padding: 4px 10px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--_radius-small);
   background: transparent;
   text-align: left;
   cursor: pointer;
@@ -191,7 +191,7 @@ export const editStyles = `
 .edit-menu small {
   grid-column: 1 / -1;
   color: var(--_muted);
-  font-size: 11.5px;
+  font-size: 11px;
   white-space: normal;
 }
 /* On a card: in the caption, after the title, which stays readable. */
@@ -204,7 +204,7 @@ export const editStyles = `
   height: 20px;
   padding: 0 6px 0 4px;
   border: 1px solid var(--_border);
-  border-radius: 10px;
+  border-radius: 999px;
   background: var(--_card);
   color: var(--_muted);
   font-size: 11px;
@@ -217,46 +217,26 @@ export const editStyles = `
   border-color: var(--_accent);
   color: var(--_accent);
 }
-/* Its target is larger than it looks: 28 px, and 44 px for a finger. */
-.edit-start-here::after {
+/* Their target is larger than they look: as high and as wide as a small button. */
+.edit-start-here::after, .edit-at-heading::after {
   content: '';
   position: absolute;
-  inset: -4px;
+  inset: min(0px, calc((100% - var(--_small)) / 2));
 }
 @media (pointer: coarse) {
   .edit-start-here {
     height: 32px;
     padding: 0 10px 0 8px;
-    border-radius: 16px;
-    font-size: 12px;
-  }
-  .edit-start-here::after {
-    inset: -6px -4px;
-  }
-  .edit-at-heading {
-    width: 36px;
-    height: 32px;
-  }
-  .edit-more, .edit-keep {
-    width: 44px;
-    height: 40px;
-  }
-  .edit-entry {
-    min-height: 40px;
-  }
-  .edit-menu button {
-    min-height: 44px;
+    font-size: var(--_text-small);
   }
   /* No keys to name where a finger points. */
   .edit-menu kbd {
     display: none;
   }
-  .edit-undo, .edit-done {
-    min-height: 36px;
-  }
 }
 /* On a heading row: a pencil after its name. */
 .edit-at-heading {
+  position: relative;
   flex: none;
   display: inline-grid;
   place-items: center;
@@ -264,7 +244,7 @@ export const editStyles = `
   height: 26px;
   margin-left: 2px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--_radius-small);
   background: transparent;
   color: var(--_muted);
   cursor: pointer;

@@ -39,7 +39,6 @@ export class Grid {
             @pointerup=${() => selection.press.lift()} @pointercancel=${() => selection.press.cancel()}
             @contextmenu=${(event: Event) => selection.contextMenu(event)}
             @focusin=${(event: FocusEvent) => selection.keys.focused(event)} @focusout=${() => queueMicrotask(() => selection.keys.apply())}
-            @click=${panels.spent}
             @pointerdown=${(event: PointerEvent) => {
               // The press that closes something does nothing else: no long press, and its click is spent.
               selection.pointerDown(event, !panels.pressed(event));

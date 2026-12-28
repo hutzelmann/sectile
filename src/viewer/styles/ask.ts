@@ -29,8 +29,8 @@ export const askStyles = css`
     height: 24px;
     border: 1px solid var(--_border);
     border-radius: 50%;
-    font-size: 12px;
-    font-weight: 600;
+    font-size: var(--_text-small);
+    font-weight: var(--_bold);
     line-height: 22px;
     text-align: center;
   }
@@ -54,11 +54,11 @@ export const askStyles = css`
   strong, label {
     display: block;
     margin: 0 0 4px;
-    font-weight: 600;
+    font-weight: var(--_bold);
   }
   .quiet, summary {
     color: var(--_muted);
-    font-size: 12px;
+    font-size: var(--_text-small);
   }
   details {
     margin-top: 6px;
@@ -76,7 +76,7 @@ export const askStyles = css`
     border-radius: var(--_radius-small);
     background: var(--_bg);
     color: var(--_fg);
-    font: 12px/1.45 var(--_mono);
+    font: var(--_text-small)/1.45 var(--_mono);
     resize: vertical;
   }
   .actions {
@@ -86,8 +86,8 @@ export const askStyles = css`
     gap: 8px;
   }
   button {
-    min-height: 32px;
-    padding: 6px 12px;
+    min-height: var(--_small);
+    padding: 2px 12px;
     border: 1px solid var(--_border);
     border-radius: var(--_radius-small);
     background: var(--_hover);
@@ -99,7 +99,7 @@ export const askStyles = css`
     border-color: transparent;
     background: var(--_accent);
     color: var(--_accent-fg);
-    font-weight: 600;
+    font-weight: var(--_bold);
   }
   :focus-visible {
     outline: 2px solid var(--_accent);
@@ -114,7 +114,7 @@ export const askStyles = css`
     border-radius: var(--_radius-small);
     background: color-mix(in srgb, var(--_tone-success) 14%, transparent);
     color: var(--_fg);
-    font-weight: 600;
+    font-weight: var(--_bold);
   }
   .warnings {
     margin: 8px 0 0;
@@ -165,11 +165,5 @@ export const askStyles = css`
   }
   ::slotted(*) {
     margin-top: 8px;
-  }
-  /* A finger needs more to hit. */
-  @media (pointer: coarse) {
-    button {
-      min-height: 44px;
-    }
   }
 `;

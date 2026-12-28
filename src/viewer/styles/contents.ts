@@ -55,10 +55,10 @@ export const contents = css`
     align-items: center;
     gap: 6px;
     width: 100%;
-    min-height: 34px;
+    min-height: var(--_tool);
     padding: 0 8px;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--_radius-small);
     background: transparent;
     color: var(--_muted);
     font: inherit;
@@ -70,6 +70,7 @@ export const contents = css`
   .toc-entry {
     display: block;
     width: 100%;
+    min-height: var(--_small);
     box-sizing: border-box;
     text-align: left;
     border: 0;
@@ -103,7 +104,7 @@ export const contents = css`
     content: attr(data-count);
     flex: none;
     color: var(--_muted);
-    font-size: 12px;
+    font-size: var(--_text-small);
     font-weight: 400;
     font-variant-numeric: tabular-nums;
   }
@@ -118,7 +119,7 @@ export const contents = css`
     padding-top: 7px;
     padding-bottom: 7px;
     color: var(--_fg);
-    font-weight: 650;
+    font-weight: var(--_bold);
   }
   li:first-child .toc-entry.rank-1 {
     margin-top: 0;
@@ -131,7 +132,7 @@ export const contents = css`
     margin-top: 10px;
     padding-bottom: 2px;
     font-size: 11px;
-    font-weight: 650;
+    font-weight: var(--_bold);
     letter-spacing: 0.09em;
     text-transform: uppercase;
   }
@@ -146,13 +147,13 @@ export const contents = css`
     margin-top: 0;
   }
   .toc-entry.rank-3, .toc-entry.rank-4 {
-    font-size: 12px;
+    font-size: var(--_text-small);
   }
   /* A part of a page (an exercise on a sheet): no heading in the grid, but an entry here. */
   .toc-entry.part {
     display: flex;
     gap: 8px;
-    font-size: 12px;
+    font-size: var(--_text-small);
   }
   .part-title {
     flex: 1;
@@ -171,7 +172,7 @@ export const contents = css`
   .toc-entry[aria-current] {
     background: var(--_accent-soft);
     color: var(--_accent);
-    font-weight: 600;
+    font-weight: var(--_bold);
   }
   .toc-entry.dim {
     opacity: 0.4;

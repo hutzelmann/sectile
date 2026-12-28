@@ -157,9 +157,6 @@ function field(work: TagWork): TemplateResult {
       ${matches.length === 0 && add === null ? html`<li class="tag-empty">No tags yet. Type a name to add one.</li>` : nothing}
     </ul>
     ${work.refused ? html`<p class="tag-problem" role="alert" data-testid="tag-problem">${work.refused}</p>` : nothing}
-    <div class="tag-foot-row">
-      <button data-testid="tag-close" @click=${() => toggleField(work, false)}>Close</button>
-    </div>
   </div>`;
 }
 

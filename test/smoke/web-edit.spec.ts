@@ -36,7 +36,7 @@ test('reading is the normal state: nothing to edit shows until "Edit", and "Done
   await expect(page.getByTestId('edit')).toContainText('Editing');
   await expect(line(page)).toHaveText('The PDF itself is not changed.');
   await expect(edit(page)).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('edit-ask')).toHaveText('Ask an assistant');
+  await expect(page.getByTestId('edit-ask')).toHaveText('Ask for sections');
   await expect(page.getByTestId('edit-remove-sections')).toHaveText('Remove sections');
   expect(await handles.count()).toBeGreaterThan(4);
   // "Done" stands in the line, in view with the contents closed too.
@@ -109,10 +109,37 @@ test('by pointer: the menu of a heading renames it, moves it a level and removes
   // "Undo" takes back step by step, down to what was given.
   for (const _ of [1, 2, 3, 4]) await undo(page).click();
   await expect.poll(() => headings(page)).toEqual(['1 Networks', '2 Paths and routes', '2 Switching', '1 Storage']);
-  await expect(line(page)).toHaveText('Taken back: “Switching” is back on the level it had.');
+  await expect(line(page)).toHaveText('Undone: “Switching” is back on the level it had.');
   await undo(page).click();
   await expect.poll(() => headings(page)).toEqual(GIVEN);
   await expect(undo(page)).toHaveAttribute('aria-disabled', 'true');
+});
+
+test('the table of keys says how a section is started and how editing ends by keyboard, and both work (scenario: Keys of editing)', async ({ page }) => {
+  await startEditing(page);
+  const shown = page.locator('sectile-viewer:not([hidden])');
+  const start = shown.locator('.edit-start-here');
+  const thumb = shown.locator('.tile').filter({ has: page.locator('.edit-start-here') }).locator('.thumb');
+  // Tab on a page goes through what the page offers, "+ Section" among it.
+  await shown.locator('.tile .thumb').first().focus();
+  await page.keyboard.press('Control+End');
+  await expect(thumb).toBeFocused();
+  for (let i = 0; i < 3 && !(await start.evaluate((el) => el.matches(':focus'))); i++) await page.keyboard.press('Tab');
+  await expect(start).toBeFocused();
+  await thumb.focus();
+  await page.keyboard.press('?');
+  const rows = shown.getByTestId('keys-help').locator('tr');
+  await expect(rows.filter({ hasText: 'to its “+ Section”, which starts a section there' }).locator('kbd')).toHaveText(['Tab']);
+  await expect(rows.filter({ hasText: 'while editing: ends it, once no name is typed and no menu or field is open' }).locator('kbd')).toHaveText(['Esc']);
+  // The arrows go from heading to heading among the pages, not in the table of contents.
+  await expect(rows.filter({ hasText: 'on a heading among the pages: to the heading before and after' })).toHaveCount(1);
+  // Escape closes the table and gives the focus back to the page; the next one ends editing.
+  await page.keyboard.press('Escape');
+  await expect(shown.getByTestId('info')).toHaveCount(0);
+  await expect(thumb).toBeFocused();
+  await expect(done(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(done(page)).toHaveCount(0);
 });
 
 test('by keyboard: F2 renames, Enter keeps and Escape leaves; the menu opens with Enter and moves with the arrows; Ctrl+Z takes back', async ({ page }) => {
@@ -154,10 +181,10 @@ test('by keyboard: F2 renames, Enter keeps and Escape leaves; the menu opens wit
   await page.keyboard.press('Escape');
   await expect(done(page)).toHaveCount(0);
   // In reading, the same key takes back, and the usual note says so.
-  await page.locator('sectile-viewer:not([hidden])').focus();
+  await expect(edit(page)).toBeFocused();
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => headings(page)).toEqual(GIVEN);
-  await expect(page.getByTestId('note')).toHaveText('Taken back: “Nets” is called “Networks” again.');
+  await expect(page.getByTestId('note')).toHaveText('Undone: “Nets” is called “Networks” again.');
 });
 
 test('a double click renames in place, and a name left with the pointer is kept', async ({ page }) => {
@@ -253,7 +280,7 @@ test('"Undo" works across "Done": after "Edit" again, the line still takes back 
   await expect(undo(page)).toHaveAttribute('aria-disabled', 'false');
   await undo(page).click();
   await expect.poll(() => headings(page)).toEqual(GIVEN);
-  await expect(line(page)).toHaveText('Taken back: “Switching” is back on the level it had.');
+  await expect(line(page)).toHaveText('Undone: “Switching” is back on the level it had.');
   await expect(undo(page)).toHaveAttribute('aria-disabled', 'true');
 });
 
@@ -261,8 +288,14 @@ test.describe('on touch', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 780 } });
 
   test('a tap opens the menu and chooses; the line with "Undo" and "Done" fits 390 px', async ({ page }) => {
+    // A tap on "Edit" beside the open contents only closes them, as on any button of the toolbar that opens no panel; the next
+    // one begins. "Undo" in the line of editing acts beside them: it works on what they show.
     await page.getByTestId('toc-toggle').tap();
     await edit(page).tap();
+    await expect(page.getByTestId('toc')).toHaveCount(0);
+    await expect(edit(page)).toHaveAttribute('aria-pressed', 'false');
+    await edit(page).tap();
+    await page.getByTestId('toc-toggle').tap();
     await more(page, 'Switching').tap();
     await item(page, 'down').tap();
     await expect.poll(() => headings(page)).toEqual(['1 Networks', '2 Rigging', '3 Switching', '1 Storage']);
@@ -276,4 +309,18 @@ test.describe('on touch', () => {
     await done(page).tap();
     await expect(done(page)).toHaveCount(0);
   });
+});
+
+test('a key pressed right after Escape ended editing is not lost: the focus is in the viewer before the next picture is drawn', async ({ page }) => {
+  await startEditing(page);
+  await page.keyboard.press('F2');
+  await page.keyboard.type('Nets');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => headings(page)).toEqual(['1 Nets', '2 Rigging', '2 Switching', '1 Storage']);
+  // No picture is drawn from here on, as in a browser that is busy.
+  await page.evaluate(() => { window.requestAnimationFrame = () => 0; });
+  await page.keyboard.press('Escape');
+  await expect(done(page)).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => headings(page)).toEqual(GIVEN);
 });

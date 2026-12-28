@@ -14,7 +14,7 @@ export const folds = css`
     border: 1.5px dashed color-mix(in srgb, var(--_muted) 55%, transparent);
     border-radius: var(--_card-radius);
     color: var(--_muted);
-    font-size: 12px;
+    font-size: var(--_text-small);
     text-align: center;
     overflow: hidden;
   }
@@ -62,7 +62,7 @@ export const folds = css`
     background: var(--_hover);
     color: var(--_muted);
     font-size: 11px;
-    font-weight: 650;
+    font-weight: var(--_bold);
     font-variant-numeric: tabular-nums;
   }
   .stub-count .icon {
@@ -95,7 +95,7 @@ export const folds = css`
     --_folder-edge: color-mix(in oklab, var(--_strong) 45%, var(--_card));
     position: absolute;
     box-sizing: border-box;
-    border-radius: 0 6px 6px 6px;
+    border-radius: 0 var(--_radius-small) var(--_radius-small) var(--_radius-small);
     background: var(--_folder);
     box-shadow: inset 0 0 0 1px var(--_folder-edge);
     pointer-events: none;
@@ -108,7 +108,7 @@ export const folds = css`
     width: 40%;
     height: calc(var(--_tab) + 1px);
     box-sizing: border-box;
-    border-radius: 5px 5px 0 0;
+    border-radius: var(--_radius-small) var(--_radius-small) 0 0;
     background: var(--_folder);
     box-shadow: inset 1px 1px 0 var(--_folder-edge), inset -1px 0 0 var(--_folder-edge);
   }
@@ -145,16 +145,16 @@ export const folds = css`
     width: max-content;
     margin: 0;
     padding: 0 4px 1px 3px;
-    border-radius: 5px 5px 0 0;
+    border-radius: var(--_radius-small) var(--_radius-small) 0 0;
     background: var(--_folder);
     box-shadow: inset 1px 1px 0 var(--_folder-edge), inset -1px 0 0 var(--_folder-edge);
     font-size: 13px;
-    font-weight: 650;
+    font-weight: var(--_bold);
     white-space: nowrap;
     overflow: hidden;
   }
   .folder-tab.small {
-    font-size: 12px;
+    font-size: var(--_text-small);
   }
   /* No negative margin here: it would take as much off the width the tab takes for its name. */
   .folder-tab .heading-button {
@@ -166,7 +166,7 @@ export const folds = css`
   .folder-tab .heading-button::after {
     margin-left: 2px;
     padding: 0 6px;
-    font-size: 10.5px;
+    font-size: 11px;
   }
   .folder-tab.no-count .heading-button::after {
     display: none;

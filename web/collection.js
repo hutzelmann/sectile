@@ -82,18 +82,18 @@ export function problemText(problem) {
   return PROBLEMS[problem];
 }
 
-const REASONS = { 'not-pdf': 'not a PDF', duplicate: 'already open' };
+const REASONS = { 'not-pdf': 'not a PDF', duplicate: 'already in the list' };
 
 /** Why a file was not added; a duplicate under another name is named by the one it repeats. */
-const reasonOf = ({ name, reason, of }) => (otherName(name, of) ? `${REASONS[reason]} as ${of}` : REASONS[reason]);
+export const reasonOf = ({ name, reason, of }) => (otherName(name, of) ? `${REASONS[reason]} as ${of}` : REASONS[reason]);
 
 /** Whether `of` reads as another name than `name`: case shows, how a letter is spelled does not. */
-export const otherName = (name, of) => Boolean(of) && of.normalize('NFC') !== name.normalize('NFC');
+const otherName = (name, of) => Boolean(of) && of.normalize('NFC') !== name.normalize('NFC');
 
-/** The sentence about the files just given. */
-export function intakeNote(added, refused, ignored, unopened = 0) {
+/** The sentence about the files just given; `away`: an overview is shown, so it says where they went. */
+export function intakeNote(added, refused, ignored, unopened = 0, away = false) {
   const sentences = [];
-  if (added > 0) sentences.push(`${added} ${added === 1 ? 'PDF' : 'PDFs'} added.`);
+  if (added > 0) sentences.push(`${added} ${added === 1 ? 'PDF' : 'PDFs'} added${away ? ' to the list: All PDFs' : ''}.`);
   else if (refused.length > 0 || ignored > 0 || unopened > 0) sentences.push('No PDF added.');
   if (unopened > 0) sentences.push(unopened === 1 ? '1 file cannot be opened: see its card.' : `${unopened} files cannot be opened: see their cards.`);
   if (refused.length > 0) {
@@ -291,6 +291,9 @@ export function lecturesOf(entries, { apart = new Set(), joined = new Set(), sec
   return blocks.sort((a, b) => rank(a) - rank(b) || at(a) - at(b));
 }
 
+/** A group called by the count of its PDFs has no name: none to say twice, none to write down. */
+export const COUNTED = /^\d+ PDFs$/;
+
 /** What stands under a lecture's title, or under its place in the list once separated. */
 export function lectureNote({ lecture, combined, entries, name }) {
   const count = entries.length;
@@ -298,7 +301,7 @@ export function lectureNote({ lecture, combined, entries, name }) {
   // Pages, not slides: overlay steps are not known before a PDF is opened.
   const pages = entries.reduce((sum, { entry }) => sum + (entry.pages ?? 0), 0);
   // A group without a name is called by its count already: said once.
-  const parts = [...(/^\d+ PDFs?$/.test(name ?? '') ? [] : [count === 1 ? '1 PDF' : `${count} PDFs`]), ...(pages > 0 ? [`${pages} pages`] : [])];
+  const parts = [...(COUNTED.test(name ?? '') ? [] : [count === 1 ? '1 PDF' : `${count} PDFs`]), ...(pages > 0 ? [`${pages} pages`] : [])];
   const missing = lecture.missing ?? 0;
   if (missing > 0) parts.push(missing === 1 ? '1 more PDF is not here' : `${missing} more PDFs are not here`);
   return parts.join(' · ');

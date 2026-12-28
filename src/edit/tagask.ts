@@ -100,10 +100,11 @@ async function copy(work: TagWork, prompt: string, event: Event): Promise<void> 
 function feedback(work: TagWork, read: TagAnswer): TemplateResult {
   const summary = tagAnswerSummary(read);
   return html`
-    ${read.problems.length > 0 ? html`<ul class="tag-problems" role="alert" data-testid="tag-answer-problems">${read.problems.map((problem) => html`<li>${problem}</li>`)}</ul>` : nothing}
-    ${summary ? html`<p class="tag-fits" role="status" data-testid="tag-answer-fits">${summary}</p>` : nothing}
+    ${summary === null ? nothing : read.fits.length === 0 ? html`<p class="quiet" role="status" data-testid="tag-answer-fits">${summary}</p>` : html`
+      <div class="tag-found"><span role="status" data-testid="tag-answer-fits">${summary}</span>
+        <button class="primary" data-testid="tag-answer-add" @click=${() => { Object.assign(askOf(work), { copied: false, text: '' }); work.merge(read); }}>Use these tags</button></div>`}
     ${read.warnings.length > 0 ? html`<ul class="tag-warnings" data-testid="tag-answer-warnings">${read.warnings.map((warning) => html`<li>${warning}</li>`)}</ul>` : nothing}
-    ${read.fits.length > 0 ? html`<div class="tag-ask-actions"><button class="primary" data-testid="tag-answer-add" @click=${() => { Object.assign(askOf(work), { copied: false, text: '' }); work.merge(read); }}>Add these tags</button></div>` : nothing}`;
+    ${read.problems.length > 0 ? html`<ul class="tag-problems" role="alert" data-testid="tag-answer-problems">${read.problems.map((problem) => html`<li>${problem}</li>`)}</ul>` : nothing}`;
 }
 
 /** What the assistant is to look for and what it gets: said in the first step, where the prompt is made of it. */
@@ -176,7 +177,7 @@ export function askDialog(work: TagWork): TemplateResult | typeof nothing {
   return html`<dialog class="tag-ask assist-dialog" data-testid="tag-ask" aria-labelledby="tag-ask-title" @close=${() => closeAsk(work)}
     @click=${(event: Event) => { if (event.target === event.currentTarget) closeAsk(work); }}
     @keydown=${(event: KeyboardEvent) => event.stopPropagation()}>
-    <h2 id="tag-ask-title">${element?.sectionsOffer ? 'Ask an assistant' : 'Add tags'}</h2>
+    <h2 id="tag-ask-title">Add tags with an assistant</h2>
     ${element?.sectionsOffer ? html`<div class="ask-kinds" role="group" aria-label="What the assistant writes">
       <button aria-pressed="false" data-testid="ask-sections" @click=${toSections}>Sections</button>
       <button aria-pressed="true" data-testid="ask-tags">Tags</button>

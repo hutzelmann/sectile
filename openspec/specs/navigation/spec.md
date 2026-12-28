@@ -314,14 +314,76 @@ button of the table of contents. The toolbar SHALL keep its height.
 - **THEN** the link stands left of the button of the table of contents, as high as the other
   buttons, and the toolbar is as high as without it
 
+### Requirement: Words of the tools
+Beside their icons the tag button, the fold button, the button of the map, the button that
+shows every overlay step and "About this PDF" SHALL carry a word: "Tags", the word of the fold
+button, "Map", "Steps" and "About". The word of the fold button SHALL say what the next press
+does, as its name does: "Fold" (into piles), "Collapse" (all sections) or "Expand" (all), and
+the button SHALL keep its width while the word changes. As many of these words SHALL show as
+the toolbar has room for, in this order: that of the fold button, "Map", "Steps", then "Tags"
+and "About"; a word that does not fit ends the row of them. Room is: one row, the search box at
+its full width, and at least 120 px for the section in view with the button of the selection.
+That room SHALL be measured, not the name that stands in it, so that no word comes or goes
+while the reader scrolls from one section to another or begins a selection. The words SHALL go
+before the word "Contents" and before anything in the toolbar gets narrower, and a narrow
+viewer SHALL have none. The accessible names and the tooltips SHALL stay the same with and
+without the words.
+
+#### Scenario: Room to spare
+- **WHEN** the fixture deck is shown in a viewer 1280 px wide
+- **THEN** the toolbar reads "Contents", "Fold", "Map", "Steps" and "About" on one row, and the
+  search box is 300 px wide
+
+#### Scenario: Less room
+- **WHEN** the viewer gets narrower, from 1130 px to 1000 px
+- **THEN** "About" goes first, then "Steps", "Map" and "Fold", until of these words only
+  "Contents" is left, and the search box is 300 px wide throughout; at 700 px and at 390 px no
+  tool carries a word
+
+#### Scenario: Tags and About last
+- **WHEN** a PDF with tags is shown in a viewer 1160 px wide
+- **THEN** the toolbar reads "Contents", "Fold", "Map" and "Steps", and neither "Tags" nor "About"
+
+#### Scenario: Steady while scrolling
+- **WHEN** some of the words show and the reader scrolls to a section of another name
+- **THEN** the same words show
+
+#### Scenario: The next press
+- **WHEN** the reader presses the fold button three times
+- **THEN** its word was "Fold", then "Collapse", then "Expand", and is "Fold" again; the button
+  of the map stood at the same place throughout
+
+#### Scenario: Controls of a host page
+- **WHEN** a page puts its own buttons into the toolbar and the viewer is 1280 px wide, with
+  one PDF or several, while editing, or with "Add sections" shown
+- **THEN** the toolbar has one row, no control lies on another, the name of what is open is not
+  cut, and the words show only if the room above is left
+
 ### Requirement: Tools a finger can hit
 Where the pointer is a finger, the tools of the toolbar and the controls a host page puts at
 its start SHALL be 40 px wide and high, a tool with words 40 px high, and the search box 40 px
 high. With a mouse the toolbar SHALL keep its compact size.
 
+The same rule SHALL hold for every other button of the viewer, and it SHALL be one rule in one
+place: a button has one of three heights (a tool of the toolbar 34 px, a small button 28 px, a
+large button over a page 44 px), and where the pointer is a finger the first two are 40 px. So
+the buttons in the search box, in the lines under the toolbar, in the panels, in the note, in
+the dialog for an assistant and in the head of the enlarged page, the chips of the tags with
+their pins, and the entries of the table of contents SHALL be at least 40 px high there, and
+the cross of a dialog 44 px. A button that keeps its size in its row (the pencil at a heading,
+"+ Section" on a card) SHALL take the finger on at least 40 px around it.
+
 #### Scenario: A touch screen
 - **WHEN** the viewer is shown where the pointer is a finger
 - **THEN** every tool of the toolbar is 40 px high and the search box is 40 px high
+
+#### Scenario: The small buttons on a touch screen
+- **WHEN** the reader searches, edits, opens the tags, the dialog for an assistant and a page
+  where the pointer is a finger
+- **THEN** the cross and the options in the search box, "Tag", "Ask an assistant", "Done" and
+  "Undo", the chips with their pins, the cross of the dialog, the entries of the table of
+  contents, and "Present" and the cross of the enlarged page are each at least 40 px wide and
+  high, and the pencil at a heading takes a finger 19 px beside it
 
 ### Requirement: Folding all keeps the place
 Folding slides into piles SHALL keep the row at the top of the grid where it is: a slide that
@@ -553,8 +615,17 @@ before the heading reaches the top.
 
 ### Requirement: The note has a place of its own
 The viewer's note SHALL stand in a strip of its own below the grid, so that it lies over no
-slide and no control, and SHALL go after a while.
+slide and no control. There SHALL be one note: a newer one takes the place of an older. A note
+SHALL go by itself after a few seconds, unless it offers a button such as "Undo": then it SHALL
+stay until the next note, until what it offers to take back changes again, or until the reader
+closes it with its cross. The note SHALL be dark on a light viewer and raised from a dark one,
+never a light bar, in the colours `--sectile-note` and `--sectile-note-fg`.
 
 #### Scenario: A note is shown
 - **WHEN** the viewer says something in its note
 - **THEN** the note stands below the grid and the grid ends above it
+
+#### Scenario: A note that offers "Undo"
+- **WHEN** sections are added and the note offers "Undo", and a minute passes
+- **THEN** the note is still there; its cross closes it; and the next thing said stands in its
+  place and goes after a few seconds

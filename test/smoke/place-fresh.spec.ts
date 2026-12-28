@@ -60,6 +60,8 @@ for (const width of [390, 600, 700, 900, 1280]) {
     });
 
     test('an overview of four PDFs: the same, and with pages selected', async ({ page }) => {
+      // Ten viewers of four PDFs, each left alone for 900 ms: 13 s alone, and 30 s is too short beside other tests.
+      test.slow();
       await open(page);
       await pick(page, ...OS);
       await covered(page, 4);

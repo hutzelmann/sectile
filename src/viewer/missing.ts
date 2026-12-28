@@ -53,6 +53,12 @@ function misfitOf({ asked, off, better }: TitleFit): Misfit | null {
   return { sentence, pages: off.slice(0, PAGES_NAMED), shift: better?.shift ?? null };
 }
 
+/** What an answer did, for the note: its headings were added, or replaced the sections that were there; `pdfs` where it was for several. */
+function answerSaid(items: Parameters<typeof headingsWords>[0], replaced: boolean, pdfs = 0): string {
+  const where = pdfs === 0 ? '' : ` ${replaced ? 'of' : 'to'} ${pdfs} ${pdfs === 1 ? 'PDF' : 'PDFs'}`;
+  return `${headingsWords(items)} ${replaced ? 'replaced the sections' : 'added'}${where}.`;
+}
+
 export class Missing implements ReactiveController {
   readonly #parts: ViewerParts;
 
@@ -327,9 +333,9 @@ export class Missing implements ReactiveController {
     const asked = this.#used ? this.#asking : null;
     const facts = this.#used && !asked ? this.facts : null;
     if (!asked && !facts) return nothing;
-    // Where an extension asks an assistant for tags too, the dialog leads there, and both are called the same.
+    // Where an extension asks an assistant for tags too, the dialog leads there.
     const tags = this.#parts.extensions.tags().find(({ part }) => part.ask)?.part;
-    const title = tags ? 'Ask an assistant' : (asked ? this.#given === 0 : !this.given) ? 'Add sections' : 'Sections';
+    const title = `${this.offer === 'change' ? 'Change' : 'Add'} sections with an assistant`;
     const byHand = this.#parts.surfaces.contents().some(({ part }) => part.sections);
     const copied = (event: CustomEvent<boolean>) => { this.#copied = event.detail; this.#parts.host.requestUpdate(); };
     return html`<dialog class="sections-dialog assist-dialog" data-testid="structure" aria-labelledby="sections-title"
@@ -373,13 +379,14 @@ export class Missing implements ReactiveController {
     const { text, fits } = event.detail;
     if (!asked || !host.sources || fits.length === 0) return;
     const before = host.sources;
+    const had = this.#parts.document.model ? this.#sectioned(this.#parts.document.model) : [];
     const given = new Map(fits.map(({ name, items }) => [name, items]));
     this.#copied = false;
     this.read(before.map((source, i) => ({ ...source, outline: given.get(asked[i]?.name) ?? source.outline })));
     this.#answered(text, fits.map(({ name }) => name));
     this.close(false);
     this.#applied = true;
-    this.#done(`${headingsWords(fits.map((fit) => fit.items))} added to ${fits.length} ${fits.length === 1 ? 'PDF' : 'PDFs'}.`, text, () => { this.#applied = false; this.read(before); }, host.hostSaves ?? '');
+    this.#done(answerSaid(fits.map((fit) => fit.items), fits.some(({ name }) => had[asked.findIndex((pdf) => pdf.name === name)]), fits.length), text, () => { this.#applied = false; this.read(before); }, host.hostSaves ?? '');
     this.#showContents();
   };
 
@@ -418,6 +425,7 @@ export class Missing implements ReactiveController {
   #onOutline = (event: CustomEvent<PastedOutline>): void => {
     const { host } = this.#parts;
     const before = { pasted: this.#pasted, outline: host.outline };
+    const had = (this.#parts.document.model?.headings.length ?? 0) > 0;
     this.#pasted = event.detail;
     this.#copied = false;
     host.outline = event.detail.items;
@@ -430,13 +438,14 @@ export class Missing implements ReactiveController {
       this.#pasted = before.pasted;
       host.outline = before.outline;
     };
-    this.#done(`${headingsWords([event.detail.items])} added.`, event.detail.text, back, host.hostSaves ?? 'A reload forgets them unless you save them as a file.');
+    this.#done(answerSaid([event.detail.items], had), event.detail.text, back, host.hostSaves ?? 'A reload forgets them unless you save them as a file.');
     this.#showContents();
   };
 
   /** The dialog gave sections or took them away, which `back` undoes. An extension that takes this among its own steps says it
    *  and takes it back; else the note says it, with `more`, and its "Undo" takes it back. With `more` null nothing is said here. */
   #done(said: string, text: string, back: () => void, more: string | null = ''): void {
+    this.#unoffer();
     const run = () => { this.#undo = null; back(); this.#answered(text, [], true); };
     const taken = this.#parts.extensions.answered(said, run);
     // What an answer before offered to take back is not offered over this one.
@@ -444,6 +453,12 @@ export class Missing implements ReactiveController {
     if (taken || more === null) return;
     this.#undo = { label: 'Undo', run };
     this.#parts.panels.say(more ? `${said} ${more}` : said, this.#undo);
+  }
+
+  /** The sections changed again, or the PDF: the note that stayed to take the answer before back goes. */
+  #unoffer(): void {
+    const { panels } = this.#parts;
+    if (this.#undo && panels.state.noteAction === this.#undo) panels.say('');
   }
 
   /** Sections were added: the table of contents shows them. */
@@ -491,6 +506,7 @@ export class Missing implements ReactiveController {
       return;
     }
     this.#asking = null;
+    this.#unoffer();
     this.#undo = null;
     this.#copied = false;
     this.#used = false;

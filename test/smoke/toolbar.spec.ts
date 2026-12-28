@@ -1,5 +1,6 @@
 /* The toolbar at all widths, with the controls a host page puts at its start. */
-import { expect, type Page } from '@playwright/test';
+import { expect, test as plain, type Page } from '@playwright/test';
+import { openDeck } from './viewer-helpers.js';
 import { open, pick, test, viewer } from './web-helpers.js';
 
 /** Pairs of toolbar controls that lie on one another, and controls outside the window. */
@@ -38,3 +39,119 @@ for (const text of [100, 200]) {
     }
   });
 }
+
+/** What the bar measures: the words that show, its rows, the search box and the section in view. */
+const measured = (page: Page) => page.evaluate(() => {
+  const bar = document.querySelector('sectile-viewer:not([hidden])')!.shadowRoot!.querySelector<HTMLElement>('.bar')!;
+  const width = (selector: string) => Math.round(bar.querySelector<HTMLElement>(selector)?.getBoundingClientRect().width ?? 0);
+  const name = bar.querySelector<HTMLElement>('.doc-title, .crumb:last-of-type');
+  return {
+    words: [...bar.querySelectorAll<HTMLElement>('.tool span:not(.count)')].filter((word) => word.getClientRects().length > 0).map((word) => word.textContent),
+    rows: bar.hasAttribute('data-tight') || bar.offsetHeight > 60 ? 2 : 1,
+    fits: bar.scrollWidth <= bar.clientWidth + 1,
+    search: width('.search'),
+    where: width('.where'),
+    cut: name ? name.scrollWidth > name.clientWidth : false,
+  };
+});
+
+test.describe('the bar with the page\'s own buttons at 1280 px', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  const cases: { name: string; files: string[]; open: string; after?: (page: Page) => Promise<void> }[] = [
+    { name: 'one PDF', files: ['headed-deck.pdf'], open: 'headed-deck.pdf' },
+    { name: 'several PDFs', files: ['talk_part1.pdf', 'talk_part2.pdf', 'headed-deck.pdf'], open: 'talk_part1.pdf' },
+    { name: 'one PDF while editing', files: ['headed-deck.pdf'], open: 'headed-deck.pdf',
+      after: async (page) => { await viewer(page).getByTestId('edit-tool').click(); await expect(viewer(page).getByTestId('edit-done')).toBeVisible(); } },
+    { name: 'a PDF with "Add sections"', files: ['plain.pdf'], open: 'plain.pdf',
+      after: (page) => expect(viewer(page).getByTestId('sections-add')).toHaveText('Add sections') },
+  ];
+  for (const { name, files, open: opened, after } of cases) {
+    test(`${name}: one row, and no word of a tool takes room from the search box or the name of what is open`, async ({ page }) => {
+      await open(page);
+      await pick(page, ...files);
+      await page.locator(`[data-testid="card"][data-name="${opened}"]`).click();
+      await expect(viewer(page).locator('canvas.preview[data-ready]').first()).toBeVisible();
+      await after?.(page);
+      await expect.poll(() => faults(page)).toEqual([]);
+      const bar = await measured(page);
+      expect(bar).toMatchObject({ rows: 1, fits: true, cut: false });
+      // The words of the tools show only where the search box is whole and the section in view keeps 120 px.
+      const tools = bar.words.filter((word) => ['Tags', 'Fold', 'Collapse', 'Expand', 'Map', 'Steps', 'About'].includes(word!));
+      expect(tools.length === 0 || (bar.search === 300 && bar.where >= 120), JSON.stringify(bar)).toBe(true);
+      // In a wide window they come.
+      await page.setViewportSize({ width: 1700, height: 800 });
+      await expect.poll(async () => (await measured(page)).words).toEqual(expect.arrayContaining(['Map', 'About']));
+      expect(await measured(page)).toMatchObject({ rows: 1, fits: true, search: 300 });
+    });
+  }
+});
+
+plain.describe('the words of the tools in the viewer alone', () => {
+  const words = async (page: Page) => (await measured(page)).words;
+
+  plain('show at 1280 px, go one by one before the search box and the section in view get narrow, and "Contents" after them', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openDeck(page);
+    await expect.poll(() => words(page)).toEqual(['Contents', 'Fold', 'Map', 'Steps', 'About']);
+    expect(await measured(page)).toMatchObject({ rows: 1, fits: true, search: 300 });
+    expect((await measured(page)).where).toBeGreaterThanOrEqual(120);
+    // The accessible names stay the long ones.
+    await expect(page.getByTestId('minimap-toggle')).toHaveAccessibleName('Map of the PDF');
+    await expect(page.getByTestId('overlays-toggle')).toHaveAccessibleName('Show every overlay step');
+    await expect(page.getByTestId('info-toggle')).toHaveAccessibleName('About this PDF');
+
+    // Less room: as many as fit, "About" the first to go and "Fold" the last, and the search box whole; "Contents" stays until the bar is short.
+    for (const [width, shown] of [[1130, ['Fold', 'Map', 'Steps']], [1070, ['Fold', 'Map']], [1040, ['Fold']], [1000, []]] as const) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect.poll(() => words(page), { message: `at ${width} px` }).toEqual(['Contents', ...shown]);
+      expect(await measured(page)).toMatchObject({ rows: 1, search: 300 });
+      expect((await measured(page)).where).toBeGreaterThanOrEqual(120);
+    }
+    // The room decides, not the name that stands in it: scrolling to a section of another name changes no word.
+    await page.setViewportSize({ width: 1130, height: 800 });
+    await expect.poll(() => words(page)).toEqual(['Contents', 'Fold', 'Map', 'Steps']);
+    const crumbs = page.getByTestId('crumbs');
+    const first = await crumbs.innerText();
+    await page.locator('.scroller').evaluate((scroller) => { scroller.scrollTop = scroller.scrollHeight; });
+    await expect(crumbs).not.toHaveText(first);
+    expect(await words(page)).toEqual(['Contents', 'Fold', 'Map', 'Steps']);
+    await page.setViewportSize({ width: 700, height: 800 });
+    await expect.poll(() => words(page)).toEqual([]);
+    // A phone has none.
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect.poll(() => words(page)).toEqual([]);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect.poll(() => words(page)).toEqual(['Contents', 'Fold', 'Map', 'Steps', 'About']);
+  });
+
+  plain('the fold button says what the next press does, and nothing after it moves', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openDeck(page);
+    const fold = page.getByTestId('collapse-all');
+    const map = page.getByTestId('minimap-toggle');
+    const left = (await map.boundingBox())!.x;
+    for (const [word, name] of [['Fold', 'Fold sections into piles'], ['Collapse', 'Collapse all sections'], ['Expand', 'Expand all sections'], ['Fold', 'Fold sections into piles']]) {
+      await expect(fold.locator('.word')).toHaveText(word);
+      await expect(fold).toHaveAccessibleName(name);
+      expect((await map.boundingBox())!.x).toBe(left);
+      await fold.click();
+    }
+  });
+
+  plain('the tag button says "Tags", beside its number while tags are in use', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await openDeck(page, './?file=tags.pdf');
+    const tags = page.getByTestId('tags-toggle');
+    await expect(tags.locator('.word')).toBeVisible();
+    await expect(tags.locator('.word')).toHaveText('Tags');
+    await tags.click();
+    await page.locator('[data-testid="tag-panel"] .facet-main').first().click();
+    await expect(page.getByTestId('tags-count')).toHaveText('1');
+    await expect(tags.locator('.word')).toBeVisible();
+    await expect(tags).toHaveAccessibleName('Tags: 1 in use');
+    // With less room "Tags" and "About" go before the three that change the grid.
+    await page.setViewportSize({ width: 1160, height: 800 });
+    await expect.poll(async () => (await measured(page)).words).toEqual(['Contents', 'Fold', 'Map', 'Steps']);
+  });
+});

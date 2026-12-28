@@ -22,7 +22,7 @@ export function intake(known: readonly Known[], candidates: readonly Candidate[]
   { accepted: { index: number; name: string }[]; refused: Refusal[]; ignored: number; sections: Candidate[] };
 export type Problem = 'password' | 'damaged' | 'unreadable';
 export function problemText(problem: Problem): string;
-export function intakeNote(added: number, refused: readonly Refusal[], ignored: number, unopened?: number): string;
+export function intakeNote(added: number, refused: readonly Refusal[], ignored: number, unopened?: number, away?: boolean): string;
 export function readyNote(total: number, read: number, unopened: number): string;
 export function sectionsNote(named: readonly string[], present: readonly string[], bare?: readonly string[], tagged?: readonly string[]): string;
 export function cardName(label: string, pages: number | null, size: string): string;
@@ -48,6 +48,7 @@ export interface Choices {
   pinned?: readonly Pinned[]; alone?: ReadonlySet<number>; titles?: ReadonlyMap<string, string>;
 }
 export function memberTitle(name: string): string;
+export const COUNTED: RegExp;
 export function lecturesOf<E extends Listed>(entries: readonly E[], choices?: Choices): (LectureBlock<E> | ShelfBlock<E>)[];
 /** `name`: what the list calls the group, where it is drawn there. */
 export function lectureNote(block: LectureBlock & { name?: string }): string;
