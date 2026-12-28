@@ -37,10 +37,10 @@ export interface LectureBlock<E extends Listed = Listed> {
   /** False once separated: shown as a shelf that offers to combine. */
   combined: boolean;
   /** The shelf it was combined from by hand, or null when proposed. */
-  shelf: { key: string | null; name: string } | null;
+  shelf: { key: string | null; name: string | null } | null;
   entries: Item<E>[];
 }
-export type ShelfBlock<E extends Listed = Listed> = Omit<Shelf, 'entries'> & { kind: 'shelf'; entries: Item<E>[]; canCombine: boolean };
+export type ShelfBlock<E extends Listed = Listed> = Omit<Shelf, 'entries'> & { kind: 'shelf'; entries: Item<E>[]; combines: number };
 /** A group the visitor arranged: its PDFs by id, in order, each with what it is called in the group. */
 export interface Pinned { key: string; title: string | null; apart?: boolean; members: { id: number; title: string | null }[] }
 export interface Choices {

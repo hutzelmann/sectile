@@ -202,12 +202,6 @@ type Popped = keyof typeof POPPED;
 /** The panels that lie over the pages in a narrow viewer; the selection has a strip of its own there. */
 const COVERING = ['options', 'tags', 'info', 'downloads', 'contents'] as const;
 
-/**
- * What opens a panel or a menu itself: a control that says so, and in the toolbar every one that is marked as
- * expanded or not. The page's `closesBeside` (web/dom.js) knows them by the same.
- */
-const OPENS = '[aria-haspopup], .bar [aria-expanded]';
-
 const SELECTION_STORAGE_KEY = 'sectile.selection';
 
 export class Panels implements ReactiveController {
@@ -237,17 +231,13 @@ export class Panels implements ReactiveController {
   }
 
   /**
-   * A press beside what is open, into the grid or (`bar`) on the toolbar: what lies over the
-   * grid goes, and the contents where they cover it. True when something of the viewer's went. Such a press does
-   * nothing else: see `spent`. One rule for what was pressed: a control that itself opens a panel or a menu acts,
-   * and where one is open at a time what was open closes; any other control only closes. Typing goes on beside a panel.
+   * A press beside what is open, into the pages: what lies over the grid goes, and the contents where they cover
+   * it. True when something of the viewer's went. Such a press does nothing else: see `spent`.
    */
-  pressed(event: PointerEvent, bar = false): boolean {
+  pressed(event: PointerEvent): boolean {
     const { host, view, missing, extensions } = this.#parts;
-    const target = event.target as Element;
-    const opener = target.closest?.(OPENS) ?? null;
-    this.#pressed = null;
-    if (bar && this.#leaves(target, opener)) return false;
+    // The button of a panel or a menu opens and closes it itself, and acts.
+    const opener = (event.target as Element).closest?.('[aria-haspopup]');
     // Before anything closes: a menu of an extension or of the page closes by itself, and is known by its button.
     const open = [host.renderRoot, host].flatMap((within) => [...within.querySelectorAll('[aria-expanded="true"]:not(.heading-button)')]);
     let closed = !opener && extensions.closePanel(false);
@@ -256,29 +246,29 @@ export class Panels implements ReactiveController {
       closed ||= this.state[name];
       this.state[name] = false;
     }
-    if (!opener) this.#pressed = { open, closed };
+    this.#pressed = opener ? null : { open, closed };
     return closed;
   }
 
-  /** What a press on the toolbar leaves open: a field is typed in beside a panel, a button closes its own panel itself, and in a wide viewer the panels stand beside each other. */
-  #leaves(target: Element, opener: Element | null): boolean {
-    return target.matches('input') || (opener !== null && (!this.#parts.view.state.narrow || opener.getAttribute('aria-expanded') === 'true'));
-  }
-
-  /** A press on the toolbar; listens at the root of the viewer, before every control. The bars below it are where the work on a panel goes on: their controls act. */
+  /**
+   * A press on the toolbar always acts; listens at the root of the viewer, before every control. One panel at a
+   * time in a narrow viewer: there what is open closes with that press, but for a field, which is typed in beside
+   * a panel, and for the button of an open panel, which closes it itself.
+   */
   readonly beside = {
     capture: true,
     handleEvent: (event: PointerEvent): void => {
-      // A press that ended in no click, as one that scrolled, spends no later one.
+      const bar = event.composedPath().some((node) => node instanceof Element && node.matches('.bar'));
+      if (bar && this.#parts.view.state.narrow && !(event.target as Element).closest('input, [aria-expanded="true"]')) this.pressed(event);
+      // Not spent; and a press that ended in no click, as one that scrolled, spends no later one.
       this.#pressed = null;
-      if (event.composedPath().some((node) => node instanceof Element && node.matches('.bar'))) this.pressed(event, true);
     },
   };
 
   /**
    * The one place for a press beside what is open, by mouse, finger and pen: the click of a press that closed a
-   * panel or a menu goes no further, so that it selects and enlarges nothing and no button acts. Listens at the
-   * root of the viewer, before the pages and the controls.
+   * panel or a menu goes no further, so that it selects and enlarges nothing. Listens at the root of
+   * the viewer, before the pages.
    */
   readonly spent = {
     capture: true,

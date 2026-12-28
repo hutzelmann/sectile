@@ -416,8 +416,6 @@ test.describe('edited by hand meanwhile', () => {
     if (await viewer(page).getByTestId('tag-panel').count() === 0) await viewer(page).getByTestId('tags-toggle').click();
     await expect(viewer(page).getByTestId('tag-panel')).toContainText('Worked example');
     await expect(viewer(page).getByTestId('tag-panel')).not.toContainText(/^Example/);
-    // "All PDFs" beside the open panel would only close it.
-    await page.keyboard.press('Escape');
     await toList(page);
     await page.getByTestId('lecture-open').click();
     expect(await marked(page)).toBe('whole');

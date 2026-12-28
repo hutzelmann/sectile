@@ -183,4 +183,20 @@ test.describe('search syntax and options', () => {
     await page.locator('sectile-lightbox dialog').click({ position: { x: 5, y: 300 } });
     await kept();
   });
+
+  test('stays when a page it hides was opened enlarged directly, with none of the grid before it (scenario: Opened on a page that is not shown)', async ({ page }) => {
+    await openDeck(page);
+    await textRead(page);
+    const search = page.getByTestId('search');
+    await search.fill('"Go to chapter"');
+    await expect(page.locator('.tile')).toHaveCount(1);
+    await page.evaluate(() => document.querySelector('sectile-viewer')!.open('0:02'));
+    await expect(page.getByTestId('lightbox-among')).toHaveText('not the one shown');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('sectile-lightbox dialog')).toBeHidden();
+    await expect(search).toHaveValue('"Go to chapter"');
+    await expect(page.locator('.tile')).toHaveCount(1);
+    // The next page the grid holds is where the keys go on.
+    await expect(tile(page, '2:02').locator('.thumb')).toBeFocused();
+  });
 });

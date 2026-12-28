@@ -80,8 +80,8 @@ A panel takes the focus when it opens, so that `Tab` goes on inside it; `Esc` cl
 puts the focus back where it was: on its button, or on the page from which a key such as `?`
 opened it. When what has the focus vanishes, as the button of the selection does after
 **Clear**, the focus goes to the page the keys stand on: the keys work at once. A click or tap beside an open panel or menu closes
-it and does nothing else, on a page as on a button of the toolbar; only a button that opens a
-panel or a menu itself does so at once.
+it and does nothing else. A button of the toolbar always acts at once; where the window is
+narrow, the open panel closes with that press.
 
 | Key | |
 |---|---|

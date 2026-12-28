@@ -370,9 +370,13 @@ only: no answer for it is no problem, and entries for it SHALL NOT be taken. An 
 header lines alone SHALL be valid, and so SHALL a block without entries for a PDF of fewer than
 8 pages. What an answer says of a PDF the dialog did not ask about, such as one whose sections
 were added before, SHALL NOT be taken: its sections stay as they were. What the answer calls a PDF SHALL stand on its card, with its file name and its kind;
-a name the visitor typed for a group SHALL stay. Once a prompt was copied and no answer has come, the button SHALL
+a name the visitor typed for a group SHALL stay. Before the answer is used, the dialog of the
+list SHALL say under its steps what using it changes beside the sections it counts: the names of
+how many PDFs, and that it makes a group, also where the answer has no line that says so; it
+SHALL say so only where it does, and saying it SHALL change nothing. Once a prompt was copied and no answer has come, the button SHALL
 say "Paste the answer", and the dialog SHALL be as it was left. What an answer brought SHALL be
-said in one short line at the lower edge of the list: what was added, "Undo", which takes it
+said in one short line at the lower edge of the list: what was added, with the groups that
+were made, "Undo", which takes it
 back as a whole, and a cross that closes the line. It SHALL NOT go by itself; after "Undo" it
 SHALL offer "Redo". The line SHALL have the focus when it appears, so that it is read and the
 next Tab is on "Undo", and Escape SHALL close it. It SHALL hold no second way to save and
@@ -427,8 +431,19 @@ PDF shown, for when it is opened again, and for the other PDFs it holds sections
 
 #### Scenario: Undone and brought again
 - **WHEN** an answer for two PDFs was taken
-- **THEN** the line says "Added sections for 2 PDFs." with "Undo" and a cross; "Undo" takes the
-  sections away and the line says "Undone." with "Redo", which brings them again
+- **THEN** the line says "Added sections for 2 PDFs, 1 group." with "Undo" and a cross; "Undo"
+  takes the sections and the group away and the line says "Undone." with "Redo", which brings
+  them again
+
+#### Scenario: What else changes
+- **WHEN** the visitor pastes an answer that gives one PDF sections, three PDFs titles and two
+  of them a group
+- **THEN** beside the chapters it counts the dialog says "Using this answer also changes the
+  names of 3 PDFs and makes a group.", and the list is unchanged until the button is pressed
+
+#### Scenario: Nothing else changes
+- **WHEN** the visitor pastes an answer with sections for one of the PDFs and nothing else
+- **THEN** the dialog says nothing about names or groups
 
 #### Scenario: The line stays
 - **WHEN** ten minutes pass, or a PDF is opened and the reader comes back to the list

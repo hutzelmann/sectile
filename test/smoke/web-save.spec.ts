@@ -21,7 +21,7 @@ async function takeAnswer(page: Page): Promise<void> {
   await page.getByTestId('ask-open').click();
   await page.getByTestId('sections-text').fill(ANSWER);
   await page.getByTestId('sections-show').click();
-  await expect(note(page)).toContainText('Added sections for 2 PDFs.');
+  await expect(note(page)).toContainText('Added sections for 2 PDFs, 1 group.');
 }
 
 test.beforeEach(async ({ page }) => {

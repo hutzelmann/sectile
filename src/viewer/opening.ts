@@ -92,6 +92,7 @@ export class Opening {
     if (!frame) return false;
     const last = frame.pages.length - 1;
     this.state.position = { frame: index, step: Math.min(last, Math.max(0, step ?? last)) };
+    this.#parts.selection.enlarged();
     this.#remember();
     return true;
   }
@@ -105,9 +106,7 @@ export class Opening {
       bubbles: true, composed: true, cancelable: true,
     });
     if (!this.#parts.host.dispatchEvent(event)) return;
-    this.state.position = { frame: frame.index, step };
-    this.#parts.selection.enlarged();
-    this.#remember();
+    this.open(frame.index, step);
     if (this.#parts.host.deepLinks) this.#parts.address.write({ slide: frame.name });
   }
 
@@ -169,8 +168,10 @@ export class Opening {
     this.fromOverview = false;
     if (!shown) return;
     this.state.position = null;
-    // Closing never empties the search: from a page it hides, the grid goes back to the one shown last that it holds.
-    const position = this.#outside(shown.frame) && this.#inGrid !== null && !this.#outside(this.#inGrid) ? { frame: this.#inGrid } : shown;
+    // Closing never empties the search: from a page it hides, the grid goes back to the one shown last that it holds, else to the next it holds.
+    const laid = this.#parts.search.order(true);
+    const back = this.#inGrid !== null && !this.#outside(this.#inGrid) ? this.#inGrid : laid.find((frame) => frame > shown.frame) ?? laid.at(-1);
+    const position = this.#outside(shown.frame) && back !== undefined ? { frame: back } : shown;
     this.left = position.frame;
     // The address named the open slide; closed, it would only mark that slide on the next visit.
     if (this.#parts.host.deepLinks) this.#parts.address.write({ slide: null });

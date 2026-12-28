@@ -334,8 +334,10 @@ also PDFs added meanwhile; the note SHALL then offer the removal before it, and 
 many can be undone where that is more than one ("Removed b.pdf. 2 removals can be
 undone."). Adding PDFs SHALL NOT end it. Nothing else SHALL join them: a move or a name keeps its
 own "Undo", and the line SHALL offer the removals again whenever it has nothing else to say,
-such as after that "Undo" or its cross. The cross of the note about a removal SHALL end the
-offer for all removals before it.
+such as after that "Undo" or its cross. The cross of the note about a removal, and Escape on
+it, SHALL only hide the note: the removals stay. Hidden, the note SHALL NOT come back by itself
+when the line has nothing else to say; it SHALL come back with the next removal, which offers
+all of them again, counted, and when Ctrl+Z has taken one back and more are left.
 What can be taken back is done at once and offers "Undo"; what cannot be taken back asks first
 (see "Keep on this device").
 
@@ -343,6 +345,7 @@ The note that offers "Undo" SHALL NOT go by itself: it SHALL stay until the read
 with its cross, which gives the focus back to where it was. It
 SHALL NOT cover the end of the list for good: scrolled to its end, the page shows its last PDF
 above the note. Ctrl+Z, or Cmd+Z, SHALL press the "Undo" that the list or the start page shows,
+and SHALL take back the last removal where none is shown, also while the note is hidden,
 unless a text field has the focus, where the key takes back what was typed; the tooltip of
 that "Undo" SHALL name the key, and nothing else on the page lists keys. The note about one
 PDF SHALL call it what its card calls it. The note SHALL
@@ -378,6 +381,16 @@ page) SHALL have one look, red words, defined once, and so be told from "Cancel"
 #### Scenario: The note stays
 - **WHEN** the visitor removes a PDF and waits ten minutes
 - **THEN** the note still offers "Undo"; its cross closes it, and the PDF stays removed
+
+#### Scenario: The cross only hides the note
+- **WHEN** the visitor removes two PDFs one after the other, closes the note with its cross or
+  with Escape, and presses Ctrl+Z
+- **THEN** the note is gone and stays gone while other things are said and closed; Ctrl+Z
+  brings back the PDF removed last, and the note offers the removal that is left
+
+#### Scenario: A removal after the cross
+- **WHEN** the visitor removes a PDF, closes the note, and removes another
+- **THEN** the note says "2 removals can be undone.", and "Undo" takes back one after the other
 
 #### Scenario: Ctrl+Z
 - **WHEN** the visitor removes a PDF and presses Ctrl+Z, once while typing a name for another
@@ -512,20 +525,24 @@ the focus SHALL then be on what had it.
 
 ### Requirement: The press that closes does nothing else
 A press beside the open menu of a card SHALL close the menu and do nothing else, by mouse,
-touch and pen: what lies under the pointer SHALL NOT be pressed, be it a card, "Remove all" or
-a link. A press on the "…" of the same card SHALL close its menu, and one on the "…" of
+touch and pen: what lies under the pointer SHALL NOT be pressed, be it a card or a link. A
+control of a bar is pressed on purpose and SHALL act at once, while the menu closes: "Remove
+all", "Add PDFs" and "Save" in the bar of the list, as the controls of the viewer's toolbar. A press on the "…" of the same card SHALL close its menu, and one on the "…" of
 another card SHALL open that menu instead. Scrolling beside an open menu SHALL stay possible,
 and a button pressed by a key afterwards SHALL act. While the dialog of the list is open, a
 press beside it SHALL press nothing under it. The same SHALL hold for the toolbar's list of
-PDFs over an open PDF: a press beside it SHALL close it and SHALL neither select nor enlarge
-the page under it, nor press a tool; a press on its own button SHALL close it. The page and
-the viewer SHALL follow one rule for a press on a control (slide-grid, "Panels and menus of the
-viewer"): only a control that itself opens a panel or a menu SHALL act, and what was open closes.
+PDFs over an open PDF: a press into the pages beside it SHALL close it and SHALL neither select nor
+enlarge the page under it; a press on its own button SHALL close it. The page and
+the viewer SHALL follow one rule for a press on a control of a bar (slide-grid, "Panels and
+menus of the viewer"): it SHALL act at once, and the list of PDFs SHALL close.
 
 #### Scenario: Beside the menu, on "Remove all"
 - **WHEN** the visitor opens the menu of a card and taps "Remove all" beside it
-- **THEN** the menu is closed and every PDF is still there; the next tap on "Remove all" removes
-  them
+- **THEN** the menu is closed and "Remove all" acts with that tap, as it does without a menu
+
+#### Scenario: Beside the menu, on a card
+- **WHEN** the visitor opens the menu of a card and taps another card beside it
+- **THEN** the menu is closed and no PDF is opened; the next tap opens it
 
 #### Scenario: The same button again
 - **WHEN** the visitor taps the "…" of a card twice
@@ -537,9 +554,10 @@ viewer"): only a control that itself opens a panel or a menu SHALL act, and what
 
 #### Scenario: On the toolbar
 - **WHEN** the toolbar's list of PDFs is open and the visitor presses "About this PDF", then the
-  button of the list again, then "All PDFs"
-- **THEN** "About this PDF" opens and the list closes; the list opens beside it; "All PDFs"
-  closes both and the PDF stays shown, and the next press leads to the list of all PDFs
+  button of the list again, then the button that folds the sections, then the button of the
+  list and "All PDFs"
+- **THEN** "About this PDF" opens and the list closes; the list opens beside it; the sections
+  fold and the list closes; "All PDFs" leads to the list of all PDFs with that one press
 
 ### Requirement: Keyboard and screen readers
 Every action of the page SHALL be possible with the keyboard alone. Buttons and cards SHALL
@@ -786,10 +804,9 @@ for whom it is not: "Offers them again next time. Not for shared devices." Switc
 page SHALL keep in this browser the PDFs byte for byte, what "Save" would write (names, groups,
 order, sections, tags, and whether a group is shown separately), whether that work is in a
 file, what was open, and the place in each PDF and overview. The line SHALL then say how much
-is kept and who can open it: "Kept: 4 PDFs, 31 MB. Anyone who uses this browser can open
-them." Where the list holds work that a file would keep, the line SHALL say in the place of
-that last sentence where the work stands: "Not yet saved as a file." while "Save" has its dot,
-and "Saved as a file." once it is saved. The size SHALL be said in this line only. Nothing SHALL be sent anywhere. Previews and
+is kept and who can open it: "Kept on this device: 4 PDFs, 31 MB. Anyone who uses this browser
+can open them." It SHALL say nothing of a file, also where the list holds work that a file
+would keep: the PDFs are kept, and the dot on "Save" says whether that work is saved. The size SHALL be said in this line only. Nothing SHALL be sent anywhere. Previews and
 text of the pages SHALL NOT be kept. A browser that lacks what the keeping needs SHALL NOT be
 shown the switch.
 
@@ -800,12 +817,12 @@ shown the switch.
 
 #### Scenario: Kept and not saved
 - **WHEN** the list is kept, sections are added, and then "Save" is pressed
-- **THEN** the line reads "Kept: 5 PDFs," with their size and "Not yet saved as a file.", and
-  after "Save" it ends "Saved as a file."
+- **THEN** the line reads "Kept on this device: 5 PDFs," with their size and who can open
+  them, before "Save" and after it; "Save" has its dot until it is pressed
 
 #### Scenario: On
 - **WHEN** the reader switches it on for four PDFs
-- **THEN** the line reads "Kept: 4 PDFs," with their size and "Anyone who uses this browser can
+- **THEN** the line reads "Kept on this device: 4 PDFs," with their size and "Anyone who uses this browser can
   open them.", the note at the lower edge says nothing, and the browser's storage holds each
   PDF with its size and one record that names them
 
@@ -824,7 +841,7 @@ the record alone, never the PDFs again.
 
 #### Scenario: A PDF added
 - **WHEN** a PDF is added to a kept list of four
-- **THEN** the line reads "Kept: 5 PDFs" and the storage holds five
+- **THEN** the line reads "Kept on this device: 5 PDFs" and the storage holds five
 
 #### Scenario: Not claimed before it is
 - **WHEN** the reader renames a group of a kept list
@@ -904,7 +921,7 @@ left.
 
 #### Scenario: Replace
 - **WHEN** the reader switches on and presses "Keep these"
-- **THEN** the line reads "Kept: 2 PDFs", and the storage holds these two PDFs and no other
+- **THEN** the line reads "Kept on this device: 2 PDFs", and the storage holds these two PDFs and no other
 
 ### Requirement: Switching off and removing leave nothing
 Switching off SHALL remove everything kept at once, leave the list in the page as it is, and

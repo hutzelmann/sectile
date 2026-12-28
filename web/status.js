@@ -11,16 +11,16 @@ status.addEventListener('focusin', (event) => { if (!status.contains(event.relat
 
 const CROSS = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
-/** What the line says when it has nothing else to say: set by the list, for what was removed and can still be taken back. */
-export const resting = { say: () => {} };
+/** What the line says when it has nothing else to say, and what Ctrl+Z takes back when it offers nothing: set by the list, for what was removed. */
+export const resting = { say: () => {}, undo: () => {} };
 
 /**
  * Writes the one status line, which shows it for a while, or as long as the pointer or the
  * focus is on it. With `undo` it offers to take back what it says (a function, or a button of
  * another name: `{ label, testId, run }`). Such a line does not go by itself: it stays until the
  * collection changes again, or, with `stays` false, until the next thing is done, and it has a
- * cross. So has a line with `closed`, which is called when the reader closes it, with what had
- * the focus before; without it the focus goes back there. Over an overview the viewer says it, in its own note, so that
+ * cross. So has a line with `closed`, which is called when the reader closes it, after the focus
+ * went back to where it was before. Over an overview the viewer says it, in its own note, so that
  * there is one note in one place; a line with `undo` is about the list and waits for the list.
  */
 export function say(text, undo, stays = Boolean(undo), closed = null) {
@@ -41,8 +41,8 @@ export function say(text, undo, stays = Boolean(undo), closed = null) {
     const cross = element('button', { type: 'button', class: 'close', 'data-testid': 'status-close', 'aria-label': 'Close this message', title: 'Close' });
     cross.innerHTML = CROSS;
     cross.addEventListener('click', () => {
-      if (closed) closed(from);
-      else from?.focus();
+      from?.focus();
+      closed?.();
       say('');
     });
     status.append(cross);
@@ -65,14 +65,13 @@ export function toNote() {
 status.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') status.querySelector('.close')?.click();
 });
-// Ctrl+Z, or Cmd+Z, presses the "Undo" that is shown. Not in a text field, which takes back what
-// was typed, and not over a PDF, where the line waits and the viewer has its own.
+// Ctrl+Z, or Cmd+Z, presses the "Undo" that is shown, and takes back the last removal where none is. Not
+// in a text field, which takes back what was typed, and not over a PDF, where the line waits and the viewer has its own.
 document.addEventListener('keydown', (event) => {
   if (event.key.toLowerCase() !== 'z' || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
-  const undo = status.querySelector('[data-testid="undo"]');
-  if (!undo?.offsetParent || $('dialog[open]') || event.composedPath()[0].matches?.('input, textarea, [contenteditable]')) return;
+  if (getComputedStyle(status).display === 'none' || $('dialog[open]') || event.composedPath()[0].matches?.('input, textarea, [contenteditable]')) return;
   event.preventDefault();
-  undo.click();
+  (status.querySelector('[data-testid="undo"]') ?? { click: resting.undo }).click();
 });
 
 /** Ends a note that offers to take something back: the work was changed elsewhere since, and that would be lost with it. */

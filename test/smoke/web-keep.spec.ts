@@ -62,7 +62,7 @@ test.describe('on', () => {
   test('the line says how much is kept and who can open it; the store holds the PDFs byte for byte', async ({ page }) => {
     await chapters(page);
     await keepOn(page);
-    await expect(line(page)).toHaveText(/^Kept: 4 PDFs, [\d.,]+\s[kM]B\. Anyone who uses this browser can open them\.$/);
+    await expect(line(page)).toHaveText(/^Kept on this device: 4 PDFs, [\d.,]+\s[kM]B\. Anyone who uses this browser can open them\.$/);
     await expect(toggle(page)).toHaveAttribute('aria-checked', 'true');
     // No second place says the size: the note at the lower edge is empty.
     await expect(status(page)).toHaveText('');
@@ -93,7 +93,7 @@ test.describe('on', () => {
     await openKept(page, 4);
     await expect(toggle(page)).toHaveAttribute('aria-checked', 'true');
     await kept(page);
-    await expect(line(page)).toContainText('Kept: 4 PDFs');
+    await expect(line(page)).toContainText('Kept on this device: 4 PDFs');
     await expect(group(page).getByRole('heading')).toHaveText('Offshore Sailings');
   });
 
@@ -108,9 +108,9 @@ test.describe('on', () => {
     await page.getByTestId('sections-show').click();
     await expect(status(page)).toContainText('Added sections');
     await kept(page);
-    // Kept is not saved: the dot stays, but leaving loses nothing. The line at the switch says both in one sentence.
+    // Kept is not saved: the dot stays, but leaving loses nothing. The line at the switch says that the PDFs are kept, and nothing of a file.
     await expect(save(page)).toHaveAttribute('data-state', 'unsaved');
-    await expect(line(page)).toHaveText(/^Kept: 5 PDFs, [\d.,]+\s[kM]B\. Not yet saved as a file\.$/);
+    await expect(line(page)).toHaveText(/^Kept on this device: 5 PDFs, [\d.,]+\s[kM]B\. Anyone who uses this browser can open them\.$/);
     await expect(save(page)).toHaveAttribute('title', /^Kept on this device, and in no file yet\. Saves names, groups, order, added sections and tags as one file\./);
     expect(await asks(page)).toBe(false);
     const { record } = await stored(page);
@@ -137,7 +137,7 @@ test.describe('on', () => {
     expect(readFileSync(await (await download).path(), 'utf8')).toContain('group: Systems in practice');
     await expect(save(page)).toHaveAttribute('data-state', 'saved');
     await kept(page);
-    await expect(line(page)).toHaveText(/^Kept: 5 PDFs, [\d.,]+\s[kM]B\. Saved as a file\.$/);
+    await expect(line(page)).toHaveText(/^Kept on this device: 5 PDFs, [\d.,]+\s[kM]B\. Anyone who uses this browser can open them\.$/);
     expect((await stored(page)).record!.unsaved).toBe(false);
   });
 
@@ -288,6 +288,44 @@ test.describe('removing', () => {
     expect((await stored(page)).databases).toEqual([]);
   });
 
+  test('PDFs that "Undo" brings back into a list kept since are kept whole, beside what was added: each its own bytes, also after a reload', async ({ page }) => {
+    await chapters(page);
+    await keepOn(page);
+    await page.getByTestId('remove-all').click();
+    await pick(page, 'plain.pdf');
+    await covered(page, 1);
+    await keepOn(page);
+    await page.getByTestId('undo').click();
+    await expect(cards(page)).toHaveCount(5);
+    await expect(line(page)).toContainText('5 PDFs');
+    await kept(page);
+    const whole = async (...names: string[]) => {
+      const now = await stored(page);
+      expect(now.record!.pdfs.map((pdf) => pdf.name).sort()).toEqual(names);
+      // No two PDFs under one key, and under each key the bytes of its PDF.
+      expect(new Set(now.record!.pdfs.map((pdf) => pdf.key)).size).toBe(names.length);
+      for (const pdf of now.record!.pdfs) expect(now.sizes[pdf.key], pdf.name).toBe(pdf.size);
+    };
+    await whole(...OS, 'plain.pdf');
+    // The same where only one left: the PDF added then has its key, and the one brought back gets its own.
+    await removeCard(page, OS[3]);
+    await kept(page);
+    await removeCard(page, 'plain.pdf');
+    await kept(page);
+    await pick(page, 'small.pdf');
+    await covered(page, 4);
+    await kept(page);
+    await page.getByTestId('undo').click();
+    await page.getByTestId('undo').click();
+    await expect(cards(page)).toHaveCount(6);
+    await kept(page);
+    await whole(...OS, 'plain.pdf', 'small.pdf');
+    await page.reload();
+    await openKept(page, 6);
+    await expect(card(page, OS[0])).toHaveAccessibleName(/Networks/);
+    await expect(toggle(page)).toHaveAttribute('aria-checked', 'true');
+  });
+
   test('"Remove" on the start page asks in its row, "Cancel" leaves everything, "Remove" leaves nothing', async ({ page }) => {
     await chapters(page);
     await keepOn(page);
@@ -366,7 +404,7 @@ test.describe('one kept list', () => {
     await toggle(page).click();
     await yes.click();
     await kept(page);
-    await expect(line(page)).toContainText('Kept: 2 PDFs');
+    await expect(line(page)).toContainText('Kept on this device: 2 PDFs');
     const now = await stored(page);
     expect(now.record!.pdfs.map((pdf) => pdf.name)).toEqual(['talk_part1.pdf', 'plain.pdf']);
     // Nothing of the list replaced is left.
@@ -383,7 +421,7 @@ test.describe('"Add PDFs" and the phone', () => {
     await pick(page, 'plain.pdf');
     await covered(page, 5);
     await kept(page);
-    await expect(line(page)).toContainText('Kept: 5 PDFs');
+    await expect(line(page)).toContainText('Kept on this device: 5 PDFs');
     expect(Object.keys((await stored(page)).sizes)).toHaveLength(5);
     // Added while a PDF is shown: kept as well.
     await card(page, 'plain.pdf').click();

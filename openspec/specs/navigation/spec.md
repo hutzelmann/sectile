@@ -8,12 +8,19 @@ are, where to jump, how to link to one slide, and how to fold sections away.
 ## Requirements
 
 ### Requirement: Sticky heading bar
-While the grid scrolls, a bar at its top SHALL show the heading path of the first visible tile.
+While the grid scrolls, a bar at its top SHALL show the heading path of the first visible tile:
+the whole path where it fits, and else its last heading alone, never a path of cut names.
 
 #### Scenario: Scrolling into a section
 - **WHEN** the reader scrolls until the first visible tile lies in section "2. Terminology" of
   chapter "1. Introduction"
 - **THEN** the bar shows "1. Introduction > 2. Terminology"
+
+#### Scenario: A path longer than its room
+- **WHEN** the path of the section in view does not fit into the room the toolbar has for it
+- **THEN** the bar shows the last heading of the path alone, ending in dots where that alone does
+  not fit; the whole path is in the tooltip, and every heading of it is a button for a screen
+  reader and the keyboard
 
 ### Requirement: Table of contents
 A panel that the reader can open and close SHALL list the headings with their nesting. Activating
@@ -369,9 +376,12 @@ place: a button has one of three heights (a tool of the toolbar 34 px, a small b
 large button over a page 44 px), and where the pointer is a finger the first two are 40 px. So
 the buttons in the search box, in the lines under the toolbar, in the panels, in the note, in
 the dialog for an assistant and in the head of the enlarged page, the chips of the tags with
-their pins, and the entries of the table of contents SHALL be at least 40 px high there, and
-the cross of a dialog 44 px. A button that keeps its size in its row (the pencil at a heading,
-"+ Section" on a card) SHALL take the finger on at least 40 px around it.
+their pins, the entries of the table of contents and the names of the chapters in "About this
+PDF" SHALL be at least 40 px high there, and the cross of a dialog 44 px. What keeps its size
+in its row (the pencil at a heading, "+ Section" on a card, a heading between the pages, a line
+that folds in a panel) SHALL take the finger on at least 40 px around it, in height at least.
+The name on a pile and the name on a group of pages lie on their pages and SHALL keep their
+size, so that they take no tap from a page.
 
 #### Scenario: A touch screen
 - **WHEN** the viewer is shown where the pointer is a finger
@@ -384,6 +394,12 @@ the cross of a dialog 44 px. A button that keeps its size in its row (the pencil
   "Undo", the chips with their pins, the cross of the dialog, the entries of the table of
   contents, and "Present" and the cross of the enlarged page are each at least 40 px wide and
   high, and the pencil at a heading takes a finger 19 px beside it
+
+#### Scenario: Headings and "About this PDF" on a touch screen
+- **WHEN** the reader taps 19 px above or below the middle of a heading between the pages, of
+  the name of a chapter in "About this PDF" or of the line that folds below them, where the
+  pointer is a finger
+- **THEN** the tap is taken by that heading, name or line
 
 ### Requirement: Folding all keeps the place
 Folding slides into piles SHALL keep the row at the top of the grid where it is: a slide that

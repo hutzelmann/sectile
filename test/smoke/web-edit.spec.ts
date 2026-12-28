@@ -288,13 +288,12 @@ test.describe('on touch', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 780 } });
 
   test('a tap opens the menu and chooses; the line with "Undo" and "Done" fits 390 px', async ({ page }) => {
-    // A tap on "Edit" beside the open contents only closes them, as on any button of the toolbar that opens no panel; the next
-    // one begins. "Undo" in the line of editing acts beside them: it works on what they show.
+    // A tap on "Edit" beside the open contents begins at once, as every button of the toolbar acts, and closes them: one panel
+    // at a time. "Undo" in the line of editing acts beside them: it works on what they show.
     await page.getByTestId('toc-toggle').tap();
     await edit(page).tap();
     await expect(page.getByTestId('toc')).toHaveCount(0);
-    await expect(edit(page)).toHaveAttribute('aria-pressed', 'false');
-    await edit(page).tap();
+    await expect(edit(page)).toHaveAttribute('aria-pressed', 'true');
     await page.getByTestId('toc-toggle').tap();
     await more(page, 'Switching').tap();
     await item(page, 'down').tap();

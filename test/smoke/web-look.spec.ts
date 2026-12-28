@@ -87,13 +87,27 @@ test.describe('where a finger points', () => {
     await expect(note(page)).toBeHidden();
   });
 
-  test('nothing to hit is under 40 px: the search box, the editing line, tags, the dialog, the table of contents, the enlarged page', async ({ page }) => {
+  test('nothing to hit is under 40 px: headings, "About this PDF", the search box, the editing line, tags, the dialog, the table of contents, the enlarged page', async ({ page }) => {
     await overview(page, 'Offshore-Sailings-1-Networks.pdf');
     const all = async (selector: string) => {
       const found = await sizes(page, selector);
       expect(found.length, selector).toBeGreaterThan(0);
       expect(Math.min(...found), selector).toBeGreaterThanOrEqual(40);
     };
+    /** The first of them takes the finger 19 px above and below its middle, and beside it too where `wide`, lower as its own box may be. */
+    const around = async (selector: string, wide = false) => expect(await viewer(page).locator(selector).first().evaluate((target, both) => {
+      const box = target.getBoundingClientRect();
+      const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+      const root = target.getRootNode() as ShadowRoot;
+      return [[x, y - 19], [x, y + 19], ...(both ? [[x - 19, y], [x + 19, y]] : [])].every(([left, top]) => target.contains(root.elementFromPoint(left, top)));
+    }, wide), selector).toBe(true);
+    // A heading between the pages keeps its height, and so its row; the names in "About this PDF" stand one under another, 40 px each.
+    await around('.heading .heading-button');
+    await viewer(page).getByTestId('info-toggle').tap();
+    await all('.info-go');
+    await around('.info-go');
+    await around('[data-testid="info"] summary');
+    await viewer(page).getByTestId('info-toggle').tap();
     await viewer(page).getByTestId('search').fill('a');
     await all('.search-options, .search-clear');
     await viewer(page).locator('.search-clear').tap();
@@ -104,13 +118,7 @@ test.describe('where a finger points', () => {
     await viewer(page).getByTestId('edit-tool').tap();
     await all('.edit-tag, .edit-ask, .edit-undo, .edit-done');
     // The pencil of a heading keeps its size in the row; what takes the finger around it is 40 px.
-    const pencil = await viewer(page).locator('.edit-at-heading').first().evaluate((button) => {
-      const box = button.getBoundingClientRect();
-      const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
-      const root = button.getRootNode() as ShadowRoot;
-      return [[x, y - 19], [x, y + 19], [x - 19, y], [x + 19, y]].every(([left, top]) => root.elementFromPoint(left, top)?.closest('button') === button);
-    });
-    expect(pencil).toBe(true);
+    await around('.edit-at-heading', true);
     await viewer(page).getByTestId('edit-ask').tap();
     await all('.dialog-close');
     await page.keyboard.press('Escape');

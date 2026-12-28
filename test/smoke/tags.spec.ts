@@ -167,6 +167,8 @@ test.describe('chips edit the query', () => {
     await openDeck(page);
     await openPanel(page);
     await search(page).fill('#exam | #homework');
+    // The chip is pressed where it stands once the line of the search has taken its height above the panel.
+    await expect(page.getByTestId('results')).toBeVisible();
     await chip(page, 'exam').locator('.facet-main').click();
     await expect(search(page)).toHaveValue('#homework');
     await expect.poll(() => labels(page)).toEqual(['1:05', '2:09']);
@@ -329,11 +331,10 @@ test.describe('pinned tags', () => {
     await openPanel(page);
     await chip(page, 'exam').hover();
     await pin(page, 'exam').click();
-    // A press on a button of the toolbar beside the open panel only closes it; the next one is the button's.
+    // A button of the toolbar acts at once beside the open panel, which stays in a wide viewer.
     await page.getByTestId('overlays-toggle').click();
-    await expect(page.getByTestId('tag-panel')).toHaveCount(0);
-    await expect(page.getByTestId('overlays-toggle')).toHaveAttribute('aria-pressed', 'false');
-    await page.getByTestId('overlays-toggle').click();
+    await expect(page.getByTestId('overlays-toggle')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('tag-panel')).toBeVisible();
     await page.evaluate(() => (document.querySelector('sectile-viewer') as unknown as { goTo(label: string): boolean }).goTo('1:03'));
     await expect(page.locator('.tile[data-label="1:03"] [data-testid="pin-edge"]')).toHaveCount(3);
     await page.getByTestId('overlays-toggle').click();

@@ -194,12 +194,10 @@ test.describe('about this PDF', () => {
     await expect(page.getByTestId('search-status')).toContainText('of 54');
     await page.getByTestId('info-toggle').click();
     expect((await infoTable(page)).at(-1)).toEqual(before);
-    // A press on a button of the toolbar beside the open panel only closes it: closed first, and opened again over the folded sections.
-    await page.keyboard.press('Escape');
+    // A button of the toolbar acts beside the open panel, which stays in a wide viewer.
     await page.getByTestId('search-clear').click();
     const fold = page.getByTestId('collapse-all');
     while ((await fold.getAttribute('data-step')) !== 'open') await fold.click();
-    await page.getByTestId('info-toggle').click();
     await expect(page.getByTestId('info')).toBeVisible();
     expect((await infoTable(page)).at(-1)).toEqual(before);
   });

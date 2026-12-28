@@ -148,12 +148,11 @@ export const toolbar = css`
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 2px;
     margin: 0 8px 0 4px;
     overflow: hidden;
     white-space: nowrap;
   }
-  /* It stands after the tools and takes the room they leave on their last row, never a row of its own: the heading is on the page. Every part of the path gives way and ends in dots; where not even a short word fits, it says nothing. */
+  /* It stands after the tools and takes the room they leave on their last row, never a row of its own: the heading is on the page. Where not even a short word fits, it says nothing. */
   .narrow .crumbs {
     flex: 1 1 0;
     width: 0;
@@ -162,20 +161,9 @@ export const toolbar = css`
     container-type: inline-size;
   }
   @container (max-width: 6em) {
-    .narrow .crumb, .narrow .sep, .narrow .doc-title {
+    .narrow .path, .narrow .doc-title {
       display: none;
     }
-  }
-  .narrow .crumb, .narrow .crumb:last-of-type {
-    flex: 0 1 auto;
-    min-width: 1.5em;
-    padding: 4px 3px;
-  }
-  .narrow .crumb:last-of-type {
-    flex-shrink: 0.5;
-  }
-  .narrow .sep {
-    flex: none;
   }
   .narrow .crumbs:has(.doc-title:empty) {
     display: none;
@@ -186,36 +174,51 @@ export const toolbar = css`
       display: none;
     }
   }
-  .crumb {
+  /* The whole path on one row where it fits. Else the last heading wraps to a row of its own, above the others, and that
+     row alone shows, ending in dots: a path of cut names says less than the innermost heading. */
+  .path {
+    display: flex;
+    flex-wrap: wrap-reverse;
+    align-content: flex-end;
+    min-width: 0;
+    height: calc(1lh + 8px);
+    overflow: clip;
+  }
+  /* While the keyboard is on a heading above, the path is one row, and that heading whole. */
+  .path:has(.up :focus-visible) {
+    flex-wrap: nowrap;
+  }
+  .crumb:focus-visible {
+    flex: none;
+  }
+  .up {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+  .crumb, .doc-title {
     border: 0;
     background: transparent;
     padding: 4px 6px;
     border-radius: var(--_radius-small);
     color: var(--_muted);
-    cursor: pointer;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    min-width: 2em;
-    flex: 0 1 auto;
   }
-  .crumb:last-of-type {
+  .path > .crumb, .doc-title {
     color: var(--_fg);
     font-weight: var(--_bold);
-    flex-shrink: 0.3;
   }
   .crumb:hover {
+    cursor: pointer;
     background: var(--_hover);
     color: var(--_fg);
   }
   .sep {
+    margin: 0 2px;
     color: var(--_muted);
     opacity: 0.6;
-  }
-  .doc-title {
-    padding: 4px 6px;
-    font-weight: var(--_bold);
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   .pending {
     flex: none;

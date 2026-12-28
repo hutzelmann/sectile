@@ -34,7 +34,7 @@ test('gives a PDF with a decomposed name the sections an answer writes composed'
   await expect(page.getByTestId('answer-found')).toContainText('4 chapters for all 2 PDFs');
   await expect(page.getByTestId('sections-problems')).toHaveCount(0);
   await page.getByTestId('sections-show').click();
-  await expect(page.getByTestId('status')).toContainText('Added sections for 2 PDFs.');
+  await expect(page.getByTestId('status')).toContainText('Added sections for 2 PDFs, 1 group.');
   // Both have them: no card shows what every card would show; its name says it.
   await expect(page.getByTestId('card-sections')).toHaveCount(0);
   await expect(card(page, onDisk)).toHaveAccessibleName(/sections added/);
@@ -86,22 +86,29 @@ test.describe('in the list', () => {
     // A wrong answer: for other page counts. Nothing can be shown, and it says how to mend it.
     await box(page).fill(answer(block('plain.pdf', 7), block('untitled-deck.pdf', 30)));
     await expect(page.getByTestId('sections-show')).toHaveCount(0);
+    await expect(page.getByTestId('ask-also')).toBeHidden();
     await expect(page.getByTestId('sections-problems')).toContainText('plain.pdf: The answer counts 7 pages; this PDF has 5.');
     await expect(page.getByTestId('mend-text')).toContainText('Please send the complete answer again');
     // A cut-off answer: what is whole can be shown, what is missing is named.
     await box(page).fill(answer(block('plain.pdf', 5)));
     await expect(page.getByTestId('answer-found')).toContainText('2 chapters for 1 of 2 PDFs');
+    // Sections for one PDF change nothing else: nothing else is said.
+    await expect(page.getByTestId('ask-also')).toBeHidden();
     await expect(page.getByTestId('sections-problems')).toContainText('untitled-deck.pdf: the answer has no sections for it.');
     // A good answer.
     await box(page).fill(answer(block('plain.pdf', 5), block('untitled-deck.pdf', 36)));
     await expect(page.getByTestId('sections-problems')).toHaveCount(0);
     await expect(page.getByTestId('answer-found')).toContainText('4 chapters for all 2 PDFs');
+    // An answer for two PDFs makes them a group, also without a line that says so: said before it is used, and after.
+    await expect(page.getByTestId('lecture')).toHaveCount(0);
+    await expect(page.getByTestId('ask-also')).toHaveText('Using this answer also makes a group.');
     await page.getByTestId('sections-show').click();
+    await expect(page.getByTestId('lecture')).toHaveCount(1);
 
     await expect(dialog(page)).toHaveJSProperty('open', false);
     // One short line says what came, with the way back and a cross: no second way to save, nothing to confirm.
     const note = page.getByTestId('status');
-    await expect(note).toHaveText(/^Added sections for 2 PDFs\.\s*Undo\s*$/);
+    await expect(note).toHaveText(/^Added sections for 2 PDFs, 1 group\.\s*Undo\s*$/);
     await expect(note.getByRole('button')).toHaveCount(2);
     await expect(note).toBeFocused();
     // Every PDF has sections now: in the place of the offer stands the quiet way to change them.
@@ -152,9 +159,17 @@ test.describe('in the list', () => {
     await expect(page.getByTestId('answer-found')).toContainText('Titles for 2 PDFs');
     await expect(page.getByTestId('sections-show')).toHaveText('Use these titles');
     await expect(page.getByTestId('sections-problems')).toHaveCount(0);
+    // The titles are said above; that the two become a group is what else changes.
+    await expect(page.getByTestId('ask-also')).toHaveText('Using this answer also makes a group.');
     await box(page).fill(RICH);
     await expect(page.getByTestId('sections-problems')).toHaveCount(0);
     await expect(page.getByTestId('sections-show')).toHaveText('Use these sections');
+    // The chapters counted are not all: said before the button is pressed, and nothing is changed by saying it.
+    await expect(page.getByTestId('answer-found')).toContainText('2 chapters for 1 of 2 PDFs');
+    await expect(page.getByTestId('ask-also')).toHaveText('Using this answer also changes the names of 3 PDFs and makes a group.');
+    await expect(card(page, 'plain.pdf').locator('.label')).toHaveText('plain.pdf');
+    await expect(page.getByTestId('lecture')).toHaveCount(0);
+    await expect(page.getByTestId('save-all')).toHaveAttribute('data-state', 'none');
     await page.getByTestId('sections-show').click();
     await expect(page.getByTestId('status')).toContainText('Added sections for 1 PDF, titles for 3 PDFs, 1 group.');
     await namedAsSaid(page);

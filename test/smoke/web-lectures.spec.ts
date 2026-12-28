@@ -1,6 +1,7 @@
 /* Several PDFs of one lecture on the web page. */
 import { expect, type Page } from '@playwright/test';
-import { card, choose, covered, deckSelect, fixture, open, pick, pickOpen, test, viewer, treeChosen } from './web-helpers.js';
+import { readFileSync } from 'node:fs';
+import { asFile, card, choose, covered, deckSelect, fixture, open, pick, pickOpen, test, viewer, treeChosen } from './web-helpers.js';
 
 const CHAPTERS = ['1-Networks', '2-Storage', '3-Passages', '4-Backups'].map((part) => `Offshore-Sailings-${part}.pdf`);
 const EXAMS = ['Exam-2025-Winter.pdf', 'Exam-2026-Summer.pdf'];
@@ -101,6 +102,43 @@ test.describe('files that are one lecture', () => {
     await page.getByTestId('lecture-separate').click();
     await expect(page.getByTestId('lecture-combine')).toBeFocused();
   });
+});
+
+/** A generated PDF under another name. */
+const named = (name: string, from: string) => asFile(name, readFileSync(fixture(from)));
+const headings = (page: Page) => page.locator('#shelves h2').allTextContents();
+
+test('"Combine" takes every PDF it stands above and says their number, and the group is not called "Other PDFs"', async ({ page }) => {
+  await open(page);
+  // Two in landscape and one in portrait that share nothing, and one that cannot be opened.
+  await pick(page, 'deck.pdf', 'small.pdf', 'sheet.pdf', 'locked.pdf');
+  await covered(page, 3);
+  const shelf = page.getByTestId('shelf');
+  await expect(shelf.locator('h2')).toHaveText('Other PDFs');
+  await expect(shelf.getByTestId('card')).toHaveCount(3);
+  await expect(page.getByTestId('lecture-combine')).toHaveText('Combine 3 PDFs into one overview');
+  await page.getByTestId('lecture-combine').click();
+  await expect(lecture(page).getByTestId('card')).toHaveCount(3);
+  // What cannot be opened stays where it was, under the one heading "Other PDFs".
+  expect(await headings(page)).toEqual(['3 PDFs', 'Other PDFs']);
+  await expect(shelf.getByTestId('card-problem')).toHaveCount(1);
+  await page.getByTestId('lecture-separate').click();
+  await expect(page.getByTestId('lecture-combine')).toHaveText('Combine 3 PDFs into one overview');
+});
+
+test('a second group from the same names is not called like the first', async ({ page }) => {
+  await open(page);
+  await page.getByTestId('picker').setInputFiles([named('set_a.pdf', 'deck.pdf'), named('set_b.pdf', 'small.pdf'), named('set_c.pdf', 'sheet.pdf')]);
+  await covered(page, 3);
+  await page.getByTestId('lecture-combine').click();
+  expect(await headings(page)).toEqual(['set']);
+  // Arranged, the group is the visitor's; PDFs of the same names that come later are combined beside it.
+  await page.locator('#shelves li').first().getByTestId('move').click();
+  await page.locator('.move-menu [data-move="later"]').click();
+  await page.getByTestId('picker').setInputFiles([named('set_d.pdf', 'marp.pdf'), named('set_e.pdf', 'pptx.pdf')]);
+  await covered(page, 5);
+  await expect(lecture(page)).toHaveCount(2);
+  expect(await headings(page)).toEqual(['set', '2 PDFs']);
 });
 
 /** A sections file for chapters 2 and 1, in this order, under titles of its own. */

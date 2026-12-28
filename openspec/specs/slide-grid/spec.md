@@ -1411,15 +1411,13 @@ toolbar that closes on a press elsewhere (known by its `aria-expanded`), and for
 of the dialog. The grid SHALL scroll beside an open panel. The selection panel SHALL stay open
 under presses into the grid.
 
-One rule SHALL hold for a press on a control beside what is open, in the toolbar and in the
-page around the viewer: a control that itself opens a panel or a menu (it says so with
-`aria-haspopup`, or in the toolbar with `aria-expanded`) SHALL act, and what was open SHALL
-close where one is open at a time; any other control SHALL only close what is open and SHALL do
-nothing else, so that the next press is its own. In a viewer at least 640 px wide the panels
-that share the row at the top right MAY stay open together. A press into the search box SHALL
-close nothing: typing goes on beside a panel. A button pressed by a key SHALL act, and so SHALL
-the controls of the bars below the toolbar, where the work on what a panel shows goes on, as
-"Undo" while editing in the table of contents.
+One rule SHALL hold for a press on a control of the toolbar beside what is open, the viewer's
+controls and those the page put there: it SHALL act at once, and SHALL NOT be spent on
+closing. In a viewer narrower than 640 px, where one panel is open at a time, what is open
+SHALL close with that same press; in a wider viewer it SHALL stay open. A press into the search
+box SHALL close nothing: typing goes on beside a panel. The controls of the bars below the
+toolbar SHALL act and close nothing: there the work on what a panel shows goes on, as "Undo"
+while editing in the table of contents.
 
 Every panel that pops out of the toolbar (search options, tags, "About this PDF", the PDFs to
 download, the selection) SHALL follow one rule for the focus: opening it SHALL move the focus
@@ -1458,9 +1456,10 @@ Escape.
 #### Scenario: On the toolbar
 - **WHEN** the search options, the tags, "About this PDF" or, in a viewer 390 px wide, the table
   of contents are open and the reader presses the button that folds the sections
-- **THEN** the panel is closed and no section is folded; the next press folds. A press on "About
-  this PDF" while the search options are open opens it, beside them in a viewer 1280 px wide and
-  in their place in one 390 px wide; a click into the search box leaves the options open
+- **THEN** the sections are folded with that press; the panel stays open in a viewer 1280 px
+  wide and is closed in one 390 px wide. A press on "About this PDF" while the search options
+  are open opens it, beside them in the wide viewer and in their place in the narrow one; a
+  click into the search box leaves the options open
 
 #### Scenario: A menu of others
 - **WHEN** the page's control in the toolbar is expanded and closes on the press, and that press
@@ -1555,8 +1554,9 @@ when a PDF is shown: "Tap a page to enlarge it. Press and hold to select it." (w
 where slides build up over pages). The part "Keys" of "About this PDF" SHALL say the same
 there. Where the pointer is a mouse, neither SHALL show; instead the note SHALL say once per
 browser, with the first plain click that selects a page: "Double-click a page to enlarge it.
-? shows the keys." A click that is the first half of a double click SHALL NOT bring the line,
-and it then still counts as not said; the line SHALL go when a page is enlarged.
+? shows the keys." A click that is the first half of a double click SHALL NOT bring the line.
+Who has enlarged a page once knows how: the line SHALL go when a page is enlarged, by a double
+click, by Enter or by a link, and SHALL NOT come to a mouse afterwards, also after a reload.
 One of the two lines shown, neither SHALL show again. While an extension has
 a tap select (editing), the line for a finger SHALL NOT be shown, also when it was said just
 before: what a tap does is said there by the extension, and two notes would contradict.
@@ -1570,9 +1570,10 @@ before: what a tap does is said there by the extension, and two notes would cont
 - **THEN** the note says that a double click enlarges the first time and nothing the second
 
 #### Scenario: Not told to who knows
-- **WHEN** the reader's first click on a page is a double click, and later a single one
-- **THEN** no note lies over the enlarged page, the single click brings the line, and it goes
-  when a page is then enlarged
+- **WHEN** the reader's first click on a page is a double click, and later a single one, also
+  after a reload; or a single click has brought the line and Enter then enlarges the page
+- **THEN** no note lies over the enlarged page and the single click brings none; the line that
+  stood goes when the page is enlarged
 
 ### Requirement: Roles of a grid
 For assistive technology the pages SHALL be a grid: the sheet with role `grid`, a name ("Slides"

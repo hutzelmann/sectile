@@ -7,6 +7,23 @@ import { yieldTo } from './arrange.js';
 
 const viewerElement = () => $('main sectile-viewer:not([hidden])');
 
+/** Keeps the blocks of one sections file, and what it says of groups; returns what was read of it. */
+export function keepText(text) {
+  const taken = keepSections(state.sections, text);
+  state.sections = taken.kept;
+  if (taken.lecture) {
+    state.lectureFile = taken.lecture;
+    // It is the latest word about its PDFs: what the visitor arranged before gives way.
+    yieldTo(taken.named);
+    // Whether its groups are shown as one or separately, as they were saved.
+    for (const [key, apart] of taken.shown ?? []) {
+      if (apart) state.apart.add(key);
+      else state.apart.delete(key);
+    }
+  }
+  return taken;
+}
+
 /** Keeps the blocks of the sections files given; returns what is said of them. */
 export async function takeSections(files) {
   const named = [];
@@ -15,18 +32,7 @@ export async function takeSections(files) {
   const problems = [];
   let added = false;
   for (const file of files) {
-    const taken = keepSections(state.sections, await file.text().catch(() => ''));
-    state.sections = taken.kept;
-    if (taken.lecture) {
-      state.lectureFile = taken.lecture;
-      // It is the latest word about its PDFs: what the visitor arranged before gives way.
-      yieldTo(taken.named);
-      // Whether its groups are shown as one or separately, as they were saved.
-      for (const [key, apart] of taken.shown ?? []) {
-        if (apart) state.apart.add(key);
-        else state.apart.delete(key);
-      }
-    }
+    const taken = keepText(await file.text().catch(() => ''));
     named.push(...taken.named);
     bare.push(...(taken.bare ?? []));
     tagged.push(...(taken.tagged ?? []));

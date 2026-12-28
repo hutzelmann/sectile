@@ -44,7 +44,7 @@ for (const text of [100, 200]) {
 const measured = (page: Page) => page.evaluate(() => {
   const bar = document.querySelector('sectile-viewer:not([hidden])')!.shadowRoot!.querySelector<HTMLElement>('.bar')!;
   const width = (selector: string) => Math.round(bar.querySelector<HTMLElement>(selector)?.getBoundingClientRect().width ?? 0);
-  const name = bar.querySelector<HTMLElement>('.doc-title, .crumb:last-of-type');
+  const name = bar.querySelector<HTMLElement>('.doc-title, .path > .crumb');
   return {
     words: [...bar.querySelectorAll<HTMLElement>('.tool span:not(.count)')].filter((word) => word.getClientRects().length > 0).map((word) => word.textContent),
     rows: bar.hasAttribute('data-tight') || bar.offsetHeight > 60 ? 2 : 1,
@@ -123,6 +123,45 @@ plain.describe('the words of the tools in the viewer alone', () => {
     await expect.poll(() => words(page)).toEqual([]);
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect.poll(() => words(page)).toEqual(['Contents', 'Fold', 'Map', 'Steps', 'About']);
+  });
+
+  plain('the section in view shows its whole path where that fits, else its last heading alone, with the path in the tooltip', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openDeck(page);
+    const crumbs = page.getByTestId('crumbs');
+    /** The headings of the path that show, and whether the last one is cut and ends in dots. */
+    const shown = () => crumbs.evaluate((nav) => {
+      const box = nav.getBoundingClientRect();
+      const all = [...nav.querySelectorAll<HTMLElement>('.crumb')];
+      const last = all[all.length - 1];
+      return {
+        names: all.filter((crumb) => { const at = crumb.getBoundingClientRect(); return at.top >= box.top - 1 && at.bottom <= box.bottom + 1 && at.right <= box.right + 1; }).map((crumb) => crumb.textContent),
+        cut: last.scrollWidth > last.clientWidth && getComputedStyle(last).textOverflow === 'ellipsis',
+        height: Math.round(box.height),
+      };
+    });
+    // Down to a section three headings deep.
+    await page.locator('.scroller').evaluate((scroller) => { scroller.scrollTop = 0.6 * (scroller.scrollHeight - scroller.clientHeight); });
+    await expect(crumbs.locator('.crumb')).toHaveCount(3);
+    const path = await crumbs.locator('.crumb').allTextContents();
+    const { height } = await shown();
+    // Short of room: the innermost heading alone and whole; the others are there for a screen reader, and in the tooltip.
+    expect(await shown()).toEqual({ names: [path[2]], cut: false, height });
+    await expect(crumbs).toHaveAttribute('title', path.join(' › '));
+    await expect(crumbs.getByRole('button')).toHaveText(path);
+    // The keyboard on a heading above shows it.
+    await crumbs.locator('.crumb').last().focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(crumbs.locator('.crumb').nth(1)).toBeFocused();
+    expect((await shown()).names).toContain(path[1]);
+    await page.locator('.scroller').focus();
+    // Room for all of it: the whole path, on the same one row.
+    await page.setViewportSize({ width: 1700, height: 800 });
+    await expect.poll(shown).toEqual({ names: path, cut: false, height });
+    // Not even room for the last heading: that alone, ending in dots.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await crumbs.evaluate((nav) => { nav.style.maxWidth = '40px'; });
+    expect(await shown()).toEqual({ names: [path[2]], cut: true, height });
   });
 
   plain('the fold button says what the next press does, and nothing after it moves', async ({ page }) => {

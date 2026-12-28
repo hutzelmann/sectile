@@ -83,8 +83,12 @@ A group of one PDF SHALL NOT offer to be shown separately.
 
 ### Requirement: Separating and combining
 The visitor SHALL be able to separate a lecture with one action and to combine it again with
-one action. A shelf of two or more landscape PDFs that was not proposed SHALL offer to combine
-them. The choice SHALL count as work that only a saved file keeps: "Save" SHALL write it, and
+one action. A shelf with two or more landscape PDFs that was not proposed SHALL offer to combine
+its PDFs: the button SHALL say how many PDFs it combines, and SHALL combine exactly the PDFs it
+stands above that can be opened, also those in portrait. A group SHALL NOT be called by the
+heading "Other PDFs" of the PDFs that share nothing, and a name that nobody gave (read from the
+PDFs or from what their names share) SHALL NOT be given to a second group: that one is called
+by the count of its PDFs. The choice SHALL count as work that only a saved file keeps: "Save" SHALL write it, and
 the sections file added again SHALL show the group as it was saved, as one or separately.
 "Show separately" SHALL say what it did, as the heading stays over the PDFs: that they are
 shown separately, each opening alone, and that they stay together under their heading. The
@@ -99,6 +103,16 @@ status line SHALL NOT say so any longer once they are combined again.
 #### Scenario: Combine again
 - **WHEN** "Combine" is chosen on that shelf
 - **THEN** the lecture block is shown again and the status line is empty
+
+#### Scenario: Combine what stands under the button
+- **WHEN** two landscape PDFs and one in portrait that share nothing stand under "Other PDFs"
+- **THEN** the button reads "Combine 3 PDFs into one overview", it combines the three, and the
+  group is called "3 PDFs", not "Other PDFs"
+
+#### Scenario: A second group from the same names
+- **WHEN** a group combined by hand is called "set" after what its names share, the visitor
+  arranges it, and two more PDFs of such names are added
+- **THEN** the second group is called "2 PDFs", not "set" again
 
 #### Scenario: Saved and added again
 - **WHEN** a group is shown separately, the reader presses "Save", reloads, and adds the PDFs

@@ -20,19 +20,19 @@ async function two(page: Page): Promise<void> {
 }
 
 test.describe('the press that closes a menu does nothing else', () => {
-  test('with a mouse: beside the menu, on "Remove all", on a card; the next press acts', async ({ page }) => {
+  test('with a mouse: on a card it is spent, and the next press acts; on "Remove all" in the bar it acts at once', async ({ page }) => {
     await two(page);
+    await menuOf(page, 'plain.pdf').click();
+    await expect(menu(page)).toBeVisible();
+    await card(page, 'talk_part1.pdf').click();
+    await expect(menu(page)).toHaveCount(0);
+    await expect(page.locator('sectile-viewer')).toHaveCount(0);
+    await expect(cards(page)).toHaveCount(2);
+    // A control of the bar is pressed on purpose: the menu closes and "Remove all" removes, with that one press.
     await menuOf(page, 'plain.pdf').click();
     await expect(menu(page)).toBeVisible();
     await page.getByTestId('remove-all').click();
     await expect(menu(page)).toHaveCount(0);
-    await expect(cards(page)).toHaveCount(2);
-    await menuOf(page, 'plain.pdf').click();
-    await card(page, 'talk_part1.pdf').click();
-    await expect(menu(page)).toHaveCount(0);
-    await expect(page.locator('sectile-viewer')).toHaveCount(0);
-    // Nothing is held back after that: the same press acts now.
-    await page.getByTestId('remove-all').click();
     await expect(cards(page)).toHaveCount(0);
   });
 
@@ -60,18 +60,22 @@ test.describe('the press that closes a menu does nothing else', () => {
   test.describe('by touch', () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-    test('a tap beside the menu closes it and removes nothing; a second tap on "…" closes it too', async ({ page }) => {
+    test('a tap on a card beside the menu closes it and opens nothing; a second tap on "…" closes it too; "Remove all" acts at once', async ({ page }) => {
       await two(page);
+      // The menu of the last card: it lies over nothing that is tapped here.
+      await menuOf(page, 'talk_part1.pdf').tap();
+      await expect(menu(page)).toBeVisible();
+      await card(page, 'plain.pdf').tap();
+      await expect(menu(page)).toHaveCount(0);
+      await expect(page.locator('sectile-viewer')).toHaveCount(0);
+      await menuOf(page, 'plain.pdf').tap();
+      await expect(menu(page)).toBeVisible();
+      await menuOf(page, 'plain.pdf').tap();
+      await expect(menu(page)).toHaveCount(0);
       await menuOf(page, 'plain.pdf').tap();
       await expect(menu(page)).toBeVisible();
       await page.getByTestId('remove-all').tap();
       await expect(menu(page)).toHaveCount(0);
-      await expect(cards(page)).toHaveCount(2);
-      await menuOf(page, 'plain.pdf').tap();
-      await expect(menu(page)).toBeVisible();
-      await menuOf(page, 'plain.pdf').tap();
-      await expect(menu(page)).toHaveCount(0);
-      await page.getByTestId('remove-all').tap();
       await expect(cards(page)).toHaveCount(0);
     });
 
@@ -194,7 +198,7 @@ test.describe('removing in the list', () => {
     await expect(status(page)).toBeEmpty();
   });
 
-  test('a move has its own "Undo"; the removals before it are offered again after it, and not once the note is closed', async ({ page }) => {
+  test('a move has its own "Undo"; the removals before it are offered again after it, and with the next removal once the note is closed', async ({ page }) => {
     await open(page);
     await pick(page, 'talk_part1.pdf', 'plain.pdf', 'small.pdf');
     await covered(page, 3);
@@ -210,15 +214,52 @@ test.describe('removing in the list', () => {
     await menu(page).locator('[data-move="begin"]').click();
     await page.getByTestId('status-close').click();
     await expect(status(page)).toHaveText(/^Removed small\.pdf\.Undo/);
-    // The cross of the removal ends it: what is removed next counts alone.
+    // The cross of the removal only hides the note: what is removed next is offered with it, counted.
+    await expect(page.getByTestId('status-close')).toHaveAccessibleName('Close this message');
     await page.getByTestId('status-close').click();
     await expect(status(page)).toBeEmpty();
     await removeCard(page, 'plain.pdf');
     // The note calls the PDF what its card calls it: in a group, without the ending.
-    await expect(status(page)).toHaveText(/^Removed plain\.Undo/);
+    await expect(status(page)).toContainText('Removed plain. 2 removals can be undone.');
     await page.getByTestId('undo').click();
     await expect(cards(page)).toHaveCount(2);
+    await expect(status(page)).toHaveText(/^Removed small\.pdf\.Undo/);
+    await page.getByTestId('undo').click();
+    await expect(cards(page)).toHaveCount(3);
     await expect(status(page)).toBeEmpty();
+  });
+
+  test('the cross and Escape only hide the note: it stays away while nothing is removed, Ctrl+Z still takes the removals back, and shows what is left', async ({ page }) => {
+    await open(page);
+    await pick(page, 'talk_part1.pdf', 'plain.pdf', 'small.pdf', 'sheet.pdf');
+    await covered(page, 4);
+    await removeCard(page, 'small.pdf');
+    await removeCard(page, 'plain.pdf');
+    await expect(status(page)).toContainText('2 removals can be undone.');
+    await page.getByTestId('undo').focus();
+    await page.keyboard.press('Escape');
+    await expect(status(page)).toBeEmpty();
+    // The line empties after something else was said: the hidden note does not come back by itself.
+    await pick(page, 'handout.pdf');
+    await expect(cards(page)).toHaveCount(3);
+    await menuOf(page, 'sheet.pdf').click();
+    await menu(page).locator('[data-move="begin"]').click();
+    await expect(page.getByTestId('undo')).toBeVisible();
+    await page.getByTestId('status-close').click();
+    await expect(status(page)).toBeEmpty();
+    // Ctrl+Z takes back the last removal all the same, and the note says the one that is left.
+    await page.keyboard.press('Control+z');
+    await expect(cards(page)).toHaveCount(4);
+    await expect(card(page, 'plain.pdf')).toBeVisible();
+    await expect(status(page)).toHaveText(/^Removed small\.pdf\.Undo/);
+    await page.getByTestId('status-close').click();
+    await expect(status(page)).toBeEmpty();
+    await page.keyboard.press('Control+z');
+    await expect(cards(page)).toHaveCount(5);
+    await expect(status(page)).toBeEmpty();
+    // Nothing is left to take back.
+    await page.keyboard.press('Control+z');
+    await expect(cards(page)).toHaveCount(5);
   });
 
   test('in a kept list each PDF brought back is kept again, also after a reload', async ({ page }) => {

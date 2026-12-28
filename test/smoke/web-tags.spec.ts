@@ -243,9 +243,8 @@ test('tags are work that "Save" keeps as lines of the sections file, and the fil
   await shown(page).getByTestId('search').fill('#worked-example');
   await expect(thumbs(page)).toHaveCount(3);
   await shown(page).getByTestId('search').fill('');
-  // Beside the open tag panel "All PDFs" only closes it; the next press leads to the list.
-  await page.getByTestId('all-pdfs').click();
-  await expect(shown(page).getByTestId('tag-panel')).toHaveCount(0);
+  // "All PDFs" acts at once beside the open tag panel.
+  await expect(shown(page).getByTestId('tag-panel')).toBeVisible();
   await page.getByTestId('all-pdfs').click();
   const text = await saved(page);
   expect(text).toBe('sectile: 1\n\nfile: plain.pdf\npages: 5\ntag Worked example: 1-3\n');

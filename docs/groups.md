@@ -13,15 +13,16 @@ Add the PDFs. They are listed as cards with their first page; adding opens nothi
   numbers. Portrait documents are listed below.
 - **Open as one overview** opens the group; a card opens that PDF alone.
 - **Show separately** takes a group apart: each PDF then opens alone, and they stay together
-  under their heading. **Save** keeps that too. **Combine … PDFs into one overview** puts landscape PDFs together.
+  under their heading. **Save** keeps that too. **Combine … PDFs into one overview**, offered
+  where PDFs in landscape stand together, combines all the PDFs under it.
 - The "…" menu of a card moves it within its group, into another group, out of its group, or to
   the start of a new one. Dragging does the same, and a note offers **Undo**. The order of the
   cards is the order of the chapters. A group keeps its name as long as one PDF is left in it,
   so a PDF taken out moves back with one step.
 - **Remove**, the last entry of that menu, and **Remove all** act at once. **Undo** takes
   removals back one after the other, the last first, also after you added PDFs; the note says
-  how many are left and stays until you close it. `Ctrl+Z` (on a Mac `Cmd+Z`) presses its
-  **Undo**.
+  how many are left and stays until you close it. Its cross only hides it: `Ctrl+Z` (on a Mac
+  `Cmd+Z`) still takes the last removal back, and the next removal offers all of them again.
 - **Rename** changes what a group is called.
 - **Save**, beside **Add PDFs** at the top of the list, writes names, groups, order and sections
   as one [sections file](sections.md#the-sections-file). The page keeps nothing by itself:

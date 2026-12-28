@@ -113,6 +113,21 @@ export const theme = css`
       --_tool: 40px;
       --_small: 40px;
     }
+    /* What keeps its height in its row takes the finger on 40 around it. Not the names on a pile or a group of pages: they lie on their pages. */
+    summary, .heading .heading-button {
+      position: relative;
+    }
+    summary::before, .heading .heading-button::before {
+      content: '';
+      position: absolute;
+      inset: min(0px, calc((100% - var(--_small)) / 2)) 0;
+    }
+    /* Names one under another, as the chapters in "About this PDF", have no room around them: their rows are 40. */
+    .info-go {
+      min-width: var(--_small);
+      min-height: var(--_small);
+      margin: -5px 0;
+    }
   }
   .icon {
     flex: none;

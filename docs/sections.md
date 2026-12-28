@@ -101,7 +101,9 @@ pasted in an open overview that names the PDFs or the whole otherwise shows ther
 
 The prompt then also asks what the whole and each PDF is called, what each PDF is, and which
 PDFs belong together; the list names and groups them so. A name you typed for a group wins over
-the assistant's.
+the assistant's. Before you use an answer, the dialog says what it changes beside the sections:
+the names of how many PDFs, and whether it makes a group. An answer for several PDFs makes them
+one group, also where it has no `group:` line.
 
 Where only some PDFs of the list lack sections, the offer is for those and the dialog names
 them. PDFs that have their sections keep them, and what an answer says of a PDF that was not

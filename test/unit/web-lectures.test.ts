@@ -66,18 +66,26 @@ describe('the blocks of the web page\'s list', () => {
     expect(lecturesOf(broken).flatMap(names)).toContain('broken.pdf');
   });
 
-  it('offers to combine a shelf of slides that was not proposed', () => {
-    const talks = [entry('talk-intro.pdf'), entry('talk-outlook.pdf'), sheet('talk-sheet.pdf')];
+  it('offers to combine a shelf with slides that was not proposed: every PDF that stands on it, by their number', () => {
+    const talks: Listed[] = [entry('talk-intro.pdf'), entry('talk-outlook.pdf'), sheet('talk-sheet.pdf'), { name: 'talk-broken.pdf', pages: null, cover: null, problem: 'damaged' }];
     const [shelf] = lecturesOf(talks) as ShelfBlock[];
-    expect(shelf).toMatchObject({ kind: 'shelf', key: 'talk', canCombine: true });
+    expect(shelf).toMatchObject({ kind: 'shelf', key: 'talk', combines: 3 });
     const blocks = lecturesOf(talks, { joined: new Set([shelf.key]) });
-    expect(outline(blocks)).toEqual([['lecture', 2], ['shelf', 1]]);
+    // What cannot be opened is in no overview: it stays on the shelf.
+    expect(outline(blocks)).toEqual([['lecture', 3], ['shelf', 1]]);
     expect(lectureIn(blocks)).toMatchObject({ combined: true, shelf: { key: 'talk', name: 'talk' } });
-    expect(names(lectureIn(blocks))).toEqual(['talk-intro.pdf', 'talk-outlook.pdf']);
+    expect(names(lectureIn(blocks))).toEqual(['talk-intro.pdf', 'talk-outlook.pdf', 'talk-sheet.pdf']);
+  });
+
+  it('gives a group combined from the PDFs that share nothing no name of the shelf', () => {
+    const mixed = [entry('deck.pdf'), entry('outlook.pdf'), sheet('sheet.pdf')];
+    const [shelf] = lecturesOf(mixed) as ShelfBlock[];
+    expect(shelf).toMatchObject({ key: null, name: 'Other PDFs', combines: 3 });
+    expect(lectureIn(lecturesOf(mixed, { joined: new Set([null]) })).shelf).toEqual({ key: null, name: null });
   });
 
   it('offers nothing to combine with one PDF of slides', () => {
-    expect(lecturesOf([entry('talk-intro.pdf'), sheet('talk-sheet.pdf')])).toMatchObject([{ canCombine: false }]);
+    expect(lecturesOf([entry('talk-intro.pdf'), sheet('talk-sheet.pdf')])).toMatchObject([{ combines: 0 }]);
   });
 
   it('takes the lecture of a sections file, and proposes among the rest', () => {

@@ -98,7 +98,8 @@ greyed "2 of the 3 found", or "the only one found". On a frame that was not foun
 so, set off from the rest: "not among the 3 found" ("shown" while the others are hidden). While
 every frame is shown and none greyed it SHALL say nothing of the kind. Closing the lightbox
 SHALL keep the search, however it is closed: on a greyed frame, and on a frame the search hides
-that a link on a page led to; the grid SHALL then show the frame viewed last that it holds.
+that a link on a page led to or that was opened directly; the grid SHALL then show the frame
+viewed last that it holds, else the next frame it holds after the one closed, else its last.
 
 #### Scenario: Filtered grid
 - **WHEN** a query leaves the frames `1:04` and `3:02` in the grid, `1:04` is open and the reader
@@ -124,6 +125,11 @@ that a link on a page led to; the grid SHALL then show the frame viewed last tha
 - **WHEN** a search shows `2:02` alone, the reader enlarges it, follows its link to `0:02`, which
   the lightbox calls "not the one shown", and closes there by the cross, by Escape or by a click
   beside the page
+- **THEN** the query is as typed, the grid still shows `2:02` alone, and the focus is on it
+
+#### Scenario: Opened on a page that is not shown
+- **WHEN** a search shows `2:02` alone, the host opens the lightbox on `0:02` with no frame
+  enlarged before, and the reader closes it
 - **THEN** the query is as typed, the grid still shows `2:02` alone, and the focus is on it
 
 ### Requirement: A talk goes on where it left off

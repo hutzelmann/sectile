@@ -54,16 +54,13 @@
 - Words: a search that finds nothing says so once, with "page" or "slide" as the PDF has;
   "Undo" gives "Undone" everywhere; a PDF given twice is "already in the list"; clearer
   sentences on the start page, in "About this PDF" and where a new answer replaces changes
-  made by hand. The line at "Keep on this device" says whether the kept work is saved as a
-  file.
+  made by hand.
 - A group keeps its name while one PDF is left in it, and a group of one is named after its
   PDF.
 - A double click is no longer told that a double click enlarges, and that line goes when a
   page is enlarged.
 - Fixed: when editing ends, the focus goes to "Edit" at once; a key pressed right after Escape
   or "Done", such as Ctrl+Z, is no longer lost.
-- A press on a toolbar button beside an open panel only closes the panel, in the viewer as in
-  the page; a button that opens a panel itself acts.
 - The focus is never lost when what had it vanishes: it goes to the page the keys stand on. A
   panel gives the focus back to where it was before it opened.
 - "By touch" says what a tap, a swipe and a resting finger do in a presentation and beside the
@@ -72,6 +69,27 @@
 - Fixed: closing an enlarged page that a link led to no longer empties the search.
 - An answer that replaces sections says "replaced"; the note after a removal calls the PDF
   what its card calls it.
+- A button of a bar always acts at once beside an open panel or menu, in the viewer and in the
+  list; in a narrow viewer the open panel closes with that press. Only a press into the pages,
+  on a card or into empty room is spent on closing.
+- The cross on the note after a removal, and Escape, only hide it: Ctrl+Z still undoes the
+  removal, and the next removal offers all of them again.
+- Fixed: a PDF that "Undo" brings back into a kept list is kept whole again; it could come back
+  after a reload with the bytes of another PDF.
+- "Combine N PDFs into one overview" combines every PDF it stands above and says their number;
+  a group is no longer called "Other PDFs", nor like the group above it.
+- The assistant's dialog says, before an answer is used, that it also changes the names of PDFs
+  and makes a group; the note afterwards counts the groups made.
+- The line at "Keep on this device" reads "Kept on this device: …" and says nothing of a file;
+  the dot on "Save" says that.
+- The section in view, in the toolbar: a path of headings that does not fit shows its last
+  heading alone, ending in dots where that is too long; the whole path is in the tooltip.
+- On touch the headings between the pages and the fold lines of the panels take a finger on
+  40 px, and the chapter names in "About this PDF" are 40 px high.
+- Who has enlarged a page, by a double click, Enter or a link, is not told later that a double
+  click enlarges.
+- Fixed: closing an enlarged page that was opened directly on a page the search hides keeps the
+  search.
 - **Keep on this device.** The list of the web page has a switch, off unless you switch it on.
   On, the page keeps your PDFs in this browser, with names, groups, order, sections, tags and
   the place where you were, and keeps what you change later by itself. At the next visit the

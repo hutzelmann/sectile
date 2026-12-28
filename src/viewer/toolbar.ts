@@ -2,7 +2,7 @@
  * The toolbar with the search box, and the bar below it with what extensions put there.
  */
 import { html, nothing, type TemplateResult } from 'lit';
-import { cardWord, type DocumentModel } from '../core/model.js';
+import { cardWord, type DocumentModel, type Heading } from '../core/model.js';
 import type { BarToggleDetail } from './details.js';
 import { downloadControl } from './download.js';
 import { icons } from './icons.js';
@@ -86,16 +86,16 @@ export class Toolbar {
             </button>`;
   }
 
+  /** The section in view: its whole path where that fits, else its last heading alone (see .path). */
   #crumbs(model: DocumentModel | null): TemplateResult {
     const crumbs = this.#parts.view.crumbs();
     const { structure } = this.#parts.document;
+    const crumb = (heading: Heading) => html`<button class="crumb" @click=${() => this.#parts.navigate.scrollToHeading(heading)}>${heading.title}</button>`;
     return html`
-          <nav class="crumbs" data-testid="crumbs" aria-label="Current section">
+          <nav class="crumbs" data-testid="crumbs" aria-label="Current section" title=${crumbs.map(({ title }) => title).join(' › ') || nothing}>
             ${crumbs.length === 0
               ? html`<span class="doc-title" part="doc-title">${model?.title ?? ''}</span>`
-              : crumbs.map((heading, i) => html`
-                  ${i > 0 ? html`<span class="sep" aria-hidden="true">›</span>` : nothing}
-                  <button class="crumb" @click=${() => this.#parts.navigate.scrollToHeading(heading)}>${heading.title}</button>`)}
+              : html`<span class="path"><span class="up">${crumbs.slice(0, -1).map((heading) => html`${crumb(heading)}<span class="sep" aria-hidden="true">›</span>`)}</span>${crumb(crumbs[crumbs.length - 1])}</span>`}
             ${model && structure < 1 ? html`
               <span class="pending" data-testid="structure-pending">reading sections
                 ${Math.round(structure * 100)}\u00a0%</span>` : nothing}

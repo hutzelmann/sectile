@@ -5,7 +5,7 @@
 // once the last change is written. The start page offers what an earlier visit kept (offer.js).
 import { formatSize } from './sectile.js';
 import { byTest } from './dom.js';
-import { drawSave, unsaved, workState, workText } from './save.js';
+import { drawSave, unsaved, workText } from './save.js';
 import { blocks, entryById, keepHooks, state } from './state.js';
 import { say } from './status.js';
 import { KeepError, NAME, clear, look, supported, write, writeLast } from './store.js';
@@ -125,8 +125,6 @@ const NOT_KEPT = {
   refused: () => 'Not kept: this browser does not allow it here.',
 };
 const OFF = 'Offers them again next time. Not for shared devices.';
-/** Kept is not saved: where there is work, the line says of both where it stands. */
-const AND = { unsaved: 'Not yet saved as a file.', saved: 'Saved as a file.', none: 'Anyone who uses this browser can open them.' };
 
 function words(how) {
   if (how === 'failed') return keep.refusal;
@@ -135,7 +133,8 @@ function words(how) {
   if (how === 'writing') return 'Keeping…';
   if (how === 'behind') return BEHIND[keep.failure] ?? BEHIND.refused;
   const bytes = state.entries.reduce((sum, entry) => sum + entry.size, 0);
-  return `Kept: ${pdfs(state.entries.length)}, ${formatSize(bytes)}. ${AND[workState()]}`;
+  // Nothing of a file: the PDFs are kept, and the dot on "Save" says whether the work is saved.
+  return `Kept on this device: ${pdfs(state.entries.length)}, ${formatSize(bytes)}. Anyone who uses this browser can open them.`;
 }
 
 /** Draws the switch and its line, and "Save" with them: its question on leaving follows what is kept. */
@@ -213,7 +212,8 @@ async function writeList() {
   try {
     const expect = keep.replace ? 'any' : keep.rev;
     const { rev, keys } = await write({ files: list.map(({ file, stored }) => ({ file, stored })), make: (stored) => recordOf(list, stored), expect });
-    list.forEach((entry, at) => { entry.stored = keys[at]; });
+    // Not of a PDF removed meanwhile: its key may be another's by the time "Undo" brings it back.
+    list.forEach((entry, at) => { if (state.entries.includes(entry)) entry.stored = keys[at]; });
     Object.assign(keep, { rev, written: now, failure: null, replace: false });
   } catch (error) {
     Object.assign(keep, { failure: error instanceof KeepError ? error.why : 'refused', failed: now });
@@ -241,7 +241,6 @@ function filled() {
   const back = state.entries.some((entry) => keep.emptied.has(entry));
   keep.emptied = null;
   if (!back) return dropLock();
-  for (const entry of state.entries) delete entry.stored;
   Object.assign(keep, { on: true, rev: null, written: null });
 }
 
@@ -258,6 +257,8 @@ export function changed() {
   // The start page offers what is kept.
   if (state.view === 'empty') keep.offer?.();
   if (keep.emptied && state.entries.length > 0) filled();
+  // What left the kept list is not in the store, where its key goes to the next PDF: brought back, it is written anew.
+  if (keep.on) for (const entry of keep.list) if (!state.entries.includes(entry)) delete entry.stored;
   if (keep.on && state.entries.length === 0) emptied();
   tick();
   if (!keep.on) return draw();

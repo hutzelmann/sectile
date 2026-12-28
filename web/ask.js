@@ -1,19 +1,20 @@
 // Sections for the PDFs of the list through an AI assistant: the offer above the PDFs, the
 // dialog with the steps, what an answer brought with the way to take it back, and the way to
 // change or remove sections that were added.
-import { nameKey, sectionsPrompt } from './sectile.js';
+import { answerSummary, readAnswer, sectionsPrompt } from './sectile.js';
 import { snapshot } from './arrange.js';
 import { keepSections, stemOf } from './collection.js';
 import { $, byTest } from './dom.js';
 import { ownSections } from './headings.js';
 import { drawShelves } from './list.js';
-import { takeSections } from './sections.js';
+import { keepText } from './sections.js';
 import { drawSave } from './save.js';
 import { blocks, canOpen, state, touch } from './state.js';
 import { hush, say, toNote } from './status.js';
 
 const dialog = $('#ask');
 const ask = dialog.querySelector('sectile-ask');
+const also = $('#ask-also');
 
 /** Whether sections were added for a PDF: they are not in it, and can be changed or removed. */
 export const hasAdded = (entry) => (state.sections.get(stemOf(entry.name))?.lines.length ?? 0) > 0;
@@ -73,10 +74,9 @@ function askedPdfs() {
 
 const counted = (count) => (count === 1 ? '1 PDF' : `${count} PDFs`);
 
-/** What an answer brought, in one short sentence. */
-function saidOf({ fits, named }) {
+/** What an answer brought, in one short sentence; `groups`: how many groups it made. */
+function saidOf({ fits, named }, groups) {
   if (changing) return `Sections of ${counted(fits.length)} replaced.`;
-  const groups = new Set(named.pdfs.flatMap(({ group }) => (group ? [nameKey(group.replace(/\s+/g, ' ').trim())] : []))).size;
   const parts = [...(fits.length > 0 ? [`sections for ${counted(fits.length)}`] : []), ...(named.pdfs.length > 0 ? [`titles for ${counted(named.pdfs.length)}`] : []),
     ...(groups > 0 ? [groups === 1 ? '1 group' : `${groups} groups`] : [])];
   return `Added ${parts.join(', ')}.`;
@@ -95,9 +95,10 @@ function leadOf(pdfs) {
 function open(ids = null) {
   // A note about what was added has been read by now, and would lie over the steps.
   hush();
-  if (!ask.isConnected) dialog.insertBefore(ask, byTest('ask-close'));
+  if (!ask.isConnected) dialog.insertBefore(ask, also);
   // A prompt that was copied stays the one the answer is for.
   if (!state.asked || String(ids) !== String(changing)) prepare(ids);
+  drawAlso();
   dialog.showModal();
   void ask.focusStep();
 }
@@ -172,8 +173,8 @@ function replace(text, fits) {
 }
 
 /** A sections file read in the place of the PDFs' bookmarks: taken as a whole, without entries nobody asked for. */
-async function take(text, before) {
-  await takeSections([new File([text], 'answer.sections.txt', { type: 'text/plain' })]);
+function take(text, before) {
+  keepText(text);
   // A PDF that has its sections was asked for its header lines: entries for it are not taken.
   const kept = new Map(state.sections);
   for (const { name, sectioned } of ask.pdfs) {
@@ -186,17 +187,49 @@ async function take(text, before) {
   state.sections = kept;
 }
 
+/** What the PDFs are called and which groups the list has, as it stands. */
+const look = () => ({
+  titles: state.entries.map((entry) => state.sections.get(stemOf(entry.name))?.title ?? null),
+  groups: blocks().filter((block) => block.kind === 'lecture').map((block) => String(block.entries.map(({ entry }) => entry.id))),
+});
+
+/** Takes an answer, and returns how many PDFs it names anew and how many groups it makes. */
+function use(text, fits) {
+  const before = look();
+  if (changing) replace(text, fits);
+  else take(text, state.sections);
+  const after = look();
+  return { names: after.titles.filter((title, at) => title !== before.titles[at]).length, groups: after.groups.filter((group) => !before.groups.includes(group)).length };
+}
+
+/**
+ * Under the steps, before the answer is used: what it changes beside the sections, and only
+ * where it does. Found by using it on the list, which is put back at once.
+ */
+function drawAlso() {
+  const read = ask.text.trim() === '' ? null : readAnswer(ask.text, ask.pdfs);
+  const parts = [];
+  if (read && answerSummary(read, ask.pdfs) !== null) {
+    const back = snap();
+    const { names, groups } = use(ask.text, read.fits);
+    back();
+    // Titles alone are what the answer is said to give: no second word of them.
+    if (names > 0 && read.fits.length > 0) parts.push(`changes the ${names === 1 ? 'name of 1 PDF' : `names of ${names} PDFs`}`);
+    if (groups > 0) parts.push(`makes ${groups === 1 ? 'a group' : `${groups} groups`}`);
+  }
+  also.hidden = parts.length === 0;
+  also.textContent = parts.length === 0 ? '' : `Using this answer also ${parts.join(' and ')}.`;
+}
+ask.addEventListener('input', drawAlso);
+
 byTest('ask-close').addEventListener('click', () => dialog.close());
 ask.addEventListener('copied', (event) => {
   state.asked = event.detail;
   drawOffer();
 });
-ask.addEventListener('show', async (event) => {
-  const { text, fits } = event.detail;
+ask.addEventListener('show', (event) => {
   const back = snap();
-  const said = saidOf(event.detail);
-  if (changing) replace(text, fits);
-  else await take(text, state.sections);
+  const said = saidOf(event.detail, use(event.detail.text, event.detail.fits).groups);
   state.asked = false;
   changing = null;
   // Work of the reader that only a file keeps.

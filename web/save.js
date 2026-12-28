@@ -15,7 +15,7 @@ const known = () => state.sections.size > 0 || state.pinned.length > 0 || state.
 export const unsaved = () => state.entries.length > 0 && state.work !== state.saved;
 
 /** Where the work stands: nothing a file would keep, not saved, or saved. */
-export const workState = () => (unsaved() ? 'unsaved' : known() ? 'saved' : 'none');
+const workState = () => (unsaved() ? 'unsaved' : known() ? 'saved' : 'none');
 
 const button = byTest('save-all');
 const USE = 'Add that file next time together with the PDFs.';

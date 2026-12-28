@@ -58,13 +58,15 @@ function titleRead(block, common) {
 
 /**
  * What a group is called: what the visitor typed, else what a sections file says, else what its
- * PDFs say themselves, else what their names share; failing all, the count of its PDFs, or the name of its one PDF.
+ * PDFs say themselves, else what their names share; failing all, or where a group above (`taken`)
+ * has that made-up name, the count of its PDFs, or the name of its one PDF.
  */
-function nameOf(block) {
+function nameOf(block, taken) {
   const { lecture } = block;
   const own = lecture.by === 'own' ? state.pinned.find((group) => group.key === lecture.key) : null;
   if (lecture.title && (own?.typed || own?.said || lecture.by === 'sections')) return lecture.title;
-  return titleRead(block, lecture.title ?? block.shelf?.name ?? null)
+  const read = titleRead(block, lecture.title ?? block.shelf?.name ?? null);
+  return (taken.includes(read) ? null : read)
     ?? (block.entries.length === 1 ? lecture.sources[0].title ?? memberTitle(lecture.sources[0].name) : `${block.entries.length} PDFs`);
 }
 
@@ -78,8 +80,11 @@ export function blocks() {
     const sectioned = (kept(item.entry)?.lines.length ?? 0) > 0;
     return { ...item, kind: kept(item.entry)?.kind ?? null, sectioned, changed: sectioned && item.entry.probed && ownSections(item.entry) };
   }) });
+  // The names of the groups above: one that nobody gave is not given to a second group.
+  const taken = [];
+  const named = (block) => taken[taken.push(nameOf(block, taken)) - 1];
   return lecturesOf(state.entries, { apart: state.apart, joined: state.joined, sections: state.lectureFile, pinned: state.pinned, alone: state.alone, titles }).map((block) => kinds(block.kind === 'lecture'
-    ? { ...headed(block, state.sections), key: block.lecture.key, name: nameOf(block) }
+    ? { ...headed(block, state.sections), key: block.lecture.key, name: named(block) }
     : block));
 }
 

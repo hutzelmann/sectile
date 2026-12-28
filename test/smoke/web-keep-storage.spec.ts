@@ -286,7 +286,7 @@ test.describe('storage that is full or refused', () => {
     await setStore(page, { full: false });
     await page.getByTestId('keep-retry').click();
     await kept(page);
-    await expect(line(page)).toContainText('Kept: 5 PDFs');
+    await expect(line(page)).toContainText('Kept on this device: 5 PDFs');
     expect(await asks(page)).toBe(false);
     expect(Object.keys((await stored(page)).sizes)).toHaveLength(5);
   });
@@ -350,7 +350,7 @@ test.describe('storage that is full or refused', () => {
       await page.addInitScript(`navigator.storage.persist = ${persist.toString()};`);
       await chapters(page);
       await keepOn(page);
-      await expect(line(page)).toHaveText(/^Kept: 4 PDFs, .*Anyone who uses this browser can open them\.$/);
+      await expect(line(page)).toHaveText(/^Kept on this device: 4 PDFs, .*Anyone who uses this browser can open them\.$/);
       expect((await stored(page)).record!.count).toBe(4);
       await page.reload();
       await openKept(page, 4);

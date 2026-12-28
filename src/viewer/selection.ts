@@ -164,9 +164,10 @@ export class SlideSelection {
 
   #hintTimer = 0;
 
-  /** A page is enlarged: the line that says how goes, and does not come. */
+  /** A page is enlarged, by whatever way: the line that says how goes, and never comes to a mouse that has done it once. */
   enlarged(): void {
     clearTimeout(this.#hintTimer);
+    if (!window.matchMedia?.('(pointer: coarse)').matches) storeFlag(HINT_STORAGE_KEY, true);
     if (this.#parts.panels.state.note.startsWith('Double-click a ')) this.#parts.panels.say('');
   }
 

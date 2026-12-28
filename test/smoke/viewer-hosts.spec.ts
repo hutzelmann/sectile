@@ -171,8 +171,6 @@ test.describe('standalone page', () => {
     await openDeck(page, './kept.html?file=plain.pdf');
     await page.evaluate(() => { (document.querySelector('sectile-viewer') as unknown as { fileName: string }).fileName = 'notes.pdf'; });
     await expect(await about()).toHaveText('notes.pdf');
-    // Beside the open panel the button would only close it.
-    await page.keyboard.press('Escape');
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('download').click()]);
     expect(download.suggestedFilename()).toBe('notes.pdf');
   });

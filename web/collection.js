@@ -221,14 +221,15 @@ function wholeAlone(shelves) {
 function shelfBlocks(shelf, byName, joined, lone = new Set(), titles = new Map()) {
   // A PDF a sections file gives a title is called by it, with its file name below.
   const entries = shelf.entries.map(({ name, label }) => ({ entry: byName.get(name), label: titles.get(name) ?? label, ...(titles.has(name) ? { read: true } : {}) }));
-  const slides = entries.filter(({ entry }) => landscape(entry) && !lone.has(entry.name));
-  const canCombine = slides.length >= 2;
-  if (!canCombine || !joined.has(shelf.key)) return [{ kind: 'shelf', ...shelf, entries, canCombine }];
-  const lecture = shelfLecture(slides.map(({ entry }) => entry.name));
-  const others = entries.filter(({ entry }) => !slides.some((slide) => slide.entry === entry));
+  const read = entries.filter(({ entry }) => entry.problem === null && entry.cover !== null);
+  // Offered where two are slides, and it takes every PDF that stands under it: `combines` is their number.
+  const combines = read.filter(({ entry }) => landscape(entry) && !lone.has(entry.name)).length >= 2 ? read.length : 0;
+  if (!combines || !joined.has(shelf.key)) return [{ kind: 'shelf', ...shelf, entries, combines }];
+  const others = entries.filter((item) => !read.includes(item));
   return [
-    lectureBlock(lecture, true, byName, { key: shelf.key, name: shelf.name }, titles),
-    ...(others.length > 0 ? [{ kind: 'shelf', ...shelf, entries: others, canCombine: false }] : []),
+    // The heading of the PDFs that share nothing is no name for a group.
+    lectureBlock(shelfLecture(read.map(({ entry }) => entry.name)), true, byName, { key: shelf.key, name: shelf.key === null ? null : shelf.name }, titles),
+    ...(others.length > 0 ? [{ kind: 'shelf', ...shelf, entries: others, combines: 0 }] : []),
   ];
 }
 

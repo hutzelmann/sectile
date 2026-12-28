@@ -18,7 +18,7 @@ function probed(entry) {
   if (state.view === 'list') drawShelves.after?.();
   // With the last first page known, lectures can be told: the list is drawn anew, the focus kept.
   if (state.view !== 'list' || state.entries.some((other) => !other.probed)) return;
-  if (!blocks().some((block) => block.kind === 'lecture' || block.canCombine)) return;
+  if (!blocks().some((block) => block.kind === 'lecture' || block.combines)) return;
   // Where the reader is scrolled to stays, and so does the focus; a menu or a name field open there is not drawn over.
   drawWhenFree();
 }
@@ -187,18 +187,21 @@ async function show(added) {
 
 // ---------------------------------------------------------------- removing
 
+/** The cross hid the note about the removals. They stay: Ctrl+Z takes them back, and the next removal offers them all again. */
+let hidden = false;
+
 /** Says the removal that "Undo" takes back next, and how many there are: whenever the line has nothing else to say. */
 resting.say = () => {
   const last = state.removed.at(-1)?.removed;
-  if (!last) return;
+  if (!last || hidden) return;
   // Where the list is kept on this device, what leaves the list leaves the device too: said.
   const also = keepHooks.also(last.length);
   const more = state.removed.length > 1 ? ` ${state.removed.length} removals can be undone.` : '';
-  // Closed, it is not offered again: the PDFs stay removed.
-  say(`Removed ${last.length === 1 ? last[0].label : `${last.length} PDFs`}${also}.${more}`, undoRemove, true, (from) => { state.removed = []; from?.focus(); });
+  say(`Removed ${last.length === 1 ? last[0].label : `${last.length} PDFs`}${also}.${more}`, undoRemove, true, () => { hidden = true; });
 };
+resting.undo = undoRemove;
 
-/** Removes at once; the status line offers to undo it, one removal after the other, until it is closed. */
+/** Removes at once; the status line offers to undo it, one removal after the other. */
 export function removeEntries(ids) {
   // The card after the first one removed, as the list shows them.
   const cards = blocks().flatMap((block) => block.entries);
@@ -215,6 +218,7 @@ export function removeEntries(ids) {
   state.removed.push({ removed, sections });
   // Nothing is left to save or to lose.
   if (sections) Object.assign(state, { sections: new Map(), lectureFile: null, work: 0, saved: 0 });
+  hidden = false;
   say('');
   if (state.entries.length === 0) {
     state.view = 'empty';
@@ -236,6 +240,7 @@ function undoRemove() {
     else if (sections.work !== 0) touch();
   }
   for (const { entry, index } of removed) state.entries.splice(index, 0, entry);
+  hidden = false;
   say('');
   showList(removed[0].entry.id);
   void probeNext(probed);

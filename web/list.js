@@ -125,9 +125,8 @@ const inBlock = (of, testId) => `#shelves [data-of="${CSS.escape(of)}"] [data-te
 function actionsOf(block, open, several) {
   const at = madeOf(block);
   if (block.kind === 'shelf') {
-    if (!block.canCombine) return [];
-    const count = block.entries.filter(({ entry }) => entry.cover && entry.cover.width > entry.cover.height).length;
-    return [actionButton('lecture-combine', `Combine ${count} PDFs into one overview`,
+    if (!block.combines) return [];
+    return [actionButton('lecture-combine', `Combine ${block.combines} PDFs into one overview`,
       () => change(state.joined, block.key, true, inBlock(at, 'lecture-open')), '')];
   }
   // A group the visitor arranged keeps its arrangement while it is shown as separate PDFs.

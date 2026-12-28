@@ -101,13 +101,17 @@ test.describe('one PDF in the viewer', () => {
     await deckSelect(page).click();
     await expect(tree).toBeVisible();
     await expect(info).toBeVisible();
-    // Any other control only closes, the list and the panel alike: "All PDFs" leads nowhere with that press.
-    const all = page.getByTestId('all-pdfs');
-    await all.click();
+    // Any other control of the toolbar acts as well, and the list closes: the sections fold with that press.
+    const fold = viewer(page).getByTestId('collapse-all');
+    const step = (await fold.getAttribute('data-step'))!;
+    await fold.click();
     await expect(tree).toBeHidden();
-    await expect(info).toHaveCount(0);
-    await shown(page, 'deck.pdf');
-    await all.click();
+    await expect(fold).not.toHaveAttribute('data-step', step);
+    await expect(info).toBeVisible();
+    // "All PDFs" beside the open list and the open panel leads to the list of all PDFs at once.
+    await deckSelect(page).click();
+    await expect(tree).toBeVisible();
+    await page.getByTestId('all-pdfs').click();
     await expect(card(page, 'deck.pdf')).toBeVisible();
   });
 
@@ -447,14 +451,10 @@ test.describe('the tree behind the name of what is open', () => {
     // The next click is the reader's own.
     await tile.locator('.thumb').click();
     await expect(tile).toHaveClass(/selected/);
-    // Its own button closes it, and the button of a tool beside it is not pressed by the press that closes.
+    // Its own button closes it; what a control of the toolbar does beside it is in "On the toolbar".
     await deckSelect(page).click();
     await deckSelect(page).click();
     await expect(page.getByTestId('deck-tree')).toBeHidden();
-    await deckSelect(page).click();
-    await page.getByTestId('all-pdfs').click();
-    await expect(page.getByTestId('deck-tree')).toBeHidden();
-    await expect(viewer(page)).toBeVisible();
   });
 
   test.describe('by touch', () => {
