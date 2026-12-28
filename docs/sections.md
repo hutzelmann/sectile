@@ -95,9 +95,11 @@ sections file, as it does for an answer.
 
 Several PDFs shown as one have the same steps, with one prompt and one answer for all. On the
 web page, **Add sections with an AI assistant** above the list does the same. Changing works
-the same way: a new answer replaces the sections of the PDFs it names and leaves the others, and
-**Remove the added sections of both PDFs** (or "of all 3 PDFs"), at the end of the dialog, takes them away from all, and says so on the button. An answer
-pasted in an open overview that names the PDFs or the whole otherwise shows there at once.
+the same way: a new answer replaces the sections of the PDFs it names and leaves the others. To
+take the added sections away from all of them, use **Remove the added sections of both PDFs**
+(or "of all 3 PDFs") at the end of the dialog of an open overview, or **Remove the sections of
+all 2** (or "all 3") near the top of the dialog of the web page's list. An answer pasted in an
+open overview that names the PDFs or the whole otherwise shows there at once.
 
 The prompt then also asks what the whole and each PDF is called, what each PDF is, and which
 PDFs belong together; the list names and groups them so. A name you typed for a group wins over

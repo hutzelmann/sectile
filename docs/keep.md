@@ -49,6 +49,8 @@ Nothing is uploaded: what is kept stays in the storage of this browser.
 | Keeping… | A change is being written. |
 | Kept on this device: 4 PDFs, 31 MB. Anyone who uses this browser can open them. | Everything shown is kept, with the names, groups, sections and tags you gave. Whether these are in a file too is said by the dot on **Save**, not here. |
 | Your last changes are not kept: no room in this browser. | The list as it was before is still kept. Make room, then **Try again**. |
+| Your last changes are not kept: another tab keeps its PDFs here. | The list as it was before is still kept. Close the other tab, then **Try again**. |
+| Your last changes are not kept: the browser refused. | The list as it was before is still kept. **Try again** writes it once more. |
 | Not kept: no room in this browser for 31 MB. | Switching on failed. Nothing is kept. |
 | Not kept: this browser does not allow it here. | The browser refuses its storage, as some do with strict settings. |
 | Not kept: another tab keeps its PDFs on this device. | Close the other tab first. |

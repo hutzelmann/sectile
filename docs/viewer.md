@@ -49,7 +49,8 @@ Double-click a page to enlarge it. Links on it work, and its text can be selecte
 
 ## Contents, map and "About this PDF"
 
-- **The table of contents** lists all headings, each with the number of its cards.
+- **The table of contents** lists all headings, each with the number of its cards; in a packed
+  zip, with the page it starts on instead.
 - **The map** at the right edge shows the whole PDF: headings as bars, pages as boxes, the part
   in view framed. Click or drag in it to move. Under a search it shades what does not match.
 - **"About this PDF"** (ⓘ) gives title, file size and a table with a row per chapter: its

@@ -21,6 +21,9 @@ tests beside another needs its own port: `SECTILE_PORT=4190 npm run test:ui`.
 
 ## Looking at it
 
+After `npm ci`, make the fixture PDFs and the built files once: `npm run fixtures`, then
+`npm run build`.
+
 ```sh
 npm run serve       # http://127.0.0.1:4173/ with the fixture PDFs; ?file=sheet.pdf
                     # http://127.0.0.1:4173/sectile/ is the web page (dist/site)
