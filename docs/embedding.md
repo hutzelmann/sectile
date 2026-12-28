@@ -40,12 +40,12 @@ Name the PDF.js worker script in `worker-src` (`pdfjs-dist/build/pdf.worker.min.
 | `deep-links` | flag | [Links to pages](#links-to-pages) in the address. |
 | `link-fragment` | `own` (default), `query` | `query`: your page keeps its own place in the fragment, and the viewer uses what follows the first `?`. |
 | `zoom` | number | Card width in CSS pixels. Default: as on the last visit. |
-| `minimap` | `on`, `off` | The map. It decides; without it the reader's choice in the settings holds, else `on`. A viewer narrower than 640 px shows none. |
-| `appearance` | `device`, `light`, `dark` | The colours of the viewer: those of the system, or light or dark whatever the system says. It decides; without it the reader's choice in the settings holds, else `device`, which is the viewer as before: it follows the system. |
-| `talk-line` | `on`, `off` | `off`: a presentation does not say beside its "Leave" button which page of how many is shown. It decides; without it the reader's choice in the settings holds, else `on`. |
+| `minimap` | `on`, `off` | The map at the start. Without it: the reader's choice in the settings, else `on`. A viewer narrower than 640 px shows none. |
+| `appearance` | `device`, `light`, `dark` | The colours of the viewer: those of the system, or light or dark whatever the system says. At the start; without it: the reader's choice in the settings, else `device`, which is the viewer as before: it follows the system. |
+| `talk-line` | `on`, `off` | `off`: a presentation does not say beside its "Leave" button which page of how many is shown. At the start; without it: the reader's choice in the settings, else `on`. |
 | `leaf-bookmarks` | `auto` (default), `title`, `heading`, `part` | What [bookmarks without children](any-pdf.md#bookmarks) are. |
 | `structure` | `auto` (default), `labels`, `pages` | `pages`: every page is a card, also where [pages share a label](any-pdf.md#pages-and-page-labels). |
-| `overlays` | `collapse` (default), `expand` | One card per slide, or one per page. |
+| `overlays` | `collapse` (default), `expand` | One card per page, or one per step of a page that builds up. |
 | `no-read-titles` | flag | Do not [read titles from the pages](any-pdf.md#titles-read-from-the-pages). |
 | `toc-numbers` | `slides` (default), `pages` | Beside a heading in the contents: the number of its cards, or the page it starts on. |
 | `empty-sections` | `hide` (default), `keep` | Sections without a match under a search. |
@@ -174,7 +174,7 @@ viewer.addEventListener('pagechange', ({ detail }) => {
 | `headings` | The titles of the headings above it, the outermost first. |
 | `mode` | `large` or `presentation`. |
 
-- It fires on every move, on a step within a slide and on a switch of `mode`, also for `open()`
+- It fires on every move, on a step within a page and on a switch of `mode`, also for `open()`
   and `close()`.
 - It bubbles and cannot be cancelled.
 - It fires again for the same page when its read title or headings arrive later. After
@@ -207,10 +207,8 @@ addEventListener('popstate', () => {
 ## Settings of the reader
 
 The gear in the toolbar opens the reader's settings: the appearance, the line of a
-presentation and the map. Each is what your attribute says (`appearance`, `talk-line`,
-`minimap`), else what the reader chose, else its default; a setting you gave is shown disabled.
-`no-settings` takes the gear and the panel away: set the three attributes with it for a fixed
-behaviour.
+presentation and the map.
+`appearance`, `talk-line` and `minimap` are what the viewer starts with, before what the browser remembers; the reader can still switch each for the visit, so set `no-settings` with them for a fixed behaviour.
 
 What the reader chose is kept in the `localStorage` of your site, under these keys. They hold
 numbers and the words `light` and `dark`: no name, no text and nothing else of a PDF.
@@ -224,7 +222,7 @@ numbers and the words `light` and `dark`: no name, no text and nothing else of a
 | `sectile.greyed` | `1` or `0`: the other pages under a search are greyed or hidden |
 | `sectile.zoom`, `sectile.zoom-fills` | the card width in pixels, and whether whole columns filled the row |
 | `sectile.selection`, `sectile.changes` | `1` or `0`: the selection panel and the bar under the toolbar are open |
-| `sectile.hold-hint` | `1`: the hint for selecting was shown |
+| `sectile.click-hint` | `1`: a mouse was told that a double click enlarges |
 
 ## Colours
 
@@ -275,7 +273,7 @@ import { buildModel, readRawDocument } from 'sectile/reader';
 
 const doc = await getDocument({ data }).promise;
 const model = buildModel(await readRawDocument(doc));
-model.frames;   // cards: label, pages (the steps of a slide), title, heading
+model.frames;   // cards: label, pages (the steps of a page), title, heading
 model.headings; // level, title, parent, frames
 ```
 

@@ -3,7 +3,7 @@
 export const WATCH_USAGE = `Usage: sectile watch <folder-or-pdf> [--port N] [--base <folder>] [--keep N] [--quiet <ms>] [--merge <s>] [--done <file>] [--busy <file>] [--spotlight <program>] [--kinds <list>] [--title <name>] [--open]
 
 Serves the viewer for the PDFs of a folder on http://127.0.0.1:<port>/ and updates open
-pages when a PDF is rebuilt. Slides that changed are flagged against an earlier state:
+pages when a PDF is rebuilt. Pages that changed are flagged against an earlier state:
 the previous build (default), the start of the session, or a state you pinned.
 
   --port N         port to listen on (default 4178)
@@ -20,7 +20,7 @@ the previous build (default), the start of the session, or a state you pinned.
                    exists the PDF is not taken up.
   --spotlight <program>
                    a program that finds where two pages differ. Before and After of a
-                   changed slide then dim everything else. It is called as
+                   changed page then dim everything else. It is called as
                      <program> regions <before.pdf> <page> <page> <after.pdf> <page> <page>
                    (pages from 1) and prints JSON: per side "before" and "after" the "notes"
                    and one entry in "pages" with "boxes" and "moved" (left, top, right,

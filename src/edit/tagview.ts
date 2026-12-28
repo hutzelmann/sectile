@@ -61,14 +61,14 @@ function nameKey(work: TagWork, row: TagRow, event: KeyboardEvent): void {
 }
 
 /** How several pages are selected, said in the field: a plain click selects one alone. */
-const HOW = (word: string) => (globalThis.matchMedia?.('(pointer: coarse)').matches
-  ? `Tap a ${word} to select it, tap again to take it out. To enlarge a ${word}, press “Done” first.` : `Ctrl+click or Space adds a ${word}, Shift+click a range.`);
+const HOW = () => (globalThis.matchMedia?.('(pointer: coarse)').matches
+  ? 'Tap a page to select it, tap again to take it out. To enlarge a page, press “Done” first.' : 'Ctrl+click or Space adds a page, Shift+click a range.');
 
 const STATE_WORDS = { all: 'on all selected', some: 'on some selected', none: 'on none selected' } as const;
 
 /** What a tag's line says of where it comes from and how often it stands. */
-function about(work: TagWork, row: TagRow): string {
-  const count = `${row.total} ${work.word}${row.total === 1 ? '' : 's'}`;
+function about(row: TagRow): string {
+  const count = `${row.total} page${row.total === 1 ? '' : 's'}`;
   return row.held ? `${count}, from the PDF${row.own ? ' and added' : ''}` : count;
 }
 
@@ -76,11 +76,11 @@ function about(work: TagWork, row: TagRow): string {
 function box(work: TagWork, row: TagRow, none: boolean): TemplateResult {
   // Nothing to press where the PDF holds it on all of them.
   const stays = row.state === 'all' && row.fixed;
-  const title = none ? `Select ${work.word}s first` : stays ? 'It comes from the PDF and stays' : row.state === 'all' ? 'Take it off the selected' : 'Put it on all selected';
+  const title = none ? 'Select pages first' : stays ? 'It comes from the PDF and stays' : row.state === 'all' ? 'Take it off the selected' : 'Put it on all selected';
   return html`<button class="tag-pick" role="checkbox" data-testid="tag-pick" aria-checked=${row.state === 'all' ? 'true' : row.state === 'some' ? 'mixed' : 'false'}
     aria-disabled=${none || stays ? 'true' : 'false'} title=${title}
     aria-label="${row.label}${none ? '' : `: ${STATE_WORDS[row.state]}`}${row.fixed ? ', from the PDF' : ''}"
-    @click=${() => work.toggle(row)}><i class="tag-box" aria-hidden="true"></i><span class="tag-label">${row.label}</span><small>${about(work, row)}</small></button>`;
+    @click=${() => work.toggle(row)}><i class="tag-box" aria-hidden="true"></i><span class="tag-label">${row.label}</span><small>${about(row)}</small></button>`;
 }
 
 /** "Rename" and "Remove from all pages" of a tag the reader added. */
@@ -105,7 +105,7 @@ function acts(work: TagWork, row: TagRow): TemplateResult {
       work.focus = 'name';
       work.edit.ctx?.refresh();
     }}>Rename</button>
-    <button role="menuitem" class="danger" data-testid="tag-remove" @click=${() => work.remove(row)}>Remove from all ${work.word}s</button></span>`;
+    <button role="menuitem" class="danger" data-testid="tag-remove" @click=${() => work.remove(row)}>Remove from all pages</button></span>`;
 }
 
 function offered(work: TagWork, row: TagRow, at: number, none: boolean): TemplateResult {
@@ -133,15 +133,14 @@ function offered(work: TagWork, row: TagRow, at: number, none: boolean): Templat
 function field(work: TagWork): TemplateResult {
   const { matches, add } = work.offer();
   const count = work.edit.ctx?.selection.size ?? 0;
-  const { word } = work;
-  return html`<div class="tag-field" data-testid="tag-field" role="group" aria-label="Tags of the selected ${word}s">
-    <p class="tag-for" data-testid="tag-for">${count === 0 ? `Select ${word}s to tag them.` : html`${count} ${word}${count === 1 ? '' : 's'} selected
-      <button class="tag-clear" data-testid="tag-clear" title="Select none, to begin with other ${word}s" @click=${() => {
+  return html`<div class="tag-field" data-testid="tag-field" role="group" aria-label="Tags of the selected pages">
+    <p class="tag-for" data-testid="tag-for">${count === 0 ? `Select pages to tag them.` : html`${count} page${count === 1 ? '' : 's'} selected
+      <button class="tag-clear" data-testid="tag-clear" title="Select none, to begin with other pages" @click=${() => {
         work.edit.ctx?.select([]);
         work.focus = 'field';
         work.edit.ctx?.refresh();
       }}>Clear</button>`}
-      <span class="tag-how">${HOW(word)}</span></p>
+      <span class="tag-how">${HOW()}</span></p>
     <input class="tag-typed" data-testid="tag-typed" aria-label="Find or add a tag" placeholder="Find or add a tag" maxlength="60" autocomplete="off" spellcheck="false"
       .value=${work.typed} @keydown=${(event: KeyboardEvent) => typedKey(work, event)}
       @input=${(event: Event) => {
@@ -163,7 +162,7 @@ function field(work: TagWork): TemplateResult {
 /** "Tag" in the line, with its field and the dialog that asks an assistant. */
 export function tagTool(work: TagWork): TemplateResult {
   return html`<span class="edit-tagging">
-    <button class="edit-tag" data-testid="edit-tag" aria-expanded=${work.open ? 'true' : 'false'} title="Tags of the selected ${work.word}s (T)"
+    <button class="edit-tag" data-testid="edit-tag" aria-expanded=${work.open ? 'true' : 'false'} title="Tags of the selected pages (T)"
       @click=${() => toggleField(work)}>${unsafeHTML(TAG)}<span>Tag</span></button>
     ${work.open ? field(work) : nothing}
     ${work.asking ? askDialog(work) : nothing}

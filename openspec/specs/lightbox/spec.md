@@ -178,7 +178,7 @@ frame shown, with the name of that PDF, as "Next: Storage, page 18".
 #### Scenario: Into another PDF
 - **WHEN** five PDFs are one overview, the only page found is page 6 of "Backups", and the
   reader enlarges a greyed slide of the PDF after it
-- **THEN** the button back is named "Previous: Backups, slide 6", and Next is named "Next"
+- **THEN** the button back is named "Previous: Backups, page 6", and Next is named "Next"
 
 #### Scenario: Within the PDF
 - **WHEN** the reader enlarges a greyed page of "Backups" before that page
@@ -359,7 +359,7 @@ A slide of several pages SHALL count once. A PDF of one slide SHALL show no plac
 The place SHALL stand first. While the slide shown is built up over several pages, its step
 SHALL follow in words ("step 3 of 3"). The number of the card SHALL follow only where it is
 not the number of the place. The accessible name of the lightbox SHALL hold all of it, as
-"Slide 0:03, 5 of 54, step 3 of 3".
+"Page 0:03, 5 of 54, step 3 of 3".
 
 #### Scenario: 3 of 62
 - **WHEN** the third slide of a PDF of 62 slides is open and the reader goes to its second step

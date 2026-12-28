@@ -174,7 +174,7 @@ test.describe('going from page to page by key', () => {
     await press(page, 'Shift+ArrowRight', '0:02, 0:03');
     await press(page, 'Shift+ArrowRight', '0:02-0:04');
     await page.keyboard.press('Control+c');
-    await expect(page.getByTestId('note')).toHaveText('Copied the slide numbers: 0:02-0:04');
+    await expect(page.getByTestId('note')).toHaveText('Copied the page numbers: 0:02-0:04');
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('0:02-0:04');
   });
 
@@ -298,7 +298,7 @@ test.describe('the selection in the address of a host page', () => {
     await tile(page, '0:02').locator('.thumb').click();
     await tile(page, '0:04').hover();
     await tile(page, '0:04').locator('.copy').click();
-    await expect(page.getByTestId('note')).toHaveText('Link to slide 0:04 copied.');
+    await expect(page.getByTestId('note')).toHaveText('Link to page 0:04 copied.');
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     // The slide, without the selection, after the host's place.
     expect(copied).toMatch(/\/host\.html#deck\/deck\.pdf\/0:01\?p=0:04$/);

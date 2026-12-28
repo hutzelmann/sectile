@@ -45,7 +45,7 @@ test.describe('pages not found, greyed', () => {
 
     await search(page).fill('anchor');
     await expect(line(page)).toBeVisible();
-    await expect(line(page).getByRole('group', { name: 'Other slides in the overview' })).toHaveText(/Other slides in the overview:\s*Hidden\s*Greyed/);
+    await expect(line(page).getByRole('group', { name: 'Other pages in the overview' })).toHaveText(/Other pages in the overview:\s*Hidden\s*Greyed/);
     await expect(hidden(page)).toHaveAttribute('aria-pressed', 'true');
     await expect(greyed(page)).toHaveAttribute('aria-pressed', 'false');
     // The count stands in the search box, and not a second time in the line.
@@ -347,7 +347,7 @@ test.describe('pages not found, greyed', () => {
   test('nothing found greys every page and says so; the line is the one place for the choice, and the search panel rests the setting for empty sections (scenarios: Nothing found, Greyed)', async ({ page }) => {
     await greyedAttack(page);
     await search(page).fill('zzzzqqqq');
-    await expect(page.getByTestId('results-count')).toHaveText('No slide matches “zzzzqqqq”.');
+    await expect(page.getByTestId('results-count')).toHaveText('No page matches “zzzzqqqq”.');
     await expect(page.getByTestId('empty')).toHaveCount(0);
     await expect(page.locator('.tile').first()).toHaveClass(/\bdim\b/);
     await expect(page.locator('.tile:not(.dim)')).toHaveCount(0);

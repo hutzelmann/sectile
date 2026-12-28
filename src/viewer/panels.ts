@@ -3,7 +3,7 @@
  * its parts, the options of the search and the short note at the bottom; which of them is open.
  */
 import { html, nothing, type ReactiveController, type TemplateResult } from 'lit';
-import { cardWord, type DocumentModel, type Heading } from '../core/model.js';
+import type { DocumentModel, Heading } from '../core/model.js';
 import type { Tag } from '../core/tags.js';
 import { countName, deckStatistics, formatSize, outsideName, type StatisticsCounts } from '../core/statistics.js';
 import { drawn, type ViewerParts } from './parts.js';
@@ -40,8 +40,7 @@ function renderInfo({ model, name, bytes, structure, read, go, others, keys }: I
     ${columns.subsections ? cell(row.subsections) : nothing}
     ${cell(row.slides)}
     ${columns.pages ? cell(row.pages) : nothing}`;
-  const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
-  const word = columns.pages ? 'slide' : 'page';
+  const pages = (count: number) => `${count} page${count === 1 ? '' : 's'}`;
   return html`
     <div class="popover info-panel" data-testid="info" role="group" aria-label="About this PDF" tabindex="-1">
       <div class="info-head">
@@ -49,16 +48,16 @@ function renderInfo({ model, name, bytes, structure, read, go, others, keys }: I
         <span class="info-size" data-testid="info-size">${[size, reading].filter(Boolean).join(' · ')}</span>
       </div>
       ${stats.rows.length === 0 ? html`
-        <p class="info-line" data-testid="info-line">${plural(stats.total.slides, word)}${columns.pages
-          ? ` · ${plural(stats.total.pages, 'page')}` : ''}</p>` : html`
+        <p class="info-line" data-testid="info-line">${pages(stats.total.slides)}${columns.pages
+          ? ` · ${stats.total.pages} with all steps` : ''}</p>` : html`
         <table class="info-table" data-testid="info-table">
           <thead>
             <tr>
               <th scope="col">${stats.kind[0].toUpperCase()}${stats.kind.slice(1)}</th>
               ${columns.sections ? html`<th scope="col">Sections</th>` : nothing}
               ${columns.subsections ? html`<th scope="col" title="Subsections" aria-label="Subsections">Subsec.</th>` : nothing}
-              <th scope="col">${columns.pages ? 'Slides' : 'Pages'}</th>
-              ${columns.pages ? html`<th scope="col">Pages</th>` : nothing}
+              <th scope="col">Pages</th>
+              ${columns.pages ? html`<th scope="col">With all steps</th>` : nothing}
             </tr>
           </thead>
           <tbody>
@@ -80,7 +79,7 @@ function renderInfo({ model, name, bytes, structure, read, go, others, keys }: I
       ${others}
       <!-- Known only once the text is read: it comes last, so that nothing above it moves under the pointer when it appears. -->
       ${named === 0 ? nothing : html`
-        <p class="info-line" data-testid="info-read-titles">${named} of ${plural(model.frames.length, word)} ${named === 1 ? 'has' : 'have'} no title in the PDF: it is read from the ${word}.</p>`}
+        <p class="info-line" data-testid="info-read-titles">${named} of ${pages(model.frames.length)} ${named === 1 ? 'has' : 'have'} no title in the PDF: it is read from the page.</p>`}
     </div>`;
 }
 
@@ -137,12 +136,11 @@ function renderFoot(foot: Contents['foot'], feet: readonly string[]): TemplateRe
 
 function renderToc({ model, current, shown, matches, counts, pages, go, goPart, foot, by, feet }: Contents): TemplateResult {
   // What the number beside a heading is: the tooltip, which is also the accessible description
-  // beside the name. A count is of slides only where a slide is built up over several pages.
-  const unit = cardWord(model);
+  // beside the name.
   const said = (heading: Heading) => {
     if (pages) return `page ${model.frames[heading.frameIndex]?.label ?? ''}`.trim();
     const count = counts.get(heading.id) ?? 0;
-    return `${count} ${count === 1 ? unit : `${unit}s`}`;
+    return `${count} page${count === 1 ? '' : 's'}`;
   };
   return html`
     <nav class="toc" aria-label="Table of contents" data-testid="toc">
@@ -385,8 +383,7 @@ export class Panels implements ReactiveController {
   /** The one note at the bottom, a newer in the place of an older, with its button and a cross where it offers something; below it, in a narrow viewer, the strip of the selection. */
   note(): TemplateResult {
     const { noteAction } = this.state;
-    // What a tap does is said by the extension that has it select: the hint for tapping is not shown beside it.
-    const note = this.state.note.startsWith('Tap a ') && this.#parts.extensions.tapSelects() ? '' : this.state.note;
+    const { note } = this.state;
     // The strip stands last, at the edge: a note that comes and goes above it does not move "Copy" and "Clear" from under a finger.
     return html`<div class="note" role="status" data-testid="note" ?hidden=${note === ''}><span>${note}</span>${noteAction ? html`
       <button data-testid="note-action" @click=${() => { noteAction.run(); this.say(''); }}>${noteAction.label}</button>

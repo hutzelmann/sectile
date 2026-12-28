@@ -1,4 +1,4 @@
-// What the slides are compared with: the words for it, the menu to choose it and the button
+// What the pages are compared with: the words for it, the menu to choose it and the button
 // that marks a state as seen.
 import { CARET, menuButton } from './menu.js';
 import { clock } from './util.js';
@@ -84,10 +84,10 @@ export function sinceControls(current) {
   const word = document.createElement('span');
   word.textContent = 'Changes';
   const since = menuButton({
-    testid: 'since', label: 'What the slides are compared with',
+    testid: 'since', label: 'What the pages are compared with',
     fill: (add) => fillChoices(add, current()),
   });
-  since.button.title = 'What the slides are compared with';
+  since.button.title = 'What the pages are compared with';
   const note = document.createElement('span');
   note.className = 'sw-note';
   note.dataset.testid = 'since-note';

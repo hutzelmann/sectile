@@ -19,10 +19,10 @@ import type { ExtensionHost } from './host.js';
 import { structureStyles } from './styles/structure.js';
 
 /** What the PDF has instead of sections. */
-function bookmarkSentence({ bookmarks, levels, slides, pages }: PdfFacts): string {
+function bookmarkSentence({ bookmarks, levels, slides }: PdfFacts): string {
   if (bookmarks === 0) return 'It has no bookmarks.';
   if (levels > 1) return 'Its bookmarks form no sections.';
-  if (bookmarks === slides) return `It has a bookmark for every ${slides === pages ? 'page' : 'slide'}, all on one level.`;
+  if (bookmarks === slides) return 'It has a bookmark for every page, all on one level.';
   return `It has ${bookmarks} ${bookmarks === 1 ? 'bookmark' : 'bookmarks'}, all on one level.`;
 }
 

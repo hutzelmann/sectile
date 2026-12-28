@@ -95,7 +95,7 @@ export function repeatedNames(items: readonly RawOutlineItem[]): RepeatedNames {
     ...(headings >= AT_LEAST && headings >= ofHeadings * MANY_HEADINGS
       ? [`${are(headings, ofHeadings, 'heading', 'headings')} ${headings === 1 ? 'is' : 'are'} named exactly like the first page below`] : []),
     ...(alike >= AT_LEAST && alike >= titled.length * MANY_SLIDES
-      ? [`${are(alike, titled.length, 'slide', 'slides')} ${alike === 1 ? 'has' : 'have'} the same title as the page beside`] : []),
+      ? [`${are(alike, titled.length, 'page', 'pages')} ${alike === 1 ? 'has' : 'have'} the same title as the page beside`] : []),
   ];
   const finding = said.length > 0 ? `${said.join(', and ')}. The assistant can name them better.` : null;
   return { headings, ofHeadings, slides: alike, ofSlides: titled.length, finding };

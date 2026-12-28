@@ -78,9 +78,9 @@ test.describe('where a finger points', () => {
   const sizes = (page: Page, selector: string) => viewer(page).locator(selector).evaluateAll((all) => all
     .map((element) => element.getBoundingClientRect()).filter((box) => box.width > 0).map((box) => Math.round(Math.min(box.width, box.height))));
 
-  test('the hint for tapping is not shown while editing, where a tap selects', async ({ page }) => {
+  test('no line stands at the bottom, before and while editing, where the field says that a tap selects', async ({ page }) => {
     await overview(page, 'plain.pdf');
-    await expect(note(page)).toHaveText('Tap a page to enlarge it. Press and hold to select it.');
+    await expect(note(page)).toBeHidden();
     await viewer(page).getByTestId('edit-tool').tap();
     await viewer(page).getByTestId('edit-tag').tap();
     await expect(viewer(page).getByTestId('tag-for')).toContainText('Tap a page to select it');

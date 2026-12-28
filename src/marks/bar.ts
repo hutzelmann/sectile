@@ -87,13 +87,13 @@ function section(state: MarkState): TemplateResult {
     ${kinds.map((kind) => kindButton(state, placed!, kind))}
     ${state.frames.length > 0 ? html`
       <button class="changes-toggle" data-testid="marks-only" aria-pressed=${state.only ? 'true' : 'false'}
-        title="Show only the slides that carry marks"
+        title="Show only the pages that carry marks"
         @click=${() => toggleOnly(state)}>${icon('focus')}<span>Only marked</span></button>
       <button class="tool" data-testid="mark-prev" aria-label="Previous mark" title="Previous mark"
         @click=${() => step(state, -1)}>${icon('prev')}</button>
       <button class="tool" data-testid="mark-next" aria-label="Next mark" title="Next mark"
         @click=${() => step(state, 1)}>${icon('next')}</button>
-      <button class="changes-toggle" data-testid="marks-select" title="Select the slides that carry marks"
+      <button class="changes-toggle" data-testid="marks-select" title="Select the pages that carry marks"
         @click=${() => ctx.select(state.frames)}>Select</button>` : nothing}
     ${unplaced.length > 0 ? html`
       <span class="changes-note" data-testid="marks-unplaced"

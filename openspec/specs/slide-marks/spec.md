@@ -264,7 +264,7 @@ include its shown marks. Setting marks SHALL announce nothing.
 
 #### Scenario: Names
 - **WHEN** `1:03` carries one `open` and two `later` marks, all shown
-- **THEN** its slide is named "Slide 1:03: <its title>, 1 open, 2 later" and its tag is a button in
+- **THEN** its card is named "Page 1:03: <its title>, 1 open, 2 later" and its tag is a button in
   the tab order of the card
 
 ### Requirement: The bar's button when no mark is shown

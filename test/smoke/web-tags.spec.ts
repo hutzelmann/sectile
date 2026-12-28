@@ -428,7 +428,7 @@ test.describe('a PDF with tags of its own', () => {
       const viewer = document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!;
       viewer.selection = viewer.model!.frames[at].name;
     }, own[0]);
-    await expect(shown(page).getByTestId('tag-for')).toContainText('1 slide selected');
+    await expect(shown(page).getByTestId('tag-for')).toContainText('1 page selected');
     await expect(pickOf(page, 'grapnel')).toHaveAttribute('aria-checked', 'true');
     await expect(pickOf(page, 'grapnel')).toHaveAccessibleName(/from the PDF$/);
     await expect(pickOf(page, 'grapnel')).toHaveAttribute('aria-disabled', 'true');

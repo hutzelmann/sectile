@@ -110,7 +110,7 @@ the slide has a read title. "About this PDF" SHALL say how many slides have a re
 
 #### Scenario: A deck without bookmarks
 - **WHEN** a deck without bookmarks is shown and its text is read
-- **THEN** the card of the fourth slide shows its heading, and its name is "Slide 4: " and
+- **THEN** the card of the fourth slide shows its heading, and its name is "Page 4: " and
   the heading
 
 #### Scenario: A bookmark wins

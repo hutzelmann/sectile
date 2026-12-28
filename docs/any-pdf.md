@@ -7,7 +7,7 @@ How much you see depends on what is in there.
 
 A page is named by its page label, the number a PDF reader shows (`2:14`, `vii`, `12`).
 
-- Neighbouring pages with the same label are the steps of one slide, shown as one card.
+- Neighbouring pages of the PDF with the same label are the steps of one page, shown as one card.
 - A PDF without page labels has one card per page, named by the page number.
 - A label that appears again later gets the page added: `1` and `1 (p. 14)`.
 - Cards take the shape of the first page. A PDF that mixes shapes shows them in that box.

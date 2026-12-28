@@ -136,7 +136,7 @@ test.describe('about this PDF', () => {
     await openDeck(page);
     await page.getByTestId('info-toggle').click();
     expect(await infoTable(page)).toEqual([
-      ['Chapter', 'Sections', 'Subsec.', 'Slides', 'Pages'],
+      ['Chapter', 'Sections', 'Subsec.', 'Pages', 'With all steps'],
       ['Before the first chapter', '–', '–', '2', '2'],
       ['0. Organization', '3', '–', '13', '22'],
       ['1. Introduction', '3', '2', '13', '22'],
@@ -176,7 +176,7 @@ test.describe('about this PDF', () => {
   test('leaves out Subsections without groups (scenario: No subsections)', async ({ page }) => {
     await openDeck(page, './?file=sections.pdf');
     await page.getByTestId('info-toggle').click();
-    expect((await infoTable(page))[0]).toEqual(['Chapter', 'Sections', 'Slides', 'Pages']);
+    expect((await infoTable(page))[0]).toEqual(['Chapter', 'Sections', 'Pages', 'With all steps']);
   });
 
   test('gives one line for a PDF without headings (scenario: Plain PDF)', async ({ page }) => {

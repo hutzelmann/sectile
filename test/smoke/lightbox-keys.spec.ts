@@ -78,7 +78,7 @@ test.describe('keys of the lightbox', () => {
     // The step in words, the card's number after the place where it says something else, and all of it in the name.
     await expect(page.locator('sectile-lightbox .steps')).toHaveText('step 2 of 3');
     await expect(page.getByTestId('lightbox-label')).toBeVisible();
-    await expect(dialog(page)).toHaveAttribute('aria-label', `Slide 0:03, ${index + 1} of ${total}, step 2 of 3`);
+    await expect(dialog(page)).toHaveAttribute('aria-label', `Page 0:03, ${index + 1} of ${total}, step 2 of 3`);
     await page.keyboard.press('End');
     await expect(place).toHaveText(`${total} of ${total}`);
     // Not in the presentation.
@@ -103,13 +103,13 @@ test.describe('keys of the lightbox', () => {
     await page.getByRole('button', { name: 'Next' }).click();
     await at(page, '0:03 2/3');
     await page.keyboard.type('2:05');
-    await expect(note(page)).toHaveText('Go to slide 2:05');
+    await expect(note(page)).toHaveText('Go to page 2:05');
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('lightbox-label')).toHaveText('2:05');
     await expect(note(page)).toBeHidden();
     await page.keyboard.type('99');
     await page.keyboard.press('Enter');
-    await expect(note(page)).toHaveText('Slide 99 was not found.');
+    await expect(note(page)).toHaveText('Page 99 was not found.');
     // Stepping drops what was typed.
     await page.keyboard.type('1');
     await page.keyboard.press('ArrowRight');

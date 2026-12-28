@@ -345,7 +345,7 @@ test.describe('a mouse', () => {
       await expect(page.getByTestId('selection-toggle')).toBeVisible();
       expect(await places(), `at ${width}`).toEqual(before);
       if (width !== 1280) continue;
-      await expect(page.getByTestId('note')).toHaveText('Double-click a slide to enlarge it. ? shows the keys.');
+      await expect(page.getByTestId('note')).toHaveText('Double-click a page to enlarge it. ? shows the keys.');
       await page.reload();
       await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
       await tile(page, '0:02').locator('.thumb').click();
@@ -376,7 +376,7 @@ test.describe('a mouse', () => {
   test('is told no more once a page was enlarged by Enter or by a link, and the line that stands goes (scenario: Not told to who knows)', async ({ page }) => {
     await openDeck(page);
     await tile(page, '0:03').locator('.thumb').click();
-    await expect(page.getByTestId('note')).toHaveText('Double-click a slide to enlarge it. ? shows the keys.');
+    await expect(page.getByTestId('note')).toHaveText('Double-click a page to enlarge it. ? shows the keys.');
     await page.keyboard.press('Enter');
     await expect(dialog(page)).toBeVisible();
     await expect(page.getByTestId('note')).toBeHidden();

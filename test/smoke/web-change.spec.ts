@@ -302,8 +302,8 @@ test('a joined overview: sections added for its PDFs are changed and removed the
   await page.getByTestId('lecture-open').click();
   await expect.poll(() => chapters(page)).toEqual(['Start', 'End', 'Fresh', 'End']);
   // Removed for all there: back in the list they are without sections again. The overview is
-  // the one that was left, so its table of contents is still open.
-  await expect(page.getByTestId('toc')).toBeVisible();
+  // the one that was left; the table of contents that editing had opened closed with the editing.
+  await expect(page.getByTestId('toc')).toBeHidden();
   await changeSections(page);
   await page.getByTestId('sections-remove').click();
   await expect(page.getByTestId('edit-said')).toHaveText('Sections removed from 2 PDFs.');

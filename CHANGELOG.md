@@ -16,8 +16,8 @@ the viewer's files, has the licences of everything shipped.
 
 **Overview**
 
-- Each chapter has its own colour in the grid, the table of contents and a map. A slide built
-  up over several pages is one card. Several PDFs can be one overview.
+- Each chapter has its own colour in the grid, the table of contents and a map. A page built
+  up in steps is one card, and counts as one page ("54 pages · 90 with all steps"). Several PDFs can be one overview.
 - Zoom from the whole PDF to one page per row; fold pages into piles, then sections and chapters.
 - Select pages with mouse, keys or a finger held on a page; copy their numbers, in an overview
   of several PDFs with the name of each PDF.
@@ -88,12 +88,13 @@ the viewer's files, has the licences of everything shipped.
 - Buttons an extension draws on a page or heading are Tab stops of that page or heading. The
   pages are a grid of rows and cells for assistive technology.
 - `selectionchange` now also comes from touch devices, where a finger held on a page selects it.
-  Where a finger points, the viewer says so once per browser in a note.
 - A viewer narrower than 640 px shows the selection in a strip below the pages and has no button
   for it in the toolbar.
 - The toolbar has a gear, "Settings", and no "Map" button: the map is switched there. `no-settings`
   hides the gear and its panel. `minimap`, `talk-line` and `appearance`, where your page sets
-  them, decide, and the reader cannot change that setting. Without `appearance` and without a
+  them, are what the viewer starts with; the reader can still switch them, unless `no-settings`
+  is set too. Without `appearance` and without a
   choice of the reader the viewer follows the `color-scheme` of your page, as before.
 - "Copy" in an overview of several PDFs gives "Networks: 3, 7 · Storage: 2"; the `selection`
   property and `selectionchange` keep the range form.
+- The viewer says "page" for every kind of PDF. `cardWord` is no longer exported.

@@ -33,10 +33,6 @@ export const settings = css`
     font: inherit;
     cursor: pointer;
   }
-  .set-row button:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
   /* A switch: the knob moves to the right, onto the accent, when it is on. */
   .set-switch span {
     display: block;

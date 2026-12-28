@@ -73,7 +73,7 @@ test('fires once for each move and for closing, not for redraws', async ({ page 
     await page.keyboard.press('Enter');
   })).toEqual(['1:02 0 large']);
   // A link on the page.
-  expect(await fired(page, () => page.getByTitle('Go to linked slide').click())).toEqual([expect.stringMatching(/^3:01 \d large$/)]);
+  expect(await fired(page, () => page.getByTitle('Go to linked page').click())).toEqual([expect.stringMatching(/^3:01 \d large$/)]);
   expect(await fired(page, () => open(page, '3:01'))).toEqual([]);
   // Redraws: another size, the zoom of the grid, an update of the element.
   expect(await fired(page, () => page.setViewportSize({ width: 800, height: 600 }))).toEqual([]);

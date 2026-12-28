@@ -63,7 +63,7 @@ those words. The order of the cards says where a PDF stands: a card SHALL say it
 its title only where the titles of the group are missing or alike, and never a number alone.
 A lecture SHALL never open by itself: files that are exactly one lecture stand in the list as
 it, and the control that opens it has the focus once all of them are read.
-Under its title a lecture SHALL say the count of its PDFs and of their pages, with "1 PDF" for
+Under its title a lecture SHALL say the count of its PDFs and of their pages (counted as on the cards), with "1 PDF" for
 one; where it is called by its count alone ("7 PDFs"), the count SHALL NOT be said a second time.
 A group of one PDF SHALL NOT offer to be shown separately.
 

@@ -105,5 +105,7 @@ describe('the blocks of the web page\'s list', () => {
     // A group of one PDF is called as that PDF; a name that happens to read "1 PDF" is a name.
     expect(lectureNote({ ...one, name: 'a' })).toBe('1 PDF · 10 pages');
     expect(lectureNote({ ...one, name: '1 PDF' })).toBe('1 PDF · 10 pages');
+    // The list counts a page that builds up in steps once, as the overview does.
+    expect(lectureNote({ ...one, name: 'a' }, () => 6)).toBe('1 PDF · 6 pages');
   });
 });

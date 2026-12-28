@@ -72,7 +72,7 @@ of a card and its tooltip SHALL say that a card can be moved and dragged.
 ### Requirement: Quiet cards
 A card SHALL show the first page, what the PDF is called, its file name where a title stands in
 its place, and one line of facts that does not wrap: what it is, where an answer said so, its
-page count, and the date of the file where names alone do not tell two PDFs apart. That sections
+page count (a page that builds up in steps counted once, as the overview counts), and the date of the file where names alone do not tell two PDFs apart. That sections
 were added SHALL be shown only where the PDFs of the list differ in it, as a small mark with
 its words in a tooltip, and with the words beside it where a card is a row; the name of the card
 for a screen reader SHALL say it always. The words SHALL be "Sections changed" where the PDF
@@ -439,7 +439,7 @@ browser beyond its own lifetime: no file, no preview, no text and no file name, 
 of the browser, and looking whether an earlier visit kept something SHALL create nothing
 there. What it keeps to show a PDF again at once is in memory only. Settings of the reader
 that name no PDF may be kept, whatever "Keep on this device" says: the zoom, the settings of the
-viewer's panel "Settings", and which of the viewer's panels and hints were open or shown; each
+viewer's panel "Settings", and which of the viewer's panels were open and that a mouse was told how a page is enlarged; each
 is a number or a word of the viewer's own, and "Reset settings" removes them. The start page
 and the list SHALL have the appearance chosen in a viewer's settings: at once when it is
 changed, and from the first drawing of a later visit, never the other colours first.

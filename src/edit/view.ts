@@ -218,7 +218,7 @@ export function drawLine(state: EditState, host: HTMLElement, work: TagWork): vo
     <span class="edit-what">${unsafeHTML(PENCIL)}<span>Editing</span></span>
     <span class="edit-said" role="status" aria-live="polite" data-testid="edit-said">${state.line}</span>
     ${tagTool(work)}
-    ${state.offered ? html`<button class="edit-here" data-testid="edit-here" title="Start a section at the first selected ${work.word}" @click=${() => state.startHere()}>Section<span> here</span></button>` : nothing}
+    ${state.offered ? html`<button class="edit-here" data-testid="edit-here" title="Start a section at the first selected page" @click=${() => state.startHere()}>Section<span> here</span></button>` : nothing}
     <button class="edit-ask" data-testid="edit-ask" aria-haspopup="dialog" title="An AI assistant writes them" @click=${() => ask(state, work)}>Ask for ${asksTags(state, work) ? 'tags' : 'sections'}</button>
     <button class="edit-done" data-testid="edit-done" title="Leave editing. Nothing is discarded." @click=${() => end(state)}>Done</button>
     <button class="edit-undo" data-testid="edit-undo" aria-disabled=${none ? 'true' : 'false'} title=${none ? 'Nothing to undo yet' : 'Undo the last change'}

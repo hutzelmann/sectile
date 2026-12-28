@@ -2,7 +2,7 @@
  * What can be seen to be wrong with an outline: in the model it gives, and in whether its
  * titles stand on their pages.
  */
-import { cardWord, framesUnder, type DocumentModel, type RawOutlineItem } from './model.js';
+import { framesUnder, type DocumentModel, type RawOutlineItem } from './model.js';
 import { nameParts } from './names.js';
 
 /** A chapter with a greater share of the slides holds nearly all of them. */
@@ -26,13 +26,12 @@ const many = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function chapterWarnings(model: DocumentModel): string[] {
   const { chapters, frames } = model;
-  const word = cardWord(model);
   const warnings: string[] = [];
   if (chapters.some((chapter) => framesUnder(chapter).length > frames.length * NEARLY_ALL)) {
-    warnings.push(`One chapter holds nearly every ${word}. A level may be missing or one too many.`);
+    warnings.push(`One chapter holds nearly every page. A level may be missing or one too many.`);
   }
   if (chapters.length > frames.length * TOO_MANY_CHAPTERS) {
-    warnings.push(`There are ${many(chapters.length, 'chapter')} for ${many(frames.length, word)}.`);
+    warnings.push(`There are ${many(chapters.length, 'chapter')} for ${many(frames.length, 'page')}.`);
   }
   return warnings;
 }
@@ -82,7 +81,7 @@ function listWarnings({ frames, frameOfPage, headings, leafBookmarks }: Document
   }
   const missing = frames.length - listed(outline, frameOfPage).size;
   if (missing <= frames.length * MISSING) return [];
-  return [`${many(missing, cardWord({ frames }))} ${missing === 1 ? 'is' : 'are'} missing from the list.`];
+  return [`${many(missing, 'page')} ${missing === 1 ? 'is' : 'are'} missing from the list.`];
 }
 
 /** What looks wrong in the model an outline gave. */
@@ -92,7 +91,7 @@ export function judgeOutline(model: DocumentModel, outline: readonly RawOutlineI
   const titled = frames.filter((frame) => frame.title !== null).length;
   const warnings = [...chapterWarnings(model), ...emptyHeadings(model), ...listWarnings(model, outline)];
   // The titles these sections give: fewer than those the pages show themselves.
-  const summary = `${many(chapters.length, 'chapter')}, ${many(sections, 'section')}; they name ${titled} of ${many(frames.length, cardWord(model))}.`;
+  const summary = `${many(chapters.length, 'chapter')}, ${many(sections, 'section')}; they name ${titled} of ${many(frames.length, 'page')}.`;
   return { summary, warnings };
 }
 

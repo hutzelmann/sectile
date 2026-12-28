@@ -99,9 +99,9 @@ test.describe('greyed pages and the keys of the grid', () => {
     await greyedAttack(page);
     await expect(page.locator('.sheet')).toHaveAttribute('role', 'grid');
     await expect(tile(page, '0:04')).toHaveAttribute('role', 'gridcell');
-    await expect(tile(page, '0:04').getByRole('button', { name: 'Slide 0:04: Seafaring Principles 0.1.3, not found', exact: true })).toBeVisible();
-    await expect(page.getByRole('gridcell', { name: /^Slide 0:04: Seafaring Principles 0\.1\.3, not found/ })).toHaveCount(1);
-    await expect(tile(page, '0:03').getByRole('button', { name: 'Slide 0:03: Anchorage Models 0.1.2', exact: true })).toBeVisible();
+    await expect(tile(page, '0:04').getByRole('button', { name: 'Page 0:04: Seafaring Principles 0.1.3, not found', exact: true })).toBeVisible();
+    await expect(page.getByRole('gridcell', { name: /^Page 0:04: Seafaring Principles 0\.1\.3, not found/ })).toHaveCount(1);
+    await expect(tile(page, '0:03').getByRole('button', { name: 'Page 0:03: Anchorage Models 0.1.2', exact: true })).toBeVisible();
     // Selected, the greyed cell says so as any other.
     await tile(page, '0:04').locator('.thumb').click();
     await expect(tile(page, '0:04')).toHaveAttribute('aria-selected', 'true');
@@ -197,7 +197,7 @@ test.describe('greyed pages under a finger, in a narrow viewer', () => {
       // Both at once: the line below the toolbar and the strip below the grid.
       await expect(page.getByTestId('results')).toBeVisible();
       await expect(page.getByTestId('selection')).toBeVisible();
-      await expect(page.getByTestId('selection-count')).toHaveText('3 slides');
+      await expect(page.getByTestId('selection-count')).toHaveText('3 pages');
       const { left, lineBottom, stripTop } = await room(page);
       expect(stripTop).toBeGreaterThan(lineBottom);
       expect(left).toBeGreaterThanOrEqual(844 * 0.7);

@@ -14,7 +14,7 @@ test.describe('folding a group', () => {
     await expect(tile(page, '1:10')).toHaveCount(0);
     expect(await order(rowOf(page, '1:12'))).toEqual(['h3:Topic 1', 'stub', 'h3:Topic 2', '1:12', '1:13']);
     await expect(stub(page)).toHaveCount(1);
-    await expect(stub(page)).toHaveAttribute('title', 'Topic 1: show the 2 slides');
+    await expect(stub(page)).toHaveAttribute('title', 'Topic 1: show the 2 pages');
     await expect(stub(page).locator('.stub-count')).toHaveText('2');
     await expect(name(page, 'Topic 1')).toHaveAttribute('aria-expanded', 'false');
     const place = await box(stub(page));

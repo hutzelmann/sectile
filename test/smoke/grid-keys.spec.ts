@@ -29,7 +29,7 @@ async function go(page: Page, key: string, what: string): Promise<void> {
 test.describe('Tab and the grid', () => {
   test('comes in at the first page in view, goes through what it offers and leaves (scenario: One stop)', async ({ page }) => {
     await openDeck(page);
-    await page.getByTestId('info-toggle').focus();
+    await page.getByTestId('settings-toggle').focus();
     // The toolbar ends with the download; the next stop is the first page, then what it offers, then nothing more of the grid.
     await go(page, 'Tab', 'tool');
     await go(page, 'Tab', '1 thumb');
@@ -155,7 +155,7 @@ test.describe('roles and numbers for assistive technology', () => {
     await openDeck(page);
     const sheet = page.locator('.sheet');
     await expect(sheet).toHaveRole('grid');
-    await expect(sheet).toHaveAccessibleName('Slides');
+    await expect(sheet).toHaveAccessibleName('Pages');
     await expect(sheet).toHaveAttribute('aria-multiselectable', 'true');
     const facts = await sheet.evaluate((element) => {
       const rows = [...element.querySelectorAll('[role="row"]')];
@@ -175,7 +175,7 @@ test.describe('roles and numbers for assistive technology', () => {
     expect(Math.max(...facts.numbers)).toBeLessThanOrEqual(facts.count);
     // Headings stay headings, inside their cell; a page is a button in its cell.
     await expect(sheet.getByRole('row').getByRole('gridcell').getByRole('heading', { name: '0. Organization', level: 1 })).toBeVisible();
-    await expect(sheet.getByRole('gridcell').getByRole('button', { name: /^Slide 0:01/ })).toBeVisible();
+    await expect(sheet.getByRole('gridcell').getByRole('button', { name: /^Page 0:01/ })).toBeVisible();
     await tile(page, '0:02').locator('.thumb').focus();
     await page.keyboard.press('Space');
     await expect(sheet.getByRole('gridcell', { selected: true })).toHaveCount(1);

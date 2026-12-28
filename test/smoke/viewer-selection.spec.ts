@@ -18,7 +18,7 @@ test.describe('the selection panel on demand', () => {
     await tile(page, '0:02').locator('.thumb').click();
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.getByTestId('selection')).toContainText('1 slide');
+    await expect(page.getByTestId('selection')).toContainText('1 page');
     await expect(page.getByTestId('selection-text')).toHaveText('0:02');
   });
 
@@ -72,7 +72,7 @@ test.describe('selecting slides', () => {
     await tile(page, '0:06').locator('.thumb').click({ modifiers: ['Shift'] });
     expect(await selectedLabels(page)).toEqual(['0:02', '0:03', '0:04', '0:05', '0:06']);
     await expect(page.getByTestId('selection-text')).toHaveText('0:02-0:06');
-    await expect(page.getByTestId('selection')).toContainText('5 slides');
+    await expect(page.getByTestId('selection')).toContainText('5 pages');
 
     await tile(page, '0:04').locator('.thumb').click({ modifiers: [mod] });
     expect(await selectedLabels(page)).toEqual(['0:02', '0:03', '0:05', '0:06']);
@@ -96,7 +96,7 @@ test.describe('selecting slides', () => {
     if (browserName === 'chromium') {
       await context.grantPermissions(['clipboard-read', 'clipboard-write']);
       await page.getByTestId('selection-copy').click();
-      await expect(page.getByTestId('note')).toHaveText('Copied the slide numbers: 0:02-0:04, 0:08');
+      await expect(page.getByTestId('note')).toHaveText('Copied the page numbers: 0:02-0:04, 0:08');
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('0:02-0:04, 0:08');
     }
     // The words of the phone's strip, and no "–" or "×" beside them.
@@ -130,7 +130,7 @@ test.describe('selecting slides', () => {
     await expect(tile(page, '1:02')).toBeInViewport(); // the first selected slide is brought into view
     await expect(page.getByTestId('selection-text')).toHaveText('1:02-1:04, 2:01');
     expect(await selectedLabels(page)).toEqual(expect.arrayContaining(['1:02', '1:03', '1:04']));
-    await expect(page.getByTestId('selection')).toContainText('4 slides');
+    await expect(page.getByTestId('selection')).toContainText('4 pages');
 
     await tile(page, '1:03').locator('.thumb').click({ modifiers: [mod] });
     expect(hash(page)).toBe('#sel=1:02,1:04,2:01');
@@ -163,7 +163,7 @@ test.describe('selecting slides', () => {
     await expect(page.getByTestId('search-status')).toContainText('13 of 54');
     await page.locator('.tile .thumb').first().focus();
     await page.keyboard.press(`${mod}+a`);
-    await expect(page.getByTestId('selection')).toContainText('13 slides');
+    await expect(page.getByTestId('selection')).toContainText('13 pages');
     await expect(page.getByTestId('selection-text')).toHaveText('3:01-3:13');
   });
 

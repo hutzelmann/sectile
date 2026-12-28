@@ -7,6 +7,20 @@ import { asFile, card, cards, covered, fixture, open, pick, pickOpen, removeCard
 test.describe('the list', () => {
   test.beforeEach(({ page }) => open(page));
 
+  test('counts a page that builds up in steps once, on the card, in the tab and in the overview (scenario: Pages built up in steps)', async ({ page }) => {
+    await pick(page, 'deck.pdf');
+    await covered(page, 1);
+    // The file has 90 pages: 54 are shown, each with its steps.
+    await expect(card(page, 'deck.pdf').locator('.meta')).toHaveText('54 pages');
+    await expect(card(page, 'deck.pdf')).toHaveAccessibleName(/, 54 pages, /);
+    await card(page, 'deck.pdf').click();
+    await shown(page, 'deck.pdf');
+    await expect(page).toHaveTitle(/ - 54 pages - sectile$/);
+    await viewer(page).getByTestId('info-toggle').click();
+    await expect(viewer(page).getByTestId('info-table').locator('thead')).toHaveText(/Pages\s*With all steps/);
+    await expect(viewer(page).getByTestId('info-table').locator('tfoot')).toHaveText(/54\s*90\s*$/);
+  });
+
   test('shows a card with first page, pages and size for each PDF (scenario: Several PDFs)', async ({ page }) => {
     await pick(page, ...TALK);
     await covered(page, 3);

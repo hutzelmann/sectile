@@ -37,7 +37,7 @@ test.describe('search', () => {
     await openDeck(page);
     await page.getByTestId('search').fill('zzzzqqqq');
     // Said once, in the empty grid, with the word the PDF has: the line above it does not repeat it.
-    await expect(page.getByTestId('empty')).toHaveText('No slide matches “zzzzqqqq”.');
+    await expect(page.getByTestId('empty')).toHaveText('No page matches “zzzzqqqq”.');
     await expect(page.getByTestId('results')).toHaveCount(0);
     await expect(page.locator('.tile')).toHaveCount(0);
     await page.keyboard.press('Escape');

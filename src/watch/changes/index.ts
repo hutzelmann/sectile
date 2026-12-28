@@ -43,7 +43,7 @@ export function changes(options: ChangesOptions = {}): ChangesExtension & { read
     document: (deck, was) => state.document(deck, was),
     filter: () => (state.only && state.diff ? {
       frames: new Set(state.flagged),
-      empty: 'No slide changed against the earlier version.',
+      empty: 'No page changed against the earlier version.',
       lift: () => {
         state.only = false;
         state.ctx?.refresh();

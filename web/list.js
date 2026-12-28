@@ -2,6 +2,7 @@
 import { formatSize, nameKey } from './sectile.js';
 import { cardName, lectureNote, problemText, readyNote, reasonOf } from './collection.js';
 import { $, byTest, element } from './dom.js';
+import { pagesShown } from './headings.js';
 import { cardTool, renameButton } from './move.js';
 import { setApart } from './arrange.js';
 import { blocks, canOpen, state, touch } from './state.js';
@@ -23,7 +24,8 @@ const sectionsWords = (changed) => (changed ? 'Sections changed' : 'Sections add
 
 /** The lines of a card below its title: the file where the title does not name it, and one line of what it is. */
 function cardLines(entry, { read, kind, marked, changed }, date) {
-  const pages = entry.pages === null ? null : `${entry.pages} ${entry.pages === 1 ? 'page' : 'pages'}`;
+  const count = pagesShown(entry);
+  const pages = count === null ? null : `${count} ${count === 1 ? 'page' : 'pages'}`;
   const facts = element('span', { class: 'facts' }, element('span', { class: 'meta' }, [kind, pages, date].filter(Boolean).join(' · ')));
   if (marked) {
     // Said only where the PDFs differ in it: a mark, with its words for the pointer; the name of the card says it too.
@@ -53,7 +55,7 @@ function fillCard(button, entry, label, said = {}) {
   if (entry.cover) cover.append(entry.cover);
   const date = dateOf(entry);
   const name = [label, ...(read ? [entry.name] : []), ...(kind ? [kind] : [])].join(', ');
-  button.setAttribute('aria-label', [cardName(name, entry.pages, size), ...(sectioned ? [sectionsWords(changed).toLowerCase()] : []), ...(date === null ? [] : [date])].join(', '));
+  button.setAttribute('aria-label', [cardName(name, pagesShown(entry), size), ...(sectioned ? [sectionsWords(changed).toLowerCase()] : []), ...(date === null ? [] : [date])].join(', '));
   // A long name is cut on the card: the whole of it is the tooltip, with the size of the file.
   button.title = `${entry.name} · ${size}`;
   button.replaceChildren(cover, element('span', { class: 'card-text' }, element('span', { class: 'label' }, label), ...cardLines(entry, { read, kind, marked, changed }, date)));
@@ -159,7 +161,7 @@ function blockOf(block, at, { alone, open, several, differs }) {
   const head = [];
   if (!alone || block.key !== null || actions.length > 0) head.push(element('h2', {}, block.name));
   if (block.kind === 'lecture') head.push(renameButton(block));
-  if (block.kind === 'lecture') head.push(element('p', { class: 'meta', 'data-testid': 'lecture-note' }, lectureNote(block)));
+  if (block.kind === 'lecture') head.push(element('p', { class: 'meta', 'data-testid': 'lecture-note' }, lectureNote(block, pagesShown)));
   if (actions.length > 0) head.push(element('div', { class: 'actions' }, ...actions));
   if (head.length > 0) section.append(element('div', { class: 'block-head' }, ...head));
   section.append(element(lecture ? 'ol' : 'ul', { class: 'cards' },

@@ -230,7 +230,7 @@ test.describe('navigation', () => {
 
   test('says when a linked slide does not exist', async ({ page }) => {
     await openDeck(page, './#p=99:99');
-    await expect(page.getByTestId('note')).toHaveText('Slide 99:99 was not found.');
+    await expect(page.getByTestId('note')).toHaveText('Page 99:99 was not found.');
     await expect(tile(page, '1')).toBeInViewport();
   });
 
@@ -240,7 +240,7 @@ test.describe('navigation', () => {
     await openDeck(page, './?file=deck.pdf');
     await tile(page, '0:04').hover();
     await tile(page, '0:04').locator('.copy').click();
-    await expect(page.getByTestId('note')).toHaveText('Link to slide 0:04 copied.');
+    await expect(page.getByTestId('note')).toHaveText('Link to page 0:04 copied.');
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(copied).toMatch(/\/\?file=deck\.pdf#p=0:04$/);
   });

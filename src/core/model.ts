@@ -515,11 +515,3 @@ export function framesUnder(heading: Heading): Frame[] {
   for (const child of heading.children) out.push(...framesUnder(child));
   return out.sort((a, b) => a.index - b.index);
 }
-
-/**
- * What a card is called in words: a slide where the PDF has slides that build up over several
- * pages, else a page.
- */
-export function cardWord(model: Pick<DocumentModel, 'frames'> | null | undefined): 'slide' | 'page' {
-  return model?.frames.some((frame) => frame.pages.length > 1) ? 'slide' : 'page';
-}

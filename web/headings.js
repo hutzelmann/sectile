@@ -4,6 +4,14 @@ import { sectionsFor, stemOf } from './collection.js';
 
 const made = new Map();
 
+const shown = new WeakMap();
+/** The pages a PDF shows, one that builds up in steps counted once; the count of the file until its page labels are read. */
+export function pagesShown(entry) {
+  if (!entry.pages || !entry.heading) return entry.pages;
+  if (!shown.has(entry)) shown.set(entry, buildModel({ ...entry.heading.raw, outline: [] }).frames.length);
+  return shown.get(entry);
+}
+
 const own = new WeakMap();
 /** Whether a PDF brings sections of its own, as far as its first reading tells; true while that is not known. */
 export function ownSections(entry) {

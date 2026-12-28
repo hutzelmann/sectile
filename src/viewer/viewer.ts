@@ -142,7 +142,7 @@ export class SectileViewer extends LitElement {
   declare workerSrc: string | null;
   /** Hide the download button. */
   declare noDownload: boolean;
-  /** Hide the gear and the panel of the settings; the attributes `appearance`, `talk-line` and `minimap` then fix each. */
+  /** Hide the gear and the panel of the settings; `appearance`, `talk-line` and `minimap` then stay as given. */
   declare noSettings: boolean;
   /** The host page offers the way to change sections (see `sectionsOffer`): the quiet "Sections" button is not shown. */
   declare hostSections: boolean;
@@ -179,7 +179,7 @@ export class SectileViewer extends LitElement {
   declare minimap: 'on' | 'off' | null;
   /** `off`: a presentation does not say, with its leave button, which page of how many is shown. Default: on. */
   declare talkLine: 'on' | 'off' | null;
-  /** The colours: `light` or `dark`, or `device` for those of the system. Default: as the reader chose in the settings, else `device`. */
+  /** The colours the viewer starts with: `light` or `dark`, or `device` for those of the system. Default: as the reader chose in the settings, else `device`. */
   declare appearance: 'device' | 'light' | 'dark' | null;
 
   /** Counts up when what the extensions contribute changed. */

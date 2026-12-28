@@ -54,7 +54,7 @@ export function marks(): MarksExtension & { readonly state: MarkState } {
     lightbox: lightboxPart(state),
     filter: () => (state.only && state.placed ? {
       frames: new Set(state.shown.keys()),
-      empty: 'No slide carries a mark that is shown.',
+      empty: 'No page carries a mark that is shown.',
       lift: () => {
         state.only = false;
         state.ctx?.refresh();

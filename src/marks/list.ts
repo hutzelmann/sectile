@@ -42,7 +42,7 @@ export function listPanel(state: MarkState, host: HTMLElement): void {
   host.classList.add('mark-list');
   host.dataset.testid = 'mark-list';
   host.setAttribute('role', 'group');
-  host.setAttribute('aria-label', `Marks of slide ${frame.label}`);
+  host.setAttribute('aria-label', `Marks of page ${frame.label}`);
   render(html`
     <div class="selection-head">
       <span class="selection-count">Marks of ${frame.label}</span>

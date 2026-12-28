@@ -2,6 +2,7 @@
 // can be told apart. It names PDFs and pages; the address and the state of the history name none.
 import { calledBy } from './sectile.js';
 import { stemOf } from './collection.js';
+import { pagesShown } from './headings.js';
 import { blocks, entryById, lectureByKey, state } from './state.js';
 
 const PLAIN = 'sectile';
@@ -44,7 +45,7 @@ function opened() {
   // What a sections file calls it, what it is called in its group, the title read from it, else its file name.
   const name = state.sections.get(stemOf(entry.name))?.title ?? (block.kind === 'lecture' ? block.lecture.sources[at].title : null)
     ?? (read ? label : entry.name.replace(/\.pdf$/i, ''));
-  return { name, size: entry.pages ? count(entry.pages, 'page') : null };
+  return { name, size: entry.pages ? count(pagesShown(entry), 'page') : null };
 }
 
 /** The page shown enlarged or presented: its number as on its card, and its title where it has one. */

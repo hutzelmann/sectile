@@ -65,8 +65,8 @@ thing. Names in the code, attributes, events and the specs keep theirs.
 
 | Word | For | Not |
 |---|---|---|
-| page | a page of a PDF, and a card in the grid | slide, where nothing is built up |
-| slide | a card that is built up over several pages, and what is presented | |
+| page | what a card shows, and what is presented | slide |
+| step | one of the PDF pages that a page built up in steps consists of | |
 | PDF | a file | deck, document, lecture |
 | group | PDFs that belong together and open as one overview | lecture, course |
 | overview | the grid of one PDF or of one group | |
@@ -87,7 +87,7 @@ thing. Names in the code, attributes, events and the specs keep theirs.
 - Never "upload" for reading a file, and never that files stay "through sectile": they stay on
   the device.
 
-`test/unit/web-wording.test.ts` holds the web page to some of this.
+`test/unit/web-wording.test.ts` holds the web page and the viewer to some of this.
 
 ## Tests
 

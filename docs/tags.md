@@ -95,7 +95,7 @@ ASCII, with every other character as `\uXXXX`.
 | `tags.<key>.label` | string, optional | the name shown; without it the key |
 | `tags.<key>.axis` | string, optional | the group of the tag in the tag panel |
 | `tags.<key>.description` | string, optional | the chip's tooltip |
-| `pages` | object: page label → array of keys | the tags of each page; every step of a slide shares its label |
+| `pages` | object: page label → array of keys | the tags of each page; every step of a page shares its label |
 
 - A key holds no spaces. Keys are compared in lower case.
 - A key used in `pages` but not declared in `tags` is a tag whose label is its key. A declared

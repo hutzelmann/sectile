@@ -182,8 +182,8 @@ test('the buttons of the large view name the PDF they lead into when it is anoth
   await scrollTo(page, 55);
   await at(page, 55).locator('.thumb').dblclick();
   await expect(lightboxLabel(page)).toHaveText('0:04');
-  await expect(prev(page)).toHaveAccessibleName('Previous: Backups, slide 6');
-  await expect(prev(page)).toHaveAttribute('title', 'Previous: Backups, slide 6');
+  await expect(prev(page)).toHaveAccessibleName('Previous: Backups, page 6');
+  await expect(prev(page)).toHaveAttribute('title', 'Previous: Backups, page 6');
   await expect(next(page)).toHaveAccessibleName('Next');
   await page.keyboard.press('Escape');
   await expect(dialog(page)).not.toHaveAttribute('open', '');
@@ -195,7 +195,7 @@ test('the buttons of the large view name the PDF they lead into when it is anoth
   await expect(dialog(page)).not.toHaveAttribute('open', '');
   await scrollTo(page, 20);
   await at(page, 20).locator('.thumb').dblclick();
-  await expect(next(page)).toHaveAccessibleName('Next: Backups, slide 6');
+  await expect(next(page)).toHaveAccessibleName('Next: Backups, page 6');
   await expect(prev(page)).toHaveAccessibleName('Previous');
 });
 

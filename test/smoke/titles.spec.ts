@@ -183,7 +183,7 @@ test.describe('what read titles do not change', () => {
     await named(page);
     const withTitles = await compared(page);
     expect(withTitles.removed.length).toBeGreaterThan(0);
-    expect(new Set(withTitles.removed)).toEqual(new Set(['Untitled slide']));
+    expect(new Set(withTitles.removed)).toEqual(new Set(['Untitled page']));
     expect(await viewerDo(page, (viewer) => viewer.model!.frames[3].title)).toBeNull();
     await viewerDo(page, (viewer) => { viewer.base = null; });
     await switchOff(page);

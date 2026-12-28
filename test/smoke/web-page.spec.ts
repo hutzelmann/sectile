@@ -213,7 +213,7 @@ test.describe('nothing leaves the browser', () => {
 
 test.describe('nothing is kept', () => {
   /** The reader's settings the viewer keeps: numbers and switches that name no PDF. */
-  const SETTINGS = ['sectile.zoom', 'sectile.zoom-fills', 'sectile.minimap', 'sectile.appearance', 'sectile.talk-line', 'sectile.greyed', 'sectile.selection', 'sectile.changes', 'sectile.hold-hint'];
+  const SETTINGS = ['sectile.zoom', 'sectile.zoom-fills', 'sectile.minimap', 'sectile.appearance', 'sectile.talk-line', 'sectile.greyed', 'sectile.selection', 'sectile.changes', 'sectile.click-hint'];
 
   test('starts empty after a reload and has stored nothing of the PDFs (scenarios: Reload, Storage)', async ({ page }) => {
     await open(page);

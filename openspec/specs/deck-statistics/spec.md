@@ -117,14 +117,15 @@ totals SHALL be named by the level of the rows.
 
 ### Requirement: Columns that hold something
 The table SHALL have the columns Sections (sections by rank), Subsections (subsections by rank,
-of all depths together), Slides and Pages, each counting what lies below a row's heading. A
-column SHALL appear only when a row has something in it. Pages SHALL appear only when the PDF
-has more pages than slides. The head of Subsections SHALL read "Subsec.". A cell with nothing
+of all depths together), Pages and "With all steps", each counting what lies below a row's heading:
+Pages counts a page that builds up in steps once, "With all steps" the pages of the file. A
+column SHALL appear only when a row has something in it. "With all steps" SHALL appear only when the PDF
+has more pages than cards. Both counts are said in these words wherever they stand side by side, and the word "slide" is said nowhere. The head of Subsections SHALL read "Subsec.". A cell with nothing
 SHALL show a light dash.
 
 #### Scenario: Presentation
 - **WHEN** the popover is open on the fixture deck
-- **THEN** the columns are Sections, Subsections, Slides and Pages
+- **THEN** the columns are Sections, Subsections, Pages and "With all steps"
 - **AND** the head of Subsections reads "Subsec.", and "Subsections" on hover and for assistive
   technology
 - **AND** "1. Introduction" reads 3, 2, 13, 22, "0. Organization" reads 3, a dash, 13, 22, and
@@ -132,16 +133,16 @@ SHALL show a light dash.
 
 #### Scenario: Handout
 - **WHEN** the popover is open on the handout of the fixture course, which has one page per slide
-- **THEN** there is no Pages column
+- **THEN** there is no column "With all steps"
 
 #### Scenario: No subsections
 - **WHEN** the popover is open on the fixture of chapters and sections without groups
-- **THEN** the columns are Sections, Slides and Pages: no Subsections, and Pages since that
+- **THEN** the columns are Sections, Pages and "With all steps": no Subsections, and the last since that
   fixture has overlay steps
 
 #### Scenario: Deck with parts
 - **WHEN** the popover is open on the fixture of parts
-- **THEN** the columns are Sections, Subsections and Slides
+- **THEN** the columns are Sections, Subsections and Pages
 - **AND** "1. Principles" reads 2, 2, 9, "0. Organization" reads 2, a dash, 5, and the totals
   read 10, 2, 32
 
@@ -164,11 +165,11 @@ contents does. The popover SHALL stay open, except in a narrow viewer, where it 
 
 ### Requirement: A PDF without headings
 For a PDF without headings the popover SHALL show its head and one line with the number of
-slides, and the number of pages when it differs, without a table.
+pages, and where pages build up in steps the number with all steps ("54 pages · 90 with all steps"), without a table.
 
 #### Scenario: Plain PDF
 - **WHEN** the popover is open on the plain fixture of five pages without outline
-- **THEN** it reads "5 slides" below its head, and holds no table
+- **THEN** it reads "5 pages" below its head, and holds no table
 
 ### Requirement: The whole PDF
 The numbers SHALL describe the whole PDF. A search, showing only related slides, showing only

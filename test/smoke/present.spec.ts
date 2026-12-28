@@ -183,7 +183,7 @@ test.describe('presentation', () => {
     await present(page, '0:06');
     await expect(exit(page)).toHaveText(/^\s*Leave\s*Esc\s*$/);
     await expect(exit(page).locator('kbd')).toBeVisible();
-    await expect(line(page)).toHaveText('1 of the 2 shown · type a number, then Enter, for another slide');
+    await expect(line(page)).toHaveText('1 of the 2 shown · type a number, then Enter, for another page');
     await expect(line(page)).toHaveCSS('opacity', '1');
     await inStrip(page);
     // It goes with the button, and a step that leads on shows neither.
@@ -276,7 +276,7 @@ test.describe('presentation', () => {
     await openDeck(page);
     await present(page, '0:04');
     await page.keyboard.type('2:06');
-    await expect(note(page)).toHaveText('Go to slide 2:06');
+    await expect(note(page)).toHaveText('Go to page 2:06');
     await page.keyboard.press('Backspace');
     await page.keyboard.type('5');
     await page.keyboard.press('Enter');
@@ -284,7 +284,7 @@ test.describe('presentation', () => {
     await expect(note(page)).toBeHidden();
     await page.keyboard.type('99');
     await page.keyboard.press('Enter');
-    await expect(note(page)).toHaveText('Slide 99 was not found.');
+    await expect(note(page)).toHaveText('Page 99 was not found.');
     await expect(page.getByTestId('lightbox-label')).toHaveText('2:05');
 
     await page.evaluate(() => (document.querySelector('sectile-viewer') as unknown as Viewer).search('0:06 OR 3:02'));

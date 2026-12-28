@@ -327,7 +327,7 @@ found.
 ### Requirement: The line of the search
 While a search or filter holds, a line directly below the toolbar SHALL hold a switch of two
 buttons with words, "Hidden" and "Greyed", in a group named "Other pages in the overview"
-("Other slides" where cards are slides; "Other pages:" in a narrow viewer), with the one in
+("Other pages:" in a narrow viewer), with the one in
 force marked as pressed. Switching SHALL keep the page the reader was at where it is: the one
 selected alone, gone to, or enlarged last, where it is in view; else the first page found that
 is in view, near the place where it stood; else, with no page found in view, the view SHALL go
@@ -351,7 +351,7 @@ remembered in this browser as the zoom is, and "Reset settings" SHALL forget it;
 
 #### Scenario: Found without a hint
 - **WHEN** the reader types `anchor` on the fixture deck
-- **THEN** below the toolbar "Other slides in the overview:" stands before "Hidden", pressed,
+- **THEN** below the toolbar "Other pages in the overview:" stands before "Hidden", pressed,
   and "Greyed", and the count "7 of 54" stands in the search box only
 
 #### Scenario: The place stays
@@ -380,12 +380,11 @@ remembered in this browser as the zoom is, and "Reset settings" SHALL forget it;
 
 #### Scenario: Nothing found
 - **WHEN** the others are greyed and the reader types a word no page holds
-- **THEN** every card is greyed and the line says that no page matches the word, or no slide
-  where the PDF has slides that build up
+- **THEN** every card is greyed and the line says that no page matches the word
 
 #### Scenario: Nothing found, said once
 - **WHEN** the others are hidden and the reader types a word no page holds
-- **THEN** the empty grid says that no page (or slide) matches the word, and the line above it
+- **THEN** the empty grid says that no page matches the word, and the line above it
   does not say it a second time
 
 #### Scenario: Phone

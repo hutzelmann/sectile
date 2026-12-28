@@ -96,7 +96,7 @@ narrow, the open panel closes with that press.
 |---|---|
 | `→` `↓` `Page Down` `Space` `Enter` `N` | one step forward |
 | `←` `↑` `Page Up` `Shift+Space` `Backspace` `P` | one step back |
-| `Shift` with `→` `↓` / `←` `↑` | a whole slide forward / back |
+| `Shift` with `→` `↓` / `←` `↑` | a whole page forward / back |
 | `Home` `End` | first and last page |
 | `2:14` `Enter` | to the page with this label |
 | `F` | present on the full screen, and back |
@@ -117,5 +117,5 @@ second shows the button that leaves without stepping, and:
 
 | Key | |
 |---|---|
-| `B` or `.` | black screen; the next key, click or tap brings the slide back |
+| `B` or `.` | black screen; the next key, click or tap brings the page back |
 | `W` or `,` | white screen, likewise |

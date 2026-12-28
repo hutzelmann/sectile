@@ -85,18 +85,44 @@ test.describe('the settings panel', () => {
     await expect(page.getByTestId('present-line')).toHaveCount(0);
   });
 
-  test('a setting the host page gave is not the reader\'s to change (scenario: Set by the host)', async ({ page }) => {
-    await page.addInitScript(() => window.localStorage.setItem('sectile.minimap', '1'));
+  test('the host page\'s attribute is what the viewer starts with, the reader switches it, and `no-settings` leaves no way to (scenario: Set by the host)', async ({ page }) => {
+    await page.addInitScript(() => { window.localStorage.setItem('sectile.minimap', '1'); window.localStorage.setItem('sectile.appearance', 'light'); });
     await openDeck(page);
-    await page.locator('sectile-viewer').evaluate((el) => { el.setAttribute('minimap', 'off'); el.setAttribute('talk-line', 'off'); });
+    const viewer = page.locator('sectile-viewer');
+    const scheme = () => viewer.evaluate((el) => getComputedStyle(el).colorScheme);
+    await viewer.evaluate((el) => { for (const [name, value] of [['minimap', 'off'], ['talk-line', 'off'], ['appearance', 'dark']]) el.setAttribute(name, value); });
+    // It starts with what the host page says, although the browser remembers the map on and "Light".
     await expect(page.getByTestId('minimap')).toHaveCount(0);
+    expect(await scheme()).toBe('dark');
     await gear(page).click();
     for (const control of [map(page), line(page)]) {
-      await expect(control).toBeDisabled();
+      await expect(control).toBeEnabled();
       await expect(control).toHaveAttribute('aria-checked', 'false');
     }
-    await page.locator('sectile-viewer').evaluate((el) => el.removeAttribute('minimap'));
-    await expect(map(page)).toBeEnabled();
+    await expect(page.getByTestId('look-dark')).toHaveAttribute('aria-checked', 'true');
+    // The reader switches each for this visit; the switch keeps the new value, the attributes stay.
+    await map(page).click();
+    await expect(page.getByTestId('minimap')).toBeVisible();
+    await page.getByTestId('look-device').click();
+    expect(await scheme()).toBe('light dark');
+    await expect(line(page)).toHaveAttribute('aria-checked', 'false');
+    await line(page).click();
+    await expect(line(page)).toHaveAttribute('aria-checked', 'true');
+    expect(await stored(page)).toEqual({ 'sectile.minimap': '1', 'sectile.talk-line': '1' });
+    expect(await viewer.evaluate((el) => ['minimap', 'talk-line', 'appearance'].map((name) => el.getAttribute(name)))).toEqual(['off', 'off', 'dark']);
+    // "Reset settings" begins anew: with what the host page says.
+    await panel(page).getByRole('button', { name: 'Reset settings' }).click();
+    await expect(page.getByTestId('minimap')).toHaveCount(0);
+    expect(await scheme()).toBe('dark');
+    // With `no-settings` nothing switches them.
+    await viewer.evaluate((el) => el.setAttribute('no-settings', ''));
+    await expect(gear(page)).toHaveCount(0);
+    await expect(panel(page)).toHaveCount(0);
+    await expect(page.getByRole('switch')).toHaveCount(0);
+    await expect(page.getByRole('radio')).toHaveCount(0);
+    await expect(page.getByTestId('minimap')).toHaveCount(0);
+    // Without the attribute the reader's choice holds again.
+    await viewer.evaluate((el) => el.removeAttribute('minimap'));
     await expect(page.getByTestId('minimap')).toBeVisible();
   });
 
@@ -120,7 +146,7 @@ test.describe('the settings panel', () => {
       if (window.sessionStorage.getItem('seeded')) return;
       window.sessionStorage.setItem('seeded', '1');
       for (const [key, value] of [['sectile.zoom', '120'], ['sectile.zoom-fills', '0'], ['sectile.minimap', '0'], ['sectile.talk-line', '0'],
-        ['sectile.selection', '1'], ['sectile.changes', '0'], ['sectile.hold-hint', '1'], ['sectile.marks.shown', 'x'], ['other', 'y']]) window.localStorage.setItem(key, value);
+        ['sectile.selection', '1'], ['sectile.changes', '0'], ['sectile.click-hint', '1'], ['sectile.marks.shown', 'x'], ['other', 'y']]) window.localStorage.setItem(key, value);
     });
     await openDeck(page);
     const width = () => tile(page, '0:02').evaluate((el) => el.getBoundingClientRect().width);
@@ -260,7 +286,7 @@ test.describe('appearance', () => {
     expect(await focused(page)).toBe('set-talkLine');
   });
 
-  test('the host page\'s attribute decides, and the pages of the PDF keep their colours (scenarios: Set by the host, Pages)', async ({ page }) => {
+  test('the host page\'s attribute sets the appearance, and the pages of the PDF keep their colours (scenario: Pages)', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' });
     await page.addInitScript(() => window.localStorage.setItem('sectile.appearance', 'light'));
     await openDeck(page);
@@ -268,7 +294,7 @@ test.describe('appearance', () => {
     await page.locator('sectile-viewer').evaluate((el) => el.setAttribute('appearance', 'dark'));
     await gear(page).click();
     await expect.poll(() => colours(page)).toMatchObject({ bar: true, panel: true, map: true });
-    for (const name of ['device', 'light', 'dark']) await expect(look(page, name)).toBeDisabled();
+    for (const name of ['device', 'light', 'dark']) await expect(look(page, name)).toBeEnabled();
     await expect(look(page, 'dark')).toHaveAttribute('aria-checked', 'true');
     expect(await tile(page, '0:02').locator('canvas.preview').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())).toBe(before);
     await page.locator('sectile-viewer').evaluate((el) => el.setAttribute('appearance', 'device'));

@@ -250,14 +250,13 @@ neighbouring slides written as a range, for example `0:02-0:05, 1:03`. In an ove
 several PDFs the range (`1/3, 1/7, 2/2`) is what the address and the host page get; what the
 reader sees and copies SHALL name each PDF as the overview does, with the labels the pages have
 in that PDF, the PDFs in their order: "Networks: 3, 7 · Storage: 2". A panel SHALL show this
-text with the number of slides and two buttons with their words, "Copy" and "Clear", as the
+text with the number of pages and two buttons with their words, "Copy" and "Clear", as the
 strip of a narrow viewer has them; it SHALL hold no button that hides it and no cross.
-After copying, the note SHALL say what the text is: "Copied the slide numbers: …", or "page
-numbers" where no card is built up over several pages.
+After copying, the note SHALL say what the text is: "Copied the page numbers: …".
 
 #### Scenario: Range in the panel
 - **WHEN** the reader selects `0:02` to `0:04` and adds `1:02`
-- **THEN** the panel shows "4 slides" and `0:02-0:04, 1:02`
+- **THEN** the panel shows "4 pages" and `0:02-0:04, 1:02`
 
 ### Requirement: Place of the selection panel
 In a viewer at least 640 px wide the selection panel SHALL sit at the top right of the grid,
@@ -279,7 +278,7 @@ after every page.
 
 #### Scenario: Opened on demand
 - **WHEN** the reader then presses the toolbar button
-- **THEN** the panel shows "1 slide" and `0:02`
+- **THEN** the panel shows "1 page" and `0:02`
 
 #### Scenario: Stays open
 - **WHEN** the reader has opened the panel, clears the selection and selects `0:03`
@@ -1558,21 +1557,20 @@ A mouse held on a page SHALL select on its click as before.
 - **THEN** the page is selected, the browser's menu for it is prevented and no text is marked
 
 ### Requirement: The long press is told once
-Where the device's pointer is a finger, the viewer SHALL say once per browser, in its note
-when a PDF is shown: "Tap a page to enlarge it. Press and hold to select it." (with "slide"
-where slides build up over pages). The part "Keys" of "About this PDF" SHALL say the same
-there. Where the pointer is a mouse, neither SHALL show; instead the note SHALL say once per
-browser, with the first plain click that selects a page: "Double-click a page to enlarge it.
-? shows the keys." A click that is the first half of a double click SHALL NOT bring the line.
-Who has enlarged a page once knows how: the line SHALL go when a page is enlarged, by a double
-click, by Enter or by a link, and SHALL NOT come to a mouse afterwards, also after a reload.
-One of the two lines shown, neither SHALL show again. While an extension has
-a tap select (editing), the line for a finger SHALL NOT be shown, also when it was said just
-before: what a tap does is said there by the extension, and two notes would contradict.
+Where the device's pointer is a finger, no line SHALL say at the bottom how a page is enlarged
+or selected, at no time: the part "Keys" of "About this PDF" says there, under "By touch", what
+a tap and a finger that rests do. No note SHALL stand over or beside the pages that does not
+answer something the reader did and go by itself or with its button. Where the pointer is a
+mouse, the note SHALL say once per browser, with the first plain click that selects a page:
+"Double-click a page to enlarge it. ? shows the keys." A click that is the first half of a
+double click SHALL NOT bring the line. Who has enlarged a page once knows how: the line SHALL
+go when a page is enlarged, by a double click, by Enter or by a link, and SHALL NOT come to a
+mouse afterwards, also after a reload. The line shown, it SHALL NOT show again.
 
-#### Scenario: Told once
-- **WHEN** a PDF is shown on a touch device for the first time, and then again after a reload
-- **THEN** the note says it the first time and not the second, and the help holds the row
+#### Scenario: No line where a finger points
+- **WHEN** a PDF is shown on a touch device for the first time
+- **THEN** no note stands at the bottom, before and after a page is held, and the help holds
+  the rows "Tap" and "Press and hold"
 
 #### Scenario: Told once, to a mouse
 - **WHEN** the reader clicks a page with a mouse for the first time, and again after a reload
@@ -1585,8 +1583,7 @@ before: what a tap does is said there by the extension, and two notes would cont
   stood goes when the page is enlarged
 
 ### Requirement: Roles of a grid
-For assistive technology the pages SHALL be a grid: the sheet with role `grid`, a name ("Slides"
-or "Pages"), `aria-multiselectable` and the number of all its rows; every row drawn with role
+For assistive technology the pages SHALL be a grid: the sheet with role `grid`, a name ("Pages"), `aria-multiselectable` and the number of all its rows; every row drawn with role
 `row` and its number among all rows, in rising order; every page a `gridcell` with
 `aria-selected`. A heading SHALL stay a heading of its level, inside a cell of a row of its
 own. What is drawn for the eye alone (bands, trays, rings) SHALL be hidden from assistive
@@ -1607,8 +1604,7 @@ clear of it. The toolbar SHALL get no button for the selection there, so that it
 and no page moves when pages are selected or the selection is cleared. While the tag field of
 editing is open, which says the number itself and clears, the strip SHALL NOT show. The strip
 SHALL stand at the lower edge with the viewer's note above it, so that a note that comes or
-goes does not move "Copy" and "Clear". The hint about the long press SHALL go when a long press
-selects.
+goes does not move "Copy" and "Clear".
 
 #### Scenario: A neighbour by touch
 - **WHEN** an overview of two PDFs without sections is shown 390 px wide, the reader holds a

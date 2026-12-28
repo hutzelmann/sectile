@@ -1,5 +1,5 @@
 /* What the editing of one viewer knows: whether it is on, the rows it works on, what can be taken back. */
-import { cardWord, type DocumentModel, type Frame, type Heading, type RawOutlineItem } from '../core/model.js';
+import type { DocumentModel, Frame, Heading, RawOutlineItem } from '../core/model.js';
 import {
   canStart, cleanName, entriesOf, loneTop, outlineOfEntries, ownHeadings, removeHeading, renameEntry, shiftLevel, startSection,
   type Edited, type OutlineEntry,
@@ -305,7 +305,7 @@ export class EditState {
   startHere(): void {
     const { ctx, deck } = this;
     const frame = deck?.model.frames.find((each) => ctx?.selection.has(each.index));
-    const why = frame ? this.#whyNot(frame) : `Select a ${cardWord(deck?.model)} first: the section starts there.`;
+    const why = frame ? this.#whyNot(frame) : 'Select a page first: the section starts there.';
     if (!frame || why) {
       this.said = why;
       return ctx?.refresh();

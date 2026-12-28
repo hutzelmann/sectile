@@ -1,5 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { textsOf } from './texts.js';
 
 describe('wording of the web page', () => {
   it('names no authoring tool (scenario: Any PDF, whatever wrote it)', () => {
@@ -40,5 +41,45 @@ describe('wording of the web page', () => {
 
   it('says you, and never I or we (scenario: Words of the interface)', () => {
     expect(shown().match(/\b(I|me|my|we|us|our)\b/g)).toBeNull();
+  });
+});
+
+describe('one word, "page", for every kind of PDF (scenario: Words of the interface)', () => {
+  const root = new URL('../../', import.meta.url);
+  const read = (path: string) => readFileSync(new URL(path, root), 'utf8');
+  const under = (dir: string, kind: RegExp) => (readdirSync(new URL(dir, root), { recursive: true }) as string[]).filter((file) => kind.test(file)).map((file) => `${dir}/${file}`);
+
+  /** The prompts for the assistant were measured as they are, and speak of slides to it. */
+  const PROMPTS = ['src/core/prompt.ts', 'src/core/tagprompt.ts'];
+  const STAYS = [
+    // What is sent to the assistant after an answer with repeated names.
+    /^Many names in your answer repeat\./,
+    // The kinds of PDF that "lecture" stands for, as a sections file names them.
+    /presentation,handout,slides,notes/,
+  ];
+  /** "slide" as a word of a sentence: not within a name of the code (`.slide`, `--_map-slide`), and not a name alone (`'slide'`). */
+  const SLIDE = /(?<![-.\w])slides?(?![-\w])/i;
+
+  it('reads the texts of a source file, and not its code', () => {
+    const code = "const slide = { kind: 'slide' }; // a slide\nconst a = html`<p class=\"slide ${x ? `a ${slide}` : 'b'}\">One slide</p>`; const re = /slide's/;";
+    expect(textsOf(code).map((text) => text.trim()).filter(Boolean)).toEqual(['slide', '<p', 'a', 'b', '">One slide</p>']);
+  });
+
+  it('says "slide" nowhere in the viewer, its extensions, the pages and the command line', () => {
+    const files = [...under('src', /\.ts$/), ...under('web', /\.js$/), ...under('standalone', /\.js$/), ...under('bin', /\.mjs$/)].filter((file) => !PROMPTS.includes(file));
+    expect(files.length).toBeGreaterThan(100);
+    const found = files.flatMap((file) => textsOf(read(file))
+      .filter((text) => SLIDE.test(text) && !/^slides?$/.test(text) && !STAYS.some((stays) => stays.test(text)))
+      .map((text) => `${file}: ${text.trim().slice(0, 80)}`));
+    expect(found).toEqual([]);
+    for (const page of ['web/index.html', 'standalone/index.html']) expect(read(page).replace(/<(script|style)\b[\s\S]*?<\/\1>/g, ' ').match(SLIDE), page).toBeNull();
+  });
+
+  it('says "slides" in the documents only for that kind of PDF, and "slide" only as a placeholder title', () => {
+    for (const file of ['README.md', ...under('docs', /\.md$/)]) {
+      // Code keeps its names; "Slide 7" is what an authoring tool writes where a title is missing.
+      const prose = read(file).replace(/```[\s\S]*?```|`[^`\n]*`|"Slide \d+"/g, ' ');
+      expect(prose.match(/\bslide\b/gi), file).toBeNull();
+    }
   });
 });

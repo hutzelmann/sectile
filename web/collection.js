@@ -296,11 +296,11 @@ export function lecturesOf(entries, { apart = new Set(), joined = new Set(), sec
 export const COUNTED = /^\d+ PDFs$/;
 
 /** What stands under a lecture's title, or under its place in the list once separated. */
-export function lectureNote({ lecture, combined, entries, name }) {
+export function lectureNote({ lecture, combined, entries, name }, shown = (entry) => entry.pages) {
   const count = entries.length;
   if (!combined) return `${count} separate PDFs`;
-  // Pages, not slides: overlay steps are not known before a PDF is opened.
-  const pages = entries.reduce((sum, { entry }) => sum + (entry.pages ?? 0), 0);
+  // `shown` counts a page that builds up in steps once, as the overview does.
+  const pages = entries.reduce((sum, { entry }) => sum + (shown(entry) ?? 0), 0);
   // A group without a name is called by its count already: said once.
   const parts = [...(COUNTED.test(name ?? '') ? [] : [count === 1 ? '1 PDF' : `${count} PDFs`]), ...(pages > 0 ? [`${pages} pages`] : [])];
   const missing = lecture.missing ?? 0;

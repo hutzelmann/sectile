@@ -103,7 +103,7 @@ test.describe('on a phone', () => {
 
     await startEditing(page);
     await viewer(page).getByTestId('edit-tag').tap();
-    await expect(viewer(page).getByTestId('tag-for')).toContainText(/^\s*1 (page|slide) selected/);
+    await expect(viewer(page).getByTestId('tag-for')).toContainText(/^\s*1 page selected/);
     await viewer(page).getByTestId('tag-typed').fill('Held');
     await viewer(page).getByTestId('tag-add').tap();
     await viewer(page).getByTestId('edit-tag').tap();

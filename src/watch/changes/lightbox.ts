@@ -121,11 +121,11 @@ export class Versions {
 
 function switches(versions: Versions, spotlight: boolean) {
   return html`
-    <div class="versions" role="group" aria-label="Version of this slide" data-testid="lightbox-versions">
+    <div class="versions" role="group" aria-label="Version of this page" data-testid="lightbox-versions">
       <button aria-pressed=${versions.before ? 'true' : 'false'} data-testid="lightbox-before"
-        title="Show this slide as it was (B)" @click=${() => versions.setBefore(true)}>Before</button>
+        title="Show this page as it was (B)" @click=${() => versions.setBefore(true)}>Before</button>
       <button aria-pressed=${versions.before ? 'false' : 'true'} data-testid="lightbox-after"
-        title="Show this slide as it is now (B)" @click=${() => versions.setBefore(false)}>After</button>
+        title="Show this page as it is now (B)" @click=${() => versions.setBefore(false)}>After</button>
     </div>
     ${spotlight ? html`
       <div class="versions">

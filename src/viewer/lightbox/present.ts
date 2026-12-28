@@ -3,7 +3,7 @@
  * blank screen, the screen kept on, and the exit button and the line that show for a moment.
  */
 import { html, nothing, type TemplateResult } from 'lit';
-import { cardWord, findTyped } from '../../core/model.js';
+import { findTyped } from '../../core/model.js';
 import { placeAmong, type Blank, type PresentAction } from '../../core/present.js';
 import { icons } from '../icons.js';
 import { moveAction } from '../lightboxkeys.js';
@@ -175,7 +175,7 @@ export class Presentation {
       case 'goto': {
         const frame = this.#view.model ? findTyped(this.#view.model, action.label, this.#view.frame) : null;
         if (frame) this.#view.go({ frame: frame.index, step: 0 });
-        else this.#tell(`${this.state.presenting || cardWord(this.#view.model) === 'slide' ? 'Slide' : 'Page'} ${action.label} was not found.`);
+        else this.#tell(`Page ${action.label} was not found.`);
       }
     }
   }
@@ -219,7 +219,7 @@ export class Presentation {
             <div class="talk">
               <button class="tool leave" title="Leave the presentation (Esc)" aria-label="Leave the presentation"
                 data-testid="present-leave">${icons.leave}Leave<kbd class="keys">Esc</kbd></button>
-              ${line ? html`<span class="line" data-testid="present-line">${line}<span class="keys"> · type a number, then Enter, for another slide</span></span>` : nothing}
+              ${line ? html`<span class="line" data-testid="present-line">${line}<span class="keys"> · type a number, then Enter, for another page</span></span>` : nothing}
             </div>`;
   }
 

@@ -37,8 +37,8 @@ viewer.addEventListener('mark', (event) => {
 | `unplaced` (read only) | The marks whose label or step the PDF does not have; `null` until the labels are known. |
 | `in(range)` | The marks on the pages of a range text, such as `event.detail.text` of `selectionchange`. |
 
-- **A mark:** `label` is a page label. `step`, from 0, puts the mark on one step of a slide
-  instead of the whole slide. `id` and `text` are yours; `text` is shown as plain text.
+- **A mark:** `label` is a page label. `step`, from 0, puts the mark on one step of a page
+  instead of the whole page. `id` and `text` are yours; `text` is shown as plain text.
 - **A kind:** `name` is the word shown (default: `kind`). `tone` is `neutral` (default), `info`,
   `success`, `warning` or `error`. `style: 'hatch'` also stripes the picture, to say the page is
   about to change. `hidden: true` switches the kind off until the visitor switches it on.

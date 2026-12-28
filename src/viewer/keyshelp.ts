@@ -21,7 +21,7 @@ const KEYS: readonly Row[] = [
   ['`+` `-`', 'zoom, as `Ctrl` with the wheel'],
   ['`Esc`', 'closes a menu, then a panel; with neither open it clears the selection'],
   ['Click', 'selects; with `Ctrl` it adds or takes out, with `Shift` it extends. A double click enlarges'],
-  ['`→` `↓` `Space` `N`', 'on the enlarged page: one step forward; `←` `↑` `Backspace` `P` one back, with `Shift` a whole slide'],
+  ['`→` `↓` `Space` `N`', 'on the enlarged page: one step forward; `←` `↑` `Backspace` `P` one back, with `Shift` a whole page'],
   ['`Home` `End`', 'there: the first and last page; a number such as `2:14` and `Enter`: to that page'],
   ['`B` `W`', 'while presenting: a black or white screen; the next key brings the page back'],
 ];

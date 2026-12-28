@@ -3,7 +3,6 @@
  * says about it.
  */
 import type { ReactiveController } from 'lit';
-import { cardWord } from '../core/model.js';
 import { SearchIndex } from '../core/search.js';
 import type { FilterDetail } from './details.js';
 import { throughFilters } from './filters.js';
@@ -310,9 +309,8 @@ export class Search implements ReactiveController {
   /** Why the grid is empty. */
   emptyWords(): string {
     const query = this.state.query.trim();
-    const word = cardWord(this.#parts.document.model);
-    if (query === '') return this.#emptyNote ?? `No ${word} shown.`;
-    return `No ${word} matches “${query}”.${this.state.progress < 1 ? ' The text is still being read.' : ''}`;
+    if (query === '') return this.#emptyNote ?? `No page shown.`;
+    return `No page matches “${query}”.${this.state.progress < 1 ? ' The text is still being read.' : ''}`;
   }
 
   status(): string {

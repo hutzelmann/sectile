@@ -36,7 +36,7 @@ replaces. A new answer replaces the sections it is for, and **Undo**
 brings the ones before back. A PDF with good bookmarks of its own has no such entry.
 
 For a text document (a thesis, a report, an exam) the assistant lists the headings only; for
-slides, every slide under its chapter and section.
+slides, every page under its chapter and section.
 
 ### Correct a heading yourself
 

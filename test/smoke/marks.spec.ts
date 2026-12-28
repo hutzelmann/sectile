@@ -122,7 +122,7 @@ test.describe('marks of the host page', () => {
     await expect(tag(page, '1:03')).toHaveText('open +2');
     // Its slide names its marks, and the tag is a button of the card.
     const title = await tile(page, '1:03').locator('.title').textContent();
-    await expect(tile(page, '1:03').locator('.thumb')).toHaveAttribute('aria-label', `Slide 1:03: ${title}, 1 open, 2 later`);
+    await expect(tile(page, '1:03').locator('.thumb')).toHaveAttribute('aria-label', `Page 1:03: ${title}, 1 open, 2 later`);
     expect(await tag(page, '1:03').evaluate((el) => el.tagName)).toBe('BUTTON');
     // The strip is on the left edge, as high as the picture; the ring is that of any card.
     const [strip0, thumb] = [await strip.boundingBox(), await tile(page, '1:03').locator('.thumb').boundingBox()];

@@ -129,8 +129,8 @@ frame SHALL scroll the grid along.
 ### Requirement: Map can be switched off
 The switch "Map beside the pages" in the settings SHALL switch the map on and off, and the
 choice SHALL be remembered for the next visit in the same browser. Without an earlier choice
-the map SHALL be on. The host page SHALL be able to set it with the attribute `minimap`, which
-then decides. The toolbar SHALL have no button for the map. A viewer narrower than 640 px, the
+the map SHALL be on. The host page SHALL be able to set what the viewer starts with by the
+attribute `minimap`. The toolbar SHALL have no button for the map. A viewer narrower than 640 px, the
 width below which the toolbar has two rows, SHALL show neither the switch nor the map, whatever
 was chosen, and the table of keys and of what a finger does SHALL name no map; the choice SHALL
 hold again once the viewer is wide. The map SHALL be hidden from assistive technology and take no keyboard focus, since it
@@ -161,12 +161,15 @@ presentation, on by default; and "Map beside the pages", a switch for the map, o
 which a narrow viewer leaves out. A switch SHALL be a button with the role `switch` that Space
 and Enter press. In a narrow viewer the three choices SHALL stand on a line of their own, the
 whole width and 40 px high. A setting SHALL apply at once, without a button to save, and SHALL be
-remembered in this browser. Each setting SHALL be what the host page's attribute says
-(`appearance`, `talk-line`, `minimap`), else what the reader chose, else its default; the control of a
-setting the host page gave SHALL be disabled. Where a page holds several viewers, shown or
+remembered in this browser. The host page's attribute (`appearance`, `talk-line`, `minimap`)
+SHALL be what the viewer starts with: at loading, and when the attribute changes, it wins over
+what is remembered; without it the reader's choice holds, else the default. The reader SHALL
+still be able to switch each in the panel, for this visit: no control is disabled, the new
+value is remembered as without the attribute, and the next loading starts with the attribute
+again. Where a page holds several viewers, shown or
 hidden, a setting changed in one, and "Reset settings", SHALL hold in all of them at once.
-The attribute `no-settings` of the host page SHALL take the gear and the panel away; what is
-kept and the three attributes hold as before.
+The attribute `no-settings` of the host page SHALL take the gear and the panel away: the three
+attributes are then fixed, as nothing switches them.
 
 "Light" and "Dark" SHALL set the colour scheme of the viewer, whatever the device says: its
 toolbar, panels, grid and note, the map, which is drawn anew, the enlarged page and the
@@ -178,7 +181,7 @@ SHALL stay in force.
 At its foot the panel SHALL say "Remembered in this browser, with the zoom. They hold nothing
 of your PDFs." and offer "Reset settings". That SHALL remove what the viewer itself keeps in
 the browser (the settings, the zoom, whether the selection panel and the bar under the toolbar
-are open, and that the hint for selecting was shown), SHALL leave what an extension keeps and
+are open, and that a mouse was told how a page is enlarged), SHALL leave what an extension keeps and
 what "Keep on this device" keeps, SHALL apply the defaults at once, and SHALL say "Settings are
 reset." in a note that offers nothing to take back.
 
@@ -219,10 +222,12 @@ reset." in a note that offers nothing to take back.
 - **THEN** the presentation shows its "Leave" button without the line
 
 #### Scenario: Set by the host
-- **WHEN** the host page sets `minimap="off"` and `talk-line="off"` where the reader had the map on
-- **THEN** the map is not drawn and both switches are off and disabled; without the attribute
-  the reader's choice holds again; `appearance="dark"` over a kept "Light" shows the viewer
-  dark with the three choices disabled
+- **WHEN** the host page sets `minimap="off"`, `talk-line="off"` and `appearance="dark"` where
+  the browser remembers the map on and "Light"
+- **THEN** the viewer is dark without the map, and the controls show that and are enabled; the
+  reader switches the map on and chooses "Like the device", which hold while the attributes
+  stay; "Reset settings" brings back what the attributes say; with `no-settings` there is no
+  gear, panel, switch or choice; without the attribute the reader's choice holds again
 
 #### Scenario: No settings
 - **WHEN** the host page sets `no-settings`, `minimap="on"` and `appearance="dark"` while the

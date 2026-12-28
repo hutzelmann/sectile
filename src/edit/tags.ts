@@ -2,7 +2,7 @@
  * Tags the reader adds while editing: what the tag field knows, and what it does to the PDFs.
  * A tag the PDF brings is held: the reader adds to it and cannot take it away or rename it.
  */
-import { cardWord, type Frame } from '../core/model.js';
+import type { Frame } from '../core/model.js';
 import { addTag, dropTag, mergeTags, nameProblem, offerTags, removeTag, renameTag, tagKey, tagName, type PageTag, type TagOffer } from '../core/pagetags.js';
 import { addTagTerm, removeTagTerms } from '../core/query.js';
 import type { TagAnswer } from '../core/tagprompt.js';
@@ -51,11 +51,6 @@ export class TagWork {
 
   get #frames(): readonly Frame[] {
     return this.edit.deck?.model.frames ?? [];
-  }
-
-  /** "page" or "slide", as the PDFs shown have them. */
-  get word(): 'slide' | 'page' {
-    return cardWord(this.edit.deck?.model);
   }
 
   /** The slides selected, in order. */
@@ -138,23 +133,22 @@ export class TagWork {
   /** Puts a tag on all the pages selected; where all carry it, takes it off them. */
   toggle(row: Pick<TagRow, 'key' | 'label' | 'state'>): void {
     const selected = this.selected();
-    const { word } = this;
-    if (selected.length === 0) return this.#refuse(`Select ${word}s first.`);
+    if (selected.length === 0) return this.#refuse('Select pages first.');
     const added = this.#added().get(row.key) ?? new Set<number>();
     if (row.state !== 'all') {
       const frames = selected.filter((frame) => !frame.tags.includes(row.key));
       this.#done();
       this.edit.tagStep(this.#perPdf(frames, (tags, pages) => addTag(tags, row.label, pages)),
-        `Tagged ${plural(frames.length, word)} “${row.label}”.`, `${plural(frames.length, word)} ${frames.length === 1 ? 'is' : 'are'} no longer tagged “${row.label}”.`);
+        `Tagged ${plural(frames.length, 'page')} “${row.label}”.`, `${plural(frames.length, 'page')} ${frames.length === 1 ? 'is' : 'are'} no longer tagged “${row.label}”.`);
       return;
     }
     const frames = selected.filter((frame) => added.has(frame.index));
-    if (frames.length === 0) return this.#refuse(`“${row.label}” comes from the PDF and stays on ${selected.length === 1 ? `this ${word}` : `these ${word}s`}.`);
+    if (frames.length === 0) return this.#refuse(`“${row.label}” comes from the PDF and stays on ${selected.length === 1 ? 'this page' : 'these pages'}.`);
     const stays = selected.length - frames.length;
     this.#done();
     this.edit.tagStep(this.#perPdf(frames, (tags, pages) => removeTag(tags, row.key, pages)),
-      `Took “${row.label}” off ${plural(frames.length, word)}.${stays > 0 ? ` On ${stays} it comes from the PDF and stays.` : ''}`,
-      `“${row.label}” is on ${plural(frames.length, word)} again.`);
+      `Took “${row.label}” off ${plural(frames.length, 'page')}.${stays > 0 ? ` On ${stays} it comes from the PDF and stays.` : ''}`,
+      `“${row.label}” is on ${plural(frames.length, 'page')} again.`);
   }
 
   /** Makes a tag of the name typed and puts it on the pages selected. */
@@ -212,8 +206,8 @@ export class TagWork {
     if (added === 0) return this.#refuse(`“${row.label}” comes from the PDF and stays.`);
     this.#done();
     this.edit.tagStep(this.#everywhere(row.key, (tags) => dropTag(tags, row.key)),
-      `“${row.label}” is removed from ${plural(added, this.word)}.${row.held ? ' Where the PDF brings it, it stays.' : ''}`,
-      `“${row.label}” is back on ${plural(added, this.word)}.`);
+      `“${row.label}” is removed from ${plural(added, 'page')}.${row.held ? ' Where the PDF brings it, it stays.' : ''}`,
+      `“${row.label}” is back on ${plural(added, 'page')}.`);
     if (!row.held) this.#follow(row.key, null);
   }
 

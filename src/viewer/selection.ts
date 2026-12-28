@@ -5,7 +5,7 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import type { TileSpec } from '../core/layout.js';
 import { LinkGraph, NO_RELATIONS, type Relations } from '../core/links.js';
-import { cardWord, findFrame } from '../core/model.js';
+import { findFrame } from '../core/model.js';
 import { clickSelection, formatByPdf, formatRanges, parseRanges } from '../core/selection.js';
 import { legacyCopy } from './clipboard.js';
 import { GridKeys } from './gridkeys.js';
@@ -16,7 +16,7 @@ import { drawn, type ViewerParts } from './parts.js';
 import { renderSelectionPanel } from './selectionpanel.js';
 import { readStoredFlag, storeFlag } from './util.js';
 
-const HINT_STORAGE_KEY = 'sectile.hold-hint';
+const HINT_STORAGE_KEY = 'sectile.click-hint';
 
 export class SlideSelection {
   readonly #parts: ViewerParts;
@@ -90,7 +90,6 @@ export class SlideSelection {
   /** The relations of the present selection, anew. */
   relate(): void {
     this.#relations = this.state.selected.size > 0 ? this.#graph.related(this.state.selected) : NO_RELATIONS;
-    if (this.#parts.document.model) this.hint();
     this.#relationCursor = { to: -1, from: -1 };
   }
 
@@ -135,8 +134,6 @@ export class SlideSelection {
     if (this.state.selected.size === 0) this.#parts.panels.state.selection = true;
     this.#clickSelect(frame, true, false);
     navigator.vibrate?.(10);
-    // The hint has done its work, and a tap no longer enlarges.
-    if (this.#parts.panels.state.note.startsWith('Tap a ')) this.#parts.panels.say('');
     // A finger that goes on to scroll was not selecting: as it was before.
     return () => {
       this.#parts.panels.state.selection = before.panelOpen;
@@ -150,22 +147,18 @@ export class SlideSelection {
   }
 
   /**
-   * Says once how a page is enlarged and selected, which nothing on the page shows: where a finger points when a
-   * PDF is shown, and to a mouse with its first click (`clicked`), which selected where it may have meant to enlarge.
-   * That click may be half of a double click, and who double-clicks knows it: said once the click has stayed alone.
+   * Says once to a mouse how a page is enlarged, with its first plain click, which selected where it may have
+   * meant to enlarge. That click may be half of a double click, and who double-clicks knows it: said once the
+   * click has stayed alone, and where it takes the place of no newer note; else the next click says it.
    */
-  hint(clicked = false): void {
-    const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
-    if (readStoredFlag(HINT_STORAGE_KEY) || coarse === clicked || this.#parts.extensions.tapSelects()) return;
-    const word = cardWord(this.#parts.host.model);
-    const say = () => {
-      storeFlag(HINT_STORAGE_KEY, true);
-      this.#parts.panels.say(coarse ? `Tap a ${word} to enlarge it. Press and hold to select it.` : `Double-click a ${word} to enlarge it. ? shows the keys.`);
-    };
+  #hint(plain: boolean): void {
+    if (!plain || readStoredFlag(HINT_STORAGE_KEY) || window.matchMedia?.('(pointer: coarse)').matches || this.#parts.extensions.tapSelects()) return;
     clearTimeout(this.#hintTimer);
-    // Later, it takes the place of no newer note: the next click says it then.
-    if (clicked) this.#hintTimer = window.setTimeout(() => { if (this.#parts.panels.state.note === '') say(); }, 500);
-    else say();
+    this.#hintTimer = window.setTimeout(() => {
+      if (this.#parts.panels.state.note !== '') return;
+      storeFlag(HINT_STORAGE_KEY, true);
+      this.#parts.panels.say('Double-click a page to enlarge it. ? shows the keys.');
+    }, 500);
   }
 
   #hintTimer = 0;
@@ -220,8 +213,8 @@ export class SlideSelection {
     // A narrow viewer has the strip below the grid instead, which is there as long as pages are selected.
     return size > 0 && !this.#parts.view.state.narrow ? html`
             <button class="tool counted" data-testid="selection-toggle" aria-expanded=${this.#parts.panels.state.selection ? 'true' : 'false'}
-              aria-label="Selection: ${size} ${cardWord(this.#parts.host.model)}${size === 1 ? '' : 's'}"
-              title="${size} ${cardWord(this.#parts.host.model)}${size === 1 ? '' : 's'} selected: show or hide the panel"
+              aria-label="Selection: ${size} page${size === 1 ? '' : 's'}"
+              title="${size} page${size === 1 ? '' : 's'} selected: show or hide the panel"
               @click=${() => this.#parts.panels.show('selection')}>${icons.selection}<span class="count">${size}</span></button>` : nothing;
   }
 
@@ -251,7 +244,7 @@ export class SlideSelection {
     (event.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
     this.#before = plain && this.state.selected.size > 1 ? { selected: new Set(this.state.selected), anchor: this.#anchor } : null;
     this.#clickSelect(tile.frame.index, event.ctrlKey || event.metaKey, event.shiftKey);
-    this.hint(plain);
+    this.#hint(plain);
   }
 
   onTileKey(event: KeyboardEvent, tile: TileSpec): void {
@@ -368,7 +361,7 @@ export class SlideSelection {
     } catch {
       copied = legacyCopy(text, document.body);
     }
-    this.#parts.panels.say(copied ? `Copied the ${cardWord(this.#parts.host.model)} numbers: ${text}` : text);
+    this.#parts.panels.say(copied ? `Copied the page numbers: ${text}` : text);
   }
 
   /** Escape drops the selection, once no menu and no panel is open; false when there is none or for any other key. */
@@ -387,7 +380,7 @@ export class SlideSelection {
     if (!shown) return nothing;
     return renderSelectionPanel({
       strip,
-      word: cardWord(this.#parts.host.model), size: this.state.selected.size, text: this.#said, relations: this.#relations, relatedOnly: this.#parts.host.relatedOnly,
+      size: this.state.selected.size, text: this.#said, relations: this.#relations, relatedOnly: this.#parts.host.relatedOnly,
       clear: () => this.set(new Set(), null), copy: () => void this.#copy(),
       follow: (kind, select) => this.#follow(kind, select), toggleRelated: () => this.#toggleRelated(),
     });

@@ -54,8 +54,8 @@ describes as data, and the viewer draws it. For what exists once (its section of
 panels, the parts of the enlarged page) it gets an empty element and fills it. Such a function
 is called on every update while the place is shown, so it must be cheap when nothing changed.
 
-Names in the contract keep the words of the code: a `frame` is a card (a page, or a slide built
-up over several pages), a `deck` is what is open.
+Names in the contract keep the words of the code: a `frame` is a card (a page, with all the
+steps it is built up in), a `deck` is what is open.
 
 | Member | What it is for |
 |---|---|

@@ -2,7 +2,7 @@
  * The toolbar with the search box, and the bar below it with what extensions put there.
  */
 import { html, nothing, type TemplateResult } from 'lit';
-import { cardWord, type DocumentModel, type Heading } from '../core/model.js';
+import type { DocumentModel, Heading } from '../core/model.js';
 import type { BarToggleDetail } from './details.js';
 import { downloadControl } from './download.js';
 import { icons } from './icons.js';
@@ -112,7 +112,7 @@ export class Toolbar {
     return html`
           <div class="search ${this.#parts.search.status() === '' ? '' : 'has-status'} ${this.#parts.search.query === '' ? '' : 'filled'}">
             <span class="search-icon" aria-hidden="true">${icons.search}</span>
-            <input type="search" placeholder="Search ${cardWord(model)}s" aria-label="Search ${cardWord(model)}s" data-testid="search"
+            <input type="search" placeholder="Search pages" aria-label="Search pages" data-testid="search"
               .value=${this.#parts.search.query} @input=${this.#parts.search.onInput} ?disabled=${!model}
               role=${tagged ? 'combobox' : nothing} aria-autocomplete=${tagged ? 'list' : nothing}
               aria-expanded=${tagged ? (this.#parts.tags.state.list ? 'true' : 'false') : nothing}

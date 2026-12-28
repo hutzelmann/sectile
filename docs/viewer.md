@@ -10,7 +10,7 @@ See also [keys and search](keys.md) and [what a PDF has to hold](any-pdf.md).
   in the same row, on a lighter surface under its name.
 - **Parts.** A heading without a number above chapters numbered "1.", "2." is a part: a quiet
   divider, without a colour. Click it to fold the part.
-- **A card** is one page, named by its page label (`2:14`). A slide built up over several pages
+- **A card** is one page, named by its page label (`2:14`). A page built up in several steps
   is one card; a toolbar button shows every step as a card.
 - **A caption** does not repeat the title of the card before it or of its heading. The tooltip
   has the full title.
@@ -61,9 +61,9 @@ Double-click a page to enlarge it. Links on it work, and its text can be selecte
   dark; the pages of your PDF keep their colours), whether a presentation shows its line
   ("2 of 54", and the end), and whether the map stands beside the pages. They apply at once and
   are remembered in this browser, as the zoom is; they hold nothing of your PDFs.
-  **Reset settings** brings them, the zoom and the hints of a first visit back.
+  **Reset settings** brings them, the zoom and the hint of a first click back.
 - **"About this PDF"** (ⓘ) gives title, file size and a table with a row per chapter: its
-  sections, subsections, slides and pages. Click a row to go there. The numbers are those of
+  sections, subsections and pages, and where pages build up in steps the count with all steps. Click a row to go there. The numbers are those of
   the whole PDF, whatever is searched or folded. Its part **Keys** lists the [keys](keys.md);
   `?` opens it.
 

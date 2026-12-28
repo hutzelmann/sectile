@@ -72,8 +72,8 @@ export const NEEDS: Readonly<Record<Need, { name: string; gives: string; holds: 
   },
   steps: {
     name: 'Steps',
-    gives: 'a slide that builds up over several pages as one card',
-    holds: 'The PDF marks such pages with one page label. The program that wrote the slides sets it.',
+    gives: 'a page that builds up in steps as one card',
+    holds: 'The PDF gives the steps of such a page one page label. The program that wrote the PDF sets it.',
   },
   links: {
     name: 'Links between pages',

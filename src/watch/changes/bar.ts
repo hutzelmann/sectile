@@ -35,7 +35,7 @@ function removedButton(ctx: ViewerContext, count: number): TemplateResult {
   const open = ctx.openPanel === PANEL;
   return html`
     <button class="tally removed" data-testid="count-removed" aria-expanded=${open ? 'true' : 'false'}
-      title="Slides of the earlier version that are gone"
+      title="Pages of the earlier version that are gone"
       @click=${() => ctx.panel(ctx.openPanel === PANEL ? null : PANEL)}><i class="dot"></i>${count} removed</button>`;
 }
 
@@ -44,14 +44,14 @@ function buttons(state: ChangesState): TemplateResult {
   const icon = (name: string) => unsafeHTML(ctx.icon(name));
   return html`
     <button class="changes-toggle" data-testid="changes-only" aria-pressed=${state.only ? 'true' : 'false'}
-      title="Show only the slides that changed, are new or moved"
+      title="Show only the pages that changed, are new or moved"
       @click=${() => state.toggleOnly()}>${icon('focus')}<span>Only changes</span></button>
     <button class="tool" data-testid="change-prev" aria-label="Previous change" title="Previous change"
       @click=${() => state.step(-1)}>${icon('prev')}</button>
     <button class="tool" data-testid="change-next" aria-label="Next change" title="Next change"
       @click=${() => state.step(1)}>${icon('next')}</button>
     <button class="changes-toggle" data-testid="changes-select"
-      title="Select the slides that changed, are new or moved"
+      title="Select the pages that changed, are new or moved"
       @click=${() => ctx.select(state.flagged)}>Select</button>`;
 }
 
@@ -86,7 +86,7 @@ export function removedPanel(state: ChangesState, host: HTMLElement): void {
   host.classList.add('removed-panel');
   host.dataset.testid = 'removed-list';
   host.setAttribute('role', 'group');
-  host.setAttribute('aria-label', 'Removed slides');
+  host.setAttribute('aria-label', 'Removed pages');
   const base = state.other?.model.frames ?? [];
   const go = (frame: number): void => {
     ctx.panel(null);
@@ -99,9 +99,9 @@ export function removedPanel(state: ChangesState, host: HTMLElement): void {
         return html`
           <li>
             <span class="label">${base[slide.base]?.label ?? ''}</span>
-            <span class="removed-title">${base[slide.base]?.title ?? 'Untitled slide'}</span>
+            <span class="removed-title">${base[slide.base]?.title ?? 'Untitled page'}</span>
             ${after ? html`
-              <button class="removed-after" title="Go to the slide it followed"
+              <button class="removed-after" title="Go to the page it followed"
                 @click=${() => go(after.index)}>after ${after.label}</button>`
               : html`<span class="removed-after">at the start</span>`}
           </li>`;

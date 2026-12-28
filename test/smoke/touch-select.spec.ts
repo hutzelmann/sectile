@@ -40,13 +40,13 @@ test.describe('a finger held on a page', () => {
     await openDeck(page);
     const cdp = await context.newCDPSession(page);
     const thumbs = page.locator('.thumb');
-    // The hint is there, in a browser that has not seen it.
-    await expect(page.getByTestId('note')).toContainText('Press and hold');
+    // No line stands at the bottom, also in a browser that is here for the first time.
+    await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
+    await expect(page.getByTestId('note')).toBeHidden();
     await hold(page, cdp, thumbs.nth(1));
     // Selected, not enlarged; the lift after the press does not take it out again.
     await expect(enlarged(page)).toBeHidden();
     expect(await selection(page)).toBe('2');
-    // The hint has gone with the press: a tap no longer enlarges, as it said.
     await expect(page.getByTestId('note')).toBeHidden();
     // The panel shows what is selected, with the way to copy it and to end it in a word.
     await expect(page.getByTestId('selection')).toBeVisible();
@@ -147,9 +147,11 @@ test.describe('a finger held on a page', () => {
     expect(await page.evaluate(() => String(getSelection()))).toBe('');
   });
 
-  test('is said once where a finger points, and stays in the help, which names what a finger can do and no keys (scenarios: Told once, By touch)', async ({ page }) => {
+  test('is said by no line at the bottom, but in the help, which names what a finger can do and no keys (scenarios: No line where a finger points, By touch)', async ({ page }) => {
     await openDeck(page);
-    await expect(page.getByTestId('note')).toHaveText('Tap a page to enlarge it. Press and hold to select it.');
+    await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
+    await expect(page.getByTestId('note')).toBeHidden();
+    expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.includes('hint')))).toEqual([]);
     await page.getByTestId('info-toggle').tap();
     await page.getByTestId('keys-help').locator('summary').tap();
     await expect(page.getByTestId('keys-help').locator('summary .by-touch')).toHaveText('By touch');
@@ -160,9 +162,6 @@ test.describe('a finger held on a page', () => {
       /Beside the enlarged page it closes it; in a presentation it goes on$/, /in a presentation it shows the button that leaves$/,
       /^on the enlarged page and in a presentation: to the left goes on, to the right goes back$/, 'zooms']);
     await expect(page.getByTestId('keys-help').locator('kbd').first()).toBeHidden();
-    await page.reload();
-    await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
-    await expect(page.getByTestId('note')).toBeHidden();
   });
 });
 

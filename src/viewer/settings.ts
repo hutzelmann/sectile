@@ -1,13 +1,13 @@
 /*
  * The settings of the reader: what each is, where it is kept in the browser, and their panel.
- * Each holds what the host page's attribute says, else what the reader chose, else its default.
+ * Each starts with what the host page's attribute says, else with what the reader chose, else with its default.
  */
 import { html, nothing, type PropertyValues, type ReactiveController, type TemplateResult } from 'lit';
 import { icons } from './icons.js';
 import { drawn, type ViewerParts } from './parts.js';
 import { forgetStored, readStored, readStoredFlag, store, storeFlag } from './util.js';
 
-/** Said at the window when a setting changed, so that every viewer of the page holds it at once; its detail is true after "Reset settings". */
+/** Said at the window when a setting changed, so that every viewer of the page holds it at once; its detail names the setting, or says `reset` after "Reset settings". */
 const SETTINGS_EVENT = 'sectile-settings';
 /** The switches: the attribute of the host page, and the key in the browser. */
 const SWITCHES = { talkLine: 'sectile.talk-line', map: 'sectile.minimap' } as const;
@@ -19,7 +19,8 @@ const APPEARANCE = 'sectile.appearance';
 const LOOKS = { device: 'Like the device', light: 'Light', dark: 'Dark' } as const;
 type Look = keyof typeof LOOKS;
 const look = (value: unknown): Look | null => (typeof value === 'string' && Object.hasOwn(LOOKS, value) ? value as Look : null);
-const fixed = (given: unknown): given is 'on' | 'off' => given === 'on' || given === 'off';
+const NAMES = ['talkLine', 'map', 'appearance'] as const;
+type Name = typeof NAMES[number];
 
 export class Settings implements ReactiveController {
   readonly #parts: ViewerParts;
@@ -42,58 +43,60 @@ export class Settings implements ReactiveController {
     window.removeEventListener(SETTINGS_EVENT, this.#changed);
   }
 
-  #given(name: Switch): unknown {
-    return name === 'map' ? this.#parts.host.minimap : this.#parts.host.talkLine;
+  /** Each setting as kept in the browser, else its default; with `start`, as at loading: what the host page's attribute says comes first. */
+  #read(start = true): Settings['state'] {
+    const { minimap = null, talkLine = null, appearance = null } = start ? this.#parts.host : {};
+    const on = (given: unknown, name: Switch): boolean => (given === 'on' || given === 'off' ? given === 'on' : readStoredFlag(SWITCHES[name]) ?? true);
+    return { talkLine: on(talkLine, 'talkLine'), map: on(minimap, 'map'), appearance: look(appearance) ?? look(readStored(APPEARANCE)) ?? 'device' };
   }
 
-  #read(): Settings['state'] {
-    const on = (name: Switch): boolean => {
-      const given = this.#given(name);
-      return fixed(given) ? given === 'on' : readStoredFlag(SWITCHES[name]) ?? true;
-    };
-    return { talkLine: on('talkLine'), map: on('map'), appearance: look(this.#parts.host.appearance) ?? look(readStored(APPEARANCE)) ?? 'device' };
-  }
-
-  /** Each setting as it is to be now; `reset` after "Reset settings", when nothing is kept. The host page's attribute `unmatched` decides too. */
-  #apply(reset = false): void {
+  /**
+   * Takes these settings anew. The host page's attribute is what the viewer starts with; what the reader switches
+   * after that holds for the visit (`start` false). `reset` after "Reset settings", when nothing is kept. The
+   * attribute `unmatched` decides.
+   */
+  #apply(names: readonly Name[] = NAMES, start = true, reset = false): void {
     const { host } = this.#parts;
-    Object.assign(this.state, this.#read());
+    const read = this.#read(start);
+    Object.assign(this.state, Object.fromEntries(names.map((name) => [name, read[name]])));
     // Light or dark is the element's colour scheme; that of the device leaves the element as the page has it.
     host.style.setProperty('--_scheme', this.state.appearance === 'device' ? '' : this.state.appearance);
     const grey = readStoredFlag(GREYED);
     if (!host.hasAttribute('unmatched') && (grey !== null || reset)) host.unmatched = grey ? 'grey' : 'hide';
   }
 
-  /** Takes over the attributes of the host page. */
+  /** Takes over the attributes of the host page that changed. */
   fromHost(changed: PropertyValues): void {
-    if (['minimap', 'talkLine', 'appearance'].some((name) => changed.has(name))) this.#apply();
+    const names = NAMES.filter((name) => changed.has(name === 'map' ? 'minimap' : name));
+    if (names.length > 0) this.#apply(names);
   }
 
   /** The reader chose "Hidden" or "Greyed" for the other pages under a search. */
   greyed(grey: boolean): void {
     storeFlag(GREYED, grey);
-    this.#tell();
+    this.#tell('greyed');
   }
 
   /** A setting changed, here or in another viewer of the page; after "Reset settings" what else the viewer remembers is as at a first visit. */
   readonly #changed = (event: Event): void => {
     const { scroll, zoom, panels, toolbar } = this.#parts;
-    const reset = (event as CustomEvent<boolean>).detail;
+    const what = (event as CustomEvent<Name | 'greyed' | 'reset'>).detail;
     scroll.holdTop();
-    this.#apply(reset);
-    if (!reset) return;
+    // What the reader switched holds, whatever the host page's attribute began with; a reset begins anew.
+    if (what !== 'reset') return this.#apply(what === 'greyed' ? [] : [what], false);
+    this.#apply(NAMES, true, true);
     zoom.reset();
     panels.state.selection = false;
     toolbar.setOpen(true);
   };
 
-  #tell(reset = false): void {
-    window.dispatchEvent(new CustomEvent(SETTINGS_EVENT, { detail: reset }));
+  #tell(what: Name | 'greyed' | 'reset'): void {
+    window.dispatchEvent(new CustomEvent(SETTINGS_EVENT, { detail: what }));
   }
 
   #reset(): void {
     forgetStored();
-    this.#tell(true);
+    this.#tell('reset');
     this.#parts.panels.say('Settings are reset.');
   }
 
@@ -107,7 +110,7 @@ export class Settings implements ReactiveController {
     return html`
       <div class="set-row"><span id="set-${name}">${label}<small>${hint}</small></span>
         <button class="set-switch" role="switch" data-testid="set-${name}" aria-labelledby="set-${name}" aria-checked=${this.state[name] ? 'true' : 'false'}
-          ?disabled=${fixed(this.#given(name))} @click=${() => { storeFlag(SWITCHES[name], !this.state[name]); this.#tell(); }}><span></span></button></div>`;
+          @click=${() => { storeFlag(SWITCHES[name], !this.state[name]); this.#tell(name); }}><span></span></button></div>`;
   }
 
   /** As radio buttons: an arrow goes to the next choice and chooses it. */
@@ -128,7 +131,7 @@ export class Settings implements ReactiveController {
       <div class="set-row set-look"><span id="set-look">Appearance</span>
         <span class="set-choice" role="radiogroup" aria-labelledby="set-look" @keydown=${this.#arrows}>${(Object.keys(LOOKS) as Look[]).map((name) => html`
           <button role="radio" data-testid="look-${name}" aria-checked=${name === appearance ? 'true' : 'false'} tabindex=${name === appearance ? 0 : -1}
-            ?disabled=${look(this.#parts.host.appearance) !== null} @click=${() => { store(APPEARANCE, name === 'device' ? null : name); this.#tell(); }}>${LOOKS[name]}</button>`)}</span></div>`;
+            @click=${() => { store(APPEARANCE, name === 'device' ? null : name); this.#tell('appearance'); }}>${LOOKS[name]}</button>`)}</span></div>`;
   }
 
   /** The panel: a row for each setting, and at its foot where they are kept and the way back. */

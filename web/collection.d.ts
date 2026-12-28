@@ -51,7 +51,7 @@ export function memberTitle(name: string): string;
 export const COUNTED: RegExp;
 export function lecturesOf<E extends Listed>(entries: readonly E[], choices?: Choices): (LectureBlock<E> | ShelfBlock<E>)[];
 /** `name`: what the list calls the group, where it is drawn there. */
-export function lectureNote(block: LectureBlock & { name?: string }): string;
+export function lectureNote(block: LectureBlock & { name?: string }, shown?: (entry: Listed['entry']) => number | null): string;
 export interface KeptPlace { slide: string; fraction?: number; offset?: number }
 export function placeIn(place: KeptPlace | null, was: number | null, pages: number | null): KeptPlace | null;
 export function placeAmong(kept: { place: KeptPlace | null; parts: [string, string][] } | null | undefined, now: readonly [string, string][]): KeptPlace | null;

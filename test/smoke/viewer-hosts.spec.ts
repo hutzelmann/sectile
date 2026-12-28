@@ -98,8 +98,8 @@ test.describe('robustness', () => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await openDeck(page);
     await tile(page, '0:04').locator('.thumb').dblclick();
-    await page.getByRole('button', { name: 'Copy link to this slide' }).click();
-    await expect(page.getByTestId('lightbox-note')).toHaveText('Link to slide 0:04 copied.');
+    await page.getByRole('button', { name: 'Copy link to this page' }).click();
+    await expect(page.getByTestId('lightbox-note')).toHaveText('Link to page 0:04 copied.');
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/#p=0:04$/);
   });
 
@@ -217,7 +217,7 @@ test.describe('phone', () => {
     await page.touchscreen.tap(corner.x + corner.width / 2, corner.y + corner.height / 2);
     await expect(dialog(page)).toHaveAttribute('open', '');
     await expect(lightboxLabel(page)).toContainText('0:02');
-    await expect(page.getByRole('button', { name: 'Copy link to this slide' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Copy link to this page' })).toBeVisible();
     await expect(page.getByTestId('note')).not.toHaveText(/copied/);
   });
 

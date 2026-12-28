@@ -2,7 +2,7 @@ import { LitElement, html, nothing, type PropertyValues, type TemplateResult } f
 import type { Pages } from '../../pdf/joined.js';
 import { pageIfAny } from '../pages.js';
 import { placeAmong } from '../../core/present.js';
-import { cardWord, headingPath, type DocumentModel, type Frame } from '../../core/model.js';
+import { headingPath, type DocumentModel, type Frame } from '../../core/model.js';
 import { titleOf } from '../util.js';
 import { isField } from '../lightboxkeys.js';
 import type { ThumbnailSource } from '../../pdf/thumbs.js';
@@ -411,12 +411,6 @@ export class SectileLightbox extends LitElement {
     this.#pressOnSlide = event.target instanceof Element && event.target.closest('.slide') !== null;
   }
 
-  /** What is shown is called a slide while presenting, and where slides build up over pages; else a page. */
-  get #words(): { word: 'slide' | 'page'; Word: string } {
-    const word = this.#presentation.state.presenting ? 'slide' : cardWord(this.model);
-    return { word, Word: word === 'slide' ? 'Slide' : 'Page' };
-  }
-
   /** The place among the slides of the PDF of the one shown, as [3, 62]. None in a PDF of one slide and while presenting. */
   get #place(): [number, number] | null {
     const frame = this.#frame;
@@ -444,7 +438,7 @@ export class SectileLightbox extends LitElement {
     if (other === null) return name;
     const to = this.model.frames[other];
     const title = to.source === frame.source ? null : this.model.sources[to.source].title;
-    return `${name}: ${title ? `${title}, ${this.#words.word} ${to.label}` : to.label}`;
+    return `${name}: ${title ? `${title}, page ${to.label}` : to.label}`;
   }
 
   /** "step 3 of 3" while the slide shown is built up, else nothing. */
@@ -471,11 +465,11 @@ export class SectileLightbox extends LitElement {
           </div>`;
   }
 
-  /** All of it for the accessible name: "Slide 0:03, 5 of 54, step 3 of 3". */
-  #named(word: string): string {
+  /** All of it for the accessible name: "Page 0:03, 5 of 54, step 3 of 3". */
+  get #named(): string {
     const place = this.#place;
     const frame = this.#frame;
-    return [frame ? `${word} ${frame.label}` : word, ...(place ? [`${place[0]} of ${place[1]}`] : []), ...(this.#stepWords ? [this.#stepWords] : [])].join(', ');
+    return [frame ? `Page ${frame.label}` : 'Page', ...(place ? [`${place[0]} of ${place[1]}`] : []), ...(this.#stepWords ? [this.#stepWords] : [])].join(', ');
   }
 
   protected render(): TemplateResult {
@@ -488,14 +482,12 @@ export class SectileLightbox extends LitElement {
       && this.#neighbour(frame.index, 1) === null;
     const { presenting, awake, typed, message } = this.#presentation.state;
     const title = frame ? titleOf(frame, this.read) : null;
-    // A slide while presenting, and where slides build up over pages; else a page.
-    const { word, Word } = this.#words;
-    const name = frame ? `${Word} ${frame.label}${title ? `: ${title}` : ''}` : Word;
-    const note = typed !== '' ? `Go to ${word} ${typed}` : message || (presenting ? '' : this.note);
+    const name = frame ? `Page ${frame.label}${title ? `: ${title}` : ''}` : 'Page';
+    const note = typed !== '' ? `Go to page ${typed}` : message || (presenting ? '' : this.note);
     return html`
       <dialog
         tabindex="-1"
-        aria-label=${this.#named(Word)}
+        aria-label=${this.#named}
         @cancel=${this.#onCancel}
         @click=${this.#onDialogClick}
         @pointerdown=${this.#onPress}
@@ -504,7 +496,7 @@ export class SectileLightbox extends LitElement {
           ${this.#where([...path, ...(title ? [title] : [])].join(' › '))}
           ${partElements(this.parts, 'header')}
           ${this.copyLinks && frame ? html`
-            <button class="tool" title="Copy link to this ${word}" aria-label="Copy link to this ${word}"
+            <button class="tool" title="Copy link to this page" aria-label="Copy link to this page"
               @click=${() => this.dispatchEvent(new CustomEvent('copy-link', { detail: frame.index }))}>
               ${icons.link}
             </button>` : nothing}
@@ -528,7 +520,7 @@ export class SectileLightbox extends LitElement {
               return link.url
                 ? html`<a class="pdf-link" style=${style} href=${link.url} target="_blank"
                     rel="noopener noreferrer" title=${link.url}></a>`
-                : html`<a class="pdf-link" style=${style} href="#" title="Go to linked ${word}"
+                : html`<a class="pdf-link" style=${style} href="#" title="Go to linked page"
                     @click=${(event: Event) => this.#slidePicture.follow(event, link.dest)}></a>`;
             })}
           </div>

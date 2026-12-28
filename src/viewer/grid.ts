@@ -5,7 +5,7 @@ import { html, nothing, type TemplateResult } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { repeat } from 'lit/directives/repeat.js';
 import type { Cell, Row, TileSpec, TrayPart } from '../core/layout.js';
-import { cardWord, pageAt, type Frame } from '../core/model.js';
+import { pageAt, type Frame } from '../core/model.js';
 import { DITTO, captionName, nameBefore, nameParts } from '../core/names.js';
 import { icons } from './icons.js';
 import type { ViewerParts } from './parts.js';
@@ -52,7 +52,7 @@ export class Grid {
               <div class="message" role="status" data-testid="empty">
                 ${search.emptyWords()}
               </div>` : nothing}
-            <div class="sheet" style="height:${view.contentHeight}px" role=${ifDefined(gridRole)} aria-label=${ifDefined(gridRole && `${cardWord(document.model) === 'slide' ? 'Slides' : 'Pages'}`)}
+            <div class="sheet" style="height:${view.contentHeight}px" role=${ifDefined(gridRole)} aria-label=${ifDefined(gridRole && 'Pages')}
               aria-multiselectable=${ifDefined(gridRole && 'true')} aria-rowcount=${ifDefined(gridRole && layout?.rows.length)}>
               ${view.visibleBands().map((band) => html`
                 <div class="band" aria-hidden="true" data-chapter=${band.index}
@@ -152,7 +152,6 @@ export class Grid {
       pins: this.#parts.tags.pinEdge(this.#parts.tags.pileTags(heading)),
       deco: decorated(this.#parts.extensions.decorate(groupTarget(heading, 'pile', true))),
       kind: section ? 'folder' : cell.own ? 'own' : 'group', dim: this.#parts.search.greys && this.#parts.folds.found(heading.id) === 0,
-      word: cardWord(this.#parts.document.model),
       open: section ? () => this.#parts.folds.openFolder(section, heading) : cell.own ? () => this.#parts.folds.openPile(heading) : () => this.#parts.folds.toggle(heading),
     })}</div>`;
   }
@@ -160,8 +159,7 @@ export class Grid {
   /** "Page 7", or "Slide 7" where slides build up over pages; among several PDFs with the PDF's name before it: two pages 7 are told apart. */
   #slideWords({ label, source }: Frame): string {
     const model = this.#parts.document.model!;
-    const word = cardWord(model);
-    return model.sources.length > 1 ? `${model.sources[source].title}, ${word} ${label}` : `${word === 'slide' ? 'Slide' : 'Page'} ${label}`;
+    return model.sources.length > 1 ? `${model.sources[source].title}, page ${label}` : `Page ${label}`;
   }
 
   /** Not found by the search and kept in the grid: greyed, and said so. */
@@ -200,7 +198,7 @@ export class Grid {
           <canvas class="preview" data-page=${page}></canvas>
         </button>
         ${this.#parts.host.deepLinks ? html`
-          <button class="copy" data-fk="c${key}" aria-label="Copy link to ${cardWord(this.#parts.document.model)} ${frame.label}" title="Copy link to this ${cardWord(this.#parts.document.model)}"
+          <button class="copy" data-fk="c${key}" aria-label="Copy link to page ${frame.label}" title="Copy link to this page"
             @click=${() => this.#parts.address.copyLink(frame.index)}>${icons.link}</button>` : nothing}
         ${this.#caption(tile, deco, caption)}
         ${this.#parts.tags.pinEdge(frame.tags)}
@@ -226,11 +224,11 @@ export class Grid {
           <span class="label">${frame.label}</span>
           <span class="title ${again ? 'again' : ''}" title=${frame.parts.length > 1 ? frame.parts.join('\n') : title}>${again ? nameParts(title).printed : caption}</span>
           ${deco.at('caption')}
-          ${linkTo ? html`<span class="tag to" data-testid="tag-to" title="The selection links to this ${cardWord(this.#parts.document.model)}">${icons.arrowOut}</span>` : nothing}
-          ${linkFrom ? html`<span class="tag from" data-testid="tag-from" title="This ${cardWord(this.#parts.document.model)} links to the selection">${icons.arrowIn}</span>` : nothing}
+          ${linkTo ? html`<span class="tag to" data-testid="tag-to" title="The selection links to this page">${icons.arrowOut}</span>` : nothing}
+          ${linkFrom ? html`<span class="tag from" data-testid="tag-from" title="This page links to the selection">${icons.arrowIn}</span>` : nothing}
           ${steps > 1 ? html`
             <button class="badge" data-fk="b${key}" data-testid="steps-badge"
-              aria-label=${whole ? `Show the ${steps} steps of slide ${frame.label}` : `Hide the steps of slide ${frame.label}`}
+              aria-label=${whole ? `Show the ${steps} steps of page ${frame.label}` : `Hide the steps of page ${frame.label}`}
               title=${whole ? `${steps} steps: show them` : 'Hide the steps'}
               aria-expanded=${whole ? 'false' : 'true'}
               ?disabled=${this.#parts.host.overlays === 'expand'}
