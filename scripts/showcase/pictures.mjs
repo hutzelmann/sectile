@@ -158,7 +158,7 @@ export function floatTest(accent) {
 export function titlePage(title, subtitle, accent) {
   return rect(0, 0, W, 16, accent) + text(LEFT, H - 92, title, 38, { bold: true }) +
     text(LEFT, H - 120, subtitle, 15, { color: MUTED }) + rect(LEFT, H - 138, 46, 4, accent) +
-    text(LEFT, 44, 'An evening course in six parts', 11, { color: MUTED }) + loaf(338, 92, 1.08);
+    text(LEFT, 44, 'An evening course in four parts', 11, { color: MUTED }) + loaf(338, 92, 1.08);
 }
 
 /** The page that opens a chapter: its number, its name, what it holds. */
