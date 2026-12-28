@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openDeck, tile } from './viewer-helpers.js';
+import { openDeck, switchMap, tile } from './viewer-helpers.js';
 
 /** Tile width, and how far it is from a width at which whole columns fill the row. */
 const rowFit = async (page: Page) => page.locator('.scroller').evaluate((scroller) => {
@@ -184,13 +184,13 @@ test.describe('filled rows', () => {
 
   test('shrink a little rather than grow much (scenario: A little smaller rather than much larger)', async ({ page }) => {
     await openDeck(page);
-    await page.getByTestId('minimap-toggle').click();
+    await switchMap(page);
     await expect(page.getByTestId('minimap')).toHaveCount(0);
     await setZoom(page, { columns: 5 });
     await expect.poll(() => columns(page)).toBe(5);
     const wide = await filled(page);
     // The map takes 76 px: five columns some 6 % smaller, not four a fifth larger.
-    await page.getByTestId('minimap-toggle').click();
+    await switchMap(page);
     await expect(page.getByTestId('minimap')).toHaveCount(1);
     await expect.poll(async () => (await rowFit(page)).width).toBeLessThan(wide.width - 2);
     const narrow = await filled(page);
@@ -214,7 +214,7 @@ test.describe('filled rows', () => {
   test('stay filled when the map is turned off and the window narrows', async ({ page }) => {
     await openDeck(page);
     const start = await filled(page);
-    await page.getByTestId('minimap-toggle').click();
+    await switchMap(page);
     await expect(page.getByTestId('minimap')).toHaveCount(0);
     await expect.poll(async () => (await rowFit(page)).width).toBeGreaterThan(start.width + 2);
     const wide = await filled(page);

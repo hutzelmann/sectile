@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openDeck, withSelectionPanel, tile, dialog, lightboxLabel, textRead } from './viewer-helpers.js';
+import { openDeck, withSelectionPanel, switchMap, tile, dialog, lightboxLabel, textRead } from './viewer-helpers.js';
 
 test.describe('the selection panel on demand', () => {
   test('stays closed when a slide is clicked, and opens from the toolbar (scenarios: Closed after a click, Opened on demand)', async ({ page }) => {
@@ -204,7 +204,7 @@ test.describe('selecting slides', () => {
     await page.getByTestId('selection-toggle').click();
     await expect(page.getByTestId('selection-text')).toHaveText('0:02-0:04, 0:06');
     // Without the map the panel moves to the edge.
-    await page.getByTestId('minimap-toggle').click();
+    await switchMap(page);
     const edge = (await page.getByTestId('selection').boundingBox())!;
     expect(1280 - (edge.x + edge.width)).toBeLessThan(40);
   });

@@ -24,6 +24,7 @@ import { Folds } from './folds.js';
 import { GridView } from './view.js';
 import { Scrolling } from './scroll.js';
 import { DeckMap } from './map.js';
+import { Settings } from './settings.js';
 import { Navigate } from './navigate.js';
 import { Search } from './search.js';
 import { SlideText } from './textindex.js';
@@ -77,6 +78,7 @@ export class SectileViewer extends LitElement {
     fileName: { attribute: 'file-name' },
     workerSrc: { type: String, attribute: 'worker-src' },
     noDownload: { type: Boolean, attribute: 'no-download' },
+    noSettings: { type: Boolean, attribute: 'no-settings' },
     hostSections: { type: Boolean, attribute: 'host-sections' },
     hostSaves: { attribute: 'host-saves' },
     emptySections: { type: String, attribute: 'empty-sections' },
@@ -86,6 +88,7 @@ export class SectileViewer extends LitElement {
     noReadTitles: { type: Boolean, attribute: 'no-read-titles' },
     relatedOnly: { type: Boolean, attribute: 'related-only' },
     minimap: { type: String },
+    appearance: { type: String },
     talkLine: { type: String, attribute: 'talk-line' },
     _extRevision: { state: true },
   };
@@ -139,6 +142,8 @@ export class SectileViewer extends LitElement {
   declare workerSrc: string | null;
   /** Hide the download button. */
   declare noDownload: boolean;
+  /** Hide the gear and the panel of the settings; the attributes `appearance`, `talk-line` and `minimap` then fix each. */
+  declare noSettings: boolean;
   /** The host page offers the way to change sections (see `sectionsOffer`): the quiet "Sections" button is not shown. */
   declare hostSections: boolean;
   /** The host page keeps sections that were added, and this sentence says how: the dialog offers no "Save as file" of its own. */
@@ -174,6 +179,8 @@ export class SectileViewer extends LitElement {
   declare minimap: 'on' | 'off' | null;
   /** `off`: a presentation does not say, with its leave button, which page of how many is shown. Default: on. */
   declare talkLine: 'on' | 'off' | null;
+  /** The colours: `light` or `dark`, or `device` for those of the system. Default: as the reader chose in the settings, else `device`. */
+  declare appearance: 'device' | 'light' | 'dark' | null;
 
   /** Counts up when what the extensions contribute changed. */
   declare _extRevision: number;
@@ -225,7 +232,7 @@ export class SectileViewer extends LitElement {
     get reload() { return element.#reload; },
     get view() { return element.#view; },
     get scroll() { return element.#scrolling; },
-    get map() { return element.#map; },
+    get map() { return element.#map; }, get settings() { return element.#settings; },
     get surfaces() { return element.#surfaces; },
     get trays() { return element.#trays; },
     get toolbar() { return element.#toolbar; },
@@ -249,7 +256,7 @@ export class SectileViewer extends LitElement {
   readonly #search = new Search(this.#parts);
   readonly #view = new GridView(this.#parts);
   readonly #scrolling = new Scrolling(this.#parts);
-  readonly #map = new DeckMap(this.#parts);
+  readonly #map = new DeckMap(this.#parts); readonly #settings = new Settings(this.#parts);
   readonly #navigate = new Navigate(this.#parts);
   readonly #trays = new Trays(this.#parts);
   readonly #grid = new Grid(this.#parts);
@@ -276,7 +283,7 @@ export class SectileViewer extends LitElement {
     this.cacheKey = null;
     this.workerSrc = null;
     this.fileName = null;
-    this.noDownload = false;
+    this.noDownload = this.noSettings = false;
     this.hostSections = false;
     this.hostSaves = null;
     this.emptySections = this.unmatched = 'hide';
@@ -284,8 +291,7 @@ export class SectileViewer extends LitElement {
     this.plainPreviews = false;
     this.noReadTitles = false;
     this.relatedOnly = false;
-    this.minimap = null;
-    this.talkLine = null;
+    this.minimap = this.talkLine = this.appearance = null;
     this._extRevision = 0;
   }
 
@@ -460,7 +466,7 @@ export class SectileViewer extends LitElement {
     this.#document.update(changed);
     this.#scrolling.catchUp();
 
-    this.#map.fromHost(changed);
+    this.#settings.fromHost(changed);
     this.#zoom.update(changed, this.#dirty);
 
     this.#selection.keys.hold();
@@ -568,7 +574,7 @@ export class SectileViewer extends LitElement {
           .read=${this.#text.titles}
           .doc=${this.#document.pages}
           .thumbs=${this.#previews.source}
-          .order=${this.#opening.state.position ? this.#search.order() : []} .greyed=${this.unmatched === 'grey'} .resume=${this.#opening.state.resume} .talkLine=${this.talkLine !== 'off'}
+          .order=${this.#opening.state.position ? this.#search.order() : []} .greyed=${this.unmatched === 'grey'} .resume=${this.#opening.state.resume} .talkLine=${this.#settings.state.talkLine}
           .position=${this.#opening.state.position}
           .copyLinks=${this.deepLinks}
           .note=${this.#panels.state.note}

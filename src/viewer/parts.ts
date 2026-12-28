@@ -24,6 +24,7 @@ import type { Toolbar } from './toolbar.js';
 import type { ExtensionHost } from './host.js';
 import type { MinimapGeometry } from './minimap.js';
 import type { SlideSelection } from './selection.js';
+import type { Settings } from './settings.js';
 import type { Tags } from './tags.js';
 import type { Zoom } from './zoom.js';
 import type { SectileViewer } from './viewer.js';
@@ -71,6 +72,7 @@ export interface ViewerParts {
   readonly view: GridView;
   readonly scroll: Scrolling;
   readonly map: DeckMap;
+  readonly settings: Settings;
   /** What extensions draw outside the grid: panels and their share of the bar. */
   readonly surfaces: Surfaces;
   readonly trays: Trays;

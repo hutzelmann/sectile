@@ -24,6 +24,9 @@ them: the list has a switch, **Keep on this device**. It is off unless you switc
 
 Nothing is uploaded: what is kept stays in the storage of this browser.
 
+The settings of the viewer and the zoom are no PDFs: the browser remembers them whether the
+switch is on or off, and **Reset settings** in the viewer's settings forgets them.
+
 ## What it is not
 
 - **Not for a shared computer.** Whoever opens the page in this browser is offered your PDFs.

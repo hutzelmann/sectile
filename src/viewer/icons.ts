@@ -30,8 +30,8 @@ export const icons = typed({
   prev: icon(svg`<path d="M15 5l-7 7 7 7"/>`),
   next: icon(svg`<path d="M9 5l7 7-7 7"/>`),
   layers: icon(svg`<path d="M12 4l9 5-9 5-9-5 9-5z"/><path d="M3 14l9 5 9-5"/>`),
-  /** The map at the right edge, with the part in view: no page of lines, which the contents and the sections are. */
-  map: icon(svg`<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M15 4v16"/><rect x="15" y="8" width="6" height="4" fill="currentColor" stroke="none"/>`),
+  /** The settings: a gear of six teeth. */
+  settings: icon(svg`<path d="M9.9 5.8L10.2 2.8L13.8 2.8L14.1 5.8A6.6 6.6 0 0 1 16.3 7L19.1 5.8L20.9 8.9L18.5 10.7A6.6 6.6 0 0 1 18.5 13.3L20.9 15.1L19.1 18.2L16.3 17A6.6 6.6 0 0 1 14.1 18.2L13.8 21.2L10.2 21.2L9.9 18.2A6.6 6.6 0 0 1 7.7 17L4.9 18.2L3.1 15.1L5.5 13.3A6.6 6.6 0 0 1 5.5 10.7L3.1 8.9L4.9 5.8L7.7 7A6.6 6.6 0 0 1 9.9 5.8z"/><circle cx="12" cy="12" r="2.6"/>`),
   /** Tags of the deck: a label with a hole. */
   tag: icon(svg`<path d="M4 4h7l9 9-7 7-9-9V4z"/><circle cx="8.5" cy="8.5" r="1.3"/>`),
   /** Pinning a tag: its slides get an edge in its colour. */

@@ -9,7 +9,8 @@ import { css } from 'lit';
  */
 export const theme = css`
   :host {
-    color-scheme: light dark;
+    /* The viewer sets --_scheme where the reader or the host page chose light or dark; its dialogs and its map inherit it. */
+    color-scheme: var(--_scheme, light dark);
 
     /* Surfaces, from back to front: canvas behind the cards, bars and panels, cards. */
     --_bg: var(--sectile-bg, light-dark(oklch(0.935 0.004 250), #0b0c0f));

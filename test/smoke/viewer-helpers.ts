@@ -29,6 +29,14 @@ export async function withSelectionPanel(page: Page): Promise<void> {
   });
 }
 
+/** Switches the map on or off as the reader does: in the settings, which are closed again. */
+export async function switchMap(page: Page): Promise<void> {
+  await page.getByTestId('settings-toggle').click();
+  await page.getByTestId('set-map').click();
+  await page.getByTestId('settings-toggle').click();
+  await expect(page.getByTestId('settings')).toHaveCount(0);
+}
+
 export const tile = (page: Page, label: string): Locator => page.locator(`.tile[data-label="${label}"]`);
 
 export const dialog = (page: Page): Locator => page.locator('sectile-lightbox dialog');

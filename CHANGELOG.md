@@ -19,7 +19,8 @@ the viewer's files, has the licences of everything shipped.
 - Each chapter has its own colour in the grid, the table of contents and a map. A slide built
   up over several pages is one card. Several PDFs can be one overview.
 - Zoom from the whole PDF to one page per row; fold pages into piles, then sections and chapters.
-- Select pages with mouse, keys or a finger held on a page; copy them as a page range.
+- Select pages with mouse, keys or a finger held on a page; copy their numbers, in an overview
+  of several PDFs with the name of each PDF.
 - The arrow keys go from page to page; `?` opens the keys, or on touch what a finger does.
 - Links to single pages, links between pages made visible, and Chinese, Japanese and Korean
   text also in fonts that are not embedded.
@@ -35,14 +36,16 @@ the viewer's files, has the licences of everything shipped.
 - Enlarge a page or present it full screen, with the usual keys, a click or a swipe.
 - **Present these** shows only the pages found. A talk that showed a greyed page in between
   goes on where it left off.
+- Beside its "Leave" button a presentation says for a moment which page of how many is shown,
+  and when it was the last.
 
 **Sections**
 
 - A PDF without bookmarks gets sections from an AI assistant of your choice: you copy a prompt
   and attach the PDF, which is sent to the assistant and may leave your device. sectile
   contacts no service itself.
-- **Edit** corrects headings where you see them: rename, move a level up or down, remove, start
-  one at a page. The PDF is never changed, and "Undo" takes each step back.
+- **Edit** corrects headings where you see them: rename, move a level up or down, remove, or
+  select a page and start one there with "Section here". The PDF is never changed, and "Undo" takes each step back.
 - Pages without bookmarks are named by the title read from the page.
 
 **Tags**
@@ -55,6 +58,13 @@ the viewer's files, has the licences of everything shipped.
 - **Keep on this device**, off unless you switch it on, keeps the PDFs and your work on them in
   this browser until the next visit. It is no backup, and not for a shared computer. See
   [Keep on this device](docs/keep.md).
+
+**Settings**
+
+- A gear beside "About this PDF": the appearance (like the device, light or dark), the line
+  while presenting, and the map beside the pages; a viewer narrower than 640 px has no map.
+- They are remembered in this browser, with the zoom and "Hidden" or "Greyed", whether or not
+  "Keep on this device" is on. They hold nothing of your PDFs; "Reset settings" removes them.
 
 **Embedding and extensions**
 
@@ -81,3 +91,9 @@ the viewer's files, has the licences of everything shipped.
   Where a finger points, the viewer says so once per browser in a note.
 - A viewer narrower than 640 px shows the selection in a strip below the pages and has no button
   for it in the toolbar.
+- The toolbar has a gear, "Settings", and no "Map" button: the map is switched there. `no-settings`
+  hides the gear and its panel. `minimap`, `talk-line` and `appearance`, where your page sets
+  them, decide, and the reader cannot change that setting. Without `appearance` and without a
+  choice of the reader the viewer follows the `color-scheme` of your page, as before.
+- "Copy" in an overview of several PDFs gives "Networks: 3, 7 · Storage: 2"; the `selection`
+  property and `selectionchange` keep the range form.

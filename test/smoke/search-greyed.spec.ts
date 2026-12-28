@@ -89,10 +89,12 @@ test.describe('pages not found, greyed', () => {
     await expect(greyed(page)).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.tile.dim').first()).toBeVisible();
 
-    // A reload starts with the others hidden.
+    // The choice is remembered: after a reload the others are greyed still, unless the host page says otherwise.
     await page.reload();
     await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
     await search(page).fill('anchor');
+    await expect(greyed(page)).toHaveAttribute('aria-pressed', 'true');
+    await page.evaluate(() => document.querySelector('sectile-viewer')!.setAttribute('unmatched', 'hide'));
     await expect(hidden(page)).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.tile.dim')).toHaveCount(0);
 

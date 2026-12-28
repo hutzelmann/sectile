@@ -58,11 +58,11 @@ export class Toolbar {
           <span class="divider" aria-hidden="true"></span>
           ${hasHeadings ? this.#foldButton() : this.#parts.missing.button('fold')}
           ${this.#barButton()}
-          ${this.#parts.map.button(!!layout)}
           ${hasOverlays ? this.#overlaysButton() : nothing}
           <button class="tool roomy late" data-testid="info-toggle" aria-expanded=${this.#parts.panels.state.info ? 'true' : 'false'}
             aria-label="About this PDF" title="About this PDF" ?disabled=${!layout || !model}
             @click=${() => this.#parts.panels.show('info')}>${icons.info}<span class="word">About</span></button>
+          ${this.#parts.settings.button()}
           ${downloadControl(this.#parts)}
           ${afterInfo}
           ${model ? this.#tools() : nothing}

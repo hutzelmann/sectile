@@ -77,11 +77,11 @@ test.describe('the bar with the page\'s own buttons at 1280 px', () => {
       const bar = await measured(page);
       expect(bar).toMatchObject({ rows: 1, fits: true, cut: false });
       // The words of the tools show only where the search box is whole and the section in view keeps 120 px.
-      const tools = bar.words.filter((word) => ['Tags', 'Fold', 'Collapse', 'Expand', 'Map', 'Steps', 'About'].includes(word!));
+      const tools = bar.words.filter((word) => ['Tags', 'Fold', 'Collapse', 'Expand', 'Steps', 'About'].includes(word!));
       expect(tools.length === 0 || (bar.search === 300 && bar.where >= 120), JSON.stringify(bar)).toBe(true);
       // In a wide window they come.
       await page.setViewportSize({ width: 1700, height: 800 });
-      await expect.poll(async () => (await measured(page)).words).toEqual(expect.arrayContaining(['Map', 'About']));
+      await expect.poll(async () => (await measured(page)).words).toEqual(expect.arrayContaining(['Tags', 'About']));
       expect(await measured(page)).toMatchObject({ rows: 1, fits: true, search: 300 });
     });
   }
@@ -90,11 +90,12 @@ test.describe('the bar with the page\'s own buttons at 1280 px', () => {
 plain.describe('the words of the tools in the viewer alone', () => {
   const words = async (page: Page) => (await measured(page)).words;
 
-  plain('a narrow viewer has neither the map nor its button; the map switched on comes back with the width (scenarios: Narrow viewer, Wide again)', async ({ page }) => {
+  plain('a narrow viewer has neither the map nor its switch; the map switched on comes back with the width (scenarios: Narrow viewer, Wide again)', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await openDeck(page);
     const map = page.getByTestId('minimap');
-    const button = page.getByTestId('minimap-toggle');
+    const button = page.getByTestId('set-map');
+    await page.getByTestId('settings-toggle').click();
     const row = () => page.evaluate(() => { const box = document.querySelector('sectile-viewer')!.shadowRoot!.querySelector('.sheet')!.getBoundingClientRect(); return Math.round(box.width); });
     await expect(map).toBeVisible();
     const wide = await row();
@@ -110,13 +111,14 @@ plain.describe('the words of the tools in the viewer alone', () => {
     await page.keyboard.press('Escape');
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect(map).toBeVisible();
-    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('settings-toggle').click();
+    await expect(button).toHaveAttribute('aria-checked', 'true');
     await expect.poll(row).toBe(wide);
     // Switched off, it stays off through a narrow viewer; switched on by the host page it is drawn only in a wide one.
     await button.click();
     await page.setViewportSize({ width: 390, height: 800 });
     await page.setViewportSize({ width: 1280, height: 800 });
-    await expect(button).toHaveAttribute('aria-pressed', 'false');
+    await expect(button).toHaveAttribute('aria-checked', 'false');
     await expect(map).toHaveCount(0);
     await page.setViewportSize({ width: 390, height: 800 });
     await page.evaluate(() => document.querySelector('sectile-viewer')!.setAttribute('minimap', 'on'));
@@ -128,36 +130,35 @@ plain.describe('the words of the tools in the viewer alone', () => {
   plain('show at 1280 px, go one by one before the search box and the section in view get narrow, and "Contents" after them', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await openDeck(page);
-    await expect.poll(() => words(page)).toEqual(['Contents', 'Fold', 'Map', 'Steps', 'About']);
+    await expect.poll(() => words(page)).toEqual(['Contents', 'Fold', 'Steps', 'About']);
     expect(await measured(page)).toMatchObject({ rows: 1, fits: true, search: 300 });
     expect((await measured(page)).where).toBeGreaterThanOrEqual(120);
     // The accessible names stay the long ones.
-    await expect(page.getByTestId('minimap-toggle')).toHaveAccessibleName('Map of the PDF');
     await expect(page.getByTestId('overlays-toggle')).toHaveAccessibleName('Show every overlay step');
     await expect(page.getByTestId('info-toggle')).toHaveAccessibleName('About this PDF');
 
     // Less room: as many as fit, "About" the first to go and "Fold" the last, and the search box whole; "Contents" stays until the bar is short.
-    for (const [width, shown] of [[1130, ['Fold', 'Map', 'Steps']], [1070, ['Fold', 'Map']], [1040, ['Fold']], [1000, []]] as const) {
+    for (const [width, shown] of [[1090, ['Fold', 'Steps']], [1040, ['Fold']], [1000, []]] as const) {
       await page.setViewportSize({ width, height: 800 });
       await expect.poll(() => words(page), { message: `at ${width} px` }).toEqual(['Contents', ...shown]);
       expect(await measured(page)).toMatchObject({ rows: 1, search: 300 });
       expect((await measured(page)).where).toBeGreaterThanOrEqual(120);
     }
     // The room decides, not the name that stands in it: scrolling to a section of another name changes no word.
-    await page.setViewportSize({ width: 1130, height: 800 });
-    await expect.poll(() => words(page)).toEqual(['Contents', 'Fold', 'Map', 'Steps']);
+    await page.setViewportSize({ width: 1090, height: 800 });
+    await expect.poll(() => words(page)).toEqual(['Contents', 'Fold', 'Steps']);
     const crumbs = page.getByTestId('crumbs');
     const first = await crumbs.innerText();
     await page.locator('.scroller').evaluate((scroller) => { scroller.scrollTop = scroller.scrollHeight; });
     await expect(crumbs).not.toHaveText(first);
-    expect(await words(page)).toEqual(['Contents', 'Fold', 'Map', 'Steps']);
+    expect(await words(page)).toEqual(['Contents', 'Fold', 'Steps']);
     await page.setViewportSize({ width: 700, height: 800 });
     await expect.poll(() => words(page)).toEqual([]);
     // A phone has none.
     await page.setViewportSize({ width: 390, height: 800 });
     await expect.poll(() => words(page)).toEqual([]);
     await page.setViewportSize({ width: 1280, height: 800 });
-    await expect.poll(() => words(page)).toEqual(['Contents', 'Fold', 'Map', 'Steps', 'About']);
+    await expect.poll(() => words(page)).toEqual(['Contents', 'Fold', 'Steps', 'About']);
   });
 
   plain('the section in view shows its whole path where that fits, else its last heading alone, with the path in the tooltip', async ({ page }) => {
@@ -203,7 +204,7 @@ plain.describe('the words of the tools in the viewer alone', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await openDeck(page);
     const fold = page.getByTestId('collapse-all');
-    const map = page.getByTestId('minimap-toggle');
+    const map = page.getByTestId('overlays-toggle');
     const left = (await map.boundingBox())!.x;
     for (const [word, name] of [['Fold', 'Fold sections into piles'], ['Collapse', 'Collapse all sections'], ['Expand', 'Expand all sections'], ['Fold', 'Fold sections into piles']]) {
       await expect(fold.locator('.word')).toHaveText(word);
@@ -224,8 +225,8 @@ plain.describe('the words of the tools in the viewer alone', () => {
     await expect(page.getByTestId('tags-count')).toHaveText('1');
     await expect(tags.locator('.word')).toBeVisible();
     await expect(tags).toHaveAccessibleName('Tags: 1 in use');
-    // With less room "Tags" and "About" go before the three that change the grid.
-    await page.setViewportSize({ width: 1160, height: 800 });
-    await expect.poll(async () => (await measured(page)).words).toEqual(['Contents', 'Fold', 'Map', 'Steps']);
+    // With less room "Tags" and "About" go before the two that change the grid.
+    await page.setViewportSize({ width: 1110, height: 800 });
+    await expect.poll(async () => (await measured(page)).words).toEqual(['Contents', 'Fold', 'Steps']);
   });
 });

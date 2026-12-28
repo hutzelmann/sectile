@@ -272,6 +272,7 @@ export class Search implements ReactiveController {
     if (unmatched === this.#parts.host.unmatched) return;
     this.#parts.scroll.show(this.#chosenPlace());
     this.#parts.host.unmatched = unmatched;
+    this.#parts.settings.greyed(unmatched === 'grey');
     if (this.state.matches) this.#tell();
   }
 

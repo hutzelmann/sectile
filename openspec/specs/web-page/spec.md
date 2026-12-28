@@ -438,7 +438,21 @@ the files SHALL have to be added again. The page SHALL then keep nothing of a PD
 browser beyond its own lifetime: no file, no preview, no text and no file name, in no storage
 of the browser, and looking whether an earlier visit kept something SHALL create nothing
 there. What it keeps to show a PDF again at once is in memory only. Settings of the reader
-that name no PDF, such as the zoom, may be kept.
+that name no PDF may be kept, whatever "Keep on this device" says: the zoom, the settings of the
+viewer's panel "Settings", and which of the viewer's panels and hints were open or shown; each
+is a number or a word of the viewer's own, and "Reset settings" removes them. The start page
+and the list SHALL have the appearance chosen in a viewer's settings: at once when it is
+changed, and from the first drawing of a later visit, never the other colours first.
+
+#### Scenario: The page follows
+- **WHEN** the reader chooses "Dark" in the settings of a viewer on a light device and goes to the list
+- **THEN** the page around the viewer is dark at once and the list is dark; with "Like the
+  device" it is light again
+
+#### Scenario: No flash
+- **WHEN** "Dark" was chosen and the page is loaded again on a light device
+- **THEN** the start page is dark from its first drawing: a script of the page's own, before
+  its style sheet, reads the choice, within the content security policy
 
 #### Scenario: Reload with two PDFs
 - **WHEN** two PDFs are in the list and the page is reloaded

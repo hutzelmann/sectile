@@ -127,26 +127,124 @@ frame SHALL scroll the grid along.
 - **THEN** the grid scrolls towards the start
 
 ### Requirement: Map can be switched off
-A button in the toolbar SHALL switch the map on and off, and the choice SHALL be remembered for
-the next visit in the same browser. Without an earlier choice the map SHALL be on. The host page
-SHALL be able to set it with the attribute `minimap`. A viewer narrower than 640 px, the width
-below which the toolbar has two rows, SHALL show neither the button nor the map, whatever was
-chosen, and the table of keys and of what a finger does SHALL name no map; the choice SHALL
+The switch "Map beside the pages" in the settings SHALL switch the map on and off, and the
+choice SHALL be remembered for the next visit in the same browser. Without an earlier choice
+the map SHALL be on. The host page SHALL be able to set it with the attribute `minimap`, which
+then decides. The toolbar SHALL have no button for the map. A viewer narrower than 640 px, the
+width below which the toolbar has two rows, SHALL show neither the switch nor the map, whatever
+was chosen, and the table of keys and of what a finger does SHALL name no map; the choice SHALL
 hold again once the viewer is wide. The map SHALL be hidden from assistive technology and take no keyboard focus, since it
 repeats what scrolling and the table of contents offer.
 
 #### Scenario: Switched off and back
-- **WHEN** the reader switches the map off and reloads the page
-- **THEN** the map is still off, the grid uses the freed width, and the button brings it back
+- **WHEN** the reader switches the map off in the settings and reloads the page
+- **THEN** the map is still off, the grid uses the freed width, and the switch brings it back
 
 #### Scenario: Narrow viewer
 - **WHEN** a viewer with the map on becomes 639 pixels wide, or opens 390 pixels wide
-- **THEN** no map and no button for it are shown, also where the host page set `minimap="on"`,
+- **THEN** no map and no switch for it are shown, also where the host page set `minimap="on"`,
   and the pages have the whole width
 
 #### Scenario: Wide again
 - **WHEN** that viewer becomes 1280 pixels wide again
-- **THEN** the map is back with its button pressed; a map that was switched off stays off
+- **THEN** the map is back with its switch on; a map that was switched off stays off
+
+### Requirement: Settings
+The toolbar SHALL have a gear button "Settings", without a word, directly after "About this
+PDF". It SHALL open a panel in the row of the other panels, which behaves as they do: it takes
+the focus, Escape and its button close it and give the focus back, a press beside it closes it
+and does nothing else, and in a narrow viewer it covers the pages, one panel at a time. The
+panel SHALL hold a row for each setting, in this order: "Appearance", one choice of three,
+"Like the device" (the default), "Light" and "Dark", as a group of radio buttons in which the
+arrow keys move and choose; "Line while presenting", a switch for the line of a
+presentation, on by default; and "Map beside the pages", a switch for the map, on by default,
+which a narrow viewer leaves out. A switch SHALL be a button with the role `switch` that Space
+and Enter press. In a narrow viewer the three choices SHALL stand on a line of their own, the
+whole width and 40 px high. A setting SHALL apply at once, without a button to save, and SHALL be
+remembered in this browser. Each setting SHALL be what the host page's attribute says
+(`appearance`, `talk-line`, `minimap`), else what the reader chose, else its default; the control of a
+setting the host page gave SHALL be disabled. Where a page holds several viewers, shown or
+hidden, a setting changed in one, and "Reset settings", SHALL hold in all of them at once.
+The attribute `no-settings` of the host page SHALL take the gear and the panel away; what is
+kept and the three attributes hold as before.
+
+"Light" and "Dark" SHALL set the colour scheme of the viewer, whatever the device says: its
+toolbar, panels, grid and note, the map, which is drawn anew, the enlarged page and the
+presentation, and its dialogs. With "Like the device", and nothing set by the host page, the
+viewer SHALL be exactly as without the setting: nothing is set on the element, and it follows
+the device. The pages of the PDF SHALL keep their colours, and forced colours of the system
+SHALL stay in force.
+
+At its foot the panel SHALL say "Remembered in this browser, with the zoom. They hold nothing
+of your PDFs." and offer "Reset settings". That SHALL remove what the viewer itself keeps in
+the browser (the settings, the zoom, whether the selection panel and the bar under the toolbar
+are open, and that the hint for selecting was shown), SHALL leave what an extension keeps and
+what "Keep on this device" keeps, SHALL apply the defaults at once, and SHALL say "Settings are
+reset." in a note that offers nothing to take back.
+
+#### Scenario: The panel
+- **WHEN** the reader presses the gear on the fixture deck in a viewer 1280 px wide
+- **THEN** the panel opens with the focus and holds the two switches, the sentence and "Reset
+  settings", and no button to save; Escape closes it and the gear has the focus
+
+#### Scenario: Like the device
+- **WHEN** nothing is chosen, on a light and on a dark device
+- **THEN** "Like the device" is chosen, the element has no style of its own and the colour
+  scheme `light dark`, and its colours are those of the device
+
+#### Scenario: Chosen
+- **WHEN** the reader chooses the scheme the device does not have
+- **THEN** toolbar, panel and map have its colours at once, the enlarged page too, and after a
+  reload and a change of the device's scheme still; "Like the device" forgets the choice
+
+#### Scenario: Arrows
+- **WHEN** the focus is on "Like the device" and the reader presses Right, then Down, Right and Left
+- **THEN** "Light" is chosen with the focus, then "Dark", "Like the device" and "Dark" again; no
+  page is selected, and Tab goes on to the first switch
+
+#### Scenario: Pages
+- **WHEN** the appearance changes
+- **THEN** the previews of the pages are the same pixels as before
+
+#### Scenario: Forced colours
+- **WHEN** the system forces its colours and the reader chooses "Dark"
+- **THEN** the toolbar keeps the forced colour
+
+#### Scenario: A switch
+- **WHEN** the reader reaches "Map beside the pages" with Tab and presses Space
+- **THEN** the map goes at once, the panel stays open, and after a reload the map is still off
+
+#### Scenario: The line
+- **WHEN** the reader switches "Line while presenting" off, reloads and presents
+- **THEN** the presentation shows its "Leave" button without the line
+
+#### Scenario: Set by the host
+- **WHEN** the host page sets `minimap="off"` and `talk-line="off"` where the reader had the map on
+- **THEN** the map is not drawn and both switches are off and disabled; without the attribute
+  the reader's choice holds again; `appearance="dark"` over a kept "Light" shows the viewer
+  dark with the three choices disabled
+
+#### Scenario: No settings
+- **WHEN** the host page sets `no-settings`, `minimap="on"` and `appearance="dark"` while the
+  panel is open and the reader had the map off
+- **THEN** the gear and the panel are gone, the map is drawn and the viewer is dark
+
+#### Scenario: Reset
+- **WHEN** the reader, with a zoom, a hidden map and a switched-off line kept, presses "Reset settings"
+- **THEN** the map and the line are on and the zoom is that of a first visit, at once; the
+  browser holds none of the viewer's keys, still those of an extension; the note says
+  "Settings are reset." and has no "Undo"
+
+#### Scenario: Several viewers
+- **WHEN** the web page showed one PDF, shows another, and the reader there chooses "Dark" and
+  switches the map and the line off; then opens the first PDF again, and an overview of two PDFs
+- **THEN** the viewer kept hidden is dark at once, and each viewer shown has the settings of
+  now; "Reset settings" in the overview holds in the single PDF opened next
+
+#### Scenario: Narrow
+- **WHEN** the panel is opened by touch in a viewer 390 px wide
+- **THEN** it lies over the pages within the width, has one switch and no row for the map, the
+  three choices of "Appearance" on one line 40 px high, and opening "About this PDF" closes it
 
 ### Requirement: A linked slide stays in view while loading
 A slide reached by deep link or by `goTo` while headings are still arriving SHALL stay in view
@@ -329,12 +427,12 @@ button of the table of contents. The toolbar SHALL keep its height.
   buttons, and the toolbar is as high as without it
 
 ### Requirement: Words of the tools
-Beside their icons the tag button, the fold button, the button of the map, the button that
-shows every overlay step and "About this PDF" SHALL carry a word: "Tags", the word of the fold
-button, "Map", "Steps" and "About". The word of the fold button SHALL say what the next press
+Beside their icons the tag button, the fold button, the button that shows every overlay step
+and "About this PDF" SHALL carry a word: "Tags", the word of the fold button, "Steps" and
+"About". The word of the fold button SHALL say what the next press
 does, as its name does: "Fold" (into piles), "Collapse" (all sections) or "Expand" (all), and
 the button SHALL keep its width while the word changes. As many of these words SHALL show as
-the toolbar has room for, in this order: that of the fold button, "Map", "Steps", then "Tags"
+the toolbar has room for, in this order: that of the fold button, "Steps", then "Tags"
 and "About"; a word that does not fit ends the row of them. Room is: one row, the search box at
 its full width, and at least 120 px for the section in view with the button of the selection.
 That room SHALL be measured, not the name that stands in it, so that no word comes or goes
@@ -345,18 +443,18 @@ without the words.
 
 #### Scenario: Room to spare
 - **WHEN** the fixture deck is shown in a viewer 1280 px wide
-- **THEN** the toolbar reads "Contents", "Fold", "Map", "Steps" and "About" on one row, and the
+- **THEN** the toolbar reads "Contents", "Fold", "Steps" and "About" on one row, and the
   search box is 300 px wide
 
 #### Scenario: Less room
-- **WHEN** the viewer gets narrower, from 1130 px to 1000 px
-- **THEN** "About" goes first, then "Steps", "Map" and "Fold", until of these words only
+- **WHEN** the viewer gets narrower, from 1090 px to 1000 px
+- **THEN** "About" goes first, then "Steps" and "Fold", until of these words only
   "Contents" is left, and the search box is 300 px wide throughout; at 700 px and at 390 px no
   tool carries a word
 
 #### Scenario: Tags and About last
-- **WHEN** a PDF with tags is shown in a viewer 1160 px wide
-- **THEN** the toolbar reads "Contents", "Fold", "Map" and "Steps", and neither "Tags" nor "About"
+- **WHEN** a PDF with tags is shown in a viewer 1110 px wide
+- **THEN** the toolbar reads "Contents", "Fold" and "Steps", and neither "Tags" nor "About"
 
 #### Scenario: Steady while scrolling
 - **WHEN** some of the words show and the reader scrolls to a section of another name

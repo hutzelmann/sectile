@@ -213,7 +213,7 @@ test.describe('nothing leaves the browser', () => {
 
 test.describe('nothing is kept', () => {
   /** The reader's settings the viewer keeps: numbers and switches that name no PDF. */
-  const SETTINGS = ['sectile.zoom', 'sectile.zoom-fills', 'sectile.minimap', 'sectile.selection', 'sectile.changes', 'sectile.hold-hint'];
+  const SETTINGS = ['sectile.zoom', 'sectile.zoom-fills', 'sectile.minimap', 'sectile.appearance', 'sectile.talk-line', 'sectile.greyed', 'sectile.selection', 'sectile.changes', 'sectile.hold-hint'];
 
   test('starts empty after a reload and has stored nothing of the PDFs (scenarios: Reload, Storage)', async ({ page }) => {
     await open(page);
@@ -227,7 +227,11 @@ test.describe('nothing is kept', () => {
     await expect(page.getByTestId('search-status')).toContainText('of 12');
     await page.getByTestId('search').fill('');
     await page.getByTestId('zoom-in').click();
-    await page.getByTestId('minimap-toggle').click();
+    await page.getByTestId('settings-toggle').click();
+    await page.getByTestId('set-map').click();
+    await page.getByTestId('set-talkLine').click();
+    await page.getByTestId('look-dark').click();
+    await page.getByTestId('settings-toggle').click();
     await page.locator('sectile-viewer:not([hidden]) .tile[data-label="2"]').click();
     await page.getByTestId('selection-toggle').click();
     // Writes to a store would be behind the previews.
@@ -250,7 +254,7 @@ test.describe('nothing is kept', () => {
     expect(kept.local.length).toBeGreaterThan(0);
     for (const [name, value] of kept.local) {
       expect(SETTINGS).toContain(name);
-      expect(value).toMatch(/^\d+(\.\d+)?$/);
+      expect(value).toMatch(/^(\d+(\.\d+)?|light|dark)$/);
     }
     expect(kept).toMatchObject({ session: [], databases: [], caches: [], cookies: '', state: null });
   });

@@ -70,7 +70,7 @@ and SHALL not show in between; it SHALL stand in the strip of the button, no hig
 and SHALL take no click: a click on it steps. Where the browser reports a device that can
 hover, the button SHALL name `Esc` and the line SHALL end with a short hint that a number typed
 and Enter show another slide; else neither names a key. The viewer's attribute `talk-line`
-with the value `off` SHALL leave the line out and SHALL show nothing on a step past the end;
+with the value `off`, or the reader's setting "Line while presenting" switched off, SHALL leave the line out and SHALL show nothing on a step past the end;
 the button keeps its word.
 
 #### Scenario: Line

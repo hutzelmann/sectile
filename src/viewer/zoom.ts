@@ -101,6 +101,14 @@ export class Zoom implements ReactiveController {
     if (!this.#zooming) this.#renderWidth = this.width;
   }
 
+  /** "Reset settings": the zoom of a first visit, or the host page's. */
+  reset(): void {
+    const { rowWidth } = this.#parts.view.state;
+    this.#chosen = false;
+    if (rowWidth > 0) this.#fitRow(rowWidth);
+    this.#fromHost();
+  }
+
   #fromHost(): void {
     const { host: { zoom }, view: { state: { rowWidth } } } = this.#parts;
     if (zoom === null || !Number.isFinite(zoom) || zoom <= 0) return;

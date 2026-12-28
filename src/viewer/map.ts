@@ -2,45 +2,25 @@
  * The map of the deck at the right edge: what it shows, the frame of what is in view and
  * pointing into it.
  */
-import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { html, nothing, type TemplateResult } from 'lit';
 import { rowAt, type Layout } from '../core/layout.js';
-import { icons } from './icons.js';
 import './minimap.js';
 import type { MinimapGeometry } from './minimap.js';
-import { drawn, type ViewerParts } from './parts.js';
-import { readStoredFlag, storeFlag } from './util.js';
-
-const STORAGE_KEY = 'sectile.minimap';
+import type { ViewerParts } from './parts.js';
 
 export class DeckMap {
   readonly #parts: ViewerParts;
-  readonly state: { map: boolean };
   #geometry: MinimapGeometry | null = null;
   /** The layout the map shows: the grid's own, or the whole deck while a search filters the grid. */
   #layout: Layout | null = null;
 
   constructor(parts: ViewerParts) {
     this.#parts = parts;
-    this.state = drawn(parts, { map: readStoredFlag(STORAGE_KEY) ?? true });
   }
 
-  /** Takes over the `minimap` attribute. */
-  fromHost(changed: PropertyValues): void {
-    const { minimap } = this.#parts.host;
-    if (!changed.has('minimap') || (minimap !== 'on' && minimap !== 'off')) return;
-    this.state.map = minimap === 'on';
-  }
-
-  /** The map is drawn: switched on, and not in a narrow viewer, which has neither the map nor its button. */
+  /** The map is drawn: switched on in the settings, and not in a narrow viewer, which has no map. */
   get shown(): boolean {
-    return this.state.map && !this.#parts.view.state.narrow;
-  }
-
-  /** The toolbar's button; `ready` once the grid is laid out. */
-  button(ready: boolean): TemplateResult | typeof nothing {
-    return this.#parts.view.state.narrow ? nothing : html`<button class="tool roomy" data-testid="minimap-toggle" aria-pressed=${this.state.map ? 'true' : 'false'}
-            aria-label="Map of the PDF" title="Map of the PDF" ?disabled=${!ready}
-            @click=${() => this.#toggle()}>${icons.map}<span class="word">Map</span></button>`;
+    return this.#parts.settings.state.map && !this.#parts.view.state.narrow;
   }
 
   render(): TemplateResult | typeof nothing {
@@ -57,7 +37,7 @@ export class DeckMap {
 
   /** What the map draws, anew when something it shows changed. */
   update(has: (key: string) => boolean, relaid: boolean): void {
-    const drawn = ['marked', 'map', 'narrow', 'selected', 'links', '_extRevision', 'matches'];
+    const drawn = ['marked', 'map', 'appearance', 'narrow', 'selected', 'links', '_extRevision', 'matches'];
     if (relaid || drawn.some(has)) {
       // Under a search the map keeps the whole deck and shades what does not match, so the
       // reader sees where in the lecture the matches lie.
@@ -131,11 +111,5 @@ export class DeckMap {
     if (best < 0) return;
     this.#parts.scroll.show({ kind: 'frame', id: best, align: 'centre' });
     this.#parts.host.requestUpdate();
-  }
-
-  #toggle(): void {
-    this.#parts.scroll.keepPlace();
-    this.state.map = !this.state.map;
-    storeFlag(STORAGE_KEY, this.state.map);
   }
 }

@@ -283,8 +283,8 @@ The viewer SHALL offer a second way to treat the frames a search or filter does 
 they stay in the grid where they are, greyed, with every heading. Hiding them SHALL stay the
 default. The choice SHALL hold for everything that filters: words, tags, exclusions, `OR`, page
 numbers, the tag panel, "related only" and the filters of extensions. It SHALL stay for later
-searches and for another PDF opened in the same viewer, and SHALL NOT outlast a reload. The host
-page SHALL be able to set it with the attribute `unmatched` (`hide` or `grey`).
+searches, for another PDF opened in the same viewer and for later visits in this browser. The host
+page SHALL be able to set it with the attribute `unmatched` (`hide` or `grey`), which then decides.
 
 A greyed card SHALL be told from the others at a glance in light and dark and on every chapter
 colour, not by colour alone: its accessible name SHALL end in ", not found". Its number and title
@@ -305,7 +305,7 @@ found.
 
 #### Scenario: After a reload
 - **WHEN** the page is loaded again and the reader searches
-- **THEN** the pages not found are hidden
+- **THEN** the pages not found are greyed still: the choice is remembered in this browser
 
 #### Scenario: Tags
 - **WHEN** the others are greyed and the reader types `#exam` in the tagged fixture deck
@@ -337,7 +337,17 @@ presents the pages found (see presentation). The number found SHALL be said once
 box; the line SHALL say a count only where the search box says none, and SHALL say so when
 nothing was found. Where every page is found, the switch SHALL be absent. The search panel SHALL
 hold the same choice as a switch. In a narrow viewer the line SHALL be one row, and its buttons
-40 px high where the pointer is a finger.
+40 px high where the pointer is a finger. The reader's choice of "Hidden" or "Greyed" SHALL be
+remembered in this browser as the zoom is, and "Reset settings" SHALL forget it; the attribute
+`unmatched` of the host page SHALL decide where it is set.
+
+#### Scenario: Remembered
+- **WHEN** the reader chooses "Greyed", reloads the page and searches again
+- **THEN** "Greyed" is pressed and the other pages are greyed; after "Reset settings" "Hidden" is
+
+#### Scenario: The host decides
+- **WHEN** "Greyed" was chosen at an earlier visit and the host page sets `unmatched="hide"`
+- **THEN** "Hidden" is pressed
 
 #### Scenario: Found without a hint
 - **WHEN** the reader types `anchor` on the fixture deck

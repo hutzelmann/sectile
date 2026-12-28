@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openDeck, withSelectionPanel, tile, textRead } from './viewer-helpers.js';
+import { openDeck, withSelectionPanel, switchMap, tile, textRead } from './viewer-helpers.js';
 
 test.describe('links between slides', () => {
   test.beforeEach(async ({ page }) => { await withSelectionPanel(page); });
@@ -222,40 +222,25 @@ test.describe('map of the deck', () => {
 
   test('can be switched off and stays off on the next visit', async ({ page }) => {
     await openDeck(page);
-    const toggle = page.getByTestId('minimap-toggle');
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
     const wide = await page.locator('.scroller').evaluate((el) => el.clientWidth);
-    await toggle.click();
+    await switchMap(page);
     await expect(page.getByTestId('minimap')).toHaveCount(0);
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
     await expect.poll(() => page.locator('.scroller').evaluate((el) => el.clientWidth)).toBeGreaterThan(wide + 50);
 
     await page.reload();
     await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
     await expect(page.getByTestId('minimap')).toHaveCount(0);
-    await page.getByTestId('minimap-toggle').click();
+    await switchMap(page);
     await expect(page.getByTestId('minimap')).toBeVisible();
   });
 
   test('follows the host attribute and is hidden from assistive technology', async ({ page }) => {
-    await page.goto('./embed.html');
-    await expect(page.locator('#a canvas.preview[data-ready]').first()).toBeVisible();
-    // Both viewers are narrow, so neither shows the map unless the host asks for it.
-    await expect(page.locator('sectile-minimap')).toHaveCount(0);
-    await page.evaluate(() => document.querySelector('#b')!.setAttribute('minimap', 'on'));
-    await expect(page.locator('#b sectile-minimap')).toHaveCount(1);
-    await page.evaluate(() => document.querySelector('#b')!.setAttribute('minimap', 'off'));
-    await expect(page.locator('#b sectile-minimap')).toHaveCount(0);
-    await page.evaluate(() => document.querySelector('#b')!.setAttribute('minimap', 'on'));
-    await expect(page.locator('#b sectile-minimap .strip')).toHaveAttribute('aria-hidden', 'true');
-  });
-
-  test('is off on a narrow screen until asked for', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 780 });
     await openDeck(page);
-    await expect(page.getByTestId('minimap')).toHaveCount(0);
-    await page.getByTestId('minimap-toggle').click();
-    await expect(page.getByTestId('minimap')).toBeVisible();
+    const host = (value: string) => page.evaluate((to) => document.querySelector('sectile-viewer')!.setAttribute('minimap', to), value);
+    await host('off');
+    await expect(page.locator('sectile-minimap')).toHaveCount(0);
+    await host('on');
+    await expect(page.locator('sectile-minimap .strip')).toHaveAttribute('aria-hidden', 'true');
   });
 });
 

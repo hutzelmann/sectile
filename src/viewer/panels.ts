@@ -196,11 +196,11 @@ export function searchStatus({ total, found, narrow, read, checking }: SearchSta
 /** The panels that pop out of the toolbar: the test id of each panel and of its button. */
 const POPPED = {
   options: ['search-panel', 'search-options'], tags: ['tag-panel', 'tags-toggle'], info: ['info', 'info-toggle'],
-  downloads: ['downloads', 'download'], selection: ['selection', 'selection-toggle'],
+  downloads: ['downloads', 'download'], selection: ['selection', 'selection-toggle'], settings: ['settings', 'settings-toggle'],
 } as const;
 type Popped = keyof typeof POPPED;
 /** The panels that lie over the pages in a narrow viewer; the selection has a strip of its own there. */
-const COVERING = ['options', 'tags', 'info', 'downloads', 'contents'] as const;
+const COVERING = ['options', 'tags', 'info', 'downloads', 'settings', 'contents'] as const;
 
 const SELECTION_STORAGE_KEY = 'sectile.selection';
 
@@ -220,7 +220,7 @@ export class Panels implements ReactiveController {
   constructor(parts: ViewerParts) {
     this.#parts = parts;
     this.state = drawn(parts, {
-      options: false, tags: false, info: false, downloads: false, selection: readStoredFlag(SELECTION_STORAGE_KEY) ?? false,
+      options: false, tags: false, info: false, downloads: false, settings: false, selection: readStoredFlag(SELECTION_STORAGE_KEY) ?? false,
       contents: false, note: '' as string, noteAction: null as { label: string; run(): void } | null,
     });
     parts.host.addController(this);

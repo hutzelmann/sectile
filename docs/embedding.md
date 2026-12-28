@@ -40,21 +40,23 @@ Name the PDF.js worker script in `worker-src` (`pdfjs-dist/build/pdf.worker.min.
 | `deep-links` | flag | [Links to pages](#links-to-pages) in the address. |
 | `link-fragment` | `own` (default), `query` | `query`: your page keeps its own place in the fragment, and the viewer uses what follows the first `?`. |
 | `zoom` | number | Card width in CSS pixels. Default: as on the last visit. |
-| `minimap` | `on`, `off` | The map. Default: as on the last visit. A viewer narrower than 640 px shows none. |
-| `talk-line` | `on` (default), `off` | `off`: a presentation does not say beside its "Leave" button which page of how many is shown. |
+| `minimap` | `on`, `off` | The map. It decides; without it the reader's choice in the settings holds, else `on`. A viewer narrower than 640 px shows none. |
+| `appearance` | `device`, `light`, `dark` | The colours of the viewer: those of the system, or light or dark whatever the system says. It decides; without it the reader's choice in the settings holds, else `device`, which is the viewer as before: it follows the system. |
+| `talk-line` | `on`, `off` | `off`: a presentation does not say beside its "Leave" button which page of how many is shown. It decides; without it the reader's choice in the settings holds, else `on`. |
 | `leaf-bookmarks` | `auto` (default), `title`, `heading`, `part` | What [bookmarks without children](any-pdf.md#bookmarks) are. |
 | `structure` | `auto` (default), `labels`, `pages` | `pages`: every page is a card, also where [pages share a label](any-pdf.md#pages-and-page-labels). |
 | `overlays` | `collapse` (default), `expand` | One card per slide, or one per page. |
 | `no-read-titles` | flag | Do not [read titles from the pages](any-pdf.md#titles-read-from-the-pages). |
 | `toc-numbers` | `slides` (default), `pages` | Beside a heading in the contents: the number of its cards, or the page it starts on. |
 | `empty-sections` | `hide` (default), `keep` | Sections without a match under a search. |
-| `unmatched` | `hide` (default), `grey` | The pages a search does not find: left out, or kept in the overview greyed. |
+| `unmatched` | `hide`, `grey` | The pages a search does not find: left out, or kept in the overview greyed. Without it: as the reader chose last ("Hidden" or "Greyed"), else `hide`. |
 | `plain-previews` | flag | Do not sharpen and darken small previews. |
 | `related-only` | flag | Show only the selected pages and those linked with them. |
 | `missing-features` | `show` (default), `hide` | Whether the viewer offers to [add sections](sections.md) to a PDF without them. |
 | `host-sections` | flag | Hide the "Sections" button: your page offers it. |
 | `host-saves` | text | Your page keeps sections that were added: the sentence that says how. The dialog then has no "Save as file", and says this sentence instead. |
 | `no-download` | flag | Hide the download button. |
+| `no-settings` | flag | Hide the gear and the panel of the [settings](#settings-of-the-reader). |
 
 ## Properties
 
@@ -201,6 +203,28 @@ addEventListener('popstate', () => {
   if (step) { step = false; viewer.close(); }
 });
 ```
+
+## Settings of the reader
+
+The gear in the toolbar opens the reader's settings: the appearance, the line of a
+presentation and the map. Each is what your attribute says (`appearance`, `talk-line`,
+`minimap`), else what the reader chose, else its default; a setting you gave is shown disabled.
+`no-settings` takes the gear and the panel away: set the three attributes with it for a fixed
+behaviour.
+
+What the reader chose is kept in the `localStorage` of your site, under these keys. They hold
+numbers and the words `light` and `dark`: no name, no text and nothing else of a PDF.
+"Reset settings" in the panel removes them, and nothing an [extension](extensions.md) keeps
+(`sectile.<id>.…`).
+
+| Key | Holds |
+|---|---|
+| `sectile.appearance` | `light` or `dark`; absent for the colours of the device |
+| `sectile.talk-line`, `sectile.minimap` | `1` or `0`: the two switches |
+| `sectile.greyed` | `1` or `0`: the other pages under a search are greyed or hidden |
+| `sectile.zoom`, `sectile.zoom-fills` | the card width in pixels, and whether whole columns filled the row |
+| `sectile.selection`, `sectile.changes` | `1` or `0`: the selection panel and the bar under the toolbar are open |
+| `sectile.hold-hint` | `1`: the hint for selecting was shown |
 
 ## Colours
 

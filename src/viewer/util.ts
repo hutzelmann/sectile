@@ -142,20 +142,39 @@ export function readStoredZoom(): number | null {
   }
 }
 
-export function readStoredFlag(key: string): boolean | null {
+export function readStored(key: string): string | null {
   try {
-    const value = window.localStorage.getItem(key);
-    return value === '1' ? true : value === '0' ? false : null;
+    return window.localStorage.getItem(key);
   } catch {
     return null;
   }
 }
 
-export function storeFlag(key: string, value: boolean): void {
+/** Keeps a choice of the reader in the browser; null forgets it. */
+export function store(key: string, value: string | null): void {
   try {
-    window.localStorage.setItem(key, value ? '1' : '0');
+    if (value === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, value);
   } catch {
     // No storage: the choice lasts for this visit.
+  }
+}
+
+export function readStoredFlag(key: string): boolean | null {
+  const value = readStored(key);
+  return value === '1' ? true : value === '0' ? false : null;
+}
+
+export function storeFlag(key: string, value: boolean): void {
+  store(key, value ? '1' : '0');
+}
+
+/** Forgets what the viewer itself keeps, `sectile.<name>`: not what an extension keeps under `sectile.<id>.`. */
+export function forgetStored(): void {
+  try {
+    for (const key of Object.keys(window.localStorage)) if (/^sectile\.[^.]+$/.test(key)) window.localStorage.removeItem(key);
+  } catch {
+    // No storage: nothing was kept.
   }
 }
 
