@@ -2,7 +2,7 @@
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
 import { lightboxLabel, openDeck, textRead, tile } from './viewer-helpers.js';
 import { card, covered, open as openPage, pick } from './web-helpers.js';
-import { headings, name, startEditing } from './edit-helpers.js';
+import { greyedFree, headings, here, name, startEditing } from './edit-helpers.js';
 
 const FOUND = '0:03, 0:08, 1:02, 2:11, 3:04, 3:09, 3:10';
 const shown = (page: Page): Locator => page.locator('sectile-viewer:not([hidden])');
@@ -121,13 +121,11 @@ test.describe('greyed pages while editing', () => {
     await expect(shown(page).locator('.tile.dim').first()).toBeVisible();
   });
 
-  test('"+ Section" starts a section at a greyed page; the search and the greyed pages stay', async ({ page }) => {
+  test('"Section here" starts a section at a greyed page that is selected; the search and the greyed pages stay', async ({ page }) => {
     await startEditing(page);
     const before = (await headings(page)).length;
-    const start = shown(page).locator('.tile.dim .edit-start-here').first();
-    const label = (await start.getAttribute('aria-label'))!;
-    expect(label).toMatch(/^Start a section at page /);
-    await start.click();
+    await (await greyedFree(page)).click();
+    await here(page).click();
     await expect(name(page)).toBeFocused();
     await name(page).fill('Between');
     await page.keyboard.press('Enter');

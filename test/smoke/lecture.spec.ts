@@ -235,7 +235,7 @@ test.describe('a lecture and missing sections', () => {
     // Where the reader sees the sections, the way to change them; the dialog says what a new answer does.
     await expect(page.getByTestId('toc-sections')).toHaveText('Change sections');
     // A viewer without the editing extension has nothing of it: no "Edit", no handles, no line.
-    await expect(page.locator('[data-testid="edit-tool"], .edit-more, .edit-at-heading, .edit-start-here, [data-testid="edit"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="edit-tool"], .edit-more, .edit-at-heading, [data-testid="edit"]')).toHaveCount(0);
     await page.getByTestId('toc-sections').click();
     await expect(page.getByTestId('structure').getByRole('heading')).toHaveText('Change sections with an assistant');
     // What a new answer does comes first; that the sections were added, and the way to remove them, come quietly after the steps.
@@ -280,6 +280,24 @@ test.describe('selection, marks and presenting in a lecture', () => {
     });
     expect(selected).toBe('1/15-2/2');
     await expect(page.locator('.tile.selected')).toHaveCount(4);
+  });
+
+  test('"Copy" and Ctrl+C name each PDF with its own page numbers; what the host page gets stays the range (scenario: Copying from several PDFs)', async ({ page }) => {
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = async (text) => { (window as unknown as { __copied: string }).__copied = text; };
+      document.querySelector('sectile-viewer')!.selection = '1/3, 1/7, 2/2';
+    });
+    const copied = () => page.evaluate(() => (window as unknown as { __copied: string }).__copied);
+    await page.getByTestId('selection-toggle').click();
+    await expect(page.getByTestId('selection-text')).toHaveText('Networks: 3, 7 · Storage: 2');
+    await page.getByTestId('selection-copy').click();
+    await expect(page.getByTestId('note')).toHaveText('Copied the page numbers: Networks: 3, 7 · Storage: 2');
+    expect(await copied()).toBe('Networks: 3, 7 · Storage: 2');
+    // By the keys, from the pages: a range ends with its PDF.
+    await page.evaluate(() => { const viewer = document.querySelector('sectile-viewer')!; viewer.selection = '1/15-2/2'; viewer.focus(); });
+    await page.keyboard.press('Control+c');
+    await expect.poll(copied).toBe('Networks: 15, 16 · Storage: 1, 2');
+    expect(await page.evaluate(() => document.querySelector('sectile-viewer')!.selection)).toBe('1/15-2/2');
   });
 
   test('a mark lies on the slide its name says, of that PDF alone', async ({ page }) => {

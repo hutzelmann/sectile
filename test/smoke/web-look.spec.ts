@@ -116,7 +116,7 @@ test.describe('where a finger points', () => {
     await viewer(page).getByTestId('toc-toggle').tap();
 
     await viewer(page).getByTestId('edit-tool').tap();
-    await all('.edit-tag, .edit-ask, .edit-undo, .edit-done');
+    await all('.edit-tag, .edit-here, .edit-ask, .edit-undo, .edit-done');
     // The pencil of a heading keeps its size in the row; what takes the finger around it is 40 px.
     await around('.edit-at-heading', true);
     await viewer(page).getByTestId('edit-ask').tap();

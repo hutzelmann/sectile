@@ -68,6 +68,14 @@ test.describe('a finger held on a page', () => {
     await expect(enlarged(page)).toHaveAttribute('open', '');
   });
 
+  test('a phone has no map and no button for it, and what a finger can do names none (scenario: Narrow viewer)', async ({ page }) => {
+    await openDeck(page);
+    await page.getByTestId('info-toggle').tap();
+    await expect(page.getByTestId('keys-help')).toBeVisible();
+    await expect(page.locator('[data-testid="minimap-toggle"], [data-testid="minimap"]')).toHaveCount(0);
+    expect(await page.getByTestId('touch-help').evaluate((rows) => rows.textContent)).not.toMatch(/\bmap\b/i);
+  });
+
   test('a short tap enlarges, and a page taken out as the last one ends the selection (scenario: Tap)', async ({ page, context }) => {
     await openDeck(page);
     const cdp = await context.newCDPSession(page);

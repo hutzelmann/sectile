@@ -1,5 +1,5 @@
 /* What the editing of one viewer knows: whether it is on, the rows it works on, what can be taken back. */
-import type { DocumentModel, Frame, Heading, RawOutlineItem } from '../core/model.js';
+import { cardWord, type DocumentModel, type Frame, type Heading, type RawOutlineItem } from '../core/model.js';
 import {
   canStart, cleanName, entriesOf, loneTop, outlineOfEntries, ownHeadings, removeHeading, renameEntry, shiftLevel, startSection,
   type Edited, type OutlineEntry,
@@ -95,6 +95,8 @@ export class EditState {
   afterDone: (() => string | null) | null = null;
   /** Changes and changes taken back since editing began. */
   acts = 0;
+  /** Editing opened the table of contents: it closes with "Done". */
+  #opened = false;
   /** The one PDF shown brought sections of its own, which were changed here: removing the changed ones restores them. */
   restores = false;
   readonly #steps: Step[] = [];
@@ -138,6 +140,7 @@ export class EditState {
     this.restores = false;
     this.forget();
     this.on = false;
+    this.#opened = false;
     this.menu = this.renaming = this.said = null;
     if (this.tagging) this.tagging.open = this.tagging.asking = false;
   }
@@ -276,32 +279,49 @@ export class EditState {
     if (entries) this.#apply(row.source, { outline: outlineOfEntries(entries) }, 'rename', said, undone, row.key, 'entry');
   }
 
-  /** The PDF and the page in it of a card, where a section can be started there. */
-  #startAt(frame: Frame): { pdf: Pdf; page: number } | null {
+  /** Opens the table of contents, where the headings are worked on. */
+  showContents(): void {
+    const { ctx } = this;
+    if (!ctx) return;
+    if (!ctx.contents()) this.#opened = true;
+    ctx.contents(true);
+  }
+
+  /** Editing ends: the table of contents it opened closes with it; one the reader had open stays. */
+  leaveContents(): void {
+    if (this.#opened) this.ctx?.contents(false);
+    this.#opened = false;
+  }
+
+  /** Why no section can be started at a page; null where one can. */
+  #whyNot(frame: Frame): string | null {
     const pdf = this.#pdf(frame.source);
-    const page = frame.pages[0];
-    if (!pdf?.entries || !canStart(pdf.entries, page)) return null;
+    if (!pdf?.entries) return 'The headings of this PDF cannot be changed.';
     // The first page of a PDF among several begins that PDF.
-    return pdf.top && pdf.top.frameIndex === frame.index ? null : { pdf, page };
+    return canStart(pdf.entries, frame.pages[0]) && pdf.top?.frameIndex !== frame.index ? null : `A section begins at page ${frame.label} already.`;
   }
 
-  canStart(frame: Frame): boolean {
-    return this.#startAt(frame) !== null;
-  }
-
-  /** Starts a section at a page; its name is the page's title, ready to be typed over. */
-  start(frame: Frame): void {
-    const found = this.#startAt(frame);
-    if (!found) return;
+  /** "Section here": starts a section at the first page selected; its name is the page's title, ready to be typed over. */
+  startHere(): void {
+    const { ctx, deck } = this;
+    const frame = deck?.model.frames.find((each) => ctx?.selection.has(each.index));
+    const why = frame ? this.#whyNot(frame) : `Select a ${cardWord(deck?.model)} first: the section starts there.`;
+    if (!frame || why) {
+      this.said = why;
+      return ctx?.refresh();
+    }
+    const pdf = this.#pdf(frame.source)!;
     const name = cleanName(frame.title ?? this.#read[frame.index] ?? '') || 'New section';
-    const result = startSection(found.pdf.entries!, found.page, name);
+    const result = startSection(pdf.entries!, frame.pages[0], name);
     if ('why' in result) return;
     const key = `${frame.source}:${result.at}`;
-    this.#apply(frame.source, { outline: outlineOfEntries(result.entries), ...this.#named(found.pdf, result.entries) }, 'start', `A section begins at page ${frame.label}. Type its name.`,
+    // The page was selected for this: the next section starts at another.
+    ctx!.select([]);
+    this.#apply(frame.source, { outline: outlineOfEntries(result.entries), ...this.#named(pdf, result.entries) }, 'start', `A section begins at page ${frame.label}. Type its name.`,
       `No section begins at page ${frame.label} any more.`, key);
     this.renaming = key;
     this.focus = { key, what: 'name' };
-    this.ctx?.contents(true);
+    this.showContents();
   }
 
   /** The PDFs that show sections given from outside: "Remove sections" is for them. */

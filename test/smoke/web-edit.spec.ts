@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 import { asFile, card, covered, fixture, open, pick, test } from './web-helpers.js';
-import { answer, block, done, edit, headings, item, line, more, name, row, startEditing, undo } from './edit-helpers.js';
+import { answer, block, done, edit, headings, here, item, line, more, name, row, startAt, startEditing, undo } from './edit-helpers.js';
 
 const save = (page: Page) => page.getByTestId('save-all');
 const GIVEN = ['1 Networks', '2 Rigging', '2 Switching', '1 Storage'];
@@ -19,8 +19,8 @@ test.beforeEach(async ({ page }) => {
   await expect.poll(() => headings(page)).toEqual(GIVEN);
 });
 
-test('reading is the normal state: nothing to edit shows until "Edit", and "Done" or Escape leaves again', async ({ page }) => {
-  const handles = page.locator('sectile-viewer:not([hidden]) .edit-more, sectile-viewer .edit-at-heading, sectile-viewer .edit-start-here');
+test('reading is the normal state: nothing to edit shows until "Edit", and "Done" or Escape leaves again, with the contents as they were', async ({ page }) => {
+  const handles = page.locator('sectile-viewer:not([hidden]) .edit-more, sectile-viewer .edit-at-heading, sectile-viewer [data-testid="edit-here"]');
   await expect(handles).toHaveCount(0);
   await expect(page.getByTestId('changes')).toBeHidden();
   await expect(edit(page)).toHaveText('Edit');
@@ -45,8 +45,12 @@ test('reading is the normal state: nothing to edit shows until "Edit", and "Done
   await page.getByTestId('toc-toggle').click();
   await done(page).click();
   await expect(handles).toHaveCount(0);
+  // No card carries a button of editing: the titles keep their width.
+  await expect(page.locator('sectile-viewer:not([hidden]) .tile .caption button')).toHaveCount(0);
   await expect(page.getByTestId('changes')).toBeHidden();
   await expect(edit(page)).toBeFocused();
+  // The contents that "Edit" opened close with "Done".
+  await expect(page.getByTestId('toc')).toHaveCount(0);
   // Escape leaves too, and an enlarged page is for reading whatever the state.
   await edit(page).click();
   await page.locator('sectile-viewer:not([hidden]) .thumb').first().dblclick();
@@ -56,6 +60,12 @@ test('reading is the normal state: nothing to edit shows until "Edit", and "Done
   await page.keyboard.press('Escape');
   await expect(done(page)).toHaveCount(0);
   await expect(edit(page)).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('toc')).toHaveCount(0);
+  // Contents the reader had open before stay open after "Done".
+  await page.getByTestId('toc-toggle').click();
+  await edit(page).click();
+  await done(page).click();
+  await expect(page.getByTestId('toc')).toBeVisible();
 });
 
 test('"Edit" in the toolbar toggles: pressed while editing, and pressed again it ends editing with every change kept', async ({ page }) => {
@@ -118,18 +128,25 @@ test('by pointer: the menu of a heading renames it, moves it a level and removes
 test('the table of keys says how a section is started and how editing ends by keyboard, and both work (scenario: Keys of editing)', async ({ page }) => {
   await startEditing(page);
   const shown = page.locator('sectile-viewer:not([hidden])');
-  const start = shown.locator('.edit-start-here');
-  const thumb = shown.locator('.tile').filter({ has: page.locator('.edit-start-here') }).locator('.thumb');
-  // Tab on a page goes through what the page offers, "+ Section" among it.
+  const thumb = shown.locator('.tile[data-label="5"] .thumb');
+  // Space selects the page the keys stand on; "Section here", reached with Shift+Tab, starts the section there.
   await shown.locator('.tile .thumb').first().focus();
   await page.keyboard.press('Control+End');
   await expect(thumb).toBeFocused();
-  for (let i = 0; i < 3 && !(await start.evaluate((el) => el.matches(':focus'))); i++) await page.keyboard.press('Tab');
-  await expect(start).toBeFocused();
+  await page.keyboard.press('Space');
+  for (let i = 0; i < 40 && !(await here(page).evaluate((el) => el.matches(':focus'))); i++) await page.keyboard.press('Shift+Tab');
+  await expect(here(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(name(page)).toBeFocused();
+  await page.keyboard.type('Backups');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => headings(page).then((all) => all.at(-1))).toBe('1 Backups');
+  await undo(page).click();
+  await undo(page).click();
   await thumb.focus();
   await page.keyboard.press('?');
   const rows = shown.getByTestId('keys-help').locator('tr');
-  await expect(rows.filter({ hasText: 'to its “+ Section”, which starts a section there' }).locator('kbd')).toHaveText(['Tab']);
+  await expect(rows.filter({ hasText: 'while editing, on a page: selects it; “Section here” in the line of editing then starts a section there' }).locator('kbd')).toHaveText(['Space']);
   await expect(rows.filter({ hasText: 'while editing: ends it, once no name is typed and no menu or field is open' }).locator('kbd')).toHaveText(['Esc']);
   // The arrows go from heading to heading among the pages, not in the table of contents.
   await expect(rows.filter({ hasText: 'on a heading among the pages: to the heading before and after' })).toHaveCount(1);
@@ -201,20 +218,27 @@ test('a double click renames in place, and a name left with the pointer is kept'
   await expect.poll(() => headings(page)).toEqual(['1 Networks', '2 Rigging', '2 Switching', '1 Disks and tapes']);
 });
 
-test('between the previews: the pencil of a heading leads to its entry, and "+ Section" on a page starts a section named by the page', async ({ page }) => {
+test('between the previews: the pencil of a heading leads to its entry, and "Section here" starts a section at the selected page, named by the page', async ({ page }) => {
   await startEditing(page);
   await page.getByTestId('toc-toggle').click();
   // With the contents closed, the pencil opens them at the heading.
   await page.locator('sectile-viewer:not([hidden]) .edit-at-heading').nth(2).click();
   await expect(page.getByTestId('edit-menu')).toHaveAccessibleName('Change “Switching”');
   await page.keyboard.press('Escape');
-  // A page that begins a heading already has no "+ Section"; the last page has.
-  const start = page.locator('sectile-viewer:not([hidden]) .edit-start-here');
-  await expect(start).toHaveCount(1);
-  await expect(start).toHaveAccessibleName('Start a section at page 5');
-  const box = (await start.boundingBox())!;
-  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(20);
-  await start.click();
+  // "Section here" stands beside "Tag" and works on the selection as "Tag" does: with no page selected it says what to do.
+  const selection = () => page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.selection);
+  await expect(here(page)).toHaveText('Section here');
+  await here(page).click();
+  await expect(line(page)).toHaveText('Select a page first: the section starts there.');
+  expect(await headings(page)).toEqual(GIVEN);
+  // A page that begins a heading already gets no second one.
+  await startAt(page, '2');
+  await expect(line(page)).toHaveText('A section begins at page 2 already.');
+  expect(await headings(page)).toEqual(GIVEN);
+  // Of several pages selected the first counts: here the last page, which begins nothing.
+  await page.locator('sectile-viewer:not([hidden]) .tile[data-label="5"] .thumb').click();
+  expect(await selection()).toBe('5');
+  await here(page).click();
   // Its name is ready to be typed over; a page without a title gets a plain one.
   await expect(name(page)).toBeFocused();
   await expect(name(page)).toHaveValue('New section');
@@ -222,7 +246,8 @@ test('between the previews: the pencil of a heading leads to its entry, and "+ S
   await page.keyboard.type('Backups');
   await page.keyboard.press('Enter');
   await expect.poll(() => headings(page)).toEqual([...GIVEN, '1 Backups']);
-  await expect(start).toHaveCount(0);
+  // The page was selected for this: the next section starts at another.
+  expect(await selection()).toBe('');
   await undo(page).click();
   await undo(page).click();
   await expect.poll(() => headings(page)).toEqual(GIVEN);
@@ -287,7 +312,7 @@ test('"Undo" works across "Done": after "Edit" again, the line still takes back 
 test.describe('on touch', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 780 } });
 
-  test('a tap opens the menu and chooses; the line with "Undo" and "Done" fits 390 px', async ({ page }) => {
+  test('a tap opens the menu and chooses; the line keeps one row of 390 px with its five buttons; a tap selects a page and "Section" starts a section there', async ({ page }) => {
     // A tap on "Edit" beside the open contents begins at once, as every button of the toolbar acts, and closes them: one panel
     // at a time. "Undo" in the line of editing acts beside them: it works on what they show.
     await page.getByTestId('toc-toggle').tap();
@@ -305,8 +330,31 @@ test.describe('on touch', () => {
     await expect(page.locator('sectile-viewer:not([hidden])').getByRole('button', { name: 'Undo' })).toHaveCount(1);
     await undo(page).tap();
     await expect.poll(() => headings(page)).toEqual(GIVEN);
+    // One row: "Tag", "Section" (without "here", for the width), "Ask for sections", "Done", "Undo", each for a finger.
+    await page.getByTestId('toc-toggle').tap();
+    const shown = page.locator('sectile-viewer:not([hidden])');
+    const boxes = await Promise.all(['edit-tag', 'edit-here', 'edit-ask', 'edit-done', 'edit-undo'].map(async (id) => (await shown.getByTestId(id).boundingBox())!));
+    expect(Math.max(...boxes.map((box) => box.y)) - Math.min(...boxes.map((box) => box.y))).toBeLessThan(2);
+    expect(Math.min(...boxes.map((box) => box.height))).toBeGreaterThanOrEqual(40);
+    await expect(here(page).locator('span')).toBeHidden();
+    // No card carries a button; a tap selects the page, and "Section" starts the section there, its name ready.
+    await expect(shown.locator('.tile .caption button')).toHaveCount(0);
+    await here(page).tap();
+    await expect(line(page)).toHaveText('Select a page first: the section starts there.');
+    // The last page is drawn once it is scrolled to.
+    await shown.evaluate((viewer) => { const scroller = viewer.shadowRoot!.querySelector('.scroller')!; scroller.scrollTop = scroller.scrollHeight; });
+    await shown.locator('.tile[data-label="5"] .thumb').tap();
+    await expect(page.locator('sectile-lightbox dialog')).toBeHidden();
+    await here(page).tap();
+    await expect(name(page)).toBeFocused();
+    await name(page).fill('Backups');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => headings(page)).toEqual([...GIVEN, '1 Backups']);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await done(page).tap();
     await expect(done(page)).toHaveCount(0);
+    // The contents that the new name opened close with "Done".
+    await expect(page.getByTestId('toc')).toHaveCount(0);
   });
 });
 

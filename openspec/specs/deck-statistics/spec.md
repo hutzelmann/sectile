@@ -23,7 +23,7 @@ too.
 viewer: those of the search, the presentation, the pages (arrows, Home and End, the page keys,
 Ctrl and Shift with them, Space, Ctrl+A, Ctrl+C, Enter), the headings, the zoom, Escape, the
 mouse, and the enlarged page; and the rows an extension adds, such as those of editing: F2,
-T, Ctrl+Z, Tab from a page to its "+ Section", and Escape, which ends editing. The row of the
+T, Ctrl+Z, Space on a page before "Section here", and Escape, which ends editing. The row of the
 headings SHALL say that it is about the headings among the pages.
 The key `?` SHALL open the panel with that part open and the focus on it, unless a text field
 has the focus. Where the device's pointer is a finger the part SHALL be called "By touch" and
@@ -47,8 +47,8 @@ leaves. No other panel SHALL hold a table of keys.
 
 #### Scenario: Keys of editing
 - **WHEN** the reader edits and opens the table with `?` from a page
-- **THEN** it says that Tab on a page leads to its "+ Section" and that Escape ends editing, and
-  both do so; Escape first closes the table and gives the focus back to the page
+- **THEN** it says that Space selects a page, where "Section here" then starts a section, and that
+  Escape ends editing, and both do so; Escape first closes the table and gives the focus back to the page
 
 #### Scenario: Keys of an extension
 - **WHEN** an extension gives a row of keys

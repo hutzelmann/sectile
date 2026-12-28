@@ -16,6 +16,10 @@ export interface LightboxView {
   readonly thumbs: ThumbnailSource | null;
   readonly position: LightboxPosition | null;
   readonly order: readonly number[];
+  /** The pages outside `order` stand in the grid too, greyed. */
+  readonly greyed: boolean;
+  /** Whether the presentation says which page of how many is shown. */
+  readonly talkLine: boolean;
   readonly frame: Frame | null;
   readonly presenting: boolean;
   /** Another slide an extension shows or holds; `shownPicture` only when it is on the screen. */
@@ -28,7 +32,8 @@ export interface LightboxView {
   links: LinkBox[];
   go(position: LightboxPosition): void;
   neighbour(frame: number, direction: 1 | -1): number | null;
-  step(direction: 1 | -1): void;
+  /** False where no step leads on. */
+  step(direction: 1 | -1): boolean;
   stepFrame(direction: 1 | -1): void;
   /** A drawn value of a part changed; `was` is what it was. */
   touch(key: string, was: unknown): void;

@@ -15,46 +15,36 @@ const STORAGE_KEY = 'sectile.minimap';
 export class DeckMap {
   readonly #parts: ViewerParts;
   readonly state: { map: boolean };
-  /** True once the host, an earlier visit or the width of the element decided about the map. */
-  #chosen: boolean;
   #geometry: MinimapGeometry | null = null;
   /** The layout the map shows: the grid's own, or the whole deck while a search filters the grid. */
   #layout: Layout | null = null;
 
   constructor(parts: ViewerParts) {
     this.#parts = parts;
-    const stored = readStoredFlag(STORAGE_KEY);
-    this.#chosen = stored !== null;
-    this.state = drawn(parts, { map: stored ?? true });
+    this.state = drawn(parts, { map: readStoredFlag(STORAGE_KEY) ?? true });
   }
 
   /** Takes over the `minimap` attribute. */
   fromHost(changed: PropertyValues): void {
     const { minimap } = this.#parts.host;
     if (!changed.has('minimap') || (minimap !== 'on' && minimap !== 'off')) return;
-    this.#chosen = true;
     this.state.map = minimap === 'on';
   }
 
-  /** The element was measured. True when the map was just taken away for want of room. */
-  givesWay(narrow: boolean): boolean {
-    if (this.#chosen || this.#parts.host.clientWidth <= 0) return false;
-    // No choice from the host or an earlier visit: no map where room is scarce.
-    this.#chosen = true;
-    if (!narrow || !this.state.map) return false;
-    this.state.map = false;
-    return true;
+  /** The map is drawn: switched on, and not in a narrow viewer, which has neither the map nor its button. */
+  get shown(): boolean {
+    return this.state.map && !this.#parts.view.state.narrow;
   }
 
   /** The toolbar's button; `ready` once the grid is laid out. */
-  button(ready: boolean): TemplateResult {
-    return html`<button class="tool roomy" data-testid="minimap-toggle" aria-pressed=${this.state.map ? 'true' : 'false'}
+  button(ready: boolean): TemplateResult | typeof nothing {
+    return this.#parts.view.state.narrow ? nothing : html`<button class="tool roomy" data-testid="minimap-toggle" aria-pressed=${this.state.map ? 'true' : 'false'}
             aria-label="Map of the PDF" title="Map of the PDF" ?disabled=${!ready}
             @click=${() => this.#toggle()}>${icons.map}<span class="word">Map</span></button>`;
   }
 
   render(): TemplateResult | typeof nothing {
-    if (!this.state.map) return nothing;
+    if (!this.shown) return nothing;
     const view = this.#view();
     return html`
             <sectile-minimap class="map" data-testid="minimap"
@@ -67,11 +57,11 @@ export class DeckMap {
 
   /** What the map draws, anew when something it shows changed. */
   update(has: (key: string) => boolean, relaid: boolean): void {
-    const drawn = ['marked', 'map', 'selected', 'links', '_extRevision', 'matches'];
+    const drawn = ['marked', 'map', 'narrow', 'selected', 'links', '_extRevision', 'matches'];
     if (relaid || drawn.some(has)) {
       // Under a search the map keeps the whole deck and shades what does not match, so the
       // reader sees where in the lecture the matches lie.
-      this.#layout = this.#parts.view.layout && this.#parts.search.laid && this.state.map ? this.#parts.view.computeLayout(null) : this.#parts.view.layout;
+      this.#layout = this.#parts.view.layout && this.#parts.search.laid && this.shown ? this.#parts.view.computeLayout(null) : this.#parts.view.layout;
       this.#geometry = this.#layout ? {
         layout: this.#layout, rowWidth: this.#parts.view.state.rowWidth, tileWidth: this.#parts.zoom.width, gap: this.#parts.zoom.gap,
         padding: this.#parts.view.padding, captionHeight: this.#parts.view.captionHeight, marked: this.#parts.navigate.state.marked, matches: this.#parts.search.matches,
@@ -146,7 +136,6 @@ export class DeckMap {
   #toggle(): void {
     this.#parts.scroll.keepPlace();
     this.state.map = !this.state.map;
-    this.#chosen = true;
     storeFlag(STORAGE_KEY, this.state.map);
   }
 }

@@ -32,14 +32,17 @@ Double-click a page to enlarge it. Links on it work, and its text can be selecte
   leads ("Next: 2:11"), with the name of the PDF where that is another one of the overview
   ("Next: Storage, page 18").
 - Step with the keys, a swipe, or the Previous and Next buttons.
-- **Present:** the button in the corner, or `F`, shows the page alone on the full screen. The
+- **Present:** the button in the corner, or `F`, shows the page alone on the full screen. When
+  the pointer moves, on a tap, and when you step past the last page, "Leave" shows for a moment
+  and beside it which page of how many is shown. The
   button is missing where the browser allows no full screen: on an iPhone, and in an `<iframe>`
   without `allow="fullscreen"`.
 
 ## Selection and links
 
 - Select pages as you select files. A toolbar button shows how many are selected and opens the
-  selection as a page range, such as `0:02-0:05, 1:03`, to copy.
+  selection as a page range, such as `0:02-0:05, 1:03`, to copy. In an overview of several PDFs
+  it names each PDF with its own page numbers: `Networks: 3, 7 · Storage: 2`.
   On a phone, and in any viewer narrower than 640 px, the range stands in a strip below the
   pages instead, with **Copy** and **Clear**, for as long as pages are selected.
 - A selected page shows its relations: pages it links to and pages that link to it are marked in
@@ -53,6 +56,7 @@ Double-click a page to enlarge it. Links on it work, and its text can be selecte
   zip, with the page it starts on instead.
 - **The map** at the right edge shows the whole PDF: headings as bars, pages as boxes, the part
   in view framed. Click or drag in it to move. Under a search it shades what does not match.
+  A viewer narrower than 640 px, as on a phone, has no map and no button for it.
 - **"About this PDF"** (ⓘ) gives title, file size and a table with a row per chapter: its
   sections, subsections, slides and pages. Click a row to go there. The numbers are those of
   the whole PDF, whatever is searched or folded. Its part **Keys** lists the [keys](keys.md);

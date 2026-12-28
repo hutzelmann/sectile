@@ -95,9 +95,12 @@ export class GridView implements ReactiveController {
     // At rest the element may have no box: what it measured before holds.
     if (!scroller || this.rest.on) return;
     const narrow = this.#parts.host.clientWidth < 640;
-    if (narrow !== this.state.narrow) this.state.narrow = narrow;
-    // Measure again once the map is gone; the width of the rows depends on it.
-    if (this.#parts.map.givesWay(narrow)) return;
+    if (narrow !== this.state.narrow) {
+      const map = this.#parts.map.shown;
+      this.state.narrow = narrow;
+      // Measure again once the map is gone; the width of the rows depends on it.
+      if (map) return;
+    }
     const padding = narrow ? 12 : 20;
     const rowWidth = Math.max(0, scroller.clientWidth - 2 * padding);
     if (Math.abs(rowWidth - this.state.rowWidth) >= 1) {

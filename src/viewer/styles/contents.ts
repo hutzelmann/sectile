@@ -204,9 +204,6 @@ export const contents = css`
     flex: none;
     width: 76px;
   }
-  .narrow .map {
-    width: 44px;
-  }
   .message {
     padding: 48px 16px;
     text-align: center;

@@ -40,7 +40,8 @@ Name the PDF.js worker script in `worker-src` (`pdfjs-dist/build/pdf.worker.min.
 | `deep-links` | flag | [Links to pages](#links-to-pages) in the address. |
 | `link-fragment` | `own` (default), `query` | `query`: your page keeps its own place in the fragment, and the viewer uses what follows the first `?`. |
 | `zoom` | number | Card width in CSS pixels. Default: as on the last visit. |
-| `minimap` | `on`, `off` | The map. Default: as on the last visit. |
+| `minimap` | `on`, `off` | The map. Default: as on the last visit. A viewer narrower than 640 px shows none. |
+| `talk-line` | `on` (default), `off` | `off`: a presentation does not say beside its "Leave" button which page of how many is shown. |
 | `leaf-bookmarks` | `auto` (default), `title`, `heading`, `part` | What [bookmarks without children](any-pdf.md#bookmarks) are. |
 | `structure` | `auto` (default), `labels`, `pages` | `pages`: every page is a card, also where [pages share a label](any-pdf.md#pages-and-page-labels). |
 | `overlays` | `collapse` (default), `expand` | One card per slide, or one per page. |

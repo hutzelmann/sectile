@@ -3,7 +3,7 @@ import { installChanges } from './extensions.js';
 
 type Viewer = HTMLElement & {
   base: string | null; changes: { complete: boolean } | null;
-  reload(url?: string): Promise<boolean>; goTo(label: string): boolean; search(query: string): void; close(): void;
+  talkLine: 'on' | 'off' | null; reload(url?: string): Promise<boolean>; goTo(label: string): boolean; search(query: string): void; close(): void;
   open(label: string, step?: number): boolean;
 };
 
@@ -21,11 +21,26 @@ const dialog = (page: Page): Locator => page.locator('sectile-lightbox dialog');
 const stage = (page: Page): Locator => page.locator('sectile-lightbox .stage');
 const exit = (page: Page): Locator => page.getByTestId('present-leave');
 const blank = (page: Page): Locator => page.getByTestId('present-blank');
+const line = (page: Page): Locator => page.getByTestId('present-line');
 const note = (page: Page): Locator => page.getByTestId('lightbox-note');
 const sharp = (page: Page): Locator => page.locator('sectile-lightbox canvas[data-sharp="true"]');
 const full = (page: Page): Promise<boolean> => stage(page).evaluate((el) => el.matches(':fullscreen'));
 const open = (page: Page, label: string, step = 0): Promise<boolean> => page.evaluate(([l, s]) =>
   (document.querySelector('sectile-viewer') as unknown as Viewer).open(l as string, s as number), [label, step]);
+
+const find = async (page: Page, query: string, count: number): Promise<void> => {
+  await page.evaluate((q) => (document.querySelector('sectile-viewer') as unknown as Viewer).search(q), query);
+  await expect(page.locator('.tile')).toHaveCount(count);
+};
+
+/** The line stands in the strip of the exit button, before it, and nowhere else. */
+async function inStrip(page: Page): Promise<void> {
+  const [button, words] = [(await exit(page).boundingBox())!, (await line(page).boundingBox())!];
+  expect(words.y).toBeCloseTo(button.y, 0);
+  expect(words.height).toBeCloseTo(button.height, 0);
+  expect(words.x).toBeGreaterThanOrEqual(0);
+  expect(words.x + words.width).toBeLessThanOrEqual(button.x);
+}
 
 /** The slide and step on the screen, as "0:03 2/3". */
 async function at(page: Page, expected: string): Promise<void> {
@@ -160,6 +175,68 @@ test.describe('presentation', () => {
     await expect.poll(() => full(page)).toBe(false);
     await at(page, '0:04');
     await expect(dialog(page)).toHaveAttribute('open', '');
+  });
+
+  test('says with the exit button which slide of those found shows, and past the last that it was the last (scenarios: Line, Past the last)', async ({ page }) => {
+    await openDeck(page);
+    await find(page, '0:06 OR 3:02', 2);
+    await present(page, '0:06');
+    await expect(exit(page)).toHaveText(/^\s*Leave\s*Esc\s*$/);
+    await expect(exit(page).locator('kbd')).toBeVisible();
+    await expect(line(page)).toHaveText('1 of the 2 shown · type a number, then Enter, for another slide');
+    await expect(line(page)).toHaveCSS('opacity', '1');
+    await inStrip(page);
+    // It goes with the button, and a step that leads on shows neither.
+    await expect(stage(page)).toHaveClass(/idle/);
+    await expect(line(page)).toHaveCSS('opacity', '0');
+    await page.keyboard.press('End');
+    await at(page, '3:02');
+    await page.waitForTimeout(300);
+    await expect(stage(page)).toHaveClass(/idle/);
+    await page.keyboard.press('ArrowRight');
+    await expect(stage(page)).not.toHaveClass(/idle/);
+    await expect(line(page)).toHaveText(/^the last of the 2 shown · /);
+    await expect(line(page)).toHaveCSS('opacity', '1');
+    await expect(exit(page)).toHaveCSS('opacity', '1');
+    // A slide from outside the search, shown by its number.
+    await page.keyboard.type('2:05');
+    await page.keyboard.press('Enter');
+    await at(page, '2:05 1/2');
+    await page.mouse.move(300, 300);
+    await page.mouse.move(340, 320);
+    await expect(line(page)).toHaveText(/^not among the 2 shown · /);
+    // A click on the line is a click on the slide: it steps.
+    const words = (await line(page).boundingBox())!;
+    await page.mouse.click(words.x + words.width / 2, words.y + words.height / 2);
+    await at(page, '2:05 2/2');
+    expect(await full(page)).toBe(true);
+  });
+
+  test('counts all slides without a search, and says nothing with talk-line off (scenarios: All slides, Switched off)', async ({ page }) => {
+    await openDeck(page);
+    await present(page, '0:04');
+    await expect(line(page)).toHaveText(/^\d+ of \d+ · type/);
+    await page.keyboard.press('End');
+    await expect(stage(page)).toHaveClass(/idle/);
+    await page.keyboard.press('ArrowRight');
+    await expect(line(page)).toHaveText(/^the last of \d+ · /);
+    await expect(line(page)).toHaveCSS('opacity', '1');
+
+    const viewer = page.locator('sectile-viewer');
+    await viewer.evaluate((el) => el.setAttribute('talk-line', 'off'));
+    await expect(line(page)).toHaveCount(0);
+    await expect(exit(page)).toHaveText(/^\s*Leave\s*Esc\s*$/);
+    // As before: a step past the last slide shows nothing.
+    await expect(stage(page)).toHaveClass(/idle/);
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(300);
+    await expect(stage(page)).toHaveClass(/idle/);
+    await viewer.evaluate((el) => { (el as unknown as Viewer).talkLine = 'on'; });
+    await expect(line(page)).toHaveCount(1);
+    await viewer.evaluate((el) => { (el as unknown as Viewer).talkLine = 'off'; });
+    await expect(line(page)).toHaveCount(0);
+    await viewer.evaluate((el) => el.removeAttribute('talk-line'));
+    await expect(line(page)).toHaveCount(1);
   });
 
   test('reaches the exit button by keyboard', async ({ page }) => {
@@ -407,6 +484,7 @@ test.describe('presentation by touch', () => {
     }, [type, Kind, box.x + box.width / 2, box.y + box.height / 2]);
     await fire('pointerdown');
     await expect(stage(page)).not.toHaveClass(/idle/);
+    await expect(line(page)).toHaveCSS('opacity', '1');
     await fire('pointerup');
     await fire('click', 'MouseEvent');
     await page.waitForTimeout(300);
@@ -443,5 +521,47 @@ test.describe('presentation by touch', () => {
     await page.locator('sectile-lightbox .pdf-link').first().tap();
     await at(page, '3:01');
     expect(await full(page)).toBe(true);
+  });
+});
+
+test.describe('presentation on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('shows the line with the exit button on a tap, in its strip, and the words for the end (scenario: Line by touch)', async ({ page }) => {
+    await openDeck(page);
+    await find(page, '0:06 OR 3:02', 2);
+    await present(page, '3:02', 99);
+    await expect(stage(page)).toHaveClass(/idle/);
+    await expect(line(page)).toHaveCSS('opacity', '0');
+    // Past the last slide found: the tap steps nowhere.
+    await page.touchscreen.tap(195, 600);
+    await expect(stage(page)).not.toHaveClass(/idle/);
+    await expect(line(page)).toHaveCSS('opacity', '1');
+    await expect(line(page)).toHaveText(/^the last of the 2 shown/);
+    await at(page, '3:02');
+    await inStrip(page);
+    await expect(exit(page)).toHaveText(/^\s*Leave/);
+    // The keys are named only where the browser says that there is more than a finger.
+    const finger = await page.evaluate(() => matchMedia('(hover: none)').matches);
+    for (const keys of [line(page).locator('.keys'), exit(page).locator('.keys')]) await expect(keys).toBeVisible({ visible: !finger });
+    await expect(stage(page)).toHaveClass(/idle/);
+    await expect(line(page)).toHaveCSS('opacity', '0');
+    await exit(page).focus();
+    await exit(page).tap();
+    await expect.poll(() => full(page)).toBe(false);
+  });
+
+  test('names no key on a phone', async ({ browser, browserName, baseURL }) => {
+    test.skip(browserName !== 'chromium', 'Firefox has no mobile emulation');
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, baseURL });
+    const page = await context.newPage();
+    await openDeck(page);
+    await present(page, '0:04');
+    await expect(line(page)).toBeVisible();
+    await expect(line(page)).toHaveText(/^\d+ of \d+/);
+    await expect(line(page).locator('.keys')).toBeHidden();
+    await expect(exit(page).locator('.keys')).toBeHidden();
+    await inStrip(page);
+    await context.close();
   });
 });

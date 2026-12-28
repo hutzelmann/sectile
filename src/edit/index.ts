@@ -15,7 +15,7 @@ import { tagStyles } from './tagstyles.js';
 import { TagWork } from './tags.js';
 import { showAsk } from './tagask.js';
 import { drawTagFoot, toggleField } from './tagview.js';
-import { PENCIL, PLUS, begin, drawEntries, drawFoot, drawLine, end } from './view.js';
+import { PENCIL, begin, drawEntries, drawFoot, drawLine, end } from './view.js';
 
 export type { SectionsEditDetail } from './state.js';
 
@@ -32,16 +32,7 @@ export interface EditingExtension extends Extension {
 
 function decorate(state: EditState, target: Target): Decoration | null {
   if (!state.on || !state.offered) return null;
-  if (target.kind === 'slide') {
-    // One handle per page: on its first step.
-    if ((target.step ?? 0) > 0 || !state.canStart(target.frame)) return null;
-    const { frame } = target;
-    return { pieces: [{
-      at: 'caption', class: 'edit-start-here', icon: PLUS, text: target.small ? undefined : 'Section',
-      title: 'Start a section here', label: `Start a section at page ${frame.label}`, press: () => state.start(frame),
-    }] };
-  }
-  if (target.as !== 'row') return null;
+  if (target.kind === 'slide' || target.as !== 'row') return null;
   const row = state.rows().find((each) => each.heading === target.heading);
   if (!row?.editable) return null;
   const words = `Change “${row.heading.title}” in the table of contents`;
@@ -51,8 +42,8 @@ function decorate(state: EditState, target: Target): Decoration | null {
       state.menu = row.key;
       state.renaming = null;
       state.focus = { key: row.key, what: 'more' };
-      // Opening the contents draws them; open already, they are drawn anew.
-      if (state.ctx?.contents(true)) state.ctx.refresh({ keepPlace: true });
+      state.showContents();
+      state.ctx?.refresh({ keepPlace: true });
     },
   }] };
 }
@@ -125,7 +116,7 @@ export function editing(options: EditingOptions = {}): EditingExtension {
     keys: [
       ['`F2`', 'while editing, on a heading of the table of contents: renames it; `Enter` keeps, `Esc` leaves'],
       ['`T`', 'while editing: opens the field for the tags of the selected pages'],
-      ['`Tab`', 'while editing, on a page: to its “+ Section”, which starts a section there'],
+      ['`Space`', 'while editing, on a page: selects it; “Section here” in the line of editing then starts a section there'],
       ['`Esc`', 'while editing: ends it, once no name is typed and no menu or field is open'],
       ['`Ctrl` `Z`', 'undoes the last change to the sections or tags'],
     ],

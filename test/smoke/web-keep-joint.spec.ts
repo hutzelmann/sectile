@@ -1,7 +1,7 @@
 /* What is kept on this device together with the search that greys pages, and with a finger held on a page. */
 import { expect, type Page } from '@playwright/test';
 import { card, covered, open, pick, test, viewer } from './web-helpers.js';
-import { done, headings, name, startEditing } from './edit-helpers.js';
+import { done, greyedFree, headings, here, name, startEditing } from './edit-helpers.js';
 import { keepOn, kept, stored } from './keep-helpers.js';
 
 const place = (page: Page) => viewer(page).evaluate((el: HTMLElement) => (el as unknown as { place: { slide: string } | null }).place?.slide ?? null);
@@ -52,7 +52,8 @@ test('the search, "Greyed" and a selection are not kept; the place, a tag and a 
   await page.keyboard.press('Enter');
   // A section begun at a greyed page.
   await viewer(page).getByTestId('edit-tag').click();
-  await viewer(page).locator('.tile.dim .edit-start-here').first().click();
+  await (await greyedFree(page)).click();
+  await here(page).click();
   await name(page).fill('Between');
   await page.keyboard.press('Enter');
   await expect.poll(async () => (await headings(page)).some((heading) => heading.endsWith(' Between'))).toBe(true);
@@ -106,7 +107,10 @@ test.describe('on a phone', () => {
     await viewer(page).getByTestId('tag-typed').fill('Held');
     await viewer(page).getByTestId('tag-add').tap();
     await viewer(page).getByTestId('edit-tag').tap();
-    await viewer(page).locator('.tile.dim .edit-start-here').first().tap();
+    // The page held was selected for the tag: the section starts at another, selected alone.
+    await viewer(page).getByTestId('selection-clear').tap();
+    await (await greyedFree(page)).tap();
+    await here(page).tap();
     await name(page).fill('Between');
     await page.keyboard.press('Enter');
     await expect.poll(async () => (await headings(page)).some((heading) => heading.endsWith(' Between'))).toBe(true);

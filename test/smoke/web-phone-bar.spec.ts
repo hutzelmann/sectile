@@ -126,10 +126,10 @@ test.describe('selecting neighbours on a phone, with a finger', () => {
     // Two pages stand side by side: the first two rows are pages 1 to 4.
     expect(before.pages[0][1]).toBe(before.pages[1][1]);
     expect(before.pages[2][1]).toBe(before.pages[3][1]);
-    for (const [held, tapped, text] of [[0, 1, '1/1, 1/2'], [2, 3, '1/3, 1/4']] as const) {
+    for (const [held, tapped, text] of [[0, 1, 'Harbour Timetables: 1, 2'], [2, 3, 'Harbour Timetables: 3, 4']] as const) {
       await shown.evaluate((viewer) => (viewer as unknown as { notify(text: string): void }).notify(''));
       await finger(middle(before.pages[held]), 700);
-      await expect(shown.getByTestId('selection-text')).toHaveText(text.split(', ')[0]);
+      await expect(shown.getByTestId('selection-text')).toHaveText(text.split(', ')[0]); // the PDF by the name the overview shows, with its own page numbers
       // With the first page selected nothing has moved, and the neighbour is free for the next tap.
       expect(await places()).toEqual(before);
       await finger(middle(before.pages[tapped]), 60);
@@ -145,7 +145,7 @@ test.describe('selecting neighbours on a phone, with a finger', () => {
       await expect(shown.getByTestId('selection-toggle')).toHaveCount(0);
       // "Copy" says what it copied in a note above the strip: the strip and its buttons stay where they are.
       await shown.getByTestId('selection-copy').tap();
-      await expect(shown.getByTestId('note')).toBeVisible();
+      await expect(shown.getByTestId('note')).toContainText(text);
       expect((await shown.getByTestId('selection').boundingBox())!.y).toBe(strip.y);
       expect(await places()).toEqual(before);
       // "Clear" ends it, and again nothing moves.

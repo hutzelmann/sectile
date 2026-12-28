@@ -40,7 +40,7 @@ greyed or not, else at the one page selected, else at the first one found in vie
 | `Esc` | close what is open: a menu first, then a panel (the selection panel too, which keeps the selection); with neither open, clear the selection |
 | `?` | open the table of keys in **About this PDF** |
 | `F` | present, from the page the keys stand on or the one page selected, else from the first page found in view; `Esc` leads back to the overview |
-| `Ctrl+C` | copy the selection as its page range |
+| `Ctrl+C` | copy the selection as its page range; of several PDFs, each by its name with its page numbers |
 
 Where a page installed [editing of sections](sections.md#correct-a-heading-yourself), as the web
 page does:
@@ -49,7 +49,7 @@ page does:
 |---|---|
 | `F2` on a heading of the table of contents, while editing | rename it; `Enter` keeps, `Esc` leaves |
 | `Enter` on **…**, `↑` `↓`, `Esc` | open the menu of a heading or of a tag you added, move in it, close it |
-| `Tab` on a page, while editing | to its **+ Section**, which starts a section there |
+| `Space` on a page, while editing | select it; **Section here** in the line of editing then starts a section there |
 | `T`, while editing | open the field for the tags of the selected pages; `↑` `↓` move in its list, `Enter` takes the entry, `Esc` closes it |
 | `Ctrl+Z` | undo the last change to the sections or tags |
 | `Esc` | end editing, once no name is typed and no menu or field is open |
@@ -106,7 +106,9 @@ narrow, the open panel closes with that press.
 
 On touch, swipe to step: to the left goes on, to the right goes back. A tap beside the enlarged
 page closes it. Under a search, stepping goes through the pages found, and the header
-says which of them is shown. To show another page in between while presenting: type its number
+says which of them is shown. A presentation says the same for a moment beside its "Leave"
+button, whenever that shows: "2 of the 4 shown", and at the end "the last of the 4 shown", also
+when you step past the last page. To show another page in between while presenting: type its number
 and `Enter`; or `Esc`, click a greyed card and `F`. Going on, the talk continues where it left
 off: with the page found after the one you presented last, and one step back leads to that one.
 

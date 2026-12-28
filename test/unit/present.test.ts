@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { presentKey, type PresentState } from '../../src/core/present.js';
+import { placeAmong, presentKey, type PresentState } from '../../src/core/present.js';
 import { presentFirst, presentStart } from '../../src/viewer/start.js';
 
 const plain: PresentState = { typed: '', blank: null, labels: ['iv', '0:01', '2:14', 'A-1', 'B-1'] };
@@ -86,6 +86,26 @@ describe('where a presentation from the overview starts', () => {
   it('at the last page found when none follows, and nowhere when none was found', () => {
     expect(presentStart(found, new Set(), 30)).toBe(20);
     expect(presentStart([], new Set(), 0)).toBeNull();
+  });
+});
+
+describe('which of the pages stepped through is shown', () => {
+  it('counts among those shown or found, and says where a page is none of them', () => {
+    expect(placeAmong([3, 8, 20], 8, 'shown')).toBe('2 of the 3 shown');
+    expect(placeAmong([3, 8, 20], 20, 'found')).toBe('3 of the 3 found');
+    expect(placeAmong([3, 8, 20], 9, 'found')).toBe('not among the 3 found');
+    expect(placeAmong([3], 3, 'shown')).toBe('the only one shown');
+    expect(placeAmong([3], 4, 'shown')).toBe('not the one shown');
+    expect(placeAmong([], 4, 'shown')).toBe('');
+  });
+
+  it('says at the end that it is the last, and counts plainly where all pages are stepped through', () => {
+    expect(placeAmong([3, 8, 20], 20, 'shown', true)).toBe('the last of the 3 shown');
+    expect(placeAmong([0, 1, 2, 3], 1, '')).toBe('2 of 4');
+    expect(placeAmong([0, 1, 2, 3], 3, '', true)).toBe('the last of 4');
+    expect(placeAmong([0], 0, '', true)).toBe('the only one');
+    // A page from outside has no step that leads on either, and is not the last.
+    expect(placeAmong([3, 8], 9, 'shown', true)).toBe('not among the 2 shown');
   });
 });
 

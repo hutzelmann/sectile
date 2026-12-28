@@ -21,6 +21,24 @@ export const row = (page: Page, title: string) => shown(page).locator('.edit-row
 export const more = (page: Page, title: string) => row(page, title).getByTestId('edit-more');
 export const item = (page: Page, action: 'rename' | 'up' | 'down' | 'remove'): Locator => shown(page).locator(`[data-testid="edit-menu"] [data-action="${action}"]`);
 
+/** "Section here" in the line of editing. */
+export const here = (page: Page) => shown(page).getByTestId('edit-here');
+/** Starts a section as a reader does: the page with this label is selected, then "Section here". */
+export async function startAt(page: Page, label: string): Promise<void> {
+  await shown(page).locator(`.tile[data-label="${label}"] .thumb`).first().click();
+  await here(page).click();
+}
+
+/** The first greyed page drawn at which no section begins yet. */
+export async function greyedFree(page: Page): Promise<Locator> {
+  const frame = await page.evaluate(() => {
+    const viewer = document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!;
+    const begun = new Set(viewer.model!.headings.map((heading) => heading.frameIndex));
+    return [...viewer.shadowRoot!.querySelectorAll<HTMLElement>('.tile.dim')].map((tile) => Number(tile.dataset.frame)).find((index) => !begun.has(index));
+  });
+  return shown(page).locator(`.tile[data-frame="${frame}"] .thumb`).first();
+}
+
 /** Begins editing with "Edit" in the toolbar, which is pressed for as long as it lasts. */
 export async function startEditing(page: Page): Promise<void> {
   await edit(page).click();

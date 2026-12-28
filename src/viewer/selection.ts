@@ -6,7 +6,7 @@ import { html, nothing, type TemplateResult } from 'lit';
 import type { TileSpec } from '../core/layout.js';
 import { LinkGraph, NO_RELATIONS, type Relations } from '../core/links.js';
 import { cardWord, findFrame } from '../core/model.js';
-import { clickSelection, formatRanges, parseRanges } from '../core/selection.js';
+import { clickSelection, formatByPdf, formatRanges, parseRanges } from '../core/selection.js';
 import { legacyCopy } from './clipboard.js';
 import { GridKeys } from './gridkeys.js';
 import { LongPress } from './longpress.js';
@@ -106,6 +106,12 @@ export class SlideSelection {
   get text(): string {
     const model = this.#parts.document.model;
     return model ? formatRanges(model.frames.map((frame) => frame.name), this.state.selected) : '';
+  }
+
+  /** What the panel shows and "Copy" gives: the range, and in an overview of several PDFs each PDF by its name. */
+  get #said(): string {
+    const model = this.#parts.document.model;
+    return model ? formatByPdf(model.sources, model.frames, this.state.selected) : '';
   }
 
   /** Selects the slides named by a range text; an empty text clears the selection. */
@@ -354,7 +360,7 @@ export class SlideSelection {
   }
 
   async #copy(): Promise<void> {
-    const text = this.text;
+    const text = this.#said;
     let copied = false;
     try {
       await navigator.clipboard.writeText(text);
@@ -381,7 +387,7 @@ export class SlideSelection {
     if (!shown) return nothing;
     return renderSelectionPanel({
       strip,
-      word: cardWord(this.#parts.host.model), size: this.state.selected.size, text: this.text, relations: this.#relations, relatedOnly: this.#parts.host.relatedOnly,
+      word: cardWord(this.#parts.host.model), size: this.state.selected.size, text: this.#said, relations: this.#relations, relatedOnly: this.#parts.host.relatedOnly,
       clear: () => this.set(new Set(), null), copy: () => void this.#copy(),
       follow: (kind, select) => this.#follow(kind, select), toggleRelated: () => this.#toggleRelated(),
     });

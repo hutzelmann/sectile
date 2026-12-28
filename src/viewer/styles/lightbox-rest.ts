@@ -141,28 +141,57 @@ export const lightboxRest = css`
       clip-path: inset(50%);
       white-space: nowrap;
     }
-    .leave {
+    /* One strip at the top: the exit button, and before it the line, which takes no click. */
+    .talk {
       position: absolute;
       z-index: 3;
-      top: 16px;
-      right: 16px;
-      width: var(--_large);
+      inset: 16px 16px auto;
+      display: flex;
+      flex-direction: row-reverse;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .leave, .line {
       height: var(--_large);
+      box-sizing: border-box;
+      padding: 0 12px;
+      border-radius: var(--_radius);
       background: rgb(20 22 26 / 0.75);
       color: #fff;
       box-shadow: 0 0 0 1px rgb(255 255 255 / 0.3);
       transition: opacity 0.2s;
     }
+    .leave {
+      width: auto;
+      gap: 6px;
+      pointer-events: auto;
+    }
     .leave:hover {
       background: rgb(60 64 72 / 0.9);
     }
+    .line {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      line-height: var(--_large);
+      font-variant-numeric: tabular-nums;
+    }
+    .keys {
+      font: inherit;
+      opacity: 0.7;
+    }
+    /* Without a keyboard nothing names its keys. */
+    @media (hover: none) {
+      .keys { display: none; }
+    }
     /* Out of reach too: a tap where the button was steps and brings it back, and does not leave. */
-    .idle .leave:not(:hover, :focus-visible) {
+    .idle .leave:not(:hover, :focus-visible), .idle .leave:not(:hover, :focus-visible) + .line {
       opacity: 0;
       pointer-events: none;
     }
     @media (prefers-reduced-motion: reduce) {
-      .leave { transition: none; }
+      .leave, .line { transition: none; }
     }
     .note {
       position: absolute;

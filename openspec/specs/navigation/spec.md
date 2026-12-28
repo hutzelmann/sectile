@@ -128,18 +128,25 @@ frame SHALL scroll the grid along.
 
 ### Requirement: Map can be switched off
 A button in the toolbar SHALL switch the map on and off, and the choice SHALL be remembered for
-the next visit in the same browser. Without an earlier choice the map SHALL be on, except in a
-narrow viewer, where it SHALL be off. The host page SHALL be able to set it with the attribute
-`minimap`. The map SHALL be hidden from assistive technology and take no keyboard focus, since it
+the next visit in the same browser. Without an earlier choice the map SHALL be on. The host page
+SHALL be able to set it with the attribute `minimap`. A viewer narrower than 640 px, the width
+below which the toolbar has two rows, SHALL show neither the button nor the map, whatever was
+chosen, and the table of keys and of what a finger does SHALL name no map; the choice SHALL
+hold again once the viewer is wide. The map SHALL be hidden from assistive technology and take no keyboard focus, since it
 repeats what scrolling and the table of contents offer.
 
 #### Scenario: Switched off and back
 - **WHEN** the reader switches the map off and reloads the page
 - **THEN** the map is still off, the grid uses the freed width, and the button brings it back
 
-#### Scenario: Phone
-- **WHEN** the viewer opens 390 pixels wide for the first time
-- **THEN** no map is shown until the reader asks for it
+#### Scenario: Narrow viewer
+- **WHEN** a viewer with the map on becomes 639 pixels wide, or opens 390 pixels wide
+- **THEN** no map and no button for it are shown, also where the host page set `minimap="on"`,
+  and the pages have the whole width
+
+#### Scenario: Wide again
+- **WHEN** that viewer becomes 1280 pixels wide again
+- **THEN** the map is back with its button pressed; a map that was switched off stays off
 
 ### Requirement: A linked slide stays in view while loading
 A slide reached by deep link or by `goTo` while headings are still arriving SHALL stay in view
@@ -378,7 +385,7 @@ the buttons in the search box, in the lines under the toolbar, in the panels, in
 the dialog for an assistant and in the head of the enlarged page, the chips of the tags with
 their pins, the entries of the table of contents and the names of the chapters in "About this
 PDF" SHALL be at least 40 px high there, and the cross of a dialog 44 px. What keeps its size
-in its row (the pencil at a heading, "+ Section" on a card, a heading between the pages, a line
+in its row (the pencil at a heading, a heading between the pages, a line
 that folds in a panel) SHALL take the finger on at least 40 px around it, in height at least.
 The name on a pile and the name on a group of pages lie on their pages and SHALL keep their
 size, so that they take no tap from a page.

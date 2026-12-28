@@ -14,7 +14,7 @@ export function renderPopovers(parts: ViewerParts, model: DocumentModel | null):
           <!-- Panels that pop out of the toolbar share one row at the top right of the grid:
                same distance from the toolbar, same gap, never on top of each other. They stand
                before the grid, so that Tab reaches them from the toolbar and not after every page. -->
-          <div class="popovers ${map.state.map ? 'beside-map' : ''}">
+          <div class="popovers ${map.shown ? 'beside-map' : ''}">
           ${selection.panel(false)}
         ${surfaces.renderPanel()}
           ${missing.panel()}

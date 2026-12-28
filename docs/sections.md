@@ -42,18 +42,19 @@ slides, every slide under its chapter and section.
 
 On the web page you put a wrong name or level right where you see it, without another answer.
 Press **Edit** at the end of the toolbar. The table of contents opens (in a narrow window, where
-it would cover the pages, it stays as it is), a line under the toolbar says **Editing**, and then:
+it would cover the pages, it stays as it is; **Done** closes it again unless you had it open), a line under the toolbar says **Editing**, and then:
 
 - every heading has a **…** menu: **Rename**, **One level up**, **One level down**, **Remove
   heading**. What is not possible says why;
 - a double click on a heading, or `F2`, renames it in place: `Enter` keeps the name, `Esc`
   leaves it as it was;
-- a heading between the pages has a pencil that leads to its entry, and a page that begins no
-  section has **+ Section** beside its title: a section starts there, named by the page until
-  you type another name.
+- a heading between the pages has a pencil that leads to its entry;
+- a section starts as a tag is set: select a page, then press **Section here** in the line
+  (**Section** on a phone). The section starts at that page, at the first of several, named by
+  the page until you type another name.
 
 The line says what you did and holds **Tag** (for [tags of your own](tags.md#add-your-own-tags)),
-**Ask for sections**, **Done** and **Undo**. **Undo** undoes step by step (`Ctrl+Z`, on a Mac
+**Section here**, **Ask for sections**, **Done** and **Undo**. **Undo** undoes step by step (`Ctrl+Z`, on a Mac
 `Cmd+Z`). **Done** ends editing, and so do `Esc` and **Edit** pressed again; nothing is
 discarded, and a note says once that the changes are not saved yet.
 
@@ -71,10 +72,10 @@ discarded, and a note says once that the changes are not saved yet.
   there. Its level is fixed. Where one chapter holds the whole PDF, its menu also has **Remove
   heading**, and the PDF is then called like that chapter. A PDF called like its one chapter
   keeps that name when you give it a second chapter.
-- **+ Section** starts a heading on the level of the heading the page lies under; before the
+- **Section here** starts a heading on the level of the heading the page lies under; before the
   first section of a chapter it starts a section of that chapter. **One level down** does the
   rest.
-- A PDF without any heading can be edited too: **+ Section** on a page starts its first
+- A PDF without any heading can be edited too: **Section here** at a selected page starts its first
   section.
 - **Ask for sections** in the line leads to the steps for a new answer, in the dialog
   **Change sections with an assistant**; **Sections | Tags** at the top of that dialog switches

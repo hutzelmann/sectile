@@ -246,7 +246,10 @@ between as well. The arrow keys SHALL move through the slides in the grid in the
 
 ### Requirement: Selection as a page range
 The selection SHALL be available as text: the page labels in document order, three or more
-neighbouring slides written as a range, for example `0:02-0:05, 1:03`. A panel SHALL show this
+neighbouring slides written as a range, for example `0:02-0:05, 1:03`. In an overview of
+several PDFs the range (`1/3, 1/7, 2/2`) is what the address and the host page get; what the
+reader sees and copies SHALL name each PDF as the overview does, with the labels the pages have
+in that PDF, the PDFs in their order: "Networks: 3, 7 · Storage: 2". A panel SHALL show this
 text with the number of slides and two buttons with their words, "Copy" and "Clear", as the
 strip of a narrow viewer has them; it SHALL hold no button that hides it and no cross.
 After copying, the note SHALL say what the text is: "Copied the slide numbers: …", or "page
@@ -304,6 +307,12 @@ after every page.
 - **WHEN** the reader presses "Copy" in the panel
 - **THEN** the clipboard holds `0:02-0:04, 1:02`, and the note says "Copied the slide numbers:
   0:02-0:04, 1:02"
+
+#### Scenario: Copying from several PDFs
+- **WHEN** in an overview of "Networks" and "Storage" the pages `1/3`, `1/7` and `2/2` are
+  selected and the reader presses "Copy" or Ctrl+C
+- **THEN** panel, clipboard and note say "Networks: 3, 7 · Storage: 2", and the selection the
+  host page reads is still `1/3, 1/7, 2/2`
 
 ### Requirement: Selection in the address
 With deep links on, the page address SHALL carry the selection as `sel=<ranges>` beside the slide

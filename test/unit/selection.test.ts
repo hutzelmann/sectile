@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clickSelection, formatRanges, moveTarget, parseRanges, type SelectionGround } from '../../src/core/selection.js';
+import { clickSelection, formatByPdf, formatRanges, moveTarget, parseRanges, type SelectionGround } from '../../src/core/selection.js';
 import { formatHash, hashToLabel, parseHash, readFragment, splitFragment, writeFragment } from '../../src/core/fileparam.js';
 
 const labels = ['1', '2', '0:01', '0:02', '0:03', '0:04', '1:01', '1:02', 'A-1', 'A-2'];
@@ -34,6 +34,24 @@ describe('selection as text', () => {
     for (const pick of [set(0), set(0, 1, 2, 3), set(1, 3, 5, 7, 9), set(0, 1, 2, 4, 5, 6, 8, 9), set(...labels.keys())]) {
       expect(sorted(parseRanges(formatRanges(labels, pick), labels))).toEqual(sorted(pick));
     }
+  });
+});
+
+describe('selection as it is copied', () => {
+  const frames = (key: string, source: number, own: string[]) => own.map((label) => ({ name: key === '' ? label : `${key}/${label}`, source }));
+
+  it('is the range for one PDF', () => {
+    const one = frames('', 0, labels);
+    expect(formatByPdf([{ key: '', title: 'Storage' }], one, set(3, 4, 5, 7))).toBe('0:02-0:04, 1:02');
+  });
+
+  it('names each PDF of several as the overview does, with its own labels, in their order (scenario: Copying from several PDFs)', () => {
+    const pdfs = [{ key: '1', title: 'Storage' }, { key: '2', title: 'Processes' }, { key: 'c.pdf', title: null }];
+    const all = [...frames('1', 0, ['1', '2', '3', '4', '5', '6', '7']), ...frames('2', 1, ['1', '2', '3']), ...frames('c.pdf', 2, ['A-1'])];
+    expect(formatByPdf(pdfs, all, set(8, 6, 2))).toBe('Storage: 3, 7 · Processes: 2');
+    // A run ends with its PDF, and a PDF without a name is said by its key.
+    expect(formatByPdf(pdfs, all, set(4, 5, 6, 7, 8, 9, 10))).toBe('Storage: 5-7 · Processes: 1-3 · c.pdf: A-1');
+    expect(formatByPdf(pdfs, all, set())).toBe('');
   });
 });
 

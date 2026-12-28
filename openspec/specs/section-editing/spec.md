@@ -36,7 +36,7 @@ headings or cards. Every PDF and every overview SHALL open in reading.
 
 #### Scenario: Reading
 - **WHEN** a PDF with headings is opened and its table of contents is open
-- **THEN** its entries have no "…", its cards no "+ Section", no line shows under the toolbar,
+- **THEN** its entries have no "…", its cards no button of editing, no line shows under the toolbar,
   "Edit" in the toolbar is not pressed, and the foot of the table of contents holds nothing of
   editing
 
@@ -51,9 +51,12 @@ viewer is at least 640 px wide, beginning SHALL open the table of contents, wher
 to work on stand; in a narrower viewer, where it would lie over the pages, it SHALL stay as it
 is. While editing, a line under the toolbar SHALL say "Editing" (not in a window up to 600 px wide,
 where "Edit" pressed above says it and its buttons keep one row) and, until something was changed, that
-the PDF itself is not changed; it SHALL hold "Tag", "Ask for sections" (or "Ask for tags", see `missing-structure`), "Done" and "Undo", in
-this order (the button that acts before the one that undoes, as everywhere), also while the table of contents is closed. "Done" SHALL stand nowhere else and SHALL
-end editing; Escape SHALL end it while no name is typed and no menu or tag field is open. The toolbar SHALL
+the PDF itself is not changed; it SHALL hold "Tag", "Section here" (where headings can be changed), "Ask for sections" (or "Ask for tags", see `missing-structure`), "Done" and "Undo", in
+this order (the button that acts before the one that undoes, as everywhere), also while the table of contents is closed. In a window up to 600 px wide
+"Section here" SHALL read "Section" and the buttons SHALL stand closer, so that the five keep one row of 390 px. "Done" SHALL stand nowhere else and SHALL
+end editing; Escape SHALL end it while no name is typed and no menu or tag field is open. A table of contents
+that editing opened (with "Edit", with the pencil of a heading, or for the name of a new section) SHALL close when
+editing ends; one that was open before SHALL stay open. The toolbar SHALL
 show no other button of the mode. "Done" and "Edit" pressed again SHALL leave every change as
 it is: they save nothing and discard nothing. The enlarged page and the presentation SHALL be
 the same in both states.
@@ -91,10 +94,8 @@ there without hovering and SHALL be reachable with the keyboard and by touch; th
 move with the arrow keys and close with Escape, with the focus back on its button. An action
 that is not possible SHALL be drawn as not available and SHALL say why. Every heading between
 the page previews SHALL have a small button that opens the table of contents at its entry.
-Every card of a page that does not begin a section SHALL have a button "+ Section" in its
-caption (also in a PDF without any heading; not in one whose bookmarks name several parts of one page), which SHALL NOT cover the picture and whose target SHALL be at least 28 px, and 40 px
-high where the pointer is a finger: the button is drawn 32 px high there, and the button at a
-heading keeps its size and takes the finger on 40 px around it.
+No card SHALL carry a button of editing: the title of a page keeps its width. The button at a
+heading keeps its size and SHALL take the finger on 40 px around it.
 
 #### Scenario: The menu by keyboard
 - **WHEN** the reader tabs to the "…" of a heading, presses Enter, moves to "One level down"
@@ -197,7 +198,16 @@ away.
 - **THEN** its pages stand before the first heading, and its sections are chapters
 
 ### Requirement: Start a section at a page
-"+ Section" on a page SHALL put a heading before that page, on the level of the
+A section SHALL start as a tag is set: the reader selects a page, then presses "Section here"
+in the line of editing, which stands beside "Tag" wherever headings can be changed (also in a
+PDF without any heading; not in one whose bookmarks name several parts of one page). Of
+several pages selected the first SHALL count. With no page selected the line SHALL say to
+select a page first, and at a page that begins a section already it SHALL say so; neither
+changes anything. Once the section is started no page SHALL be selected, so that the next one
+starts at another page. "Section here" has no key of its own: Space selects the page the keys
+stand on, and the button is reached with Tab.
+
+"Section here" SHALL put a heading before that page, on the level of the
 heading the page stood under. It SHALL hold the pages from there to the next heading of its
 level or above. Where the page stands directly under a heading before the first of that
 heading's sub-headings, the new heading SHALL be a sub-heading of it, so that it keeps the
@@ -211,6 +221,23 @@ beside that section, so that it looks the same after "Done", with further sectio
 the saved file is brought back. A PDF whose one chapter came with its own bookmarks or with an
 answer SHALL be shown under that chapter's name as before, said once.
 
+#### Scenario: Nothing selected
+- **WHEN** the reader edits, has no page selected and presses "Section here"
+- **THEN** the line says "Select a page first: the section starts there.", and no heading is added
+
+#### Scenario: A page that begins a section
+- **WHEN** the reader selects a page at which a section begins and presses "Section here"
+- **THEN** the line says that a section begins at that page already, and no heading is added
+
+#### Scenario: On a phone
+- **WHEN** the reader edits in a window 390 px wide, taps a page and then "Section"
+- **THEN** "Tag", "Section", "Ask for sections", "Done" and "Undo" stand in one row, the page
+  was selected and not enlarged, and the name of the new section is ready to be typed
+
+#### Scenario: Done closes what editing opened
+- **WHEN** the table of contents is closed, the reader presses "Edit" and then "Done"
+- **THEN** the table of contents is closed again; had it been open before "Edit", it stays open
+
 #### Scenario: Before the first section of a chapter
 - **WHEN** a chapter has two pages and then two sections, and the reader starts a section at
   its second page
@@ -222,14 +249,14 @@ answer SHALL be shown under that chapter's name as before, said once.
   has the focus
 
 #### Scenario: The first section of a PDF without any
-- **WHEN** a PDF of five pages has no heading, and the reader presses "Edit" and then
-  "+ Section" on its third page and types a name
-- **THEN** the PDF has that one chapter from its third page on, four pages still offer
-  "+ Section", and the foot of the table of contents offers "Remove sections"
+- **WHEN** a PDF of five pages has no heading, and the reader presses "Edit", selects its
+  third page, presses "Section here" and types a name
+- **THEN** the PDF has that one chapter from its third page on, and the foot of the table of
+  contents offers "Remove sections"
 
 #### Scenario: The first section in an overview of several
-- **WHEN** an overview shows two PDFs without sections, and the reader moves the focus to
-  "+ Section" of page 11 of the first, presses Enter and types "Risks"
+- **WHEN** an overview shows two PDFs without sections, and the reader selects page 11 of the
+  first with Space, presses Enter on "Section here" and types "Risks"
 - **THEN** the name field had the focus at once, the first PDF keeps its heading with "Risks"
   below it from page 11 on, and two times "Undo" leave both PDFs as they were
 
@@ -362,9 +389,9 @@ and nothing that changes headings.
 
 #### Scenario: No headings
 - **WHEN** a PDF without sections is shown with the extension installed
-- **THEN** the toolbar offers "Add sections" as before, and "Edit"; after "Edit" every page has
-  "+ Section", and the tag panel offered "Add tags"
+- **THEN** the toolbar offers "Add sections" as before, and "Edit"; after "Edit" the line holds
+  "Section here", and the tag panel offered "Add tags"
 
 #### Scenario: Several parts of one page
 - **WHEN** "Edit" is pressed for a PDF whose bookmarks name several parts of one page
-- **THEN** the line shows with "Tag", no heading has a "…", and no page has "+ Section"
+- **THEN** the line shows with "Tag" and without "Section here", and no heading has a "…"

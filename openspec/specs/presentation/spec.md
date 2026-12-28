@@ -26,7 +26,8 @@ do nothing.
 
 ### Requirement: Only the slide
 While presenting, the screen SHALL show the current version of the slide on black and no header,
-marks, step buttons, messages of the viewer or signs of a comparison. Back in the lightbox the
+marks, step buttons, messages of the viewer or signs of a comparison; the exit button and the
+line beside it show only for a moment (see "The line beside the exit button"). Back in the lightbox the
 comparison SHALL be as it was. The slide SHALL be announced to assistive technology.
 
 #### Scenario: Changed slide
@@ -35,7 +36,7 @@ comparison SHALL be as it was. The slide SHALL be announced to assistive technol
   the earlier version again
 
 ### Requirement: Leaving the presentation
-Escape, `F` and an exit button SHALL lead back to where the presentation began: to the lightbox
+Escape, `F` and an exit button with the word "Leave" SHALL lead back to where the presentation began: to the lightbox
 at the slide shown, or to the overview (see "Presenting from the overview"). The button
 SHALL show at the start, when the mouse moves, on a tap, under a finger that rests for half a second
 (which SHALL step nothing, also not when it lifts) and on keyboard focus, and SHALL go after
@@ -57,6 +58,41 @@ presentation SHALL end.
 #### Scenario: Closed by the host
 - **WHEN** a host page calls `close()` while presenting
 - **THEN** fullscreen ends and the grid shows
+
+### Requirement: The line beside the exit button
+Whenever the exit button shows, a line beside it SHALL say which of the slides that stepping
+moves through is shown, in the words of the lightbox ("2 of the 4 shown", "2 of the 4 found",
+"the only one shown", "not among the 4 shown"; see "Stepping follows the search filter" there),
+and where every slide is stepped through plainly "2 of 54". Where no step leads on it SHALL say
+so instead: "the last of the 4 shown", "the last of 54". A step forward past the last slide, or
+back before the first, SHALL show the button and the line. The line SHALL go with the button
+and SHALL not show in between; it SHALL stand in the strip of the button, no higher than it,
+and SHALL take no click: a click on it steps. Where the browser reports a device that can
+hover, the button SHALL name `Esc` and the line SHALL end with a short hint that a number typed
+and Enter show another slide; else neither names a key. The viewer's attribute `talk-line`
+with the value `off` SHALL leave the line out and SHALL show nothing on a step past the end;
+the button keeps its word.
+
+#### Scenario: Line
+- **WHEN** a search finds two slides, the reader presents the first, waits, and moves the mouse
+- **THEN** "1 of the 2 shown" and the hint show with the button, go with it, and show again
+
+#### Scenario: Past the last
+- **WHEN** the reader stands on the last step of the last slide found and steps forward
+- **THEN** the slide stays, and the button shows with "the last of the 2 shown"
+
+#### Scenario: All slides
+- **WHEN** the reader presents without a search
+- **THEN** the line counts all slides, as "4 of 54", and at the end says "the last of 54"
+
+#### Scenario: Line by touch
+- **WHEN** the reader taps on a phone held upright
+- **THEN** the line shows with the button, in its strip and within the screen, and names no key
+  where the browser reports no hover
+
+#### Scenario: Switched off
+- **WHEN** the viewer has `talk-line="off"`
+- **THEN** no line shows, a step past the last slide shows nothing, and the button says "Leave"
 
 ### Requirement: Stepping while presenting
 Right, Down, Page Down, Space, Enter, `N`, a mouse click and a tap with a finger SHALL go one step forward; Left, Up,

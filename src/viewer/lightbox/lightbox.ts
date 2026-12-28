@@ -1,6 +1,7 @@
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import type { Pages } from '../../pdf/joined.js';
 import { pageIfAny } from '../pages.js';
+import { placeAmong } from '../../core/present.js';
 import { cardWord, headingPath, type DocumentModel, type Frame } from '../../core/model.js';
 import { titleOf } from '../util.js';
 import { isField } from '../lightboxkeys.js';
@@ -40,6 +41,8 @@ function viewOf(element: SectileLightbox, inner: {
     get thumbs() { return element.thumbs; },
     get position() { return element.position; },
     get order() { return element.order; },
+    get greyed() { return element.greyed; },
+    get talkLine() { return element.talkLine; },
     get frame() { return inner.frame(); },
     get presenting() { return inner.presenting(); },
     get picture() { return inner.picture(); },
@@ -71,6 +74,7 @@ export class SectileLightbox extends LitElement {
     order: { attribute: false },
     greyed: { attribute: false },
     resume: { attribute: false },
+    talkLine: { attribute: false },
     position: { attribute: false },
     copyLinks: { type: Boolean },
     note: { type: String },
@@ -94,6 +98,8 @@ export class SectileLightbox extends LitElement {
   declare greyed: boolean;
   /** The frame of `order` a presentation showed last: where a talk goes on after a frame outside it; null for none. */
   declare resume: number | null;
+  /** Whether a presentation says, with its leave button, which page of how many is shown. */
+  declare talkLine: boolean;
   declare position: LightboxPosition | null;
   declare copyLinks: boolean;
   /** A short message to show over the slide, such as "Link copied". */
@@ -137,6 +143,7 @@ export class SectileLightbox extends LitElement {
     this.order = [];
     this.greyed = false;
     this.resume = null;
+    this.talkLine = true;
     this.position = null;
     this.copyLinks = false;
     this.note = '';
@@ -307,18 +314,16 @@ export class SectileLightbox extends LitElement {
     return null;
   }
 
-  /** Moves by one step; past the ends of a frame to the neighbouring frame. */
-  step(direction: 1 | -1): void {
+  /** Moves by one step; past the ends of a frame to the neighbouring frame. False where there is none. */
+  step(direction: 1 | -1): boolean {
     const frame = this.#frame;
-    if (!frame || !this.position || !this.model) return;
+    if (!frame || !this.position || !this.model) return false;
     const step = this.position.step + direction;
-    if (step >= 0 && step < frame.pages.length) {
-      this.#go({ frame: frame.index, step });
-      return;
-    }
-    const other = this.#neighbour(frame.index, direction);
-    if (other === null) return;
-    this.#go({ frame: other, step: direction === 1 ? 0 : this.model.frames[other].pages.length - 1 });
+    const inside = step >= 0 && step < frame.pages.length;
+    const other = inside ? null : this.#neighbour(frame.index, direction);
+    if (!inside && other === null) return false;
+    this.#go(other === null ? { frame: frame.index, step } : { frame: other, step: direction === 1 ? 0 : this.model.frames[other].pages.length - 1 });
+    return true;
   }
 
   /** Moves by one frame, to its fully built slide. */
@@ -424,12 +429,8 @@ export class SectileLightbox extends LitElement {
   get #among(): string {
     const frame = this.#frame;
     if (!frame || !this.model || this.#presentation.state.presenting || this.order.length >= this.model.frames.length) return '';
-    const at = this.order.indexOf(frame.index);
-    const { length } = this.order;
     // The others are in the grid too, greyed: these are found, not shown.
-    const word = this.greyed ? 'found' : 'shown';
-    if (at < 0) return length === 0 ? '' : length === 1 ? `not the one ${word}` : `not among the ${length} ${word}`;
-    return length === 1 ? `the only one ${word}` : `${at + 1} of the ${length} ${word}`;
+    return placeAmong(this.order, frame.index, this.greyed ? 'found' : 'shown');
   }
 
   /**
@@ -485,7 +486,7 @@ export class SectileLightbox extends LitElement {
     const first = frame !== null && position !== null && position.step === 0 && this.#neighbour(frame.index, -1) === null;
     const last = frame !== null && position !== null && position.step === steps - 1
       && this.#neighbour(frame.index, 1) === null;
-    const { presenting, awake, blank, typed, message } = this.#presentation.state;
+    const { presenting, awake, typed, message } = this.#presentation.state;
     const title = frame ? titleOf(frame, this.read) : null;
     // A slide while presenting, and where slides build up over pages; else a page.
     const { word, Word } = this.#words;
@@ -531,12 +532,7 @@ export class SectileLightbox extends LitElement {
                     @click=${(event: Event) => this.#slidePicture.follow(event, link.dest)}></a>`;
             })}
           </div>
-          ${presenting ? html`
-            ${blank !== null ? html`<div class="blank ${blank}" data-testid="present-blank"></div>` : nothing}
-            <div class="spoken" aria-live="polite">${blank !== null ? `Screen is ${blank}`
-              : `${name}${steps > 1 && position ? `, step ${position.step + 1} of ${steps}` : ''}`}</div>
-            <button class="tool leave" title="Leave the presentation (Esc)" aria-label="Leave the presentation"
-              data-testid="present-leave">${icons.leave}</button>` : html`
+          ${presenting ? this.#presentation.over([name, ...(this.#stepWords ? [this.#stepWords] : [])].join(', ')) : html`
           <button class="nav prev" aria-label=${this.#leadsTo('Previous', -1)} title=${this.#leadsTo('Previous', -1)} aria-disabled=${first ? 'true' : 'false'}
             @click=${() => this.step(-1)}>${icons.prev}</button>
           <button class="nav next" aria-label=${this.#leadsTo('Next', 1)} title=${this.#leadsTo('Next', 1)} aria-disabled=${last ? 'true' : 'false'}

@@ -1,4 +1,4 @@
-/* How editing looks: the line under the toolbar, the headings to work on, and the handles on cards and heading rows. */
+/* How editing looks: the line under the toolbar, the headings to work on, and the pencil on heading rows. */
 export const editStyles = `
 /* The line: it takes the width of the bar, and what happened last gives way first. */
 .bar-group[data-testid="edit"] {
@@ -34,7 +34,7 @@ export const editStyles = `
     display: none;
   }
 }
-.edit-ask, .edit-undo, .edit-done {
+.edit-here, .edit-ask, .edit-undo, .edit-done {
   flex: none;
   min-height: var(--_small);
   padding: 0 12px;
@@ -42,6 +42,18 @@ export const editStyles = `
   border-radius: var(--_radius-small);
   background: var(--_card);
   cursor: pointer;
+}
+@media (max-width: 600px) {
+  /* Five buttons in one row of a phone: closer together, closer sides, and "Section" without "here". */
+  .bar-group[data-testid="edit"] {
+    gap: 4px;
+  }
+  .edit-here, .edit-ask, .edit-undo, .edit-done, .bar-group[data-testid="edit"] .edit-tag {
+    padding: 0 8px;
+  }
+  .edit-here span {
+    display: none;
+  }
 }
 .edit-done {
   border-color: var(--_accent);
@@ -194,41 +206,7 @@ export const editStyles = `
   font-size: 11px;
   white-space: normal;
 }
-/* On a card: in the caption, after the title, which stays readable. */
-.edit-start-here {
-  position: relative;
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  height: 20px;
-  padding: 0 6px 0 4px;
-  border: 1px solid var(--_border);
-  border-radius: 999px;
-  background: var(--_card);
-  color: var(--_muted);
-  font-size: 11px;
-  cursor: pointer;
-}
-.small .edit-start-here {
-  padding: 0 3px;
-}
-.edit-start-here:hover {
-  border-color: var(--_accent);
-  color: var(--_accent);
-}
-/* Their target is larger than they look: as high and as wide as a small button. */
-.edit-start-here::after, .edit-at-heading::after {
-  content: '';
-  position: absolute;
-  inset: min(0px, calc((100% - var(--_small)) / 2));
-}
 @media (pointer: coarse) {
-  .edit-start-here {
-    height: 32px;
-    padding: 0 10px 0 8px;
-    font-size: var(--_text-small);
-  }
   /* No keys to name where a finger points. */
   .edit-menu kbd {
     display: none;
@@ -249,6 +227,12 @@ export const editStyles = `
   color: var(--_muted);
   cursor: pointer;
   pointer-events: auto;
+}
+/* Its target is larger than it looks: as high and as wide as a small button. */
+.edit-at-heading::after {
+  content: '';
+  position: absolute;
+  inset: min(0px, calc((100% - var(--_small)) / 2));
 }
 .edit-at-heading:hover {
   background: var(--_hover);

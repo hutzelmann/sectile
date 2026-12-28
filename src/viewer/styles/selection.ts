@@ -26,9 +26,6 @@ export const selection = css`
   .popovers.beside-map {
     right: 88px;
   }
-  .narrow .popovers.beside-map {
-    right: 56px;
-  }
   /* A panel taller than the grid scrolls, as on a phone held sideways. */
   .popover {
     box-sizing: border-box;

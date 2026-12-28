@@ -95,7 +95,8 @@ unless a talk stands elsewhere (see "A talk goes on where it left off").
 Outside the presentation the lightbox SHALL then say, after the place in the PDF, which of the
 frames found this one is: "2 of the 3 shown", or "the only one shown"; while the others are
 greyed "2 of the 3 found", or "the only one found". On a frame that was not found it SHALL say
-so, set off from the rest: "not among the 3 found" ("shown" while the others are hidden). While
+so, set off from the rest: "not among the 3 found" ("shown" while the others are hidden). These
+are the words the presentation shows beside its exit button. While
 every frame is shown and none greyed it SHALL say nothing of the kind. Closing the lightbox
 SHALL keep the search, however it is closed: on a greyed frame, and on a frame the search hides
 that a link on a page led to or that was opened directly; the grid SHALL then show the frame

@@ -12,7 +12,6 @@ import { afterLine, tagTool } from './tagview.js';
 
 const PENCIL = '<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
 const DOTS = '<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
-export const PLUS = '<svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 export { PENCIL };
 const TICK = '<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
 
@@ -37,7 +36,7 @@ export function begin(state: EditState): void {
   state.focus = first ? { key: first.key, what: 'entry' } : null;
   const { ctx } = state;
   // The headings to work on stand in the table of contents: it opens, unless it would lie over the pages.
-  if (ctx && first && ctx.element.clientWidth >= NARROW) ctx.contents(true);
+  if (ctx && first && ctx.element.clientWidth >= NARROW) state.showContents();
   ctx?.refresh({ keepPlace: true });
 }
 
@@ -52,6 +51,7 @@ export function end(state: EditState, focus = true): void {
   if (state.tagging?.used) state.ctx?.select([]);
   if (state.tagging) state.tagging.open = state.tagging.asking = false;
   const { ctx } = state;
+  state.leaveContents();
   ctx?.refresh({ keepPlace: true });
   // What the page has to say of the changes, such as how they are kept.
   const note = state.acts > 0 ? state.afterDone?.() : null;
@@ -218,6 +218,7 @@ export function drawLine(state: EditState, host: HTMLElement, work: TagWork): vo
     <span class="edit-what">${unsafeHTML(PENCIL)}<span>Editing</span></span>
     <span class="edit-said" role="status" aria-live="polite" data-testid="edit-said">${state.line}</span>
     ${tagTool(work)}
+    ${state.offered ? html`<button class="edit-here" data-testid="edit-here" title="Start a section at the first selected ${work.word}" @click=${() => state.startHere()}>Section<span> here</span></button>` : nothing}
     <button class="edit-ask" data-testid="edit-ask" aria-haspopup="dialog" title="An AI assistant writes them" @click=${() => ask(state, work)}>Ask for ${asksTags(state, work) ? 'tags' : 'sections'}</button>
     <button class="edit-done" data-testid="edit-done" title="Leave editing. Nothing is discarded." @click=${() => end(state)}>Done</button>
     <button class="edit-undo" data-testid="edit-undo" aria-disabled=${none ? 'true' : 'false'} title=${none ? 'Nothing to undo yet' : 'Undo the last change'}

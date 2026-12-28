@@ -33,6 +33,23 @@ export function formatRanges(labels: readonly string[], selected: Iterable<numbe
 }
 
 /**
+ * The selection as a reader passes it on. Of one PDF it is the range of {@link formatRanges}. Of several
+ * each PDF is named as the overview names it, with its own page labels, the PDFs in their order:
+ * `Storage: 3, 7 · Processes: 2`. This is to be read, not read back: {@link parseRanges} takes the range.
+ */
+export function formatByPdf(pdfs: readonly { key: string; title: string | null }[], frames: readonly { name: string; source: number }[], selected: Iterable<number>): string {
+  const names = frames.map((frame) => frame.name);
+  if (pdfs.length < 2) return formatRanges(names, selected);
+  // A name is the key of its PDF, a slash and the label the page has in that PDF.
+  const own = frames.map((frame) => frame.name.slice(pdfs[frame.source].key.length + 1));
+  const chosen = [...selected];
+  return pdfs.flatMap((pdf, source) => {
+    const range = formatRanges(own, chosen.filter((index) => frames[index]?.source === source));
+    return range === '' ? [] : [`${pdf.title || pdf.key}: ${range}`];
+  }).join(' · ');
+}
+
+/**
  * Reads a selection back. Unknown labels are skipped. A part that is itself a label is
  * taken as that slide, so labels may contain a hyphen; otherwise it is split at a hyphen
  * that leaves a known label on either side. A label that occurs more than once means its

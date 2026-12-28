@@ -2,7 +2,7 @@
 import { expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { asFile, card, covered, fixture, open, pick, test } from './web-helpers.js';
-import { done, edit, headings, item, line, more, name, row, startEditing, undo } from './edit-helpers.js';
+import { done, edit, headings, here, item, line, more, name, row, startAt, startEditing, undo } from './edit-helpers.js';
 
 const save = (page: Page) => page.getByTestId('save-all');
 const OS = ['Offshore-Sailings-1-Networks.pdf', 'Offshore-Sailings-2-Storage.pdf'];
@@ -51,10 +51,10 @@ test.describe('a joined overview', () => {
     await expect.poll(() => headings(page)).toEqual(['1 Networks', '2 Layers', '2 Rigging', '2 Names', '1 Storage', '2 Disks', '3 File systems', '2 Object stores']);
     // The first change of a PDF's own bookmarks says where they went and how they come back.
     await expect(line(page)).toHaveText('“File systems” is one level down. The PDF file stays as it is. “Remove sections…” below the table of contents brings back what it had.');
-    // In the second PDF too, a page that begins a heading offers no second one; the page after it does.
-    const tile = (label: string) => page.locator(`sectile-viewer:not([hidden]) .tile[data-label="${label}"]`).last();
-    await expect(tile('6').locator('.edit-start-here')).toHaveCount(0);
-    await expect(tile('7').locator('.edit-start-here')).toHaveCount(1);
+    // In the second PDF too, a page that begins a heading gets no second one.
+    await page.locator('sectile-viewer:not([hidden]) .tile[data-label="6"] .thumb').last().click();
+    await here(page).click();
+    await expect(line(page)).toHaveText('A section begins at page 6 already.');
     // The reader stays at the heading they changed: nothing is read anew, nothing jumps to the top.
     expect(await top()).not.toBe('1/1');
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -127,10 +127,9 @@ test.describe('a PDF with its own bookmarks', () => {
     await expect.poll(() => headings(page)).toEqual(called);
   });
 
-  test('"+ Section" on a page takes the title of the page as the name, selected to be typed over', async ({ page }) => {
-    const start = page.locator('sectile-viewer:not([hidden]) .edit-start-here[aria-label="Start a section at page 0:03"]');
+  test('"Section here" takes the title of the selected page as the name, selected to be typed over', async ({ page }) => {
     const title = 'Anchorage Models 0.1.2';
-    await start.click();
+    await startAt(page, '0:03');
     await expect(name(page)).toHaveValue(title);
     await page.keyboard.press('Enter');
     await expect.poll(() => headings(page).then((all) => all.length)).toBe(OWN.length + 1);
@@ -138,17 +137,15 @@ test.describe('a PDF with its own bookmarks', () => {
   });
 });
 
-test('a PDF without sections is edited too: "Start a section at page N" starts the first one by hand, and the list says "Sections added"', async ({ page }) => {
+test('a PDF without sections is edited too: "Section here" starts the first one by hand, and the list says "Sections added"', async ({ page }) => {
   await pick(page, 'plain.pdf', 'sections.pdf');
   await covered(page, 2);
   await card(page, 'plain.pdf').click();
   await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')?.model?.frames.length)).toBe(5);
   expect(await headings(page)).toEqual([]);
   await startEditing(page);
-  const start = page.locator('sectile-viewer:not([hidden]) .edit-start-here');
-  await expect(start).toHaveCount(5);
-  await expect(start.nth(2)).toHaveAccessibleName('Start a section at page 3');
-  await start.nth(2).click();
+  await expect(here(page)).toBeVisible();
+  await startAt(page, '3');
   await expect(name(page)).toBeFocused();
   await name(page).fill('Middle');
   await page.keyboard.press('Enter');
@@ -156,7 +153,6 @@ test('a PDF without sections is edited too: "Start a section at page N" starts t
   // The PDF had no sections of its own: nothing is said of bringing them back, and the button removes.
   await expect(line(page)).not.toContainText('brings back what it had');
   await expect(page.getByTestId('edit-remove-sections')).toHaveText('Remove sections');
-  await expect(start).toHaveCount(4);
   await done(page).click();
   await page.getByTestId('all-pdfs').click();
   await expect(save(page)).toHaveAttribute('data-state', 'unsaved');
@@ -206,8 +202,10 @@ test('in an overview of PDFs without sections, the first section started by hand
   await page.getByTestId('lecture-open').click();
   await expect.poll(() => headings(page)).toEqual(['1 Harbour Timetables', '1 Fair-tide Defaults']);
   await startEditing(page);
-  // By keyboard: the button of page 11 of the first PDF, pressed with Enter.
-  await page.locator('sectile-viewer:not([hidden]) .edit-start-here[aria-label="Start a section at page 11"]').focus();
+  // By keyboard: page 11 of the first PDF selected with Space, "Section here" pressed with Enter.
+  await page.locator('sectile-viewer:not([hidden]) .tile[data-label="11"] .thumb').first().focus();
+  await page.keyboard.press('Space');
+  await here(page).focus();
   await page.keyboard.press('Enter');
   // The one section of a PDF would give the PDF its name: it keeps the one it had, and the name of the section is typed.
   await expect(name(page)).toBeFocused();
@@ -221,8 +219,7 @@ test('in an overview of PDFs without sections, the first section started by hand
   await expect.poll(() => headings(page)).toEqual(['1 Harbour Timetables', '1 Fair-tide Defaults']);
 
   // Started again and named: it looks the same after "Done", with a second section, and after saving and bringing the file back.
-  const startAt = (label: string) => page.locator(`sectile-viewer:not([hidden]) .edit-start-here[aria-label="Start a section at page ${label}"]`).first();
-  await startAt('11').click();
+  await startAt(page, '11');
   await name(page).fill('Risks');
   await page.keyboard.press('Enter');
   await done(page).click();
@@ -241,7 +238,7 @@ test('in an overview of PDFs without sections, the first section started by hand
   await expect.poll(() => headings(page)).toEqual(ONE);
   // A second section stands beside the first, below the same name; removed again, the first still does.
   await startEditing(page);
-  await startAt('5').click();
+  await startAt(page, '5');
   await name(page).fill('Goals');
   await page.keyboard.press('Enter');
   await expect.poll(() => headings(page)).toEqual(['1 Harbour Timetables', '2 Goals', '2 Risks', '1 Fair-tide Defaults']);
@@ -269,7 +266,7 @@ test('a PDF whose one chapter came with an answer is still shown under that chap
   await expect.poll(() => headings(page)).toEqual(['1 Dangers', '2 Borders', '1 Fair-tide Defaults']);
 });
 
-test('a PDF named by its one chapter keeps that name when a second chapter is made by hand: by a level and by "+ Section"; no PDF is called by its file name instead', async ({ page }) => {
+test('a PDF named by its one chapter keeps that name when a second chapter is made by hand: by a level and by "Section here"; no PDF is called by its file name instead', async ({ page }) => {
   await pick(page, 'talk_part1.pdf', 'talk_part2.pdf');
   await covered(page, 2);
   await page.getByTestId('ask-open').click();
@@ -286,7 +283,7 @@ test('a PDF named by its one chapter keeps that name when a second chapter is ma
   await undo(page).click();
   await expect.poll(() => headings(page)).toEqual(NAMED);
   // And so with a section started before the chapter.
-  await page.locator('sectile-viewer:not([hidden]) .edit-start-here').first().click();
+  await startAt(page, '2');
   await name(page).fill('Opening');
   await page.keyboard.press('Enter');
   await expect.poll(() => headings(page)).toEqual(['1 Risks', '2 Opening', '2 Risks', '3 Borders', '1 Fair-tide Defaults']);

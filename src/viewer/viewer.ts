@@ -86,6 +86,7 @@ export class SectileViewer extends LitElement {
     noReadTitles: { type: Boolean, attribute: 'no-read-titles' },
     relatedOnly: { type: Boolean, attribute: 'related-only' },
     minimap: { type: String },
+    talkLine: { type: String, attribute: 'talk-line' },
     _extRevision: { state: true },
   };
 
@@ -171,6 +172,8 @@ export class SectileViewer extends LitElement {
   declare relatedOnly: boolean;
   /** `on` or `off` shows or hides the map at the right edge. Default: as last time, else on. */
   declare minimap: 'on' | 'off' | null;
+  /** `off`: a presentation does not say, with its leave button, which page of how many is shown. Default: on. */
+  declare talkLine: 'on' | 'off' | null;
 
   /** Counts up when what the extensions contribute changed. */
   declare _extRevision: number;
@@ -282,6 +285,7 @@ export class SectileViewer extends LitElement {
     this.noReadTitles = false;
     this.relatedOnly = false;
     this.minimap = null;
+    this.talkLine = null;
     this._extRevision = 0;
   }
 
@@ -564,7 +568,7 @@ export class SectileViewer extends LitElement {
           .read=${this.#text.titles}
           .doc=${this.#document.pages}
           .thumbs=${this.#previews.source}
-          .order=${this.#opening.state.position ? this.#search.order() : []} .greyed=${this.unmatched === 'grey'} .resume=${this.#opening.state.resume}
+          .order=${this.#opening.state.position ? this.#search.order() : []} .greyed=${this.unmatched === 'grey'} .resume=${this.#opening.state.resume} .talkLine=${this.talkLine !== 'off'}
           .position=${this.#opening.state.position}
           .copyLinks=${this.deepLinks}
           .note=${this.#panels.state.note}

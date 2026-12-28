@@ -27,6 +27,22 @@ export interface PresentState {
   labels: readonly string[];
 }
 
+/**
+ * Which of the pages that stepping moves through the one shown is: "2 of the 4 shown", "the only
+ * one shown", "not among the 4 shown"; with `end`, where no step leads on, "the last of the 4 shown".
+ * `word` says what the pages are ("shown", "found"), or nothing where they are all pages: "2 of 54".
+ * Empty where there are none.
+ */
+export function placeAmong(order: readonly number[], frame: number, word: string, end = false): string {
+  const { length } = order;
+  const at = order.indexOf(frame);
+  const all = word ? `the ${length} ${word}` : `${length}`;
+  if (length === 0) return '';
+  if (length === 1) return `${at < 0 ? 'not the' : 'the only'} one ${word}`.trim();
+  if (at < 0) return `not among ${all}`;
+  return `${end ? 'the last' : at + 1} of ${all}`;
+}
+
 const forward: PresentAction = { kind: 'step', direction: 1 };
 const back: PresentAction = { kind: 'step', direction: -1 };
 

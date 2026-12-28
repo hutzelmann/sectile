@@ -1,9 +1,11 @@
 /*
  * The presentation: the stage on the full screen, with its keys, the label typed there, the
- * blank screen, the screen kept on and the exit button that shows for a moment.
+ * blank screen, the screen kept on, and the exit button and the line that show for a moment.
  */
+import { html, nothing, type TemplateResult } from 'lit';
 import { cardWord, findTyped } from '../../core/model.js';
-import type { Blank, PresentAction } from '../../core/present.js';
+import { placeAmong, type Blank, type PresentAction } from '../../core/present.js';
+import { icons } from '../icons.js';
 import { moveAction } from '../lightboxkeys.js';
 import { HOLD_MS } from '../longpress.js';
 import { drawn } from '../parts.js';
@@ -163,7 +165,7 @@ export class Presentation {
     }
     this.type('');
     switch (action.kind) {
-      case 'step': this.#view.step(action.direction); break;
+      case 'step': this.#step(action.direction); break;
       case 'slide': this.#view.stepFrame(action.direction); break;
       case 'first': this.#goFirst(); break;
       case 'last': this.#goLast(); break;
@@ -178,6 +180,11 @@ export class Presentation {
     }
   }
 
+  /** A step past the end shows the line, which says that it is the end. */
+  #step(direction: 1 | -1): void {
+    if (!this.#view.step(direction) && this.#view.talkLine) this.wake();
+  }
+
   onClick(event: MouseEvent): void {
     // A finger that rested has shown the exit button; the click of its lift neither steps nor presses that button.
     if (event.timeStamp - this.#rested < 300) return;
@@ -189,6 +196,31 @@ export class Presentation {
     else if (control?.classList.contains('leave')) this.leave();
     // A tap with a finger is a click too; a swipe and a pinch are none.
     else if (!control) this.perform(this.state.blank !== null ? { kind: 'resume' } : { kind: 'step', direction: 1 });
+  }
+
+  /** Which slide of how many is shown, as on the enlarged page; at the end "the last of the 4 shown". */
+  get #line(): string {
+    const { frame, model, order, position, greyed } = this.#view;
+    if (!this.#view.talkLine || !frame || !model || !position) return '';
+    const end = position.step === frame.pages.length - 1 && this.#view.neighbour(frame.index, 1) === null;
+    return placeAmong(order, frame.index, order.length < model.frames.length ? (greyed ? 'found' : 'shown') : '', end);
+  }
+
+  /**
+   * What stands over the slide presented: the blank screen, what is read out (`name`), and the
+   * strip of the exit button with the line, which show and go together.
+   */
+  over(name: string): TemplateResult {
+    const { blank } = this.state;
+    const line = this.#line;
+    return html`
+            ${blank !== null ? html`<div class="blank ${blank}" data-testid="present-blank"></div>` : nothing}
+            <div class="spoken" aria-live="polite">${blank !== null ? `Screen is ${blank}` : name}</div>
+            <div class="talk">
+              <button class="tool leave" title="Leave the presentation (Esc)" aria-label="Leave the presentation"
+                data-testid="present-leave">${icons.leave}Leave<kbd class="keys">Esc</kbd></button>
+              ${line ? html`<span class="line" data-testid="present-line">${line}<span class="keys"> · type a number, then Enter, for another slide</span></span>` : nothing}
+            </div>`;
   }
 
   #goFirst(): void {

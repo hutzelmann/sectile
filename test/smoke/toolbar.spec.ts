@@ -90,6 +90,41 @@ test.describe('the bar with the page\'s own buttons at 1280 px', () => {
 plain.describe('the words of the tools in the viewer alone', () => {
   const words = async (page: Page) => (await measured(page)).words;
 
+  plain('a narrow viewer has neither the map nor its button; the map switched on comes back with the width (scenarios: Narrow viewer, Wide again)', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openDeck(page);
+    const map = page.getByTestId('minimap');
+    const button = page.getByTestId('minimap-toggle');
+    const row = () => page.evaluate(() => { const box = document.querySelector('sectile-viewer')!.shadowRoot!.querySelector('.sheet')!.getBoundingClientRect(); return Math.round(box.width); });
+    await expect(map).toBeVisible();
+    const wide = await row();
+    for (const [width, there] of [[639, 0], [640, 1], [390, 0]] as const) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect(button).toHaveCount(there);
+      await expect(map).toHaveCount(there);
+    }
+    // The pages have the whole width, and no key is said to do anything with a map.
+    await expect.poll(row).toBeGreaterThan(390 - 30);
+    await page.getByTestId('info-toggle').click();
+    expect(await page.getByTestId('keys-help').evaluate((help) => help.textContent)).not.toMatch(/\bmap\b/i);
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(map).toBeVisible();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(row).toBe(wide);
+    // Switched off, it stays off through a narrow viewer; switched on by the host page it is drawn only in a wide one.
+    await button.click();
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(button).toHaveAttribute('aria-pressed', 'false');
+    await expect(map).toHaveCount(0);
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.evaluate(() => document.querySelector('sectile-viewer')!.setAttribute('minimap', 'on'));
+    await expect(map).toHaveCount(0);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(map).toBeVisible();
+  });
+
   plain('show at 1280 px, go one by one before the search box and the section in view get narrow, and "Contents" after them', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await openDeck(page);
