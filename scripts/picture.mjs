@@ -47,6 +47,13 @@ try {
     await drawn(page);
     // Previews are drawn small first and sharp a moment later.
     await page.waitForTimeout(1500);
+    // The grid takes the keyboard focus on loading: a picture shows no ring of it.
+    await page.evaluate(() => {
+      let at = document.activeElement;
+      while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+      at?.blur();
+    });
+    await page.waitForTimeout(300);
     await page.screenshot({ path: join(out, name), type: 'jpeg', quality: QUALITY });
     console.log(join(out, name));
     await page.close();
