@@ -4,6 +4,8 @@ test-results/
 playwright-report/
 test/fixtures/out/
 openspec/local.md
+# Plans of finished changes, where `openspec archive` puts them: not kept (see CONTRIBUTING.md).
+openspec/changes/archive/
 # Generated skills of coding agents (`openspec init` and `openspec update` write them).
 .agents/
 .claude/

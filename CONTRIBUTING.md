@@ -52,8 +52,10 @@ that behaviour is planned before it is built, in `openspec/changes/<name>/`:
 - `specs/`: the requirements and scenarios that are added, changed or removed
 - `tasks.md`: the steps, each ending with all four commands passing
 
-When a change is built, its requirements move into `openspec/specs/` and its folder into
-`openspec/changes/archive/`; the [OpenSpec](https://github.com/Fission-AI/OpenSpec) tool helps.
+When a change is built, its requirements move into `openspec/specs/` and its folder is deleted:
+the specs say what sectile does, and the plan is not kept in the repository. The
+[OpenSpec](https://github.com/Fission-AI/OpenSpec) tool helps with the first; where it moves a
+finished change to `openspec/changes/archive/`, git ignores that folder.
 A fix that only brings the code back to what a spec says needs a test, not a change.
 
 ## Words in the interface

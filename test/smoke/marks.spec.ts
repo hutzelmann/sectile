@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { installChanges, installMarks } from './extensions.js';
 
-// Marks a host page lays over slides (openspec/changes/marks). The fixture deck: chapter c has
+// Marks a host page lays over slides (openspec/specs/slide-marks). The fixture deck: chapter c has
 // its title slide c:01 and twelve slides c:02 to c:13; the second slide of each section has
 // three steps (1:03, 2:07, ...), the fourth two. The fixture of groups: 1.1 Docking Principles
 // holds 1:02-1:05 and the groups Economy of movements (1:06-1:07), Lengthy group name (1:08-1:09)
@@ -479,7 +479,7 @@ test.describe('marks of the host page', () => {
   });
 });
 
-// A kind drawn as hatched (openspec/changes/hatched-marks).
+// A kind drawn as hatched (openspec/specs/slide-marks).
 test.describe('hatched kinds', () => {
   const hatchLegend: MarkKind[] = [
     { kind: 'open', name: 'open', tone: 'warning', style: 'hatch' },

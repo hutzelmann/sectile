@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { installMarks } from './extensions.js';
 
-// The host opens and closes the bar under the toolbar (openspec/changes/bar-control).
+// The host opens and closes the bar under the toolbar (openspec/specs/change-view).
 
 interface Mark { id: string | number; label: string; kind: string }
 type Viewer = HTMLElement & {

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 // A foreign page under /host/ embeds the element whose files lie under /sub/deck/, without
-// deep links, as a host page does (openspec/changes/marks, M14).
+// deep links, as a host page does (openspec/specs/navigation).
 
 type Viewer = HTMLElement & {
   selection: string; reload(url?: string): Promise<boolean>; setZoom(zoom: number): void;

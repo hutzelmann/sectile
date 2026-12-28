@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { installMarks } from './extensions.js';
 
-// Frame tags (openspec/changes/frame-tags). The tagged fixture deck (tags.pdf) is the fixture
+// Frame tags (openspec/specs/frame-tags). The tagged fixture deck (tags.pdf) is the fixture
 // deck with a record: task, exam, homework (axis task), example (role), grapnel (tool).
 //   0:06 example · 1:03 task exam · 1:05 task homework · 1:13 task exam example
 //   2:04 task exam · 2:06 example grapnel · 2:09 task homework · 3:02 grapnel · 3:03 grapnel

@@ -11,7 +11,7 @@ This file is for people and coding agents alike.
 - `standalone/`, `web/`: the static pages; `bin/`: the command line; `scripts/`: checks, and the
   picture of the README
 - `test/unit/` (Vitest), `test/smoke/` (Playwright), `test/fixtures/` (generated PDFs)
-- `openspec/`: what the software does (`specs/`) and planned changes (`changes/`)
+- `openspec/`: what the software does (`specs/`); the plan of a change in progress lies in `changes/`
 
 ## Commands
 
