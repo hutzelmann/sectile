@@ -534,7 +534,8 @@ test.describe('nine PDFs of 30 MB together', () => {
 
   test.beforeEach(async ({ page }) => { await page.addInitScript(hooks); });
 
-  test('kept, they slow down neither the first drawing of the start page nor the list, adding or editing', async ({ page }, testInfo) => {
+  // Timed against the clock: scripts/tiers.mjs runs what is tagged @alone after the others, by itself.
+  test('kept, they slow down neither the first drawing of the start page nor the list, adding or editing', { tag: '@alone' }, async ({ page }, testInfo) => {
     test.setTimeout(180000);
     const files = large(testInfo.outputDir);
     await open(page);

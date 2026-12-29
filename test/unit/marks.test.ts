@@ -135,22 +135,22 @@ describe('marks of a range', () => {
     expect(marksInRange(model.frames, placed, '0:01')).toEqual([]);
   });
 
-  it('places 200 marks on 1000 slides quickly, and four times as many in less than ten times the time', () => {
-    // The shortest of several runs: what other work on the machine adds is not the code's.
-    const time = (slides: number) => {
+  it('places 200 marks on 1000 slides with a few reads each, and four times as many with four times the reads', () => {
+    // Counted, not timed: how often the slides and marks are read does not depend on what else the machine does.
+    const reads = (slides: number) => {
+      let count = 0;
+      const counted = <T extends object>(item: T): T => new Proxy(item, { get: (target, key, receiver) => (count++, Reflect.get(target, key, receiver)) });
       const big = buildModel({
         numPages: slides, labels: Array.from({ length: slides }, (_, i) => `${Math.floor(i / 100)}:${i % 100}`), outline: [], title: null,
       });
       const marks = Array.from({ length: slides / 5 }, (_, i) => mark(String(i), big.frames[(i * 7) % slides].label, i % 3 === 0 ? 'open' : 'later'));
-      return Math.min(...Array.from({ length: 15 }, () => {
-        const start = performance.now();
-        shownMarks(placeMarks(big.frames, marks, legend), new Set(['later']));
-        return performance.now() - start;
-      }));
+      const shown = shownMarks(placeMarks(big.frames.map(counted), marks.map(counted), legend), new Set(['later']));
+      expect(shown.size).toBeGreaterThan(0);
+      return count;
     };
-    const small = time(1000);
-    expect(small).toBeLessThan(50);
-    // Linear work takes about 4 times as long, work for every mark on every slide 16 times.
-    expect(time(4000) / small).toBeLessThan(10);
+    const small = reads(1000);
+    expect(small).toBeLessThan(20 * 1200);
+    // Linear work reads 4 times as often, work for every mark on every slide 16 times.
+    expect(reads(4000) / small).toBeLessThan(5);
   });
 });

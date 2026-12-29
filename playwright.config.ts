@@ -1,7 +1,12 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
 
 // SECTILE_PORT gives a run its own port, when another one uses the usual one.
 const port = Number(process.env.SECTILE_PORT || 4174);
+
+// Before a merge, Firefox repeats only the spec files where the browsers can differ (scripts/tiers.mjs sets the tier).
+const tiers: { chromiumOnly: string[] } = JSON.parse(readFileSync(new URL('test/tiers.json', import.meta.url), 'utf8'));
+const chromiumOnly = process.env.SECTILE_TIER === 'merge' ? tiers.chromiumOnly.map((spec) => `**/${spec}.spec.ts`) : [];
 
 export default defineConfig({
   testDir: 'test/smoke',
@@ -16,7 +21,7 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
     // The packed folder is the same files again, and the watch server is tested for itself: one browser is enough.
-    { name: 'firefox', testIgnore: /(pack|watch)\.spec/, use: { ...devices['Desktop Firefox'], viewport: { width: 1280, height: 800 } } },
+    { name: 'firefox', testIgnore: [/(pack|watch)\.spec/, ...chromiumOnly], use: { ...devices['Desktop Firefox'], viewport: { width: 1280, height: 800 } } },
     // Safari's engine, as a stand-in for Safari on a desktop and on a phone. It needs
     // libraries most Linux hosts lack, so it runs on request only, in Playwright's container:
     //   podman run --rm -v "$PWD":/work -w /work -e SECTILE_WEBKIT=1 mcr.microsoft.com/playwright:v1.65.1-noble \

@@ -16,9 +16,17 @@ This file is for people and coding agents alike.
 ## Commands
 
 - `npm run check`: types, lint, limits, unused code, import and export rules
-- `npm test`: unit tests; `npm run build`; `npm run test:ui`: smoke tests in real browsers
+- `npm test`: unit tests; `npm run build`
+- The browser tests (`test/smoke/`, against the built files) run in tiers. Each runs `check` and
+  the unit tests first, and builds only when a source has changed:
+  - `npm run test:change`, while working: the spec files of the areas the changed files belong
+    to, in Chromium. `test/tiers.json` says which; a file it does not know runs the next tier.
+  - `npm run test:merge`, before a merge: every spec file in Chromium, and in Firefox those
+    where the browsers can differ.
+  - `npm run test:full`, before a release: every spec file in both browsers.
 
-All four pass before a change is done. Do not weaken a test to get there.
+A change is done when `npm run test:merge` passes. Do not weaken a test to get there.
+A new spec file is entered in `test/tiers.json`; `npm run check` fails until it is.
 
 ## Rules
 

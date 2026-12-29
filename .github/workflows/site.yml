@@ -2,14 +2,18 @@ name: site
 on:
   push: { branches: [main] }
   pull_request:
+  # Everything in every browser: weekly, and by hand.
+  schedule: [{ cron: "17 3 * * 1" }]
   workflow_dispatch:
+    inputs:
+      tier: { description: Tier of the browser tests, type: choice, options: [full, merge], default: full }
 permissions: { contents: read }
 jobs:
-  test:
+  check:
     runs-on: ubuntu-latest
     # A later push makes this run's tests pointless; a deployment is left to finish.
-    concurrency: { group: "test-${{ github.ref }}", cancel-in-progress: true }
-    timeout-minutes: 45
+    concurrency: { group: "check-${{ github.ref }}-${{ github.event_name }}", cancel-in-progress: true }
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -17,15 +21,34 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
-      - run: npx playwright install --with-deps chromium firefox
-      # Builds dist/, dist/site included. A public runner has 4 cores; each browser needs some two.
-      - run: npm run test:ui -- --workers=2
+      # Builds dist/, dist/site included.
+      - run: npm run build
       - uses: actions/upload-pages-artifact@v5
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         with: { path: dist/site }
+  browsers:
+    runs-on: ubuntu-latest
+    concurrency: { group: "browsers-${{ github.ref }}-${{ github.event_name }}-${{ matrix.shard }}", cancel-in-progress: true }
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: { shard: [1, 2, 3, 4, 5, 6] }
+    env:
+      # A pull request and main run the tier `merge`: every spec file in Chromium, and in Firefox
+      # those where the browsers can differ (test/tiers.json). What only Firefox breaks in the
+      # others shows in the weekly run of `full`.
+      TIER: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.tier == 'full')) && 'full' || 'merge' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium firefox
+      # A public runner has 4 cores; each browser needs some two.
+      - run: node scripts/tiers.mjs "$TIER" --shard=${{ matrix.shard }}/6 --workers=2
   deploy:
-    needs: test
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [check, browsers]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     concurrency: { group: pages, cancel-in-progress: false }
     permissions: { pages: write, id-token: write }

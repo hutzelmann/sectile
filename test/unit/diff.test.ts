@@ -236,9 +236,11 @@ describe('comparing two versions', () => {
   it('compares 1000 slides quickly', () => {
     const names = Array.from({ length: 1000 }, (_, i) => `s${i}`);
     const edited = names.filter((_, i) => i % 97 !== 5).flatMap((name, i) => (i % 113 === 7 ? [name, `n${i}`] : [name]));
-    const start = performance.now();
+    // Processor time of this process, not the clock: waiting for a busy machine does not count.
+    const start = process.cpuUsage();
     const diff = diffSlides(deck(...names), deck(...edited));
-    expect(performance.now() - start).toBeLessThan(1000);
+    const used = process.cpuUsage(start);
+    expect((used.user + used.system) / 1000).toBeLessThan(1000);
     expect(diff.status.filter((status) => status === 'added').length).toBe(edited.length - names.length + diff.removed.length);
     expect(diff.removed.length).toBe(names.filter((_, i) => i % 97 === 5).length);
   });

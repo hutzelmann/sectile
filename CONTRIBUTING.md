@@ -13,11 +13,32 @@ npm ci
 npx playwright install chromium firefox   # once, for the smoke tests
 ```
 
-## The four commands
+## Tiers
 
-`npm run check`, `npm test`, `npm run build` and `npm run test:ui`. All four pass before a
-change is done; [AGENTS.md](AGENTS.md#commands) says what each covers. A second run of the smoke
-tests beside another needs its own port: `SECTILE_PORT=4190 npm run test:ui`.
+The browser tests take minutes, so they run in tiers. Each tier runs `npm run check` and the
+unit tests first, then builds if a source has changed since the last build.
+
+| Command | When | What runs in the browsers |
+|---|---|---|
+| `npm run test:change` | while working | the spec files of the areas the changed files belong to, in Chromium |
+| `npm run test:merge` | before a merge; GitHub on a pull request and on main | every spec file in Chromium, and in Firefox those where the browsers can differ |
+| `npm run test:full` | before a release; GitHub once a week | every spec file in both browsers |
+
+A change is done when `npm run test:merge` passes; [AGENTS.md](AGENTS.md#commands) says what
+`check` covers. `npm run test:ui` is the browser part of `test:full` alone, and takes
+spec files and `--project` after `--`.
+
+- Changed is what differs from where the branch left `main`, committed or not;
+  `node scripts/tiers.mjs change --since <commit>` takes another start, and `--list` only says
+  what would run and why.
+- `test/tiers.json` holds the areas: for each, its sources and the spec files that test them.
+  A file that no area names may break anything and runs the tier `merge`. Enter a source only
+  where a mistake in it shows in the spec files of its area.
+- A new spec file belongs to an area, or `npm run check` fails. It runs in Firefox before a
+  merge unless `chromiumOnly` lists it: list it where it tests what sectile computes, and not
+  where it tests keys, focus, layout, storage, files or the full screen.
+- What follows `--` goes to Playwright: `npm run test:merge -- --workers=4`. A second run beside
+  another needs its own port: `SECTILE_PORT=4190 npm run test:change`.
 
 ## Looking at it
 
@@ -50,7 +71,7 @@ that behaviour is planned before it is built, in `openspec/changes/<name>/`:
 - `proposal.md`: why, and what changes, with what is out of scope
 - `design.md`: how, where that needs saying
 - `specs/`: the requirements and scenarios that are added, changed or removed
-- `tasks.md`: the steps, each ending with all four commands passing
+- `tasks.md`: the steps, each ending with `npm run test:merge` passing
 
 When a change is built, its requirements move into `openspec/specs/` and its folder is deleted:
 the specs say what sectile does, and the plan is not kept in the repository. The

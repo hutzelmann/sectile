@@ -1,0 +1,107 @@
+{
+  "about": [
+    "Which spec files of test/smoke test which sources; scripts/tiers.mjs reads this (see CONTRIBUTING.md, Tiers).",
+    "A changed file runs the spec files of every area whose sources name it, and those of `always`.",
+    "A file that no area names and that is not `untested` may break anything: it runs everything.",
+    "List a source only where a mistake in it shows in the spec files of the area; when in doubt, leave it out."
+  ],
+  "untested": [
+    "*.md", "LICENSE", ".editorconfig", ".gitignore", ".oxlintrc.json", "knip.json", "limits.json", ".github/**",
+    "docs/**", "openspec/**", "test/unit/**", "test/lab/**", "test/moodle/**", "test/tiers.json",
+    "test/decks.mjs", "test/diff.mjs", "test/perf.mjs", "vitest.config.ts",
+    "scripts/check-limits.mjs", "scripts/picture.mjs", "scripts/showcase/**", "scripts/tiers.mjs"
+  ],
+  "built": [
+    "src", "web", "standalone", "bin", "scripts", "*.config.ts", "tsconfig*.json", "package.json", "package-lock.json"
+  ],
+  "always": ["viewer-grid", "viewer-lightbox", "web-page"],
+  "chromiumOnly": [
+    "additions", "anypdf", "bar", "changes", "extension", "folders", "groups-finding", "groups-folding", "groups-names",
+    "lecture", "lightbox-parts", "marks", "names", "pagechange", "parts", "piles", "rest", "search-greyed-joint",
+    "search-greyed-large", "sections", "statistics", "tags", "titles", "web-adding", "web-change", "web-edit-more",
+    "web-edit-parts", "web-findings", "web-lectures", "web-names", "web-sections", "web-tab", "web-viewer"
+  ],
+  "areas": {
+    "web page": {
+      "sources": ["web/**"],
+      "specs": ["web-*", "cmaps", "lecture", "place-fresh", "search-greyed", "search-greyed-joint", "titles", "toolbar"]
+    },
+    "editing sections and tags": {
+      "sources": ["src/edit/**", "src/core/outlineedit.ts", "src/core/pagetags.ts", "src/core/tagprompt.ts"],
+      "specs": ["web-edit*", "web-change", "web-arrange", "web-removing", "web-tags*", "web-keep*", "web-kept", "web-phone-bar", "search-greyed-joint", "embed", "panels", "tags"]
+    },
+    "watching and packing": {
+      "sources": ["bin/**", "src/watch/index.ts", "src/watch/page/**", "src/watch/logic/signal.ts", "src/watch/logic/snapshots.ts", "src/watch/logic/spotlight.ts", "src/core/shelves.ts"],
+      "specs": ["*-watch", "pack", "embed", "embed-path", "kept"]
+    },
+    "changes": {
+      "sources": ["src/watch/changes/**", "src/watch/logic/diff.ts", "src/viewer/reload.ts", "src/viewer/styles/changes.ts", "src/core/carry.ts"],
+      "specs": ["changes", "kept", "extension", "marks", "present", "lecture", "live-watch", "folder-watch", "sections"]
+    },
+    "marks": {
+      "sources": ["src/marks/**"],
+      "specs": ["marks", "bar", "extension", "additions", "lecture", "lightbox-parts", "tags", "changes", "present", "titles", "embed", "web-edit-more"]
+    },
+    "extensions": {
+      "sources": ["src/viewer/extension.ts", "src/viewer/host.ts", "src/viewer/surfaces.ts", "src/viewer/pieces.ts", "src/viewer/shown.ts", "src/viewer/styles/bar-groups.ts", "src/viewer/styles/tones.ts"],
+      "specs": ["extension", "bar", "additions", "marks", "changes", "pagechange", "lightbox-parts", "tags", "titles", "web-change", "web-edit", "web-tags"]
+    },
+    "lightbox and presenting": {
+      "sources": [
+        "src/viewer/lightbox/**", "src/viewer/lightbox*.ts", "src/viewer/opening.ts", "src/viewer/start.ts", "src/viewer/rest.ts",
+        "src/viewer/styles/lightbox*.ts", "src/core/present.ts"
+      ],
+      "specs": ["lightbox-*", "viewer-lightbox", "present", "rest", "text", "pagechange", "keys", "viewer-search", "search-greyed*", "parts", "changes", "marks", "lecture"]
+    },
+    "search": {
+      "sources": ["src/viewer/search.ts", "src/viewer/results.ts", "src/viewer/textindex.ts", "src/viewer/filters.ts", "src/viewer/styles/results.ts", "src/core/search.ts", "src/core/query.ts"],
+      "specs": ["viewer-search", "search-greyed*", "settings", "titles", "tags", "keys", "extension", "lecture", "folders", "statistics", "web-viewer"]
+    },
+    "sections": {
+      "sources": [
+        "src/viewer/structure.ts", "src/viewer/missing.ts", "src/viewer/ask.ts", "src/viewer/clipboard.ts", "src/viewer/download.ts",
+        "src/viewer/styles/ask.ts", "src/viewer/styles/structure.ts", "src/viewer/styles/missing.ts", "src/viewer/styles/note.ts", "src/viewer/styles/sections.ts",
+        "src/core/sections.ts", "src/core/sectionscheck.ts", "src/core/prompt.ts", "src/core/titles.ts", "src/core/names.ts", "src/core/namekey.ts",
+        "src/core/headings.ts", "src/core/features.ts", "src/core/statistics.ts"
+      ],
+      "specs": [
+        "sections", "titles", "names", "anypdf", "statistics", "lecture", "toolbar", "viewer-hosts", "parts",
+        "web-sections", "web-ask", "web-names", "web-findings", "web-save", "web-change", "web-edit*", "web-lectures", "web-files", "web-viewer"
+      ]
+    },
+    "groups of PDFs": {
+      "sources": ["src/viewer/sources.ts", "src/viewer/deck.ts", "src/viewer/pages.ts", "src/core/lectures.ts", "src/core/grouptitle.ts"],
+      "specs": ["lecture", "kept", "changes", "titles", "web-lectures", "web-viewer", "web-files", "web-arrange", "web-names"]
+    },
+    "piles and folding": {
+      "sources": ["src/viewer/pile.ts", "src/viewer/folds.ts", "src/viewer/trays.ts", "src/viewer/styles/folds.ts", "src/viewer/styles/trays.ts", "src/core/tray.ts"],
+      "specs": ["piles", "folders", "groups-*", "parts", "grid-keys", "keys", "viewer-zoom", "marks", "tags", "search-greyed*"]
+    },
+    "selection": {
+      "sources": ["src/viewer/selection.ts", "src/viewer/selectionpanel.ts", "src/viewer/longpress.ts", "src/viewer/address.ts", "src/viewer/styles/selection.ts", "src/core/selection.ts", "src/core/links.ts"],
+      "specs": ["viewer-selection", "touch-select*", "web-phone-bar", "web-keep-joint", "search-greyed*", "keys", "grid-keys", "panels", "viewer-hosts", "folders", "piles", "marks", "changes", "present"]
+    },
+    "grid, zoom and map": {
+      "sources": [
+        "src/viewer/gridkeys.ts", "src/viewer/zoom.ts", "src/viewer/map.ts", "src/viewer/minimap.ts", "src/viewer/scroll.ts", "src/viewer/place.ts",
+        "src/viewer/navigate.ts", "src/viewer/measures.ts", "src/viewer/styles/zoom.ts", "src/core/zoom.ts", "src/core/pixels.ts"
+      ],
+      "specs": ["viewer-grid", "viewer-zoom", "viewer-map", "grid-keys", "keys", "panels", "piles", "folders", "groups-*", "parts", "place-fresh", "toolbar", "viewer-hosts", "viewer-selection", "search-greyed*", "marks", "changes"]
+    },
+    "toolbar and panels": {
+      "sources": [
+        "src/viewer/toolbar.ts", "src/viewer/panels.ts", "src/viewer/popovers.ts", "src/viewer/keyshelp.ts", "src/viewer/theme.ts", "src/viewer/icons.ts",
+        "src/viewer/styles/toolbar.ts", "src/viewer/styles/panels.ts", "src/viewer/styles/contents.ts"
+      ],
+      "specs": ["toolbar", "panels", "settings", "keys", "statistics", "sections", "tags", "lecture", "viewer-hosts", "viewer-zoom", "viewer-search", "viewer-selection", "touch-select*", "web-look", "web-phone-bar", "web-viewer", "web-edit", "web-removing"]
+    },
+    "settings": {
+      "sources": ["src/viewer/settings.ts", "src/viewer/styles/settings.ts"],
+      "specs": ["settings", "web-settings", "search-greyed*", "toolbar", "panels", "keys", "viewer-zoom", "viewer-map", "viewer-search", "web-look", "web-viewer"]
+    },
+    "tags": {
+      "sources": ["src/viewer/tags.ts", "src/viewer/tagpanel.ts", "src/viewer/tagstyle.ts", "src/viewer/styles/tags.ts", "src/core/tags.ts"],
+      "specs": ["tags", "web-tags*", "toolbar", "panels", "web-keep-joint", "search-greyed*"]
+    }
+  }
+}
