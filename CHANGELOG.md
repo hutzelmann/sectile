@@ -1,20 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- The assistant for tags is where one looks for it: the panel of the tag button offers **Add
-  tags**, **By hand** or **With AI**. In the line of editing one button, **With AI**, opens a
-  menu of **Sections** and **Tags**.
-- The buttons of the toolbar are icons, at every width; their names are in the tooltips. "Words
-  on buttons" in the settings (attribute `button-words`) puts a word beside each, where all of
-  them fit on one row: the search box gets narrower for them, the zoom slider goes, and the
-  buttons stand closer. Where they still have no room, Settings says so.
-- The toolbar has a new order: the PDF, its contents and "Edit" at the left, then search and
-  tags, the tools for the view, and "Download", "About this PDF" and "Settings" at the right.
-  An extension's button can ask for the place beside the contents (`place: 'contents'`).
-- `sectile watch --port 0` listens on a port that is free and prints it in the address.
-- A shared link to the web page shows a title, a sentence and a picture.
-
 ## 0.2.0
 
 The first public version. sectile shows every page of a PDF at once, as a zoomable grid of page
@@ -28,17 +13,23 @@ the viewer's files, has the licences of everything shipped.
   them; or make groups yourself, by dragging, a menu or a list to tick. Reorder, rename, ungroup
   and remove them; "Undo" takes it back. An AI assistant of your choice can say which PDFs
   belong together, from their names and first words alone.
+- A shared link to the page shows a title, a sentence and a picture.
 - "Save" writes names, groups, order, sections and tags to one file that goes in again with the
   PDFs. A dot says that something is not saved.
 
 **Overview**
 
+- The toolbar holds, from the left: the PDF and its table of contents (with "Edit" beside it
+  where the page lets you edit), search and tags, the tools for the view, then "Download",
+  "About this PDF" and "Settings". Its buttons are icons with names in their tooltips.
 - Each chapter has its own colour in the grid, the table of contents and a map. A page built
-  up in steps is one card, and counts as one page ("54 pages · 90 with all steps"). Several PDFs can be one overview.
+  up in steps is one card, and counts as one page ("54 pages · 90 with all steps"). Several PDFs
+  can be one overview.
 - Zoom from the whole PDF to one page per row; fold pages into piles, then sections and chapters.
 - Select pages with mouse, keys or a finger held on a page; copy their numbers, in an overview
   of several PDFs with the name of each PDF.
-- The arrow keys go from page to page; `?` opens the keys, or on touch what a finger does.
+- The arrow keys go from page to page without changing the selection; `?` opens the keys, or on touch
+  what a finger does. Assistive technology meets the pages as a grid of rows and cells.
 - Links to single pages, links between pages made visible, and Chinese, Japanese and Korean
   text also in fonts that are not embedded.
 
@@ -73,8 +64,10 @@ the viewer's files, has the licences of everything shipped.
 
 **Tags**
 
-- A PDF can mark pages with tags such as `#exam`. You can add your own, by hand or from an
-  assistant's answer, and search for them.
+- A PDF can mark pages with tags such as `#exam`, and you search for them.
+- Where the page lets you edit, you add your own: the panel of the tag button offers **Add
+  tags**, **By hand** or **With AI**. While editing, **With AI** opens a menu of **Sections**
+  and **Tags**.
 
 **Keeping**
 
@@ -85,9 +78,13 @@ the viewer's files, has the licences of everything shipped.
 **Settings**
 
 - A gear beside "About this PDF": the appearance (like the device, light or dark), the line
-  while presenting, and the map beside the pages; a viewer narrower than 640 px has no map.
-- They are remembered in this browser, with the zoom and "Hidden" or "Greyed", whether or not
-  "Keep on this device" is on. They hold nothing of your PDFs; "Reset settings" removes them.
+  while presenting, the map beside the pages (a viewer narrower than 640 px has none), and
+  "Words on buttons".
+- "Words on buttons" puts a word beside each button of the toolbar, where all of them fit on one
+  row; else Settings says that there is no room.
+- They are remembered in this browser, with the zoom and what becomes of pages that do not
+  match, whether or not "Keep on this device" is on. They hold nothing of your PDFs; "Reset
+  settings" removes them.
 
 **Embedding and extensions**
 
@@ -95,29 +92,13 @@ the viewer's files, has the licences of everything shipped.
   readers correct sections and tags ([embedding](docs/embedding.md)).
 - [Marks](docs/marks.md) on pages, and a contract for [extensions](docs/extensions.md).
   `sectile/core` and `sectile/reader` give the model of a PDF without the viewer.
+- Attributes such as `appearance`, `minimap`, `talk-line` and `button-words` set what the viewer
+  starts with; `no-settings` hides the gear and its panel. An extension's button can ask for the
+  place beside the table of contents (`place: 'contents'`).
 - Experimental: comparing two versions of a PDF in your own page (`sectile/watch`, `watch.js`).
 
 **Command line**
 
 - `sectile pack` makes a zip for a Moodle course, `sectile embed` a folder for your web site.
-- `sectile watch` follows your builds and flags the pages a build changed.
-
-### If your page embeds an earlier build of 0.2.0
-
-- The arrow keys now move the focus and leave the selection; before, with a page selected, they
-  selected the next one. `Space` selects, `Shift` with a key extends. The viewer takes these
-  keys only while the focus is on a page or a heading of its grid; an extension is still asked
-  first, and keys with Alt or Meta are left alone.
-- Buttons an extension draws on a page or heading are Tab stops of that page or heading. The
-  pages are a grid of rows and cells for assistive technology.
-- `selectionchange` now also comes from touch devices, where a finger held on a page selects it.
-- A viewer narrower than 640 px shows the selection in a strip below the pages and has no button
-  for it in the toolbar.
-- The toolbar has a gear, "Settings", and no "Map" button: the map is switched there. `no-settings`
-  hides the gear and its panel. `minimap`, `talk-line` and `appearance`, where your page sets
-  them, are what the viewer starts with; the reader can still switch them, unless `no-settings`
-  is set too. Without `appearance` and without a
-  choice of the reader the viewer follows the `color-scheme` of your page, as before.
-- "Copy" in an overview of several PDFs gives "Networks: 3, 7 · Storage: 2"; the `selection`
-  property and `selectionchange` keep the range form.
-- The viewer says "page" for every kind of PDF. `cardWord` is no longer exported.
+- `sectile watch` follows your builds and flags the pages a build changed. With `--port 0` it
+  listens on a free port and prints it in the address.

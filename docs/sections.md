@@ -200,7 +200,7 @@ kind: lecture
 | `pages:` | The PDF's page count. Sections made for another count are not used. |
 | `group:` (optional) | PDFs with the same words here are one group of that name; `group: -` is in no group. Without the line anywhere, all PDFs of the file are one group. |
 | `kind:` (optional) | What the PDF is, in any words. |
-| `shown: separately` | No longer written. Earlier versions wrote it for a group whose PDFs were shown separately; it is still read, and the PDFs of that group are then in no group. One block of the group says it for all. |
+| `shown: separately` | sectile does not write it. Where a file has it, the PDFs of that group are in no group. One block of the group says it for all. |
 | `tag <name>: <pages>` (optional) | A [tag you added](tags.md#add-your-own-tags) and its pages, as numbers and ranges: `tag example: 4, 9-11`. Before the entries. A block may hold tag lines and no entry: the PDF then keeps its own headings. |
 | `parts: <pages>` (optional) | The pages at which a heading of the first level is a [part](viewer.md#headings-and-cards): `parts: 1, 40`, or `parts: -` for none. Before the entries. With the line the names are not asked; without it a heading without a number above headings numbered "1.", "2." is a part. sectile writes it only where you changed headings by hand and the names would say otherwise. Two headings of the first level on one page cannot be told apart. |
 | an entry | The page number, a space and the title, indented by two spaces per level. |
