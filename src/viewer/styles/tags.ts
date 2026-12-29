@@ -13,6 +13,14 @@ export const tags = css`
     overflow-y: auto;
     font-size: var(--_text-small);
   }
+  /* "Add tags" below the chips; quieter, below a line, where there are tags. */
+  .tags-add .ways {
+    margin: 6px 0 0;
+  }
+  .tags-add.calm {
+    padding-top: 8px;
+    border-top: 1px solid var(--_border);
+  }
   .facet-group {
     display: flex;
     flex-wrap: wrap;

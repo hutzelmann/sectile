@@ -121,6 +121,8 @@ test.describe('where a finger points', () => {
     // The pencil of a heading keeps its size in the row; what takes the finger around it is 40 px.
     await around('.edit-at-heading', true);
     await viewer(page).getByTestId('edit-ask').tap();
+    await all('.edit-menu button');
+    await viewer(page).getByTestId('edit-ai-tags').tap();
     await all('.dialog-close');
     await page.keyboard.press('Escape');
 

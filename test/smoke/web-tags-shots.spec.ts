@@ -15,7 +15,7 @@ async function tagged(page: Page): Promise<void> {
   await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')?.model?.tags.length)).toBe(5);
   await page.evaluate(() => { document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.selection = '0:02-0:04'; });
   await shown(page).getByTestId('tags-toggle').click();
-  await shown(page).getByTestId('tags-edit').click();
+  await shown(page).getByTestId('tags-hand').click();
   await shown(page).getByTestId('tag-typed').fill('Recap');
   await page.keyboard.press('Enter');
   await expect(shown(page).getByTestId('edit-said')).toContainText('Recap');
@@ -32,13 +32,14 @@ for (const [name, width, scheme] of [['1280', 1280, 'light'], ['1280-dark', 1280
       await shown(page).getByTestId('tag-more').click();
       await page.screenshot({ path: `${SHOT}/more-${name}.png` });
       await shown(page).getByTestId('edit-ask').click();
+      await shown(page).getByTestId('edit-ai-tags').click();
       await shown(page).getByTestId('tag-wanted').fill('example, exercise');
       await shown(page).getByTestId('tag-answer').fill('sectile: 1\nfile: tags.pdf\npages: 90\ntag example: 3, 9-11\ntag exercise: 20-22\n');
       await page.screenshot({ path: `${SHOT}/ask-${name}.png` });
       await page.keyboard.press('Escape');
       await shown(page).getByTestId('edit-done').click();
       await shown(page).getByTestId('tags-toggle').click();
-      await expect(shown(page).getByTestId('tags-edit')).toBeVisible();
+      await expect(shown(page).getByTestId('tags-add')).toBeVisible();
       await page.screenshot({ path: `${SHOT}/panel-${name}.png` });
       await page.getByTestId('all-pdfs').click();
       await pick(page, 'plain.pdf');

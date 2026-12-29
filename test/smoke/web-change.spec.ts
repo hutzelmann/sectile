@@ -21,6 +21,7 @@ async function changeSections(page: Page): Promise<void> {
   const edit = page.locator('sectile-viewer:not([hidden])').getByTestId('edit-tool');
   if (await edit.getAttribute('aria-pressed') !== 'true') await edit.click();
   await page.getByTestId('edit-ask').click();
+  await page.getByTestId('edit-ai-sections').click();
 }
 
 async function add(page: Page, text: string): Promise<void> {

@@ -52,7 +52,7 @@ to work on stand; in a narrower viewer, where it would lie over the pages, it SH
 is. While editing, a line under the toolbar SHALL say "Editing" (not in a window up to 600 px wide,
 where "Edit" pressed above says it and its buttons keep one row) and, until something was changed, that
 the PDF itself is not changed (not in a window up to 600 px wide either: there what the line says has a row of
-its own, which shows once something happened); it SHALL hold "Tag", "Section here" with the button for its level joined to it (where headings can be changed), "Sections with AI" (or "Tags with AI", see `missing-structure`), "Done" and "Undo", in
+its own, which shows once something happened); it SHALL hold "Tag", "Section here" with the button for its level joined to it (where headings can be changed), "With AI" (see `missing-structure`), "Done" and "Undo", in
 this order (the button that acts before the one that undoes, as everywhere), also while the table of contents is closed. In a window up to 600 px wide
 "Section here" SHALL read "Section", "Tag" SHALL show without its icon and the buttons SHALL stand closer, so that they keep one row of 390 px; the button for the level SHALL be at least 32 px wide there. "Done" SHALL stand nowhere else and SHALL
 end editing; Escape SHALL end it while no name is typed and no menu or tag field is open. A table of contents
@@ -255,7 +255,7 @@ answer SHALL be shown under that chapter's name as before, said once.
 
 #### Scenario: On a phone
 - **WHEN** the reader edits in a window 390 px wide, taps a page and then "Section"
-- **THEN** "Tag", "Section" with the button for its level, "Sections with AI", "Done" and "Undo" stand in one row, the page
+- **THEN** "Tag", "Section" with the button for its level, "With AI", "Done" and "Undo" stand in one row, the page
   was selected and not enlarged, and the name of the new section is ready to be typed; after Enter
   or a tap on the tick the table of contents is closed, and that tap selects no page
 
@@ -477,7 +477,7 @@ Sections that the dialog adds, replaces or removes while editing SHALL be one st
 "Undo" for it, and the changes made before it SHALL still be taken back after it.
 
 #### Scenario: An answer while editing
-- **WHEN** the reader renames a heading, and "Sections with AI" in the line replaces the sections
+- **WHEN** the reader renames a heading, and "Sections" under "With AI" in the line replaces the sections
 - **THEN** the line says what was added and no longer the renaming, exactly one "Undo" is in
   view, and it brings the renamed heading back, and pressed again the old name
 
@@ -540,7 +540,7 @@ read again, give the same headings over the same pages, with the same titles of 
 "Edit" SHALL stand for every PDF shown. A PDF without any heading SHALL be editable: its first
 section is started at a page, and "Add sections" stays in the toolbar as the way to an
 assistant's answer. In a PDF whose bookmarks name several parts of one page, editing SHALL hold
-the line with "Tag", "Tags with AI", "Done" and "Undo", for its tags (see `reader-tags`),
+the line with "Tag", "With AI", "Done" and "Undo", for its tags (see `reader-tags`),
 and nothing that changes headings.
 
 #### Scenario: No headings

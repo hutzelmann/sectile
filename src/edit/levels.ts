@@ -4,9 +4,9 @@
  */
 import { html, nothing, type TemplateResult } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
-import { LEVELS, type EditState, type LevelItem } from './state.js';
+import { AI, LEVELS, type EditState, type LevelItem } from './state.js';
 
-const CARET = '<svg class="icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+export const CARET = '<svg class="icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 
 /** Arrow keys move in a menu; Escape closes it and gives its button the focus; Tab leaves it. `key` names the menu: a row's key, or the levels. */
 export function menuKey(state: EditState, key: string, event: KeyboardEvent): void {
@@ -44,7 +44,7 @@ function level(state: EditState, { level: on, word, note, why, usual }: LevelIte
 
 function menu(state: EditState): TemplateResult {
   const levels = state.levels(state.menuAt);
-  return html`<div class="edit-menu edit-levels" role="menu" aria-label=${levels ? `A heading that starts at page ${levels.frame.label}` : 'A heading that starts at a page'} data-testid="edit-levels"
+  return html`<div class="edit-menu edit-drop edit-levels" role="menu" aria-label=${levels ? `A heading that starts at page ${levels.frame.label}` : 'A heading that starts at a page'} data-testid="edit-levels"
     @keydown=${(event: KeyboardEvent) => menuKey(state, LEVELS, event)}>
     ${levels ? html`<p class="edit-levels-at" data-testid="edit-levels-at">Starts at page ${levels.frame.label}</p>${levels.items.map((item) => level(state, item))}`
       : html`<button role="menuitem" aria-disabled="true" data-testid="edit-levels-none"><span>Select a page first</span><small>The heading starts there.</small></button>`}
@@ -62,14 +62,16 @@ export function levelTool(state: EditState): TemplateResult {
   </span>`;
 }
 
-/** After the line is drawn: the focus goes into the menu that opened, to the level "Section here" takes, or back to what opened it. */
-export function afterLevels(state: EditState, host: HTMLElement): void {
-  if (state.focus?.key !== LEVELS) return;
-  const open = state.menu === LEVELS;
-  const items = host.querySelector<HTMLElement>('.edit-levels');
+/** After the line is drawn: the focus goes into the menu of the line that opened (to the level "Section here" takes), or back to what opened it. */
+export function afterMenus(state: EditState, host: HTMLElement): void {
+  const key = state.focus?.key;
+  if (key !== LEVELS && key !== AI) return;
+  const open = state.menu === key;
+  const items = host.querySelector<HTMLElement>('.edit-drop');
+  const closed = key === AI ? host.querySelector<HTMLElement>('.edit-ask') : state.menuBack?.isConnected ? state.menuBack : host.querySelector<HTMLElement>('.edit-level');
   const target = open
     ? items?.querySelector<HTMLElement>('[data-usual]') ?? items?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])') ?? items?.querySelector<HTMLElement>('[role="menuitem"]')
-    : state.menuBack?.isConnected ? state.menuBack : host.querySelector<HTMLElement>('.edit-level');
+    : closed;
   if (!target) return;
   state.focus = null;
   if (!open) state.menuBack = null;

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The assistant for tags is where one looks for it: the panel of the tag button offers **Add
+  tags**, **By hand** or **With AI**. In the line of editing one button, **With AI**, opens a
+  menu of **Sections** and **Tags**.
 - The buttons of the toolbar are icons, at every width; their names are in the tooltips. "Words
   on buttons" in the settings (attribute `button-words`) puts a word beside each, where all of
   them fit on one row: the search box gets narrower for them and the zoom slider goes. Where

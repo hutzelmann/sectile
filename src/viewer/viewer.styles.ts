@@ -8,6 +8,7 @@ import { trays } from './styles/trays.js';
 import { grid } from './styles/grid.js';
 import { folds } from './styles/folds.js';
 import { tags } from './styles/tags.js';
+import { waysStyles } from './ways.js';
 import { changes } from './styles/changes.js';
 import { tones } from './styles/tones.js';
 import { barGroups } from './styles/bar-groups.js';
@@ -34,7 +35,7 @@ export const viewerStyles = [
   trays,
   grid,
   folds,
-  tags,
+  tags, waysStyles,
   changes,
   tones,
   barGroups,

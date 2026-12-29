@@ -206,6 +206,15 @@ export class ExtensionHost {
   }
 
   /** Whether an extension says that every tag shows on the cards; that a tap selects. */
+  /** The two ways to add tags, of the first extension that gives both now; null without one. */
+  tagWays(): { hand(): void; ai(): void } | null {
+    for (const { ext, part } of this.tags()) {
+      const hand = part.ask && this.guard(ext, () => part.byHand?.(), null);
+      if (hand) return { hand: () => this.guard(ext, hand, undefined), ai: () => this.guard(ext, () => part.ask!(), undefined) };
+    }
+    return null;
+  }
+
   allTags(): boolean { return this.tags().some(({ ext, part }) => this.guard(ext, () => part.all?.() === true, false)); }
   tapSelects(): boolean { return this.#collect((ext) => (ext.tapSelects ? ext : null)).some((ext) => this.guard(ext, () => ext.tapSelects!(), false)); }
 

@@ -196,7 +196,7 @@ export class Tags {
   panel(model: DocumentModel): TemplateResult {
     return renderTagPanel({
       model, counts: this.#counts(), totals: this.#totals(model), parsed: this.#parts.search.index?.parse(this.#parts.search.query) ?? null,
-      pins: this.state.pins, feet: this.#parts.extensions.tags().filter(({ part }) => part.foot).map(({ ext }) => ext.id), chip: (tag, leaveOut) => this.#chip(tag, leaveOut), pin: (key) => this.#togglePin(key),
+      pins: this.state.pins, feet: this.#parts.extensions.tags().filter(({ part }) => part.foot).map(({ ext }) => ext.id), add: this.#parts.extensions.tagWays(), chip: (tag, leaveOut) => this.#chip(tag, leaveOut), pin: (key) => this.#togglePin(key),
       close: () => { this.#parts.panels.state.tags = false; },
     });
   }

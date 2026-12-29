@@ -83,6 +83,7 @@ test.describe('a sections file on the web page', () => {
     await expect(page.getByTestId('sections-add')).toHaveCount(0);
     await viewer.getByTestId('edit-tool').click();
     await viewer.getByTestId('edit-ask').click();
+    await viewer.getByTestId('edit-ai-sections').click();
     await expect(page.getByTestId('sections-kept')).toContainText('They are not in the PDF. “Save” in the list of your PDFs keeps them as a file.');
     await expect(page.getByTestId('sections-save')).toHaveCount(0);
     await page.keyboard.press('Escape');

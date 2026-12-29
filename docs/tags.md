@@ -21,9 +21,9 @@ bring its tags, and you can [add your own](#add-your-own-tags). Where there are 
 On the web page, and wherever a page installed
 [editing](embedding.md#let-readers-correct-the-sections). The PDF is never changed.
 
-1. Press **Edit**, the pencil beside the table of contents. A line under the toolbar says "Editing". **Add
-   tags** in the panel of the tag button (**Edit tags** where there are some) leads to the same
-   place, with the field of step 3 open.
+1. Press **Edit**, the pencil beside the table of contents. A line under the toolbar says "Editing".
+   Under **Add tags** in the panel of the tag button, **By hand** leads to the same place, with the
+   field of step 3 open.
 2. Select pages: click, Ctrl+click or Space, Shift+click; on a touch screen a tap selects while
    you edit.
 3. **Tag** in that line (or `T`) opens a field. Type a name and press Enter, or pick a tag from
@@ -49,12 +49,14 @@ no longer. While you edit, every card shows the edge of its tags.
 
 ### Let an AI assistant propose them
 
-The button for the assistant in the line of editing opens three steps, as for sections: copy a
-prompt, give it to a chat assistant you use, paste its answer. While the tag field is open it
-reads **Tags with AI** and opens **Add tags with an assistant**; else it reads
-**Sections with AI**, and **Sections | Tags** at the top of the dialog switches. In
-the first step, name the tags you want, or leave the field empty
-and the assistant proposes a few kinds of page that come back in different chapters. What you
+There are two ways to the same three steps, as for sections: copy a prompt, give it to a chat
+assistant you use, paste its answer.
+
+- The panel of the tag button: **With AI** under **Add tags**.
+- While editing: **With AI** in the line, then **Tags**.
+
+In the first step, name the tags you want, or leave the field empty and
+the assistant proposes a few kinds of page that come back in different chapters. What you
 give the assistant, the PDF or the first words of every page in the prompt, is sent to it and
 may leave your device.
 

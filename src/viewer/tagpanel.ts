@@ -5,6 +5,7 @@ import { tagState, type ParsedQuery } from '../core/query.js';
 import type { Tag } from '../core/tags.js';
 import { icons } from './icons.js';
 import { tagStyle } from './tagstyle.js';
+import { waysTemplate } from './ways.js';
 
 /** The word with # being typed in the search box, and the entry of the tag list that is highlighted. */
 export interface TagList {
@@ -65,14 +66,28 @@ export interface TagPanelView {
   pins: ReadonlySet<string>;
   /** The extensions that draw at the foot of the panel. */
   feet: readonly string[];
+  /** The two ways to add tags, where the reader can; null where not. */
+  add: { hand(): void; ai(): void } | null;
   chip(tag: Tag, leaveOut: boolean): void;
   pin(key: string): void;
   /** Closes the panel: what stands at its foot leads out of it. */
   close(): void;
 }
 
+/** "Add tags", by hand or with an assistant; quieter where there are tags already. A press leads out of the panel. */
+function addTags(add: NonNullable<TagPanelView['add']>, calm: boolean, close: () => void): TemplateResult {
+  const way = (testId: string, word: string, sentence: string, begin: () => void) => ({ testId, word, sentence, press: () => { begin(); close(); } });
+  return html`<div class="tags-add ${calm ? 'calm' : ''}" data-testid="tags-add">
+    <span class="facet-axis">Add tags</span>
+    ${waysTemplate('Two ways to add tags', [
+      way('tags-hand', 'By hand', 'Select pages, then type a tag for them.', add.hand),
+      way('tags-ai', 'With AI', 'An assistant you choose proposes tags; the PDF, or text from it, is sent there.', add.ai),
+    ], calm)}
+  </div>`;
+}
+
 /** The panel of tag chips behind the tag button: a group per axis. */
-export function renderTagPanel({ model, counts, totals, parsed, pins, feet, chip, pin, close }: TagPanelView): TemplateResult {
+export function renderTagPanel({ model, counts, totals, parsed, pins, feet, add, chip, pin, close }: TagPanelView): TemplateResult {
   return html`
     <div class="popover tags-panel" data-testid="tag-panel" role="group" aria-label="Tags of the pages" tabindex="-1">
       ${model.tags.length === 0 ? html`<p class="tags-none" data-testid="tags-none">No tags yet.</p>` : nothing}
@@ -106,6 +121,7 @@ export function renderTagPanel({ model, counts, totals, parsed, pins, feet, chip
               </span>`;
           })}
         </div>`)}
+      ${add ? addTags(add, model.tags.length > 0, close) : nothing}
       ${feet.map((id) => html`<div class="tags-foot" data-tags-foot=${id} @click=${close}></div>`)}
     </div>`;
 }

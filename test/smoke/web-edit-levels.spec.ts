@@ -388,7 +388,7 @@ test('on a phone: the line keeps one row with the button for the level, the menu
   // Wide enough for a finger, and joined to "Section".
   expect(boxes[2].width).toBeGreaterThanOrEqual(32);
   expect(boxes[2].x - (boxes[1].x + boxes[1].width)).toBeLessThan(1);
-  await expect(shown(page).getByTestId('edit-ask')).toHaveText('Sections with AI');
+  await expect(shown(page).getByTestId('edit-ask')).toHaveText('With AI');
   await tile(page, '3').tap();
   await levelButton(page).tap();
   const menu = (await levels(page).boundingBox())!;

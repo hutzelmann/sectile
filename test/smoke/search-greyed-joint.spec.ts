@@ -141,7 +141,7 @@ test.describe('greyed pages while editing', () => {
 
   test('a tag is put on a greyed page and on a page found alike, and neither changes what was found', async ({ page }) => {
     await shown(page).getByTestId('tags-toggle').click();
-    await shown(page).getByTestId('tags-edit').click();
+    await shown(page).getByTestId('tags-hand').click();
     const dim = shown(page).locator('.tile.dim').first();
     const found = shown(page).locator('.tile:not(.dim)').first();
     const frames = [Number(await dim.getAttribute('data-frame')), Number(await found.getAttribute('data-frame'))];

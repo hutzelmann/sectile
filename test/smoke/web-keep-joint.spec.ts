@@ -46,7 +46,7 @@ test('the search, "Greyed" and a selection are not kept; the place, a tag and a 
   await keptAndGreyed(page);
   // A tag on a greyed page.
   await viewer(page).getByTestId('tags-toggle').click();
-  await viewer(page).getByTestId('tags-edit').click();
+  await viewer(page).getByTestId('tags-hand').click();
   await dim(page).first().locator('.thumb').click();
   await viewer(page).getByTestId('tag-typed').fill('Example');
   await page.keyboard.press('Enter');

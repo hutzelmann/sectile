@@ -17,6 +17,7 @@ import { legacyCopy } from './clipboard.js';
 import type { Misfit } from './missing.js';
 import type { ExtensionHost } from './host.js';
 import { structureStyles } from './styles/structure.js';
+import { waysStyles, waysTemplate } from './ways.js';
 
 /** What the PDF has instead of sections. */
 function bookmarkSentence({ bookmarks, levels, slides }: PdfFacts): string {
@@ -167,12 +168,10 @@ export class SectileStructure extends LitElement {
 
   /** The two ways to sections, of equal rank, each with what it takes. */
   #ways(): TemplateResult {
-    return html`<div class="ways" role="group" aria-label="Two ways to add sections">
-      <button data-testid="way-hand" @click=${() => this.#tell('way', 'hand')}><strong>By hand</strong>
-        <span>Select a page, start a chapter or section there, type its name. Good for a few headings.</span></button>
-      <button data-testid="way-ai" @click=${() => this.#tell('way', 'ai')}><strong>With AI</strong>
-        <span>You give a prompt to an assistant of your choice and paste its answer. The PDF, or text from it, is sent there. Good for many pages.</span></button>
-    </div>`;
+    return waysTemplate('Two ways to add sections', [
+      { testId: 'way-hand', word: 'By hand', sentence: 'Select a page, start a chapter or section there, type its name. Good for a few headings.', press: () => this.#tell('way', 'hand') },
+      { testId: 'way-ai', word: 'With AI', sentence: 'You give a prompt to an assistant of your choice and paste its answer. The PDF, or text from it, is sent there. Good for many pages.', press: () => this.#tell('way', 'ai') },
+    ]);
   }
 
   /** From the steps back to the two ways, where they were chosen there. */
@@ -365,7 +364,7 @@ export class SectileStructure extends LitElement {
       </details>`;
   }
 
-  static styles = structureStyles;
+  static styles = [structureStyles, waysStyles];
 }
 
 customElements.define('sectile-structure', SectileStructure);

@@ -20,7 +20,7 @@ const tagsOfPages = (page: Page) => page.evaluate(() =>
 /** Opens the tag panel and begins tagging from its foot. */
 async function startTagging(page: Page): Promise<void> {
   await shown(page).getByTestId('tags-toggle').click();
-  await shown(page).getByTestId('tags-edit').click();
+  await shown(page).getByTestId('tags-hand').click();
   await expect(field(page)).toBeVisible();
 }
 
@@ -37,11 +37,11 @@ test.beforeEach(async ({ page }) => {
   await expect(thumbs(page)).toHaveCount(5);
 });
 
-test('a PDF without tags offers "Add tags" behind the tag button; pages selected get a tag, and the line says so with the one "Undo"', async ({ page }) => {
+test('a PDF without tags offers "Add tags", by hand, behind the tag button; pages selected get a tag, and the line says so with the one "Undo"', async ({ page }) => {
   await shown(page).getByTestId('tags-toggle').click();
   await expect(shown(page).getByTestId('tags-none')).toHaveText('No tags yet.');
-  await expect(shown(page).getByTestId('tags-edit')).toHaveText('Add tags');
-  await shown(page).getByTestId('tags-edit').click();
+  await expect(shown(page).getByTestId('tags-add')).toContainText('Add tags');
+  await shown(page).getByTestId('tags-hand').click();
   await expect(shown(page).getByTestId('edit')).toContainText('Editing');
   await expect(typed(page)).toBeFocused();
   await expect(shown(page).getByTestId('tag-for')).toHaveText(/^\s*Select pages to tag them\.\s*Ctrl\+click or Space adds a page, Shift\+click a range\.\s*$/);
@@ -236,10 +236,10 @@ test('tags are work that "Save" keeps as lines of the sections file, and the fil
   await page.keyboard.press('Enter');
   await expect(save(page)).toHaveAttribute('data-state', 'unsaved');
   await done(page).click();
-  // After "Done" the tags are there for reading: chips, search, and the entry says "Edit tags".
+  // After "Done" the tags are there for reading: chips, search, and "Add tags" stands below them, quieter.
   await shown(page).getByTestId('tags-toggle').click();
   await expect(chips(page)).toHaveText([/Worked example\s*3/]);
-  await expect(shown(page).getByTestId('tags-edit')).toHaveText('Edit tags');
+  await expect(shown(page).getByTestId('tags-add')).toHaveClass(/calm/);
   await shown(page).getByTestId('search').fill('#worked-example');
   await expect(thumbs(page)).toHaveCount(3);
   await shown(page).getByTestId('search').fill('');
@@ -261,11 +261,12 @@ test('tags are work that "Save" keeps as lines of the sections file, and the fil
   expect(await page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.model!.headings.length)).toBe(0);
 });
 
-test('"Ask an assistant" in the line asks for sections; "Sections | Tags" in either dialog leads to the other', async ({ page }) => {
+test('"With AI" in the line asks for sections; "Sections | Tags" in either dialog leads to the other', async ({ page }) => {
   const sections = shown(page).getByTestId('structure');
   const tags = shown(page).getByTestId('tag-ask');
   await shown(page).getByTestId('edit-tool').click();
   await shown(page).getByTestId('edit-ask').click();
+  await shown(page).getByTestId('edit-ai-sections').click();
   await expect(sections).toHaveJSProperty('open', true);
   // Each dialog is called by what it is for, as the button that opened it; the switch leads to the other.
   await expect(sections.getByRole('heading')).toHaveText('Add sections with an assistant');
@@ -316,10 +317,11 @@ test.describe('asking an assistant', () => {
     await thumbs(page).nth(1).click();
     await typed(page).fill('Example');
     await page.keyboard.press('Enter');
-    // While the tag field is open, "Ask an assistant" in the line asks for tags.
-    await expect(shown(page).getByTestId('tag-ask-open')).toHaveCount(0);
-    await expect(shown(page).getByTestId('edit-ask')).toHaveText('Tags with AI');
+    // The tag field holds no way to the assistant: "With AI" in the line asks, and the field gives way to its menu.
+    await expect(shown(page).getByTestId('edit-ask')).toHaveText('With AI');
     await shown(page).getByTestId('edit-ask').click();
+    await expect(field(page)).toHaveCount(0);
+    await shown(page).getByTestId('edit-ai-tags').click();
     await expect(shown(page).getByTestId('tag-ask')).toBeVisible();
     await expect(shown(page).getByTestId('tag-ask').getByRole('heading')).toHaveText('Add tags with an assistant');
   });
@@ -348,16 +350,15 @@ test.describe('asking an assistant', () => {
     await expect(shown(page).getByTestId('tag-step-attach')).toHaveText('Do not attach the PDF: the prompt holds what the assistant needs. That text is sent to the assistant and may leave your device.');
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
-    await expect(shown(page).getByTestId('edit-tag')).toBeFocused();
+    await expect(shown(page).getByTestId('edit-ask')).toBeFocused();
   });
 
   test('a pasted answer stays when the dialog closes by Escape or a press beside it, until its tags are added', async ({ page }) => {
     const dialog = shown(page).getByTestId('tag-ask');
     const box = shown(page).getByTestId('tag-answer');
-    // The tag field closed with the dialog: the line asks for sections first, and "Tags" there leads back.
     const again = async () => {
       await shown(page).getByTestId('edit-ask').click();
-      await shown(page).getByTestId('structure').getByTestId('ask-tags').click();
+      await shown(page).getByTestId('edit-ai-tags').click();
     };
     await box.fill(ANSWER);
     await page.keyboard.press('Escape');
@@ -419,8 +420,8 @@ test.describe('a PDF with tags of its own', () => {
     const carrying = (key: string) => page.evaluate((tag) => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.model!.frames.filter((frame) => frame.tags.includes(tag)).map((frame) => frame.index), key);
     const own = await carrying('grapnel');
     await shown(page).getByTestId('tags-toggle').click();
-    await expect(shown(page).getByTestId('tags-edit')).toHaveText('Edit tags');
-    await shown(page).getByTestId('tags-edit').click();
+    await expect(shown(page).getByTestId('tags-add')).toHaveClass(/calm/);
+    await shown(page).getByTestId('tags-hand').click();
     // Nothing of the PDF's own tags can be renamed or removed.
     await expect(shown(page).getByTestId('tag-more')).toHaveCount(0);
     // A page that has the tag from the PDF keeps it.
@@ -469,7 +470,7 @@ test.describe('a joined overview', () => {
     await thumbs(page).nth(0).click();
     await thumbs(page).nth(first).click({ modifiers: ['ControlOrMeta'] });
     await shown(page).getByTestId('tags-toggle').click();
-    await shown(page).getByTestId('tags-edit').click();
+    await shown(page).getByTestId('tags-hand').click();
     await typed(page).fill('Overview');
     await page.keyboard.press('Enter');
     const tagged = () => page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.model!.frames.filter((frame) => frame.tags.includes('overview')).map((frame) => frame.source));
@@ -494,10 +495,10 @@ test.describe('on touch', () => {
 
   test('while editing a tap selects a page; after "Done" a tap enlarges it again; the field fits 390 px', async ({ page }) => {
     await shown(page).getByTestId('tags-toggle').tap();
-    await shown(page).getByTestId('tags-edit').tap();
+    await shown(page).getByTestId('tags-hand').tap();
     await shown(page).getByTestId('edit-tag').tap();
-    // The button for the assistant says what it asks for, and the buttons of the line keep one row.
-    await expect(shown(page).getByTestId('edit-ask')).toHaveText('Sections with AI');
+    // The button for the assistant keeps its name, and the buttons of the line keep one row.
+    await expect(shown(page).getByTestId('edit-ask')).toHaveText('With AI');
     const tops = await Promise.all(['edit-tag', 'edit-ask', 'edit-undo', 'edit-done'].map(async (id) => (await shown(page).getByTestId(id).boundingBox())!.y));
     expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(12);
     await thumbs(page).nth(0).tap();

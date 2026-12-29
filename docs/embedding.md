@@ -132,10 +132,10 @@ viewer.addEventListener('sectionsedit', ({ detail }) => keep(detail.name, detail
 
 The reader then finds **Edit**, a pencil beside the table of contents,
 ([what it offers](sections.md#correct-a-heading-yourself)), for every PDF; "Change sections"
-moves into the line of editing, as **Sections with AI**, and **Remove sections** from the
+moves into the line of editing, as **Sections** under **With AI**, and **Remove sections** from the
 dialog to below the table of contents. Where a PDF has no sections, **Add sections** first
 offers both ways, [by hand and with AI](sections.md).
-The tag button stands in every PDF, with **Add tags** or **Edit tags** at the foot of its panel
+The tag button stands in every PDF, with **Add tags**, **By hand** or **With AI**, in its panel
 ([tags of the reader's own](tags.md#add-your-own-tags)); while they edit, a tap on a touch
 screen selects a page.
 The PDF is never changed, and the viewer keeps nothing: after every change and every

@@ -39,8 +39,8 @@ for every page. On the web page the dialog has no **Save as file**: **Save** at 
 list keeps the sections, with everything else you did there.
 
 Sections that were added can be changed wherever you see them: **Change sections** stands at
-the foot of the table of contents (on the web page: **Edit** in the toolbar, then **Sections
-with AI**). The dialog then begins with the steps, under one line that says what a new answer
+the foot of the table of contents (on the web page: **Edit** in the toolbar, then **With
+AI** and **Sections**). The dialog then begins with the steps, under one line that says what a new answer
 replaces. A new answer replaces the sections it is for, and **Undo**
 brings the ones before back. A PDF with good bookmarks of its own has no such entry.
 
@@ -71,7 +71,7 @@ it would cover the pages, it stays as it is; **Done** closes it again unless you
   directly below it. `Shift+S` on a page opens the levels for that page.
 
 The line says what you did and holds **Tag** (for [tags of your own](tags.md#add-your-own-tags)),
-**Section here** with its levels, **Sections with AI**, **Done** and **Undo**. **Undo** undoes step by step (`Ctrl+Z`, on a Mac
+**Section here** with its levels, **With AI**, **Done** and **Undo**. **Undo** undoes step by step (`Ctrl+Z`, on a Mac
 `Cmd+Z`). **Done** ends editing, and so do `Esc` and **Edit** pressed again; nothing is
 discarded, and a note says once that the changes are not saved yet.
 
@@ -96,8 +96,10 @@ discarded, and a note says once that the changes are not saved yet.
   level, open the levels beside it.
 - A PDF without any heading can be edited too: **Section here** at a selected page starts its first
   section.
-- **Sections with AI** in the line leads to the steps for a new answer, in the dialog
-  **Change sections with an assistant**; **Sections | Tags** at the top of that dialog switches
+- **With AI** in the line opens a menu of what an assistant writes: **Sections** and **Tags**.
+  **Sections** leads to the steps for a new answer, in the dialog
+  **Change sections with an assistant**; where the PDF has good sections of its own it is greyed
+  and says so. **Sections | Tags** at the top of that dialog switches
   to the steps for tags. A new answer replaces the sections shown, and what you changed in them
   by hand is lost; the dialog says so in its first line.
 - **Remove sections** stands below the table of contents while you edit, where sections were

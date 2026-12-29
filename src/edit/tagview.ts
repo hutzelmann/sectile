@@ -1,8 +1,7 @@
 /*
- * What tagging draws: "Tag" in the line under the toolbar with its field, and the entry at the
- * foot of the tag panel.
+ * What tagging draws: "Tag" in the line under the toolbar with its field.
  */
-import { html, nothing, render, type TemplateResult } from 'lit';
+import { html, nothing, type TemplateResult } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { tagColor } from '../core/tags.js';
 import { askDialog } from './tagask.js';
@@ -23,7 +22,10 @@ function colour(key: string): string {
 /** Opens or closes the field. */
 export function toggleField(work: TagWork, open = !work.open): void {
   work.open = open;
-  if (open) work.used = true;
+  if (open) {
+    work.used = true;
+    work.edit.menu = null;
+  }
   work.typed = '';
   work.at = 0;
   work.more = work.renaming = work.problem = null;
@@ -178,21 +180,17 @@ export function afterLine(work: TagWork, host: HTMLElement): void {
   (host.querySelector<HTMLElement>('.tag-acts, .tag-name') ?? active)?.scrollIntoView?.({ block: 'nearest' });
   const { focus } = work;
   if (!focus) return;
-  const target = host.querySelector<HTMLElement>({ field: '.tag-typed', button: '.edit-tag', name: '.tag-name', ask: '.tag-wanted', acts: '.tag-acts button:not(:disabled)', more: `.tag-offer[data-tag="${work.closed}"] .tag-more` }[focus]);
+  const target = host.querySelector<HTMLElement>({ field: '.tag-typed', button: '.edit-tag', name: '.tag-name', ask: '.tag-wanted', ai: '.edit-ask', acts: '.tag-acts button:not(:disabled)', more: `.tag-offer[data-tag="${work.closed}"] .tag-more` }[focus]);
   if (!target) return;
   work.focus = null;
   target.focus({ preventScroll: true });
   if (focus === 'name') (target as HTMLInputElement).select();
 }
 
-/** The foot of the tag panel: the way into tagging. */
-export function drawTagFoot(work: TagWork, host: HTMLElement, begin: () => void): void {
-  const { edit } = work;
-  const any = (edit.deck?.model.tags.length ?? 0) > 0;
-  // The tag panel opened over the field (its foot is drawn for the first time): the field gives
-  // way, as the panel did for it.
+/** At the foot of the tag panel, where nothing is drawn: opened over the field (its foot is drawn
+ *  for the first time), the field gives way, as the panel did for it. */
+export function giveWay(work: TagWork, host: HTMLElement): void {
   const fresh = host.dataset.drawn !== 'yes';
   host.dataset.drawn = 'yes';
-  if (fresh && edit.on && work.open) queueMicrotask(() => { if (work.open) toggleField(work, false); });
-  render(!edit.deck || edit.on ? nothing : html`<button data-testid="tags-edit" @click=${begin}>${unsafeHTML(TAG)}<span>${any ? 'Edit tags' : 'Add tags'}</span></button>`, host);
+  if (fresh && work.edit.on && work.open) queueMicrotask(() => { if (work.open) toggleField(work, false); });
 }

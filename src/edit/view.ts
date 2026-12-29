@@ -5,10 +5,10 @@
 import { html, nothing, render, type TemplateResult } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { chapterOf } from '../core/model.js';
-import { afterLevels, levelTool, menuKey } from './levels.js';
+import { aiTool } from './aimenu.js';
+import { afterMenus, levelTool, menuKey } from './levels.js';
 import { RESTORE, type Action, type EditState, type Row } from './state.js';
 import type { TagWork } from './tags.js';
-import { showAsk } from './tagask.js';
 import { afterLine, tagTool } from './tagview.js';
 
 const PENCIL = '<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
@@ -80,13 +80,6 @@ export function drawFoot(state: EditState, host: HTMLElement): void {
     ? (state.given.length > 0 ? html`<button data-testid="edit-remove-sections" @click=${() => state.removeSections()}><span>${state.restores ? RESTORE : 'Remove sections'}</span></button>` : nothing)
     : (state.given.length > 0 && element?.sectionsOffer ? html`<button data-testid="edit-remove-sections" aria-haspopup="dialog" @click=${() => element.openSections?.(true)}><span>Remove sections…</span></button>` : nothing);
   render(state.on ? editing : nothing, host);
-}
-
-/** What the assistant in the line writes: tags while their field is open or where the dialog for sections has nothing to offer, else sections. */
-const asksTags = (state: EditState, work: TagWork): boolean => work.open || !(state.ctx?.element as Sections | undefined)?.sectionsOffer;
-
-function ask(state: EditState, work: TagWork): void {
-  if (asksTags(state, work) || !(state.ctx!.element as Sections).openSections?.(true)) showAsk(work);
 }
 
 const ACTIONS: readonly { action: Action; words: string }[] = [
@@ -213,10 +206,10 @@ export function drawLine(state: EditState, host: HTMLElement, work: TagWork): vo
     <span class="edit-said${state.said === null ? ' hint' : ''}" role="status" aria-live="polite" data-testid="edit-said">${state.line}</span>
     ${tagTool(work)}
     ${state.offered ? levelTool(state) : nothing}
-    <button class="edit-ask" data-testid="edit-ask" aria-haspopup="dialog" title="An assistant of your choice writes them from a prompt" @click=${() => ask(state, work)}>${asksTags(state, work) ? 'Tags' : 'Sections'} with AI</button>
+    ${aiTool(state, work)}
     <button class="edit-done" data-testid="edit-done" title="Leave editing. Nothing is discarded." @click=${() => end(state)}>Done</button>
     <button class="edit-undo" data-testid="edit-undo" aria-disabled=${none ? 'true' : 'false'} title=${none ? 'Nothing to undo yet' : 'Undo the last change'}
       @click=${() => { state.undo(); }}>Undo</button>`, host);
   afterLine(work, host);
-  afterLevels(state, host);
+  afterMenus(state, host);
 }

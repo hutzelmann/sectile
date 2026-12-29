@@ -15,7 +15,7 @@ import { editStyles } from './styles.js';
 import { tagStyles } from './tagstyles.js';
 import { TagWork } from './tags.js';
 import { showAsk } from './tagask.js';
-import { drawTagFoot, toggleField } from './tagview.js';
+import { giveWay, toggleField } from './tagview.js';
 import { PENCIL, begin, beginByHand, drawEntries, drawFoot, drawLine, end } from './view.js';
 
 export type { SectionsEditDetail } from './state.js';
@@ -88,7 +88,7 @@ function setup(state: EditState, viewer: ViewerContext): () => void {
   // A press beside an open menu closes it.
   const press = (event: Event) => {
     if (state.menu === null) return;
-    const inside = event.composedPath().some((node) => node instanceof Element && node.matches('.edit-menu, .edit-more, .edit-level, .edit-at-heading'));
+    const inside = event.composedPath().some((node) => node instanceof Element && node.matches('.edit-menu, .edit-more, .edit-level, .edit-ask, .edit-at-heading'));
     if (inside) return;
     state.menu = null;
     viewer.refresh();
@@ -154,13 +154,14 @@ export function editing(options: EditingOptions = {}): EditingExtension {
     tags: {
       adds: true,
       all: () => state.on,
-      // The way into tagging: editing begins with the field open.
-      foot: (host) => drawTagFoot(work, host, () => {
-        begin(state);
+      foot: (host) => giveWay(work, host),
+      // By hand: editing begins with the field open.
+      byHand: () => (state.deck ? () => {
+        if (!state.on) begin(state);
         state.focus = null;
         toggleField(work, true);
-      }),
-      // From the dialog for sections: editing begins, and the dialog for tags opens in its line.
+      } : null),
+      // From the tag panel or the dialog for sections: editing begins, and the dialog for tags opens in its line.
       ask: () => {
         if (!state.on) begin(state);
         state.focus = null;

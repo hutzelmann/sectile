@@ -125,7 +125,7 @@ test('while a PDF is shown, "All PDFs" carries the dot of work not saved, and lo
   await expect(all).toHaveAttribute('title', 'All PDFs');
   // A change by hand: a tag on a page.
   await shown.getByTestId('tags-toggle').click();
-  await shown.getByTestId('tags-edit').click();
+  await shown.getByTestId('tags-hand').click();
   await shown.locator('.thumb').first().click();
   await shown.getByTestId('tag-typed').fill('Example');
   await page.keyboard.press('Enter');

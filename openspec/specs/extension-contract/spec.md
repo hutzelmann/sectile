@@ -279,7 +279,9 @@ draw at the foot of the tag panel; a press there SHALL close the panel, as what 
 foot leads out of it. It SHALL be able to say that, for as long as it says so, every card shows
 the edge of all its tags, as for pinned ones. It SHALL be able to give its own way to ask an
 assistant for tags: the viewer's dialog for sections SHALL then hold the switch "Sections |
-Tags", whose "Tags" closes that dialog and calls the extension.
+Tags", whose "Tags" closes that dialog and calls the extension. An extension with that way SHALL
+also be able to say what begins adding tags by hand; the tag panel SHALL then offer both ways,
+"By hand" and "With AI", which close the panel and call the extension.
 Without such an extension the tag button and the panel SHALL be as before.
 
 #### Scenario: A foot

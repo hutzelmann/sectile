@@ -111,7 +111,7 @@ AI" after "Back". "Add sections" and the controls that stand in for the table of
 for folding SHALL open the dialog so. It SHALL show the steps at once, without "Back", where
 that choice was made or does not arise: where no extension offers the way by hand; while a
 copied prompt waits for its answer ("Paste the answer"); when the page or an extension opens it
-to change sections, as "Sections with AI" in the line of editing does; and wherever sections
+to change sections, as "Sections" under "With AI" in the line of editing does; and wherever sections
 are shown (the result, a new answer, bookmarks that look wrong), where the way by hand is
 "Edit" in the toolbar. The viewer SHALL know of that way only through the contract for
 extensions.
@@ -134,7 +134,7 @@ extensions.
 
 #### Scenario: The choice was made
 - **WHEN** a prompt was copied and the dialog is opened with "Paste the answer", or the dialog
-  is opened with "Sections with AI" in the line of editing of a PDF without sections
+  is opened with "Sections" under "With AI" in the line of editing of a PDF without sections
 - **THEN** it shows the steps, and neither the two ways nor "Back"
 
 #### Scenario: Without editing
@@ -757,16 +757,21 @@ heading over slides that carry added words SHALL NOT count.
 
 ### Requirement: With editing installed, the line of editing leads to the dialog
 Where a page installed editing of sections, the foot of the table of contents SHALL hold
-neither "Edit" nor "Change sections"; in reading it SHALL hold nothing. While editing, a button
-in the line under the toolbar SHALL offer what "Change sections" offered, and SHALL say what
-is written and by whom: "Sections with AI"; no button SHALL say "Ask for" without saying who is
-asked. Its tooltip SHALL say that an assistant of the reader's choice writes them from a prompt. It SHALL
-open the dialog with the steps, at the steps for a new answer where sections were added; the
-dialog SHALL then hold neither the result nor "Remove sections". Where the extension asks an
-assistant for tags too, the switch "Sections | Tags" in the dialog for sections and in the one
-for tags leads to the other. While
-the tag field is open, and where the dialog for sections offers nothing, the button SHALL read
-"Tags with AI" and SHALL open the dialog for tags instead (see `reader-tags`). The foot SHALL then hold only the way to remove
+neither "Edit" nor "Change sections"; in reading it SHALL hold nothing. While editing, one button
+in the line under the toolbar, named "With AI" whatever else is shown or open, SHALL lead to what
+an assistant of the reader's choice writes; its tooltip SHALL say that such an assistant writes it
+from a prompt. It SHALL open a menu, built and behaving like the menu of levels beside "Section
+here" (arrow keys, Home and End, Escape, a press beside it, under the whole line on a phone), with
+"Sections" and "Tags", each with one short line of what the assistant gives. Where the dialog for
+sections offers nothing for this PDF, "Sections" SHALL be greyed and say why in the place of that
+line ("This PDF has sections of its own.", "These PDFs have sections of their own.", or that the
+PDF is still being read). Where the viewer offers no sections at all
+(`missing-features="hide"`), the button SHALL read "Tags with AI" and open the dialog for tags at
+once. "Sections" SHALL open the dialog with the steps, at the steps for a new answer where
+sections were added; the dialog SHALL then hold neither the result nor "Remove sections". "Tags"
+SHALL open the dialog for tags (see `reader-tags`). Where the extension asks an assistant for
+tags too, the switch "Sections | Tags" in the dialog for sections and in the one for tags leads
+to the other. The foot SHALL then hold only the way to remove
 sections that are not in the PDF, and only where there are such: for one PDF "Remove sections",
 which brings the PDF's own bookmarks back and can be taken back with "Undo"; for several PDFs
 "Remove sections…", which opens the dialog, where it says of which PDFs. A viewer without
@@ -775,7 +780,7 @@ editing SHALL keep "Change sections" at the foot.
 #### Scenario: Added sections, editing installed
 - **WHEN** sections were added to a PDF and the table of contents is open
 - **THEN** the foot holds nothing; after "Edit" in the toolbar it holds "Remove sections"
-  alone, and "Sections with AI" in the line opens the dialog at the steps for a new answer,
+  alone, and "Sections" under "With AI" in the line opens the dialog at the steps for a new answer,
   without a result and without "Remove sections"
 
 #### Scenario: Several PDFs
@@ -783,10 +788,19 @@ editing SHALL keep "Change sections" at the foot.
 - **THEN** the foot holds "Remove sections…", which opens the dialog with "Remove the added
   sections"
 
-#### Scenario: The tag field is open
-- **WHEN** the reader has opened the tag field
-- **THEN** the button in the line reads "Tags with AI", and it opens the dialog for
-  tags, titled "Add tags with an assistant"
+#### Scenario: The menu
+- **WHEN** the reader presses "With AI" while editing a PDF without sections
+- **THEN** a menu holds "Sections" and "Tags" with their lines, the first has the focus, and
+  Escape closes it with the focus on "With AI"
+
+#### Scenario: Sections of its own
+- **WHEN** the menu is opened for a PDF with good bookmarks
+- **THEN** "Sections" is greyed and reads "This PDF has sections of its own.", and "Tags" opens
+  the dialog titled "Add tags with an assistant"
+
+#### Scenario: No sections offered
+- **WHEN** the viewer has `missing-features="hide"` and the reader edits
+- **THEN** the button reads "Tags with AI" and opens the dialog for tags without a menu
 
 #### Scenario: Without editing
 - **WHEN** the same PDF is shown in a viewer without editing

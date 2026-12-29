@@ -393,6 +393,7 @@ test.describe('the tree behind the name of what is open', () => {
     const viewer = page.locator('sectile-viewer:not([hidden])');
     await viewer.getByTestId('edit-tool').click();
     await viewer.getByTestId('edit-ask').click();
+    await viewer.getByTestId('edit-ai-sections').click();
     await expect(page.getByTestId('structure')).toHaveJSProperty('open', true);
     await page.getByTestId('sections-text').fill('sectile: 1\nfile: untitled-deck.pdf\npages: 36\n1 Start\n  1 First\n20 End\n  20 Last\n');
     await page.getByTestId('sections-show').click();
@@ -404,6 +405,7 @@ test.describe('the tree behind the name of what is open', () => {
     await page.keyboard.press('Escape');
     if (await viewer.getByTestId('edit-tool').getAttribute('aria-pressed') !== 'true') await viewer.getByTestId('edit-tool').click();
     await viewer.getByTestId('edit-ask').click();
+    await viewer.getByTestId('edit-ai-sections').click();
     await expect(page.getByTestId('sections-replace')).toBeVisible();
     await page.keyboard.press('Escape');
     // They are removed below the table of contents, not in the dialog.

@@ -72,7 +72,7 @@ test('"By hand" closes the dialog and begins editing at the first thing to do; t
   await expect(add(page)).toHaveCount(0);
 });
 
-test('who has chosen is not asked again: a copied prompt waits for its answer, and "Sections with AI" in the line leads to the steps at once', async ({ page }) => {
+test('who has chosen is not asked again: a copied prompt waits for its answer, and "Sections" under "With AI" in the line leads to the steps at once', async ({ page }) => {
   await bare(page);
   await page.evaluate(() => { navigator.clipboard.writeText = async () => undefined; });
   await add(page).click();
@@ -91,6 +91,7 @@ test('who has chosen is not asked again: a copied prompt waits for its answer, a
   await expect(shown(page).locator('.tile').first()).toBeVisible();
   await startEditing(page);
   await shown(page).getByTestId('edit-ask').click();
+  await shown(page).getByTestId('edit-ai-sections').click();
   await expect(dialog(page).locator('h2')).toHaveText('Add sections with an assistant');
   await expect(copy(page)).toBeVisible();
   await expect(hand(page)).toHaveCount(0);

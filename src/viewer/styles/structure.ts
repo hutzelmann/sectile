@@ -130,31 +130,6 @@ export const structureStyles = css`
     font: inherit;
     cursor: pointer;
   }
-  /* The two ways to sections: side by side, of one weight, each with its sentence; one below the other where the dialog is narrow. */
-  .ways {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 10px;
-    margin: 12px 0 4px;
-  }
-  .ways button {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 12px;
-    background: var(--_card);
-    text-align: left;
-  }
-  .ways button:hover {
-    border-color: var(--_accent);
-  }
-  .ways strong {
-    font-size: 14px;
-  }
-  .ways span {
-    color: var(--_muted);
-    font-size: var(--_text-small);
-  }
   button.back {
     margin: 0 0 8px;
     padding: 0 8px 0 4px;

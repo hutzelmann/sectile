@@ -37,7 +37,7 @@ test('reading is the normal state: nothing to edit shows until "Edit", and "Done
   await expect(line(page)).toHaveText('The PDF itself is not changed.');
   await expect(line(page)).toBeVisible();
   await expect(edit(page)).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('edit-ask')).toHaveText('Sections with AI');
+  await expect(page.getByTestId('edit-ask')).toHaveText('With AI');
   await expect(page.getByTestId('edit-remove-sections')).toHaveText('Remove sections');
   expect(await handles.count()).toBeGreaterThan(4);
   // "Done" stands in the line, in view with the contents closed too.
@@ -356,7 +356,7 @@ test.describe('on touch', () => {
     await expect(page.locator('sectile-viewer:not([hidden])').getByRole('button', { name: 'Undo' })).toHaveCount(1);
     await undo(page).tap();
     await expect.poll(() => headings(page)).toEqual(GIVEN);
-    // One row: "Tag", "Section" (without "here", for the width) with the button for its level, "Sections with AI", "Done", "Undo", each for a finger.
+    // One row: "Tag", "Section" (without "here", for the width) with the button for its level, "With AI", "Done", "Undo", each for a finger.
     await page.getByTestId('toc-toggle').tap();
     const shown = page.locator('sectile-viewer:not([hidden])');
     const boxes = await Promise.all(['edit-tag', 'edit-here', 'edit-level', 'edit-ask', 'edit-done', 'edit-undo'].map(async (id) => (await shown.getByTestId(id).boundingBox())!));

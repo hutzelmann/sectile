@@ -66,6 +66,14 @@ export const editStyles = `
 
 }
 /* "Section here" and the button for its level are one: joined, with the menu below. */
+.edit-ask {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.edit-ask:hover, .edit-ask[aria-expanded="true"] {
+  background: var(--_hover);
+}
 .edit-split {
   position: relative;
   flex: none;
@@ -91,7 +99,7 @@ export const editStyles = `
 .edit-level:hover, .edit-level[aria-expanded="true"] {
   background: var(--_hover);
 }
-.edit-menu.edit-levels {
+.edit-menu.edit-drop {
   top: calc(100% + 6px);
   right: 0;
   box-sizing: border-box;
@@ -116,7 +124,7 @@ export const editStyles = `
   .edit-level {
     width: 32px;
   }
-  .edit-menu.edit-levels {
+  .edit-menu.edit-drop {
     left: 0;
     right: 0;
     width: auto;

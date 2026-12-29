@@ -739,7 +739,7 @@ or in an overview, and in the list where the name of a PDF changed. The page SHA
 viewer that it keeps what is added there (`host-saves`): the dialog for sections and the note
 after an answer SHALL say that "Save" in the list of the PDFs keeps them as a file, and the
 dialog SHALL offer no "Save as file". The viewer's quiet "Sections" button SHALL NOT show:
-"Edit" and then "Sections with AI" lead to the dialog.
+"Edit", "With AI" and then "Sections" lead to the dialog.
 
 #### Scenario: Opened again
 - **WHEN** the reader renames a heading of a PDF, goes back to the list and opens the PDF again
@@ -750,7 +750,7 @@ dialog SHALL offer no "Save as file". The viewer's quiet "Sections" button SHALL
 - **THEN** the heading stands on the new level there too
 
 #### Scenario: Where they are kept
-- **WHEN** sections were added to a PDF, and the reader presses "Edit" and "Sections with AI"
+- **WHEN** sections were added to a PDF, and the reader presses "Edit", "With AI" and "Sections"
 - **THEN** the dialog says "They are not in the PDF. “Save” in the list of your PDFs keeps them
   as a file.", and holds no "Save as file"
 

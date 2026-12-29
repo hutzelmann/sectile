@@ -45,6 +45,7 @@ export interface ViewerParts {
     tapSelects(): boolean;
     allTags(): boolean;
     tags(): ReturnType<ExtensionHost['tags']>;
+    tagWays(): ReturnType<ExtensionHost['tagWays']>;
     keys(): ReturnType<ExtensionHost['keys']>;
     /** Their buttons in the toolbar, as they stand now. */
     tools(): ReturnType<ExtensionHost['tools']>;

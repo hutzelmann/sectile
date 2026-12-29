@@ -198,19 +198,27 @@ SHALL take it from those pages alone; the line SHALL say that it stays where the
 
 ### Requirement: A second way into editing
 While the extension is installed, the tag button SHALL stand beside the search box in every
-PDF, also in one without tags, whose panel SHALL say "No tags yet." The foot of the panel SHALL
-hold one button that begins editing and opens the tag field: "Add tags" while the PDF has no
-tags, "Edit tags" otherwise. It SHALL lead where "Edit" in the toolbar and then "Tag" lead, in
-every PDF, also in one without headings.
+PDF, also in one without tags, whose panel SHALL say "No tags yet." Below the chips the panel
+SHALL offer "Add tags" in two ways, drawn as the two ways to sections are (see
+`missing-structure`), each with one sentence: "By hand" (select pages, then type a tag for them)
+and "With AI" (an assistant the reader chooses proposes tags; the PDF, or text from it, is sent
+there). Where the PDF has tags already they SHALL stand quieter. "By hand" SHALL begin editing
+with the tag field open, "With AI" SHALL begin editing with the dialog for tags open; either
+SHALL close the panel. Both SHALL be offered in every PDF, also in one without headings. A
+viewer without the extension SHALL offer neither.
 
 #### Scenario: A PDF without headings
 - **WHEN** a PDF without bookmarks is shown with the extension installed
-- **THEN** the tag button is there, its panel says "No tags yet." and offers "Add tags"; the
-  toolbar offers "Add sections" as before
+- **THEN** the tag button is there, its panel says "No tags yet." and offers "Add tags" with "By
+  hand" and "With AI"; the toolbar offers "Add sections" as before
 
 #### Scenario: A PDF with tags
 - **WHEN** a PDF with tags is shown with the extension installed
-- **THEN** the foot of its tag panel offers "Edit tags"
+- **THEN** its tag panel offers the same two ways below the chips, quieter
+
+#### Scenario: Straight to the assistant
+- **WHEN** the reader opens the tag panel and presses "With AI"
+- **THEN** the panel is closed and the dialog "Add tags with an assistant" is open
 
 ### Requirement: A tap selects while editing
 While editing, a tap with a finger on a page SHALL select it, and a tap on a selected page
@@ -298,9 +306,8 @@ back. It SHALL ask for an answer of header lines and tag lines in the form of th
 The dialog for tags SHALL be titled "Add tags with an assistant". It SHALL have the frame of the dialog for
 sections: the title, a cross that closes it, Escape and a press beside it, and the switch
 "Sections | Tags" that leads to the other one where sections can be asked for (see
-`missing-structure`). The button for the assistant in the line of editing SHALL open it while
-the tag field is open and where the dialog for sections offers nothing, and SHALL then read
-"Tags with AI"; the tag field itself SHALL hold no way to it. What the answer gives
+`missing-structure`). "With AI" in the tag panel and "Tags" under "With AI" in the line of
+editing SHALL open it; the tag field itself SHALL hold no way to it. What the answer gives
 and the button that takes it, "Use these tags", SHALL stand in one box as in the dialog for
 sections, and what is wrong in the answer in boxes of the same look. Its introduction SHALL say in few words that an AI assistant writes them, that
 the PDF is not changed, and that an answer adds tags and takes none away; the three steps say
@@ -312,7 +319,7 @@ SHALL NOT say that sectile contacts no service or that nothing leaves through se
 sentences about what is sent SHALL be those of the sections dialog.
 
 #### Scenario: Opened from the line
-- **WHEN** the tag field is open and the reader presses "Tags with AI" in the line
+- **WHEN** the reader presses "With AI" in the line and then "Tags"
 - **THEN** the dialog "Add tags with an assistant" opens with "Tags" pressed and reads "An AI assistant writes them. The PDF is not
   changed. An answer adds tags and takes none away."; its first step holds the field for the
   tags wanted and "Attach the PDF yourself", chosen

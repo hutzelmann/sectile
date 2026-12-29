@@ -103,6 +103,9 @@ export interface TagsPart {
   foot?: Surface;
   /** True: every card shows the edge of all its tags, as if each were pinned. */
   all?(): boolean;
+  /** Asked while the tag panel is open: what begins adding tags by hand here, or null where that
+   *  cannot be. With it and `ask` the panel offers both ways, by hand and with an assistant. */
+  byHand?(): (() => void) | null;
   /** Opens its own way to get tags from an assistant: the dialog for sections then offers to go there. */
   ask?(): void;
 }

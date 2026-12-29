@@ -56,7 +56,7 @@ export function showAsk(work: TagWork): void {
 function closeAsk(work: TagWork): void {
   if (!work.asking) return;
   work.asking = false;
-  work.focus = 'button';
+  work.focus = 'ai';
   work.edit.ctx?.refresh();
 }
 

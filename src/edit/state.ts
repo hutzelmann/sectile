@@ -62,6 +62,8 @@ export type Action = 'rename' | 'up' | 'down' | 'remove' | 'part';
 
 /** The key of the menu of levels beside "Section here", where a row's menu has the row's key. */
 export const LEVELS = 'levels';
+/** The key of the menu of "With AI" likewise. */
+export const AI = 'ai';
 
 /** One level a heading started at a page can have, as the menu shows it. */
 export interface LevelItem {

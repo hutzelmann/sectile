@@ -488,7 +488,7 @@ test.describe('tags given from outside the PDF', () => {
     await openPanel(page);
     await expect(page.getByTestId('tag-chip')).toHaveText([/Worked example\s*2/, /Lab\s*1/]);
     // Reading only: nothing leads into making tags.
-    await expect(page.getByTestId('tags-edit')).toHaveCount(0);
+    await expect(page.getByTestId('tags-add')).toHaveCount(0);
     await expect(page.getByTestId('tags-none')).toHaveCount(0);
     await chip(page, 'worked-example').locator('.facet-main').click();
     await expect(search(page)).toHaveValue('#worked-example');
