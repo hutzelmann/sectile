@@ -12,6 +12,7 @@
 - The toolbar has a new order: the PDF, its contents and "Edit" at the left, then search and
   tags, the tools for the view, and "Download", "About this PDF" and "Settings" at the right.
   An extension's button can ask for the place beside the contents (`place: 'contents'`).
+- `sectile watch --port 0` listens on a port that is free and prints it in the address.
 
 ## 0.2.0
 
