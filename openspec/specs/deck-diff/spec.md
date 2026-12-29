@@ -3,7 +3,9 @@
 ## Purpose
 
 Tells what became of each slide between an earlier version of a deck (the base) and the current
-one, so that a reader sees where work happened.
+one, so that a reader sees where work happened. Where the page brings a result of difftych, the
+flags come from it ("Flags from a difftych result"). Without one, the slides are compared by
+their text and pictures, as the requirements on matching, labels, citations and pictures say.
 
 ## Requirements
 
@@ -24,6 +26,28 @@ each with the current slide it used to follow.
 #### Scenario: Unrelated decks
 - **WHEN** two decks without a common slide are compared
 - **THEN** every current slide is added and every base slide is removed
+
+### Requirement: Flags from a difftych result
+A result of `difftych compare` of format version 1 SHALL be turned into one status per slide.
+difftych counts pages from 1; page labels SHALL play no part. A slide none of whose pages has a
+partner is `added`. Else it is `changed` when one of its pages is changed or added, or a page of
+its earlier slide is removed; else `moved` when its last page with a partner moved; else
+`same`, also when content on it only shifted. Its earlier slide is the one that holds the
+partner of that last page. An earlier slide all of whose pages are removed is removed and
+follows the slide that holds the page difftych names. A result of files with other page counts
+SHALL count as no result.
+
+#### Scenario: A step came
+- **WHEN** a slide of two steps gets a third
+- **THEN** that slide is changed
+
+#### Scenario: Only shifted
+- **WHEN** content on a page only shifted
+- **THEN** the slide carries no flag
+
+#### Scenario: The fixture pair, by difftych
+- **WHEN** difftych compared the two versions of the fixture deck
+- **THEN** the flags are those of the scenario "The fixture pair"
 
 ### Requirement: Matching by content
 Slides SHALL be matched by their title and text, never by position or page label. Slides with

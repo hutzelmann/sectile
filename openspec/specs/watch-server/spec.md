@@ -110,12 +110,50 @@ stops.
 ### Requirement: Following a rebuild
 A page of the server that shows a PDF SHALL take the new version when a build is announced,
 without moving the grid or taking focus, and SHALL say in a short note when it was rebuilt and
-how many slides changed against what the reader compares with.
+how many slides changed against what the reader compares with. The new pages SHALL show before
+they are compared; the flags and the counts follow when difftych is done.
 
 #### Scenario: Rebuild
 - **WHEN** the watched `deck.pdf` is replaced by its second version while `2:07` is in view
-- **THEN** `2:07` stands where it stood, a note reads "Rebuilt: 2 changed, 1 new, 1 moved,
+- **THEN** `2:07` stands where it stood, and then a note reads "Rebuilt: 2 changed, 1 new, 1 moved,
   1 removed" with the time of the build, and `2:06` is flagged
+
+### Requirement: Comparing builds with difftych
+The server SHALL compare two states of a PDF with the program difftych, version 0.1.1 or
+later: the one `--difftych <program>` names, else the one the environment variable
+`SECTILE_DIFFTYCH` names, else `difftych` in `PATH`. A named path that is no file SHALL keep
+the server from starting. It SHALL ask for the version once at the start and SHALL say on the
+terminal whether it compares.
+
+It SHALL compare only when a page asks, on its own copies of the two states (or the file of the
+base folder), one pair at a time, and SHALL answer with the bytes difftych wrote. It SHALL keep
+the last 32 answers by the bytes compared, and keep no failure. A comparison SHALL end when a
+newer build of its PDF is taken up, when nobody waits for it, when the server stops, and at its
+limit (`--compare-limit <s>`, default 60). A failed comparison SHALL be told once per PDF on
+the terminal and SHALL NOT hold back the pages.
+
+#### Scenario: Asked twice
+- **WHEN** two pages ask for the same two states
+- **THEN** difftych runs once and both get its answer
+
+#### Scenario: A newer build
+- **WHEN** a build arrives while the states before it are compared
+- **THEN** that run ends and the request is answered as superseded
+
+#### Scenario: Another result format
+- **WHEN** difftych writes a result of a format version other than 1
+- **THEN** the comparison counts as failed, and the terminal says which versions meet, once
+
+### Requirement: Watching without difftych
+Without a difftych it can use, the server SHALL follow builds as with it and its pages SHALL
+show each new build. No page SHALL be flagged and nothing compared. The bar SHALL say once, in
+place of the menu of what to compare with, that changed pages are not flagged and why, with a
+link "How to get it"; "Mark as seen" SHALL NOT be offered, and the note after a build SHALL be
+"Rebuilt".
+
+#### Scenario: Without difftych
+- **WHEN** difftych is not installed and the watched PDF is rebuilt
+- **THEN** the page shows the new pages without a flag and the sentence stands once
 
 ### Requirement: Choosing what to compare with
 The changes bar SHALL begin with the word "Changes" and a menu that completes the sentence with

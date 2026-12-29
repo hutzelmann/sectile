@@ -13,6 +13,10 @@ export const fixture = (name: string) => readFileSync(join(repo, 'test/fixtures/
 
 export const tile = (page: Page, label: string) => page.locator(`.tile[data-label="${label}"]`);
 
+/** Brings the slide with this label into view. */
+export const goTo = (page: Page, label: string) => page.evaluate((l) =>
+  (document.querySelector('sectile-viewer') as unknown as { goTo(label: string): boolean }).goTo(l), label);
+
 export const summaryText = (page: Page) => page.getByTestId('changes-summary');
 
 /** The menu of what the slides are compared with, and choosing in it. */

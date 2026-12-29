@@ -11,7 +11,17 @@ when much changed, and can be handed on as a page range.
 The viewer SHALL accept the address of an earlier version of its PDF (`base`). It SHALL load and
 compare it in the background, after the slides of the current PDF are shown. Without a base the
 viewer SHALL show nothing of the comparison and SHALL load nothing for it. Changing the base
-SHALL compare anew without loading the current PDF again.
+SHALL compare anew without loading the current PDF again. A page MAY hand the extension a
+function that brings a difftych result of the two versions; then the viewer SHALL set the flags
+from that result and SHALL compare neither text nor pictures.
+
+#### Scenario: A result brought
+- **WHEN** the function answers with the result of the two versions
+- **THEN** the counts appear at once and `complete` is true
+
+#### Scenario: No comparison to be had
+- **WHEN** the function fails, or its answer belongs to other files
+- **THEN** the bar says "This build could not be compared.", with the reason as tooltip
 
 #### Scenario: No base
 - **WHEN** the viewer shows a PDF and no base is set

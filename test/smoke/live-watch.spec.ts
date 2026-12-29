@@ -6,13 +6,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { built, openWatched, readyCount, startWatch, stateOf, stopWatch } from './serve-watch.js';
-import { keptFacts } from './store.js';
-import { repo, kB, fixture, tile, summaryText, since, sinceMenu, chooseSince } from './watch-helpers.js';
+import { repo, kB, fixture, tile, goTo, summaryText, since, sinceMenu, chooseSince } from './watch-helpers.js';
 
 const flagged = (page: Page) => page.locator('.tile[data-change]').count();
-
-const goTo = (page: Page, label: string) => page.evaluate((l) =>
-  (document.querySelector('sectile-viewer') as unknown as { goTo(label: string): boolean }).goTo(l), label);
 
 test.describe('sectile watch', () => {
   // One worker: the block starts its own server and rewrites one folder.
@@ -85,6 +81,7 @@ test.describe('sectile watch', () => {
     await expect(page.locator('canvas.preview:not([data-ready])')).toHaveCount(0);
     const top = Math.round((await tile(page, '2:07').boundingBox())!.y);
 
+    const compared = page.waitForResponse((response) => response.url().includes('/__sectile/compare?'));
     write('deck.pdf', fixture('deck-v2.pdf'));
     await expect(page.getByTestId('note')).toHaveText(/^Rebuilt: 2 changed, 1 new, 1 moved, 1 removed$/);
     await expect(page.getByTestId('count-changed')).toHaveText('2 changed');
@@ -104,7 +101,7 @@ test.describe('sectile watch', () => {
     const sha = (name: string) => createHash('sha256').update(fixture(name)).digest('hex');
     const shownUnder = await page.evaluate(() => (document.querySelector('sectile-viewer') as unknown as { cacheKey: string }).cacheKey);
     expect(shownUnder).toBe(sha('deck-v2.pdf'));
-    await expect.poll(async () => (await keptFacts(page, sha('deck.pdf'))).pictures).toBeGreaterThan(0);
+    expect(await (await compared).json()).toMatchObject({ before: { sha256: sha('deck.pdf') }, after: { sha256: sha('deck-v2.pdf') } });
     await goTo(page, '1:04');
     await expect(tile(page, '1:04').locator('.title')).toHaveText('An Inserted Slide');
     await expect(tile(page, '1:04').getByTestId('change-chip')).toHaveText('new');

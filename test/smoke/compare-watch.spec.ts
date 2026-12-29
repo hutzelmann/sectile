@@ -4,8 +4,8 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync,
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { built, startWatch, stateOf, stopWatch } from './serve-watch.js';
-import { repo, fixture } from './watch-helpers.js';
+import { built, openWatched, startWatch, stateOf, stopWatch } from './serve-watch.js';
+import { repo, fixture, goTo, tile } from './watch-helpers.js';
 
 interface Watched { origin: string; pdf: string; output: () => string; runs: () => string[]; compare: (against?: string) => Promise<Response> }
 
@@ -23,6 +23,8 @@ async function watching(
   copyFileSync(join(repo, 'test/fixtures/out/deck.pdf'), pdf);
   const log = join(work, 'runs.log');
   const env: NodeJS.ProcessEnv = { ...process.env, SECTILE_DIFFTYCH_LOG: log, ...(delay ? { SECTILE_DIFFTYCH_DELAY: String(delay) } : {}) };
+  // These tests are about the server: they record nothing.
+  delete env.SECTILE_DIFFTYCH_RECORD;
   if (!difftych) {
     // Node and nothing else: no difftych to be found.
     mkdirSync(join(work, 'path'));
@@ -144,6 +146,28 @@ test.describe('sectile watch comparing builds', () => {
       expect(output().match(/difftych is not installed: changed pages are not flagged\. See docs\/watch\.md/g)).toHaveLength(1);
       expect(output()).toContain('rebuilt deck.pdf');
       expect(await (await fetch(`${origin}/`)).text()).toContain('"compare":"difftych is not installed"');
+    }, { difftych: false });
+  });
+
+  test('shows the new pages without flags and says once why (scenario: Without difftych)', async ({ page }) => {
+    await watching(async ({ origin, pdf }) => {
+      const asked: string[] = [];
+      page.on('request', (request) => { asked.push(request.url()); });
+      await openWatched(page, `${origin}/?file=deck.pdf`);
+      const sentence = page.getByTestId('not-compared');
+      await expect(sentence).toHaveText(/^Changed pages are not flagged: difftych is not installed\.How to get it$/);
+      await expect(sentence.locator('a')).toHaveAttribute('href', /docs\/watch\.md#changed-pages-need-difftych$/);
+      await rebuild(origin, pdf);
+      await expect(page.getByTestId('note')).toHaveText('Rebuilt');
+      await goTo(page, '1:04');
+      await expect(tile(page, '1:04').locator('.title')).toHaveText('An Inserted Slide');
+      expect(await page.locator('.tile[data-change]').count()).toBe(0);
+      await expect(page.getByText('not flagged')).toHaveCount(1);
+      await expect(page.getByTestId('since')).toHaveCount(0);
+      await expect(page.getByTestId('mark-seen')).toHaveCount(0);
+      await expect(page.getByTestId('changes-summary')).toHaveCount(0);
+      // Nothing is compared, so nothing asks how the builds differ.
+      expect(asked.filter((url) => url.includes('/compare?'))).toEqual([]);
     }, { difftych: false });
   });
 });

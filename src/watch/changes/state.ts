@@ -6,6 +6,7 @@ import type { SpotlightProvider } from '../logic/spotlight.js';
 import {
   carryOver, diffSlides, picturesDiffer, slideSignatures, summarizeChanges, withVisualChanges, type ChangesSummary, type DeckDiff,
 } from '../logic/diff.js';
+import { flagsOf, readResult } from '../logic/result.js';
 import type { Deck, OpenedDeck, ViewerContext } from '../../viewer/extension.js';
 
 /** Above this share of changed slides, the flags say nothing and are only shown on request. */
@@ -22,6 +23,9 @@ export interface ChangesDetail extends ChangesSummary {
   /** True when more than a third of the slides changed; cards and map then carry no flags. */
   mostlyChanged: boolean;
 }
+
+/** Brings what `difftych compare` wrote of the version at `base` and the PDF at `url`. */
+export type Compare = (files: { url: string; base: string }) => Promise<unknown>;
 
 export type Phase = 'off' | 'waiting' | 'reading' | 'pictures' | 'done' | 'failed';
 
@@ -62,10 +66,19 @@ export class ChangesState {
   cursor: number | null = null;
   #complete = false;
   #run = 0;
+  /** Why the last comparison failed. */
+  failure = '';
   readonly #normalize: ((text: string) => string) | undefined;
+  readonly #compare: Compare | undefined;
 
-  constructor(normalize?: (text: string) => string) {
+  constructor(normalize?: (text: string) => string, compare?: Compare) {
     this.#normalize = normalize;
+    this.#compare = compare;
+  }
+
+  /** True when difftych compares; else the text and the pictures of the slides are. */
+  get byResult(): boolean {
+    return this.#compare !== undefined;
   }
 
   /** True while cards and map carry the flags. */
@@ -143,8 +156,8 @@ export class ChangesState {
   }
 
   /**
-   * Compares the PDF shown with the version named by `base`: by slide text first, then by
-   * the pictures of the slides whose text is equal. Waits for the text of the PDF shown.
+   * Compares the PDF shown with the version named by `base`: by the result the page brings,
+   * else by slide text first, then by the pictures of the slides whose text is equal.
    */
   async compare(): Promise<void> {
     const id = ++this.#run;
@@ -153,7 +166,9 @@ export class ChangesState {
     const deck = ctx?.deck;
     if (!this.base || !ctx || !deck || this.several) return;
     try {
-      const shown = await deck.texts();
+      // The page may name another version right after the PDF shown is read anew.
+      if (this.#compare) await new Promise((done) => setTimeout(done));
+      else await deck.texts();
       if (!live()) return;
       const url = new URL(this.base, document.baseURI).href;
       this.phase = 'reading';
@@ -167,30 +182,48 @@ export class ChangesState {
         this.#finish();
         return;
       }
-      const base = await this.#openBase(url, live);
-      if (!base || !live()) return;
-      const texts = await base.texts((share) => {
-        if (!live() || share >= 1) return;
-        this.progress = share;
-        ctx.refresh();
-      });
-      if (!live()) return;
-      const byText = diffSlides(
-        slideSignatures(base.model.frames, texts, this.#normalize),
-        slideSignatures(deck.model.frames, shown, this.#normalize),
-      );
-      this.#set(byText, false);
-      this.phase = 'pictures';
-      this.progress = 0;
-      await this.#comparePictures(base, deck, byText, live);
-      if (live()) this.#finish();
-    } catch {
+      if (this.#compare) await this.#byResult(deck, url, live, this.#compare);
+      else await this.#byTextAndPictures(deck, url, live);
+    } catch (error) {
       if (!live()) return;
       this.#keep(null);
       this.stale = false;
       this.phase = 'failed';
+      this.failure = error instanceof Error ? error.message : '';
       ctx.refresh();
     }
+  }
+
+  /** The earlier version is opened for its model; what changed is told by the result. */
+  async #byResult(deck: Deck, url: string, live: () => boolean, compare: Compare): Promise<void> {
+    const [value, base] = await Promise.all([compare({ url: deck.sources[0].url, base: url }), this.#openBase(url, live)]);
+    if (!base || !live()) return;
+    const result = readResult(value);
+    const diff = result && flagsOf(result, deck.model.frames, base.model.frames);
+    if (!diff) throw new Error(result ? 'The result belongs to other files.' : 'This is no result of difftych.');
+    this.#set(diff, true);
+    this.#finish();
+  }
+
+  async #byTextAndPictures(deck: Deck, url: string, live: () => boolean): Promise<void> {
+    const shown = await deck.texts();
+    const base = await this.#openBase(url, live);
+    if (!base || !live()) return;
+    const texts = await base.texts((share) => {
+      if (!live() || share >= 1) return;
+      this.progress = share;
+      this.ctx?.refresh();
+    });
+    if (!live()) return;
+    const byText = diffSlides(
+      slideSignatures(base.model.frames, texts, this.#normalize),
+      slideSignatures(deck.model.frames, shown, this.#normalize),
+    );
+    this.#set(byText, false);
+    this.phase = 'pictures';
+    this.progress = 0;
+    await this.#comparePictures(base, deck, byText, live);
+    if (live()) this.#finish();
   }
 
   #finish(): void {

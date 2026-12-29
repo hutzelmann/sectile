@@ -1,4 +1,5 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { buildModel } from '../../src/core/model.js';
@@ -6,8 +7,11 @@ import { flagsOf, readResult, type DifftychPair, type DifftychResult } from '../
 import { summarizeChanges } from '../../src/watch/logic/status.js';
 import { rawFixture } from './helpers.js';
 
-const folder = fileURLToPath(new URL('../fixtures/difftych/', import.meta.url));
-const records = readdirSync(folder).map((name) => JSON.parse(readFileSync(folder + name, 'utf8')) as Record<string, unknown>);
+const fixtures = fileURLToPath(new URL('../fixtures/', import.meta.url));
+const short = (name: string) => createHash('sha256').update(readFileSync(`${fixtures}out/${name}`)).digest('hex').slice(0, 16);
+/** What difftych wrote of two fixtures, as recorded. */
+const recorded = (before: string, after: string) =>
+  readResult(JSON.parse(readFileSync(`${fixtures}difftych/${short(before)}-${short(after)}.json`, 'utf8')))!;
 
 /** A deck of slides with these numbers of pages. */
 const slides = (...sizes: number[]) => {
@@ -27,7 +31,7 @@ const statusOf = (found: DifftychResult, now: ReturnType<typeof slides>, then: R
 describe('the flags of a difftych result', () => {
   it('of the recorded fixture pair: two changed, one new, one moved, one removed', async () => {
     const [base, shown] = [buildModel(await rawFixture('deck.pdf')), buildModel(await rawFixture('deck-v2.pdf'))];
-    const found = records.map(readResult).find((each) => each!.pages.length > 0)!;
+    const found = recorded('deck.pdf', 'deck-v2.pdf');
     const diff = flagsOf(found, shown.frames, base.frames)!;
     const summary = summarizeChanges(diff, shown.frames, base.frames);
     expect(summary).toMatchObject({ changed: ['0:04', '2:06'], added: ['1:04'], moved: ['3:07'] });
@@ -40,7 +44,7 @@ describe('the flags of a difftych result', () => {
 
   it('flags nothing between two builds that differ only in metadata', async () => {
     const model = buildModel(await rawFixture('deck.pdf'));
-    const found = records.map(readResult).find((each) => each!.pages.length === 0)!;
+    const found = recorded('deck.pdf', 'deck-meta.pdf');
     const diff = flagsOf(found, model.frames, model.frames)!;
     expect(new Set(diff.status)).toEqual(new Set(['same']));
     expect(diff.removed).toEqual([]);

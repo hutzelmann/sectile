@@ -14,7 +14,10 @@ const PANEL = 'removed';
 /** How many slides changed, are new, moved or gone; or how far the comparison is. */
 function summary(state: ChangesState, diff: DeckDiff | null): TemplateResult {
   const percent = state.progress > 0 ? ` ${Math.round(state.progress * 100)}\u00a0%` : '';
-  if (state.phase === 'failed') return html`<span class="changes-note">The earlier version could not be read.</span>`;
+  if (state.phase === 'failed') {
+    return state.byResult ? html`<span class="changes-note" title=${state.failure}>This build could not be compared.</span>`
+      : html`<span class="changes-note">The earlier version could not be read.</span>`;
+  }
   if (!diff) return html`<span class="changes-note">Comparing with the earlier version…${percent}</span>`;
   const part = (kind: Exclude<ChangeStatus, 'same'>) => {
     const count = diff.status.reduce((n, status) => n + (status === kind ? 1 : 0), 0);

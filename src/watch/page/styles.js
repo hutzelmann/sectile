@@ -49,6 +49,7 @@ export function addStyles() {
       font-size: 12.5px; white-space: nowrap; }
     .sw-since .sw-menu-button { height: 28px; padding: 0 6px 0 8px; font-size: 12.5px; box-shadow: inset 0 0 0 1px var(--_border); margin-left: 4px; }
     .sw-since .sw-note { margin-left: 6px; color: var(--_muted); }
+    .sw-since > a { margin-left: 8px; color: var(--_accent); }
     .sw-status .live { width: 7px; height: 7px; border-radius: 50%; background: var(--_link-to);
       box-shadow: 0 0 0 3px color-mix(in srgb, var(--_link-to) 22%, transparent); }`;
   document.head.append(style);

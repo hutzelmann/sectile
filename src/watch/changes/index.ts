@@ -7,7 +7,7 @@ import type { Extension } from '../../viewer/extension.js';
 import { changesBar, removedPanel } from './bar.js';
 import { decorate, mapColour } from './cards.js';
 import { lightboxPart, Versions } from './lightbox.js';
-import { ChangesState, type ChangesDetail } from './state.js';
+import { ChangesState, type ChangesDetail, type Compare } from './state.js';
 import { changesStyles } from './styles.js';
 
 
@@ -25,12 +25,14 @@ export interface ChangesExtension extends Extension {
 }
 
 export interface ChangesOptions {
+  /** Brings what difftych found; without it the viewer compares text and pictures itself. */
+  compare?: Compare;
   /** Says what else in a slide's text is no change; replaces the masking of citations. */
   normalize?: (text: string) => string;
 }
 
 export function changes(options: ChangesOptions = {}): ChangesExtension & { readonly state: ChangesState } {
-  const state = new ChangesState(options.normalize);
+  const state = new ChangesState(options.normalize, options.compare);
   const versions = new Versions(state);
   return {
     id: 'changes',

@@ -115,3 +115,20 @@ export function sinceControls(current) {
   };
   return { sentence, seen, menu: since.menu, show };
 }
+
+/** In place of the menu when the server has no difftych: why no page is flagged, and the way to it. */
+export function noComparison(reason) {
+  const sentence = document.createElement('span');
+  sentence.slot = 'changes-start';
+  sentence.className = 'sw-since';
+  sentence.dataset.testid = 'not-compared';
+  const words = document.createElement('span');
+  words.textContent = `Changed pages are not flagged: ${reason}.`;
+  const link = document.createElement('a');
+  link.href = 'https://github.com/hutzelmann/sectile/blob/main/docs/watch.md#changed-pages-need-difftych';
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.textContent = 'How to get it';
+  sentence.append(words, link);
+  return sentence;
+}

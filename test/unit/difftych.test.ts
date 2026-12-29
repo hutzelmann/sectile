@@ -122,10 +122,9 @@ describe('running difftych', () => {
 
   it('runs one comparison for all who ask for the same, and one at a time', async () => {
     const log = join(work, 'turns.log');
-    const on = runner({ program: slow(log, 300) });
+    const on = runner({ program: slow(log, 1500) });
     const answers = [ask(on, job('one', 'deck.pdf', 'first')), ask(on, job('one', 'deck.pdf', 'first')), ask(on, job('two', 'x.pdf', 'second'))];
-    await new Promise((done) => setTimeout(done, 100));
-    expect(linesOf(log)).toHaveLength(1);
+    await expect.poll(() => linesOf(log).length).toBe(1);
     expect((await Promise.all(answers.map((each) => each.answer))).map((each) => each.status)).toEqual([200, 200, 200]);
     expect(linesOf(log).map((line) => line.split(' ')[1])).toEqual(['first', 'second']);
   });

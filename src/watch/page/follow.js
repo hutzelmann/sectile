@@ -4,7 +4,7 @@
 import { changes } from '../changes/index.ts';
 import { readSpotlight } from '../logic/spotlight.ts';
 import { CARET, menuButton } from './menu.js';
-import { choiceFor, phraseOf, sinceControls, targetOf } from './since.js';
+import { choiceFor, noComparison, phraseOf, sinceControls, targetOf } from './since.js';
 import { addStyles } from './styles.js';
 import { FOLLOW, addressOf, ago, fullTime, getJson } from './util.js';
 
@@ -146,12 +146,44 @@ const spotlightOf = ({ api, name }, current) => async ({ page, basePage }) => {
   }
 };
 
+/** The id of the state at this address of the server, or "base" for the base folder. */
+const stateIn = (url) => /\/snapshot\/([^/]+)\//.exec(url)?.[1] ?? 'base';
+
+/**
+ * Asks the server what difftych found between the two versions at these addresses. A newer
+ * question ends the one before.
+ */
+function comparedByServer(viewer, extension, { api, name }) {
+  let asked = null;
+  return async ({ url, base }) => {
+    asked?.abort();
+    asked = new AbortController();
+    const answer = await fetch(`${api}compare?file=${name}&head=${stateIn(url)}&against=${stateIn(base)}`,
+      { signal: asked.signal, cache: 'no-store' });
+    // A newer build came: the page hears of it and asks again.
+    if (answer.status === 409) return new Promise(() => {});
+    const body = await answer.json();
+    if (!answer.ok) throw new Error(body.error);
+    const { baseCacheKey } = extension();
+    const other = (hash, side) => hash && body[side]?.sha256 !== hash;
+    if (other(viewer.cacheKey, 'after') || other(baseCacheKey, 'before')) throw new Error('difftych compared other files.');
+    return body;
+  };
+}
+
+/** Without difftych the builds are followed and nothing is compared. */
+function uncompared(viewer, reason) {
+  viewer.use(changes());
+  viewer.append(noComparison(reason));
+  return { apply: () => {}, menu: null, rebuilt: () => viewer.notify('Rebuilt') };
+}
+
 /**
  * The comparison of the PDF shown: what it is compared with, chosen by the reader, set on the
  * viewer, and the news about it after a rebuild. `shown` holds the server's answer.
  */
 function comparison(viewer, shown, { api, name, file, spotlight }) {
-  const compare = viewer.use(changes());
+  const compare = viewer.use(changes({ compare: comparedByServer(viewer, () => compare, { api, name }) }));
   const fallback = () => (shown.state.baseFolder ? 'base' : 'last');
   const choice = choiceFor(file, fallback);
   /** Time of a rebuild whose result is still to be told. */
@@ -279,7 +311,7 @@ function listen({ api, file, following }, refresh, refill) {
  * With `following`, the page changes to another PDF of the folder as soon as that is built.
  * @param {HTMLElement & { src: string, base: string | null, reload(url?: string): Promise<boolean>, notify(note: string): void }} viewer
  * @param {string} file
- * @param {{ api: string }} watch
+ * @param {{ api: string, compare: string | null }} watch
  */
 export async function follow(viewer, file, watch, following = false) {
   const { api } = watch;
@@ -308,7 +340,9 @@ export async function follow(viewer, file, watch, following = false) {
   viewer.cacheKey = shown.state.head.hash ?? null;
   keepPlace(viewer, file);
   viewer.src = snapshotUrl(shown.state.head.id);
-  const compared = comparison(viewer, shown, { api, name, file, spotlight: watch.spotlight });
+  const compared = watch.compare
+    ? uncompared(viewer, watch.compare)
+    : comparison(viewer, shown, { api, name, file, spotlight: watch.spotlight });
   const apply = () => {
     showAge(status, shown.state.head, following);
     compared.apply();
@@ -334,6 +368,6 @@ export async function follow(viewer, file, watch, following = false) {
   });
   listen({ api, file, following }, refresh, () => documents?.refill());
   // The ages shown go on; not under an open menu.
-  setInterval(() => { if (!compared.menu.matches(':popover-open')) apply(); }, 30000);
+  setInterval(() => { if (!compared.menu?.matches(':popover-open')) apply(); }, 30000);
   apply();
 }
