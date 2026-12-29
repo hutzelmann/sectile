@@ -95,6 +95,8 @@ async function shownOnPage(page: Page, { files, open: opened, after }: typeof ca
   if (files.length === 1) await openOnly(page);
   else await page.locator(`[data-testid="card"][data-name="${opened}"]`).click();
   await expect(viewer(page).locator('canvas.preview[data-ready]').first()).toBeVisible();
+  // The headings follow the pages, and with them the buttons for them.
+  if (opened === 'deck.pdf') await expect(viewer(page).getByTestId('toc-toggle')).toBeVisible();
   await after?.(page);
 }
 
