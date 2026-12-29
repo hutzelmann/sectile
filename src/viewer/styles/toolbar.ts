@@ -55,22 +55,26 @@ export const toolbar = css`
     text-decoration: none;
     transition: background-color 0.12s, color 0.12s;
   }
-  /* A word beside an icon that says the same: shown where the bar has room for it on one row. */
-  .narrow .tool.brief span, .bar[data-brief] .tool.brief span {
+  /* The words of the buttons: all of them or none, as the reader chose and the row has room (see Toolbar). */
+  .bar:not([data-words]) .word {
     display: none;
   }
-  /* The word of a tool that its icon names too: shown while the bar has room for it (see .tool.worded). */
-  .tool:not([data-word]) .word {
-    display: none;
+  .bar[data-words] .tool:has(.word) {
+    width: auto;
+    gap: 6px;
+    padding: 0 10px;
+    font: inherit;
+    font-weight: var(--_bold);
+    white-space: nowrap;
+  }
+  /* Words take no room from the section in view and the button of the selection beyond this. */
+  .bar[data-words] .where {
+    min-width: 120px;
   }
   /* The fold button keeps its width while its word changes with each press: nothing after it moves. */
   .tool[data-step] .word {
     min-width: 4.3em;
     text-align: left;
-  }
-  .narrow .tool.worded.brief, .bar[data-brief] .tool.worded.brief {
-    width: var(--_tool);
-    padding: 0;
   }
   .tool:hover:not(:disabled) {
     background: var(--_hover);
@@ -167,12 +171,6 @@ export const toolbar = css`
   }
   .narrow .crumbs:has(.doc-title:empty) {
     display: none;
-  }
-  /* In a window as narrow as a small phone the buttons with words say it by the word alone, so that the tools keep to their rows. */
-  @media (max-width: 380px) {
-    .narrow .tool.worded:not(.brief) svg {
-      display: none;
-    }
   }
   /* The whole path on one row where it fits. Else the last heading wraps to a row of its own, above the others, and that
      row alone shows, ending in dots: a path of cut names says less than the innermost heading. */

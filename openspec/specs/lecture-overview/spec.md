@@ -409,7 +409,8 @@ group as a whole, with the count of its PDFs, above its PDFs, each with its numb
 count of its sections; the PDFs of no group below. What is open SHALL be marked. At its foot it
 SHALL offer one thing, the way to the list: "Back to all PDFs". Sections and tags of
 what is shown are changed with "Edit" in the toolbar. The button that leads back to the list
-SHALL carry its words "All PDFs" beside its icon in a window at least 1000 px wide. It SHALL work with the keyboard (Enter or the arrow down opens
+SHALL carry its words "All PDFs" beside its icon where the viewer's buttons show theirs (see
+`navigation`, "Words on buttons"). It SHALL work with the keyboard (Enter or the arrow down opens
 it, the arrows move, Escape closes it and returns the focus), SHALL close with a press beside
 it, and SHALL hold long names and its foot within a screen 320 px wide.
 

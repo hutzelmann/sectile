@@ -14,12 +14,12 @@ export function downloadControl(parts: ViewerParts): TemplateResult | typeof not
     const name = bytes === null ? 'Download PDF' : `Download PDF (${formatSize(bytes)})`;
     return html`
             <a class="tool" href=${files[0].url} download=${files[0].name} aria-label=${name} title=${name}
-              data-testid="download">${icons.download}</a>`;
+              data-testid="download">${icons.download}<span class="word">Download</span></a>`;
   }
   return html`
             <button class="tool" aria-label="Download the PDFs" title="Download the PDFs" data-testid="download"
               aria-expanded=${panels.state.downloads ? 'true' : 'false'}
-              @click=${() => panels.show('downloads')}>${icons.download}</button>`;
+              @click=${() => panels.show('downloads')}>${icons.download}<span class="word">Download</span></button>`;
 }
 
 export function downloadList(parts: ViewerParts): TemplateResult | typeof nothing {

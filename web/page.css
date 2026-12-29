@@ -550,13 +550,11 @@ sectile-viewer::part(doc-title) { display: none; }
 [data-testid="all-pdfs"] { position: relative; }
 [data-testid="all-pdfs"] .dot { display: none; position: absolute; top: 4px; right: 4px; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--accent); }
 [data-testid="all-pdfs"][data-state="unsaved"] .dot { display: block; }
-/* The word of a button of the page in the viewer's toolbar: in a wide window only. */
+/* The word of a button of the page in the viewer's toolbar: while the viewer's buttons show theirs. */
 .tool-word { display: none; font-weight: 600; white-space: nowrap; }
-@media (min-width: 1000px) {
-  sectile-viewer > button:has(.tool-word) { width: auto; gap: 6px; padding: 0 10px; }
-  [data-testid="all-pdfs"] .dot { position: static; }
-  .tool-word { display: inline; }
-}
+sectile-viewer[data-words] > button:has(.tool-word) { width: auto; gap: 6px; padding: 0 10px; }
+sectile-viewer[data-words] [data-testid="all-pdfs"] .dot { position: static; }
+sectile-viewer[data-words] .tool-word { display: inline; }
 /* On a phone it fills the first row between "All PDFs" and "Add PDFs", so that the tools begin on the next one. */
 @media (max-width: 480px) {
   .where { flex: 1 0 calc(100% - 90px); max-width: 100%; }

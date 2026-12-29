@@ -90,6 +90,7 @@ export class SectileViewer extends LitElement {
     minimap: { type: String },
     appearance: { type: String },
     talkLine: { type: String, attribute: 'talk-line' },
+    buttonWords: { type: String, attribute: 'button-words' },
     _extRevision: { state: true },
   };
 
@@ -179,6 +180,8 @@ export class SectileViewer extends LitElement {
   declare minimap: 'on' | 'off' | null;
   /** `off`: a presentation does not say, with its leave button, which page of how many is shown. Default: on. */
   declare talkLine: 'on' | 'off' | null;
+  /** `on`: the toolbar's buttons show their words where all fit on one row, and the element has `data-words`, for the page's own. Default: as the reader chose, else `off`. */
+  declare buttonWords: 'on' | 'off' | null;
   /** The colours the viewer starts with: `light` or `dark`, or `device` for those of the system. Default: as the reader chose in the settings, else `device`. */
   declare appearance: 'device' | 'light' | 'dark' | null;
 
@@ -284,14 +287,12 @@ export class SectileViewer extends LitElement {
     this.workerSrc = null;
     this.fileName = null;
     this.noDownload = this.noSettings = false;
-    this.hostSections = false;
-    this.hostSaves = null;
+    this.hostSections = false; this.hostSaves = null;
     this.emptySections = this.unmatched = 'hide';
     this.tocNumbers = 'slides';
-    this.plainPreviews = false;
-    this.noReadTitles = false;
+    this.plainPreviews = false; this.noReadTitles = false;
     this.relatedOnly = false;
-    this.minimap = this.talkLine = this.appearance = null;
+    this.minimap = this.talkLine = this.appearance = this.buttonWords = null;
     this._extRevision = 0;
   }
 

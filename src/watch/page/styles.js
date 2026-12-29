@@ -6,6 +6,10 @@ export function addStyles() {
   const style = document.createElement('style');
   style.id = 'sectile-watch-styles';
   style.textContent = `
+    /* The word of the way back to the list: while the viewer's buttons show theirs. */
+    .sw-word { display: none; font-weight: 600; white-space: nowrap; }
+    sectile-viewer[data-words] > a:has(.sw-word) { width: auto; gap: 6px; padding: 0 10px; }
+    sectile-viewer[data-words] .sw-word { display: inline; }
     .sw-menu { display: inline-flex; flex: none; min-width: 0; }
     .sw-menu-button { display: inline-flex; align-items: center; gap: 6px; height: 34px; max-width: 44vw; padding: 0 8px 0 10px;
       border: 0; border-radius: 8px; background: transparent; color: var(--_fg); font: inherit; font-size: 13.5px;

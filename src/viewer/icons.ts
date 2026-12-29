@@ -18,6 +18,8 @@ export const icons = typed({
   toc: icon(svg`<path d="M4 6h16M4 12h16M4 18h10"/>`),
   /** A heading over pages: sections. Three shapes, on whole pixels at the size shown. */
   sections: icon(svg`<path d="M4 5.33h10.67"/><rect x="4" y="10.67" width="6.67" height="8" rx="1" fill="currentColor"/><rect x="13.33" y="10.67" width="6.67" height="8" rx="1" fill="currentColor"/>`),
+  /** An answer to paste: a clipboard with an arrow into it. */
+  paste: icon(svg`<path d="M9 5H6v16h12V5h-3"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M12 10.5v6M9 14l3 3 3-3"/>`),
   plus: icon(svg`<path d="M12 5v14M5 12h14"/>`),
   minus: icon(svg`<path d="M5 12h14"/>`),
   close: icon(svg`<path d="M6 6l12 12M18 6L6 18"/>`),

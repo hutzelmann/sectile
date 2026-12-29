@@ -18,16 +18,8 @@ export const missing = css`
     background: transparent;
     color: var(--_muted);
   }
-  /* The button with words: it says what one gets, and stands out while that is missing. */
-  .tool.worded, .tool[data-word] {
-    width: auto;
-    gap: 6px;
-    padding: 0 10px;
-    font: inherit;
-    font-weight: var(--_bold);
-    white-space: nowrap;
-  }
-  .tool.worded.call {
+  /* The button that says what one gets stands out while that is missing. */
+  .tool.call {
     border: 1px solid color-mix(in srgb, var(--_accent) 45%, transparent);
     background: var(--_accent-soft);
     color: var(--_accent);

@@ -64,13 +64,12 @@ for (const width of [360, 390, 430]) {
         const shown = page.locator('sectile-viewer:not([hidden])');
         await expect(shown.locator('.thumb').first()).toBeVisible({ timeout: 20000 });
         await expect(shown.getByTestId('edit-tool')).toBeVisible();
-        await expect(shown.getByTestId('sections-add').filter({ hasText: 'Add sections' })).toHaveCount(state.add ? 1 : 0);
+        await expect(shown.getByRole('button', { name: 'Add sections', exact: true })).toHaveCount(state.add ? 1 : 0);
         if (state.copied) {
           await shown.getByTestId('sections-add').click();
           await shown.getByTestId('way-ai').click();
           await shown.getByTestId('prompt-copy').click();
           await page.keyboard.press('Escape');
-          await expect(shown.getByTestId('sections-add')).toHaveText('Paste answer');
           await expect(shown.getByTestId('sections-add')).toHaveAccessibleName('Paste the answer');
         }
 
@@ -85,9 +84,10 @@ for (const width of [360, 390, 430]) {
         // Tab and a screen reader go through the controls as they stand: row by row, each row from the left.
         const order = all.map(({ id }) => id);
         expect([...all].sort((a, b) => a.row - b.row || a.left - b.left).map(({ id }) => id)).toEqual(order);
-        // Nothing reaches out of the window, and "Edit" keeps its word.
+        // Nothing reaches out of the window, and "Edit" is known by its name, without a word on it.
         expect(Math.max(...all.map(({ left, width: wide }) => left + wide))).toBeLessThanOrEqual(width);
-        await expect(shown.getByTestId('edit-tool')).toHaveText('Edit');
+        await expect(shown.getByTestId('edit-tool')).toHaveAccessibleName('Edit');
+        await expect(shown.getByTestId('edit-tool')).toHaveText('', { useInnerText: true });
         // A finger gets its 40 px: on every button of the bar, where the browser says that a finger points.
         if (await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) {
           for (const { id, height } of all.filter(({ id }) => !/crumbs/.test(id))) expect(height, id).toBeGreaterThanOrEqual(40);

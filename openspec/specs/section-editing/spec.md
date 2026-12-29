@@ -25,12 +25,12 @@ SHALL hold no code of it.
 - **THEN** "Edit" stands at the end of the toolbar
 
 ### Requirement: Reading is the normal state
-With the extension installed, the toolbar SHALL hold one button "Edit" at its end, with a
-pencil and the word, for every PDF shown; the table of contents SHALL hold no "Edit". In a
+With the extension installed, the toolbar SHALL hold one button "Edit" at its end, a
+pencil with the word "Edit" (see `navigation`, "Words on buttons"), for every PDF shown; the table of contents SHALL hold no "Edit". In a
 viewer narrower than 640 px it SHALL end the tools; the name of the section in view SHALL follow
 it in the room the row leaves, its parts ending in dots, and SHALL give way where that is too
 little for a short word: it never takes a row of its own, and "Edit" never stands on a row alone.
-In a window up to 380 px wide the buttons with words SHALL show the word without the icon; in every narrow viewer "Paste the answer" SHALL read "Paste answer" without its icon and keep its full name for a screen reader. Until it is pressed the viewer SHALL behave as for reading: a double-click, F2
+Until it is pressed the viewer SHALL behave as for reading: a double-click, F2
 and a right-click on a heading SHALL do nothing of editing, and no handle SHALL show on
 headings or cards. Every PDF and every overview SHALL open in reading.
 

@@ -26,8 +26,8 @@ export type Opener = 'toc' | 'fold' | 'add' | 'change';
 const OPENERS: Record<Opener, string> = { toc: 'toc-toggle', fold: 'collapse-all', add: 'sections-add', change: 'toc-sections' };
 
 const BUTTONS = {
-  toc: { testId: 'toc-toggle', name: 'Table of contents', icon: icons.toc },
-  fold: { testId: 'collapse-all', name: 'Folding sections', icon: icons.collapse },
+  toc: { testId: 'toc-toggle', name: 'Table of contents', word: 'Contents', icon: icons.toc },
+  fold: { testId: 'collapse-all', name: 'Folding sections', word: 'Fold', icon: icons.collapse },
 };
 
 /** What is said of sections whose titles do not stand on their pages. */
@@ -189,10 +189,10 @@ export class Missing implements ReactiveController {
   button(of: 'toc' | 'fold'): TemplateResult | typeof nothing {
     // A narrow viewer has room for one.
     if (!this.dimmed || (of === 'fold' && this.#parts.view.state.narrow)) return nothing;
-    const { testId, name, icon } = BUTTONS[of];
+    const { testId, name, word, icon } = BUTTONS[of];
     const label = `${name}: not in this PDF. How to add it`;
     return html`<button class="tool missing" data-testid=${testId} data-missing aria-label=${label} title=${label}
-      aria-expanded=${this.state.open === of ? 'true' : 'false'} @click=${() => this.toggle(of)}>${icon}</button>`;
+      aria-expanded=${this.state.open === of ? 'true' : 'false'} @click=${() => this.toggle(of)}>${icon}<span class="word">${word}</span></button>`;
   }
 
   /**
@@ -250,21 +250,15 @@ export class Missing implements ReactiveController {
     void this.#parts.host.updateComplete.then(() => steps.focusStep('ai'));
   };
 
-  /** The button of its own, with icon and words, beside the contents. */
+  /** The button of its own beside the contents: in the accent while something is missing, quiet where sections can be changed. */
   addButton(): TemplateResult | typeof nothing {
     const entry = this.#entry;
     // Where the host page offers the way to change sections, the quiet button stays away.
     if (entry === null || (entry === 'have' && this.#parts.host.hostSections)) return nothing;
     const words = { ask: 'Add sections', paste: 'Paste the answer', have: 'Sections' }[entry];
-    // Where nothing is missing a narrow viewer has room for the icon only.
-    if (entry === 'have' && this.#parts.view.state.narrow) {
-      return html`<button class="tool" data-testid="sections-add" aria-haspopup="dialog" aria-label=${words} title=${words}
-        aria-expanded=${this.state.open === 'add' ? 'true' : 'false'} @click=${() => this.toggle('add')}>${icons.sections}</button>`;
-    }
-    // The longest of the words: in a narrow viewer it is said shorter and without the icon, so that the tools keep to their rows.
-    const short = entry === 'paste' && this.#parts.view.state.narrow;
-    return html`<button class="tool worded ${entry === 'have' ? '' : 'call'}" data-testid="sections-add" aria-haspopup="dialog" aria-label=${words}
-      aria-expanded=${this.state.open === 'add' ? 'true' : 'false'} @click=${() => this.toggle('add')}>${short ? nothing : icons.sections}<span>${short ? 'Paste answer' : words}</span></button>`;
+    // A waiting answer has an icon of its own: the button says that something changed without a word.
+    return html`<button class="tool ${entry === 'have' ? '' : 'call'}" data-testid="sections-add" aria-haspopup="dialog" aria-label=${words} title=${words}
+      aria-expanded=${this.state.open === 'add' ? 'true' : 'false'} @click=${() => this.toggle('add')}>${entry === 'paste' ? icons.paste : icons.sections}<span class="word">${words}</span></button>`;
   }
 
   /** At the foot of the table of contents, where the reader sees the sections: the way to change those that can be. */

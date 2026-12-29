@@ -32,9 +32,10 @@ Where sections are missing, the controls for the table of contents and for foldi
 in their usual places in the toolbar, drawn as not available. Each SHALL be reachable with the
 keyboard, SHALL have an accessible name that says what it is and that the PDF does not offer
 it, and SHALL open the dialog with the steps when it is pressed. Beside the contents control a
-button with an icon and the words "Add sections" SHALL say what the reader gets, and SHALL open
+button "Add sections", in the accent colour, SHALL say what the reader gets, and SHALL open
 the same dialog; in reading there SHALL be no other way to it with other words. While a copied prompt
-waits for its answer the button SHALL say "Paste the answer". Where sections can be changed or
+waits for its answer the button SHALL be "Paste the answer", with an icon of its own. Its words
+show where the reader switched them on (see `navigation`). Where sections can be changed or
 removed (given from outside the PDF, or looking wrong) it SHALL step back to a quiet "Sections";
 where nothing is missing it SHALL not be shown. The controls SHALL appear once the outline is
 read to its end. A feature that needs nothing from the PDF SHALL never be drawn as not available.

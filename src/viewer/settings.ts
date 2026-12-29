@@ -9,8 +9,12 @@ import { forgetStored, readStored, readStoredFlag, store, storeFlag } from './ut
 
 /** Said at the window when a setting changed, so that every viewer of the page holds it at once; its detail names the setting, or says `reset` after "Reset settings". */
 const SETTINGS_EVENT = 'sectile-settings';
-/** The switches: the attribute of the host page, and the key in the browser. */
-const SWITCHES = { talkLine: 'sectile.talk-line', map: 'sectile.minimap' } as const;
+/** The switches: the key in the browser, and whether each is on without a choice. */
+const SWITCHES = {
+  talkLine: { key: 'sectile.talk-line', unset: true },
+  map: { key: 'sectile.minimap', unset: true },
+  buttonWords: { key: 'sectile.button-words', unset: false },
+} as const;
 type Switch = keyof typeof SWITCHES;
 /** What becomes of the pages a search did not find, as the reader chose last: no row, the line of the results sets it. */
 const GREYED = 'sectile.greyed';
@@ -19,12 +23,13 @@ const APPEARANCE = 'sectile.appearance';
 const LOOKS = { device: 'Like the device', light: 'Light', dark: 'Dark' } as const;
 type Look = keyof typeof LOOKS;
 const look = (value: unknown): Look | null => (typeof value === 'string' && Object.hasOwn(LOOKS, value) ? value as Look : null);
-const NAMES = ['talkLine', 'map', 'appearance'] as const;
+const NAMES = ['talkLine', 'map', 'appearance', 'buttonWords'] as const;
 type Name = typeof NAMES[number];
 
 export class Settings implements ReactiveController {
   readonly #parts: ViewerParts;
-  /** `talkLine`: a presentation says which page of how many is shown; `map`: the map at the right edge; `appearance`: the colours. */
+  /** `talkLine`: a presentation says which page of how many is shown; `map`: the map at the right edge; `appearance`: the colours;
+   *  `buttonWords`: the buttons of the toolbar show their words. */
   readonly state: Record<Switch, boolean> & { appearance: Look };
 
   constructor(parts: ViewerParts) {
@@ -45,9 +50,12 @@ export class Settings implements ReactiveController {
 
   /** Each setting as kept in the browser, else its default; with `start`, as at loading: what the host page's attribute says comes first. */
   #read(start = true): Settings['state'] {
-    const { minimap = null, talkLine = null, appearance = null } = start ? this.#parts.host : {};
-    const on = (given: unknown, name: Switch): boolean => (given === 'on' || given === 'off' ? given === 'on' : readStoredFlag(SWITCHES[name]) ?? true);
-    return { talkLine: on(talkLine, 'talkLine'), map: on(minimap, 'map'), appearance: look(appearance) ?? look(readStored(APPEARANCE)) ?? 'device' };
+    const { minimap = null, talkLine = null, appearance = null, buttonWords = null } = start ? this.#parts.host : {};
+    const on = (given: unknown, name: Switch): boolean => (given === 'on' || given === 'off' ? given === 'on' : readStoredFlag(SWITCHES[name].key) ?? SWITCHES[name].unset);
+    return {
+      talkLine: on(talkLine, 'talkLine'), map: on(minimap, 'map'), buttonWords: on(buttonWords, 'buttonWords'),
+      appearance: look(appearance) ?? look(readStored(APPEARANCE)) ?? 'device',
+    };
   }
 
   /**
@@ -103,14 +111,14 @@ export class Settings implements ReactiveController {
   /** The gear in the toolbar; none where the host page has `no-settings`. */
   button(): TemplateResult | typeof nothing {
     return this.#parts.host.noSettings ? nothing : html`<button class="tool" data-testid="settings-toggle" aria-expanded=${this.#parts.panels.state.settings ? 'true' : 'false'}
-            aria-label="Settings" title="Settings" @click=${() => this.#parts.panels.show('settings')}>${icons.settings}</button>`;
+            aria-label="Settings" title="Settings" @click=${() => this.#parts.panels.show('settings')}>${icons.settings}<span class="word">Settings</span></button>`;
   }
 
-  #switch(name: Switch, label: string, hint: string): TemplateResult {
+  #switch(name: Switch, label: string, hint?: string): TemplateResult {
     return html`
-      <div class="set-row"><span id="set-${name}">${label}<small>${hint}</small></span>
+      <div class="set-row"><span id="set-${name}">${label}${hint ? html`<small>${hint}</small>` : nothing}</span>
         <button class="set-switch" role="switch" data-testid="set-${name}" aria-labelledby="set-${name}" aria-checked=${this.state[name] ? 'true' : 'false'}
-          @click=${() => { storeFlag(SWITCHES[name], !this.state[name]); this.#tell(name); }}><span></span></button></div>`;
+          @click=${() => { storeFlag(SWITCHES[name].key, !this.state[name]); this.#tell(name); }}><span></span></button></div>`;
   }
 
   /** As radio buttons: an arrow goes to the next choice and chooses it. */
@@ -142,7 +150,8 @@ export class Settings implements ReactiveController {
       <div class="info-head"><span class="info-name">Settings</span></div>
       ${this.#looks()}
       ${this.#switch('talkLine', 'Line while presenting', 'Which page of how many, and the end.')}
-      ${this.#parts.view.state.narrow ? nothing : this.#switch('map', 'Map beside the pages', 'The small picture of all pages at the right.')}
+      ${this.#parts.view.state.narrow ? nothing : html`${this.#switch('map', 'Map beside the pages', 'The small picture of all pages at the right.')}
+      ${this.#switch('buttonWords', 'Words on buttons')}`}
       <div class="set-row"><small>Remembered in this browser, with the zoom. They hold nothing of your PDFs.</small>
         <button class="set-reset" data-testid="settings-reset" @click=${() => this.#reset()}>Reset settings</button></div>
     </div>`;

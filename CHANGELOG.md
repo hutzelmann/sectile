@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The buttons of the toolbar are icons, at every width; their names are in the tooltips. "Words
+  on buttons" in the settings (attribute `button-words`) puts a word beside each, where all of
+  them fit on one row.
+
 ## 0.2.0
 
 The first public version. sectile shows every page of a PDF at once, as a zoomable grid of page

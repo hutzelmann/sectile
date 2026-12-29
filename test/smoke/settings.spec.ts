@@ -6,6 +6,7 @@ const gear = (page: Page) => page.getByTestId('settings-toggle');
 const panel = (page: Page) => page.getByTestId('settings');
 const map = (page: Page) => page.getByTestId('set-map');
 const line = (page: Page) => page.getByTestId('set-talkLine');
+const wording = (page: Page) => page.getByTestId('set-buttonWords');
 const stored = (page: Page) => page.evaluate(() => Object.fromEntries(Object.entries(window.localStorage)));
 const focused = (page: Page): Promise<string | null> => page.evaluate(() => {
   let el: Element | null = document.activeElement;
@@ -18,15 +19,15 @@ test.describe('the settings panel', () => {
     await openDeck(page);
     await expect(page.getByTestId('minimap-toggle')).toHaveCount(0);
     await expect(gear(page)).toHaveAccessibleName('Settings');
-    await expect(gear(page)).toHaveText('');
+    await expect(gear(page)).toHaveText('', { useInnerText: true });
     expect(await gear(page).evaluate((el) => el.previousElementSibling?.getAttribute('data-testid'))).toBe('info-toggle');
-    // The words of the tools, in the order they are given room: Fold, Steps, About; the map has none any more.
-    expect(await page.locator('.bar .roomy .word').allTextContents()).toEqual(['Fold', 'Steps', 'About']);
 
     await gear(page).click();
     await expect(panel(page)).toBeFocused();
     await expect(gear(page)).toHaveAttribute('aria-expanded', 'true');
-    await expect(panel(page).getByRole('switch')).toHaveCount(2);
+    await expect(panel(page).getByRole('switch')).toHaveCount(3);
+    await expect(wording(page)).toHaveAccessibleName('Words on buttons');
+    await expect(wording(page)).toHaveAttribute('aria-checked', 'false');
     await expect(line(page)).toHaveAccessibleName(/^Line while presenting/);
     await expect(map(page)).toHaveAccessibleName(/^Map beside the pages/);
     await expect(panel(page)).toContainText('Remembered in this browser, with the zoom. They hold nothing of your PDFs.');
@@ -83,6 +84,31 @@ test.describe('the settings panel', () => {
     await page.keyboard.press('f');
     await expect(page.getByTestId('present-leave')).toBeVisible();
     await expect(page.getByTestId('present-line')).toHaveCount(0);
+  });
+
+  test('switches the words on the buttons on, remembers that, and "Reset settings" takes them away (scenario: Words on buttons)', async ({ page }) => {
+    await openDeck(page);
+    const word = page.getByTestId('info-toggle').locator('.word');
+    await expect(word).toBeHidden();
+    await gear(page).click();
+    await wording(page).click();
+    await expect(wording(page)).toHaveAttribute('aria-checked', 'true');
+    await expect(word).toBeVisible();
+    expect(await stored(page)).toMatchObject({ 'sectile.button-words': '1' });
+    await page.reload();
+    await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
+    await expect(word).toBeVisible();
+    await gear(page).click();
+    await panel(page).getByRole('button', { name: 'Reset settings' }).click();
+    await expect(word).toBeHidden();
+    await expect(wording(page)).toHaveAttribute('aria-checked', 'false');
+    expect(await stored(page)).not.toHaveProperty('sectile.button-words');
+    // What the host page's attribute says is what the viewer starts with.
+    await page.locator('sectile-viewer').evaluate((el) => el.setAttribute('button-words', 'on'));
+    await expect(word).toBeVisible();
+    await expect(wording(page)).toHaveAttribute('aria-checked', 'true');
+    await wording(page).click();
+    await expect(word).toBeHidden();
   });
 
   test('the host page\'s attribute is what the viewer starts with, the reader switches it, and `no-settings` leaves no way to (scenario: Set by the host)', async ({ page }) => {
@@ -323,7 +349,9 @@ test.describe('the settings on a phone (390)', () => {
     await openDeck(page);
     await gear(page).tap();
     await expect(panel(page)).toBeVisible();
+    // Neither the map nor words on the buttons: a phone has room for neither.
     await expect(panel(page).getByRole('switch')).toHaveCount(1);
+    await expect(wording(page)).toHaveCount(0);
     await expect(map(page)).toHaveCount(0);
     // The three choices stand on a line of their own, the whole width, 40 px high.
     const choices = await Promise.all(['device', 'light', 'dark'].map(async (name) => (await look(page, name).boundingBox())!));

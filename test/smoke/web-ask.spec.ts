@@ -303,7 +303,7 @@ test('leads by keyboard through a lecture opened from the list', async ({ page }
   await expect(page.getByTestId('lecture-open')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(viewer(page)).toBeFocused();
-  await expect(page.getByTestId('sections-add')).toHaveText('Add sections');
+  await expect(page.getByTestId('sections-add')).toHaveAccessibleName('Add sections');
   await page.evaluate(() => {
     navigator.clipboard.writeText = async (text) => { (window as unknown as { __copied: string }).__copied = text; };
   });
@@ -340,7 +340,7 @@ test('leads by touch through one PDF on a phone, in a sheet as high as the scree
   await open(page);
   await pick(page, 'plain.pdf');
   await page.getByTestId('open-only').tap();
-  await expect(page.getByTestId('sections-add')).toHaveText('Add sections');
+  await expect(page.getByTestId('sections-add')).toHaveAccessibleName('Add sections');
   await page.getByTestId('sections-add').tap();
   const sheet = (await page.getByTestId('structure').boundingBox())!;
   expect([Math.round(sheet.width), Math.round(sheet.height)]).toEqual([390, 844]);

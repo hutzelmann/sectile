@@ -42,6 +42,7 @@ Name the PDF.js worker script in `worker-src` (`pdfjs-dist/build/pdf.worker.min.
 | `zoom` | number | Card width in CSS pixels. Default: as on the last visit. |
 | `minimap` | `on`, `off` | The map at the start. Without it: the reader's choice in the settings, else `on`. A viewer narrower than 640 px shows none. |
 | `appearance` | `device`, `light`, `dark` | The colours of the viewer: those of the system, or light or dark whatever the system says. At the start; without it: the reader's choice in the settings, else `device`, which is the viewer as before: it follows the system. |
+| `button-words` | `on`, `off` | `on`: the buttons of the toolbar show their words where all of them fit on one row. At the start; without it: the reader's choice in the settings, else `off`. |
 | `talk-line` | `on`, `off` | `off`: a presentation does not say beside its "Leave" button which page of how many is shown. At the start; without it: the reader's choice in the settings, else `on`. |
 | `leaf-bookmarks` | `auto` (default), `title`, `heading`, `part` | What [bookmarks without children](any-pdf.md#bookmarks) are. |
 | `structure` | `auto` (default), `labels`, `pages` | `pages`: every page is a card, also where [pages share a label](any-pdf.md#pages-and-page-labels). |
@@ -129,7 +130,7 @@ const edit = viewer.use(editing());
 viewer.addEventListener('sectionsedit', ({ detail }) => keep(detail.name, detail.text));
 ```
 
-The reader then finds **Edit** at the end of the toolbar
+The reader then finds **Edit**, a pencil, at the end of the toolbar
 ([what it offers](sections.md#correct-a-heading-yourself)), for every PDF; "Change sections"
 moves into the line of editing, as **Sections with AI**, and **Remove sections** from the
 dialog to below the table of contents. Where a PDF has no sections, **Add sections** first
@@ -205,11 +206,23 @@ addEventListener('popstate', () => {
 });
 ```
 
+## Your own buttons and the words
+
+Links and buttons in the slot `toolbar-start` look like the viewer's own: an icon, named by
+`aria-label` and `title`. While the reader has words on the buttons and they fit, the element has
+the attribute `data-words`. To follow, put your word in the button and show it then:
+
+```css
+.word { display: none; }
+sectile-viewer[data-words] > a:has(.word) { width: auto; gap: 6px; padding: 0 10px; }
+sectile-viewer[data-words] .word { display: inline; }
+```
+
 ## Settings of the reader
 
 The gear in the toolbar opens the reader's settings: the appearance, the line of a
-presentation and the map.
-`appearance`, `talk-line` and `minimap` are what the viewer starts with, before what the browser remembers; the reader can still switch each for the visit, so set `no-settings` with them for a fixed behaviour.
+presentation, the map and the words on the buttons.
+`appearance`, `talk-line`, `minimap` and `button-words` are what the viewer starts with, before what the browser remembers; the reader can still switch each for the visit, so set `no-settings` with them for a fixed behaviour.
 
 What the reader chose is kept in the `localStorage` of your site, under these keys. They hold
 numbers and the words `light` and `dark`: no name, no text and nothing else of a PDF.
@@ -219,7 +232,7 @@ numbers and the words `light` and `dark`: no name, no text and nothing else of a
 | Key | Holds |
 |---|---|
 | `sectile.appearance` | `light` or `dark`; absent for the colours of the device |
-| `sectile.talk-line`, `sectile.minimap` | `1` or `0`: the two switches |
+| `sectile.talk-line`, `sectile.minimap`, `sectile.button-words` | `1` or `0`: the three switches |
 | `sectile.greyed` | `1` or `0`: the other pages under a search are greyed or hidden |
 | `sectile.zoom`, `sectile.zoom-fills` | the card width in pixels, and whether whole columns filled the row |
 | `sectile.selection`, `sectile.changes` | `1` or `0`: the selection panel and the bar under the toolbar are open |

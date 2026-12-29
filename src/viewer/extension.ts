@@ -82,7 +82,7 @@ export interface ContentsPart {
   byHand?(): (() => void) | null;
 }
 
-/** A button with words in the toolbar. Its test id is `<id>-tool`. */
+/** A button in the toolbar; `label` is its name, and its word where words show. Its test id is `<id>-tool`. */
 export interface ToolPart {
   label: string;
   /** Name of one of the viewer's icons, or SVG markup. */

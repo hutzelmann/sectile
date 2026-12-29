@@ -9,17 +9,19 @@ const ALL_PDFS = '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>
 // A page with a plus: adding PDFs is told apart from the plus that zooms in.
 const PLUS = '<path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7z"/><path d="M12 10.5v6M9 13.5h6"/>';
 
-function toolButton(testId, label, icon, word = false) {
+function toolButton(testId, label, icon) {
   const button = element('button', { type: 'button', slot: 'toolbar-start', 'data-testid': testId, 'aria-label': label, title: label });
   button.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
     `stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg>`;
-  // The way back says where it leads, where the window is wide enough for words; its dot shows while work is not saved.
-  if (word) button.append(element('span', { class: 'tool-word' }, label), element('span', { class: 'dot', 'aria-hidden': 'true' }));
+  // The word shows while the viewer's buttons show theirs (page.css).
+  button.append(element('span', { class: 'tool-word' }, label));
   return button;
 }
 
 /** The page's controls in the viewer's toolbar; they move to the viewer of the PDF shown. */
-export const allButton = toolButton('all-pdfs', 'All PDFs', ALL_PDFS, true);
+export const allButton = toolButton('all-pdfs', 'All PDFs', ALL_PDFS);
+// The dot of work not saved, on the way to the list where "Save" is.
+allButton.append(element('span', { class: 'dot', 'aria-hidden': 'true' }));
 export const deckAdd = toolButton('deck-add', 'Add PDFs', PLUS);
 
 const whereName = element('span', { class: 'where-name' });

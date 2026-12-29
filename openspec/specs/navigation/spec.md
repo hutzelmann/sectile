@@ -27,9 +27,8 @@ A panel that the reader can open and close SHALL list the headings with their ne
 an entry SHALL scroll the grid to that heading. The entry of the section in view SHALL be marked.
 Opening the panel SHALL move keyboard focus into it. Because the grid holds only the headings
 near the viewport, the panel is the complete list of headings for assistive technology. Its
-button in the toolbar SHALL carry the word "Contents" beside its icon where the toolbar has
-room for it on one row; the word SHALL go before the toolbar takes a second row, and in a narrow
-viewer. Its accessible name SHALL be "Table of contents" in both.
+button in the toolbar has the word "Contents" (see "Words on buttons") and the accessible name
+"Table of contents".
 
 #### Scenario: Jump to a chapter
 - **WHEN** the reader opens the panel and activates "5. Wrap-Up"
@@ -150,25 +149,26 @@ repeats what scrolling and the table of contents offer.
 - **THEN** the map is back with its switch on; a map that was switched off stays off
 
 ### Requirement: Settings
-The toolbar SHALL have a gear button "Settings", without a word, directly after "About this
+The toolbar SHALL have a gear button "Settings" directly after "About this
 PDF". It SHALL open a panel in the row of the other panels, which behaves as they do: it takes
 the focus, Escape and its button close it and give the focus back, a press beside it closes it
 and does nothing else, and in a narrow viewer it covers the pages, one panel at a time. The
 panel SHALL hold a row for each setting, in this order: "Appearance", one choice of three,
 "Like the device" (the default), "Light" and "Dark", as a group of radio buttons in which the
 arrow keys move and choose; "Line while presenting", a switch for the line of a
-presentation, on by default; and "Map beside the pages", a switch for the map, on by default,
-which a narrow viewer leaves out. A switch SHALL be a button with the role `switch` that Space
+presentation, on by default; "Map beside the pages", a switch for the map, on by default; and
+"Words on buttons", a switch for the words of the toolbar's buttons (see "Words on buttons"),
+off by default. A narrow viewer leaves the last two out. A switch SHALL be a button with the role `switch` that Space
 and Enter press. In a narrow viewer the three choices SHALL stand on a line of their own, the
 whole width and 40 px high. A setting SHALL apply at once, without a button to save, and SHALL be
-remembered in this browser. The host page's attribute (`appearance`, `talk-line`, `minimap`)
-SHALL be what the viewer starts with: at loading, and when the attribute changes, it wins over
+remembered in this browser. The host page's attribute (`appearance`, `talk-line`, `minimap`,
+`button-words`) SHALL be what the viewer starts with: at loading, and when the attribute changes, it wins over
 what is remembered; without it the reader's choice holds, else the default. The reader SHALL
 still be able to switch each in the panel, for this visit: no control is disabled, the new
 value is remembered as without the attribute, and the next loading starts with the attribute
 again. Where a page holds several viewers, shown or
 hidden, a setting changed in one, and "Reset settings", SHALL hold in all of them at once.
-The attribute `no-settings` of the host page SHALL take the gear and the panel away: the three
+The attribute `no-settings` of the host page SHALL take the gear and the panel away: the four
 attributes are then fixed, as nothing switches them.
 
 "Light" and "Dark" SHALL set the colour scheme of the viewer, whatever the device says: its
@@ -187,7 +187,7 @@ reset." in a note that offers nothing to take back.
 
 #### Scenario: The panel
 - **WHEN** the reader presses the gear on the fixture deck in a viewer 1280 px wide
-- **THEN** the panel opens with the focus and holds the two switches, the sentence and "Reset
+- **THEN** the panel opens with the focus and holds the three switches, the sentence and "Reset
   settings", and no button to save; Escape closes it and the gear has the focus
 
 #### Scenario: Like the device
@@ -216,6 +216,11 @@ reset." in a note that offers nothing to take back.
 #### Scenario: A switch
 - **WHEN** the reader reaches "Map beside the pages" with Tab and presses Space
 - **THEN** the map goes at once, the panel stays open, and after a reload the map is still off
+
+#### Scenario: Words on buttons
+- **WHEN** the reader switches "Words on buttons" on, reloads and presses "Reset settings"
+- **THEN** the buttons show their words after the reload, and none after the reset; a host
+  page's `button-words="on"` is what the viewer starts with
 
 #### Scenario: The line
 - **WHEN** the reader switches "Line while presenting" off, reloads and presents
@@ -431,54 +436,64 @@ button of the table of contents. The toolbar SHALL keep its height.
 - **THEN** the link stands left of the button of the table of contents, as high as the other
   buttons, and the toolbar is as high as without it
 
-### Requirement: Words of the tools
-Beside their icons the tag button, the fold button, the button that shows every overlay step
-and "About this PDF" SHALL carry a word: "Tags", the word of the fold button, "Steps" and
-"About". The word of the fold button SHALL say what the next press
-does, as its name does: "Fold" (into piles), "Collapse" (all sections) or "Expand" (all), and
-the button SHALL keep its width while the word changes. As many of these words SHALL show as
-the toolbar has room for, in this order: that of the fold button, "Steps", then "Tags"
-and "About"; a word that does not fit ends the row of them. Room is: one row, the search box at
-its full width, and at least 120 px for the section in view with the button of the selection.
-That room SHALL be measured, not the name that stands in it, so that no word comes or goes
-while the reader scrolls from one section to another or begins a selection. The words SHALL go
-before the word "Contents" and before anything in the toolbar gets narrower, and a narrow
-viewer SHALL have none. The accessible names and the tooltips SHALL stay the same with and
-without the words.
+### Requirement: Words on buttons
+By default no button of the toolbar SHALL show a word: each is an icon, with an accessible name
+and a tooltip that say what it is. So are the buttons of extensions, such as "Edit", the buttons
+"Add sections", "Paste the answer" and "Sections", and those a page of this project puts at the
+start of the toolbar ("All PDFs", "Add PDFs", a link back). What is content SHALL stay text: the
+name of the PDF or group that is open in its list, the section in view, numbers such as that of
+the selected pages, and the dot of work not saved. While an answer is waited for, the button
+for sections SHALL have an icon of its own, that of pasting.
 
-#### Scenario: Room to spare
-- **WHEN** the fixture deck is shown in a viewer 1280 px wide
-- **THEN** the toolbar reads "Contents", "Fold", "Steps" and "About" on one row, and the
-  search box is 300 px wide
+The reader SHALL be able to switch the words on (see "Settings"). Then every button that has a
+word SHALL show it beside its icon: "Contents", "Add sections" (or "Paste the answer",
+"Sections"), "Tags", the word of the fold button, "Steps", "About", "Settings", "Download",
+"Edit" and those of the page. The buttons that are parts of a control have none: those in the
+search box and the two of the zoom control; nor has a button that shows a number for the
+selection or the bar. The words SHALL show all or none: where they do not all fit on one row,
+and in a narrow viewer, none shows. "Fit" means that the toolbar has one row, the search box is
+at least as wide as its least width, the zoom control keeps its width and the section in view,
+with the button of the selection, keeps 120 px. Which words show SHALL NOT depend on the
+section in view. The accessible names and the tooltips SHALL be the same with and without
+words, and the toolbar SHALL be as high.
 
-#### Scenario: Less room
-- **WHEN** the viewer gets narrower, from 1090 px to 1000 px
-- **THEN** "About" goes first, then "Steps" and "Fold", until of these words only
-  "Contents" is left, and the search box is 300 px wide throughout; at 700 px and at 390 px no
-  tool carries a word
+The word of the fold button SHALL say what the next press does, as its name does: "Fold" (into
+piles), "Collapse" (all sections) or "Expand" (all), and the button SHALL keep its width while
+the word changes. While the words show, the element SHALL have the attribute `data-words`, by
+which a host page can show those of its own controls.
 
-#### Scenario: Tags and About last
-- **WHEN** a PDF with tags is shown in a viewer 1110 px wide
-- **THEN** the toolbar reads "Contents", "Fold" and "Steps", and neither "Tags" nor "About"
+#### Scenario: No word by default
+- **WHEN** the web page shows a PDF 1600, 1280, 900 or 390 px wide, with or without sections,
+  several PDFs, or while editing
+- **THEN** no button of the toolbar shows a word, and each has an accessible name and a tooltip
+
+#### Scenario: All or none
+- **WHEN** the words are switched on and the viewer gets narrower step by step
+- **THEN** at each width either every button with a word shows it, on one row, or none does,
+  and in a viewer 390 px wide none does
+
+#### Scenario: Switched
+- **WHEN** the reader switches "Words on buttons" on, on the web page 1600 px wide
+- **THEN** the words show at once, those of the page too, the toolbar is as high as before, and
+  a PDF opened next has them too
 
 #### Scenario: Steady while scrolling
-- **WHEN** some of the words show and the reader scrolls to a section of another name
+- **WHEN** the words show and the reader scrolls to a section of another name
 - **THEN** the same words show
 
 #### Scenario: The next press
-- **WHEN** the reader presses the fold button three times
+- **WHEN** the words show and the reader presses the fold button three times
 - **THEN** its word was "Fold", then "Collapse", then "Expand", and is "Fold" again; the button
-  of the map stood at the same place throughout
+  for the overlay steps stood at the same place throughout
 
 #### Scenario: Controls of a host page
 - **WHEN** a page puts its own buttons into the toolbar and the viewer is 1280 px wide, with
   one PDF or several, while editing, or with "Add sections" shown
-- **THEN** the toolbar has one row, no control lies on another, the name of what is open is not
-  cut, and the words show only if the room above is left
+- **THEN** the toolbar has one row and no control lies on another
 
 ### Requirement: Tools a finger can hit
 Where the pointer is a finger, the tools of the toolbar and the controls a host page puts at
-its start SHALL be 40 px wide and high, a tool with words 40 px high, and the search box 40 px
+its start SHALL be 40 px wide and high, a tool that shows its word 40 px high, and the search box 40 px
 high. With a mouse the toolbar SHALL keep its compact size.
 
 The same rule SHALL hold for every other button of the viewer, and it SHALL be one rule in one

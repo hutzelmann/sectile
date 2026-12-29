@@ -54,6 +54,11 @@ Double-click a page to enlarge it. Links on it work, and its text can be selecte
 
 ## Contents, map, settings and "About this PDF"
 
+The buttons of the toolbar are icons; rest the pointer on one to read its name. "Words on
+buttons" in the settings puts a word beside each, where all of them fit on one row. They need a
+wide window: from about 1150 pixels in the viewer alone, about 1400 on the web page, more with
+several PDFs. On a narrow screen there are none.
+
 - **The table of contents** lists all headings, each with the number of its cards; in a packed
   zip, with the page it starts on instead.
 - **The map** at the right edge shows the whole PDF: headings as bars, pages as boxes, the part
@@ -76,7 +81,7 @@ another one.
 ## Folding
 
 Click a heading to fold what is below it. One toolbar button folds more with each use, and says
-what the next press does ("Fold", "Collapse", "Expand") where the toolbar has room for words:
+what the next press does ("Fold", "Collapse", "Expand"):
 
 1. **Pages into piles.** Each subsection becomes a pile, with one of its pages on top. The
    piles of a section lie side by side in a folder with the section's name on its tab.

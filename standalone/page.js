@@ -18,7 +18,7 @@ function readPackConfig() {
 const ARROW_BACK = '<path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/>';
 const OPEN_OUTSIDE = '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>';
 
-/** A link at the start of the toolbar, as an icon; its text is the tooltip. */
+/** A link at the start of the toolbar, as an icon; its text is the tooltip, and shows while the viewer's buttons show words. */
 function toolbarLink(setting, fallback, icon) {
   if (!setting || typeof setting.href !== 'string' || !/^https?:\/\//i.test(setting.href)) return null;
   const label = typeof setting.label === 'string' && setting.label.trim() ? setting.label.trim() : fallback;
@@ -29,6 +29,10 @@ function toolbarLink(setting, fallback, icon) {
   link.setAttribute('aria-label', label);
   link.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
     `stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg>`;
+  const word = document.createElement('span');
+  word.className = 'word';
+  word.textContent = label;
+  link.append(word);
   return link;
 }
 

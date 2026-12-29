@@ -13,8 +13,6 @@ import { barName, renderBarButton } from './surfaces.js';
 import { readStoredFlag, storeFlag } from './util.js';
 
 const STORAGE_KEY = 'sectile.changes';
-/** The width in px the section in view keeps, with the button of the selection, while a tool shows its word: what it starts to shrink from. */
-const ROOM = 120;
 
 export class Toolbar {
   readonly #parts: ViewerParts;
@@ -41,7 +39,7 @@ export class Toolbar {
     const { layout } = this.#parts.view;
     const hasOverlays = model?.frames.some((frame) => frame.pages.length > 1) ?? false;
     const hasHeadings = (model?.headings.length ?? 0) > 0;
-    // In a narrow viewer the button with words stands last, where the second row has room for it,
+    // In a narrow viewer the button for sections stands last, where the second row has room for it,
     // and the section in view after all tools, where it takes what room is left: read in the order seen.
     // Else the button of the selection stands at the end of the section in view and takes its room from it: nothing else moves when a selection begins.
     const add = this.#parts.missing.addButton();
@@ -59,9 +57,7 @@ export class Toolbar {
           ${hasHeadings ? this.#foldButton() : this.#parts.missing.button('fold')}
           ${this.#barButton()}
           ${hasOverlays ? this.#overlaysButton() : nothing}
-          <button class="tool roomy late" data-testid="info-toggle" aria-expanded=${this.#parts.panels.state.info ? 'true' : 'false'}
-            aria-label="About this PDF" title="About this PDF" ?disabled=${!layout || !model}
-            @click=${() => this.#parts.panels.show('info')}>${icons.info}<span class="word">About</span></button>
+          ${this.#aboutButton(!!layout && !!model)}
           ${this.#parts.settings.button()}
           ${downloadControl(this.#parts)}
           ${afterInfo}
@@ -70,19 +66,26 @@ export class Toolbar {
         </div>`;
   }
 
-  /** The buttons with words that extensions put at the end, such as "Edit". */
+  /** The buttons that extensions put at the end, such as "Edit". */
   #tools(): TemplateResult[] {
     return this.#parts.extensions.tools().map(({ id, tool, pressed, press }) => html`
-          <button class="tool worded ext" data-testid="${id}-tool" aria-pressed=${pressed ? 'true' : 'false'} title=${tool.title ?? tool.label}
-            @click=${press}>${iconOf(tool.icon)}<span>${tool.label}</span></button>`);
+          <button class="tool ext" data-testid="${id}-tool" aria-pressed=${pressed ? 'true' : 'false'} aria-label=${tool.label}
+            title=${tool.title ?? tool.label} @click=${press}>${iconOf(tool.icon)}<span class="word">${tool.label}</span></button>`);
+  }
+
+  #aboutButton(ready: boolean): TemplateResult {
+    return html`
+          <button class="tool" data-testid="info-toggle" aria-expanded=${this.#parts.panels.state.info ? 'true' : 'false'}
+            aria-label="About this PDF" title="About this PDF" ?disabled=${!ready}
+            @click=${() => this.#parts.panels.show('info')}>${icons.info}<span class="word">About</span></button>`;
   }
 
   #contentsButton(): TemplateResult {
     return html`
-            <button class="tool worded brief" aria-label="Table of contents" title="Table of contents"
+            <button class="tool" aria-label="Table of contents" title="Table of contents"
               aria-expanded=${this.#parts.panels.state.contents ? 'true' : 'false'} data-testid="toc-toggle"
               @click=${() => this.#parts.panels.toggleContents()}>
-              ${icons.toc}<span>Contents</span>
+              ${icons.toc}<span class="word">Contents</span>
             </button>`;
   }
 
@@ -144,7 +147,7 @@ export class Toolbar {
     const [foldName, word, icon] = foldStep === 'open' ? ['Expand all sections', 'Expand', icons.expand]
       : foldStep === 'piles' ? ['Fold sections into piles', 'Fold', icons.foldGroups] : ['Collapse all sections', 'Collapse', icons.collapse];
     return html`
-            <button class="tool roomy" data-testid="collapse-all" data-step=${foldStep} aria-label=${foldName} title=${foldName}
+            <button class="tool" data-testid="collapse-all" data-step=${foldStep} aria-label=${foldName} title=${foldName}
               @click=${() => this.#parts.folds.fold(foldStep)}>
               ${icon}<span class="word">${word}</span>
             </button>`;
@@ -152,7 +155,7 @@ export class Toolbar {
 
   #overlaysButton(): TemplateResult {
     return html`
-            <button class="tool roomy" data-testid="overlays-toggle" aria-pressed=${this.#parts.host.overlays === 'expand' ? 'true' : 'false'}
+            <button class="tool" data-testid="overlays-toggle" aria-pressed=${this.#parts.host.overlays === 'expand' ? 'true' : 'false'}
               aria-label="Show every overlay step" title="Show every overlay step"
               @click=${() => { this.#parts.scroll.keepPlace(); this.#parts.host.overlays = this.#parts.host.overlays === 'expand' ? 'collapse' : 'expand'; }}>
               ${icons.layers}<span class="word">Steps</span>
@@ -198,26 +201,22 @@ export class Toolbar {
   /**
    * Gives the toolbar a second row where its controls do not fit on one: what fits depends on
    * the host's own controls and the reader's text size, not on the width alone. Set by hand.
+   *
+   * The words of the buttons show all or not at all: where the reader asked for them and they
+   * leave room on one row. The element says so (`data-words`) for the page's own buttons.
    */
   #fit(): void {
-    const bar = this.#parts.host.renderRoot.querySelector<HTMLElement>('.bar');
-    const zoom = bar?.querySelector<HTMLElement>('.zoom');
-    // Not in a narrow viewer, where the section in view stands by itself.
-    const where = bar?.querySelector<HTMLElement>('.where');
+    const { host, settings, view } = this.#parts;
+    const bar = host.renderRoot.querySelector<HTMLElement>('.bar');
     if (!bar) return;
+    const zoom = bar.querySelector<HTMLElement>('.zoom');
     // Measured as one row: the zoom control gives way first, and shows that room is short.
     const short = () => bar.scrollWidth > bar.clientWidth + 1 || (zoom ? zoom.scrollWidth > zoom.clientWidth + 1 : false);
+    const words = (on: boolean) => { for (const at of [bar, host]) at.toggleAttribute('data-words', on); };
     bar.removeAttribute('data-tight');
-    bar.removeAttribute('data-brief');
-    // The words of the tools that are known by their icon too: as many as fit before the search box and the section
-    // in view get narrow, those of Tags and About last. The room is measured, not the name in it: scrolling changes no word.
-    for (const tool of bar.querySelectorAll('[data-word]')) tool.removeAttribute('data-word');
-    const tools = where ? [...bar.querySelectorAll('.roomy:not(.late)'), ...bar.querySelectorAll('.roomy.late')] : [];
-    // The first that does not fit loses its word again, and ends the row of them.
-    tools.find((tool) => tool.toggleAttribute('data-word', true) && (short() || where!.getBoundingClientRect().width < ROOM - 0.1))?.removeAttribute('data-word');
-    // Then the words that only repeat an icon go; a second row comes when that is not enough.
-    if (!short()) return;
-    bar.setAttribute('data-brief', '');
+    words(settings.state.buttonWords && !view.state.narrow);
+    // With words the section in view keeps a width of its own (see styles): scrolling to another one changes nothing.
+    if (bar.hasAttribute('data-words') && short()) words(false);
     bar.toggleAttribute('data-tight', short());
   }
 

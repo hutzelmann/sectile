@@ -189,7 +189,7 @@ test.describe('a lecture and missing sections', () => {
     await page.getByTestId('info-toggle').click();
     await expect(page.getByTestId('info')).not.toContainText(/sections\./);
     await page.keyboard.press('Escape');
-    await expect(page.getByTestId('sections-add')).toHaveText('Add sections');
+    await expect(page.getByTestId('sections-add')).toHaveAccessibleName('Add sections');
     await page.getByTestId('sections-add').click();
     await page.evaluate(() => {
       navigator.clipboard.writeText = async (text) => { (window as unknown as { __copied: string }).__copied = text; };
@@ -213,10 +213,10 @@ test.describe('a lecture and missing sections', () => {
     await expect(page.getByTestId('note')).toContainText('2 chapters added to 2 PDFs.');
     await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer')!.model?.headings.filter((heading) => heading.rank > 1).length)).toBeGreaterThan(0);
     // They were added: the button steps back to a quiet "Sections", which leads to changing them.
-    await expect(page.getByTestId('sections-add')).toHaveText('Sections');
+    await expect(page.getByTestId('sections-add')).toHaveAccessibleName('Sections');
     await page.getByTestId('note-action').click();
     await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer')!.model?.headings.filter((heading) => heading.rank > 1).length)).toBe(0);
-    await expect(page.getByTestId('sections-add')).toHaveText('Add sections');
+    await expect(page.getByTestId('sections-add')).toHaveAccessibleName('Add sections');
   });
 
   test('added for all PDFs, they are changed and removed from the foot of the table of contents', async ({ page }) => {
@@ -260,7 +260,7 @@ test.describe('a lecture and missing sections', () => {
     await page.getByTestId('sections-remove').click();
     await expect(page.getByTestId('note')).toContainText('Sections removed from 2 PDFs.');
     await expect.poll(titles).toEqual([]);
-    await expect(page.getByTestId('sections-add')).toHaveText('Add sections');
+    await expect(page.getByTestId('sections-add')).toHaveAccessibleName('Add sections');
     await page.getByTestId('note-action').click();
     await expect.poll(titles).toEqual(['Opening', 'Opening']);
     await expect(page.getByTestId('toc-sections')).toBeVisible();
