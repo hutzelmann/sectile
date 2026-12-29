@@ -22,14 +22,14 @@ SHALL hold no code of it.
 
 #### Scenario: Installed later
 - **WHEN** the extension is installed after the PDF is read
-- **THEN** "Edit" stands at the end of the toolbar
+- **THEN** "Edit" stands beside the button of the table of contents
 
 ### Requirement: Reading is the normal state
-With the extension installed, the toolbar SHALL hold one button "Edit" at its end, a
+With the extension installed, the toolbar SHALL hold one button "Edit" beside the button of the table of contents, a
 pencil with the word "Edit" (see `navigation`, "Words on buttons"), for every PDF shown; the table of contents SHALL hold no "Edit". In a
-viewer narrower than 640 px it SHALL end the tools; the name of the section in view SHALL follow
-it in the room the row leaves, its parts ending in dots, and SHALL give way where that is too
-little for a short word: it never takes a row of its own, and "Edit" never stands on a row alone.
+viewer narrower than 640 px the name of the section in view SHALL follow the last tool in the
+room the row leaves, its parts ending in dots, and SHALL give way where that is too little for a
+short word: it never takes a row of its own.
 Until it is pressed the viewer SHALL behave as for reading: a double-click, F2
 and a right-click on a heading SHALL do nothing of editing, and no handle SHALL show on
 headings or cards. Every PDF and every overview SHALL open in reading.

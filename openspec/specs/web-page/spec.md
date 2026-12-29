@@ -243,8 +243,8 @@ controls SHALL be read by Tab and by a screen reader in the order in which they 
 #### Scenario: Several PDFs on a phone
 - **WHEN** two PDFs without sections are open as one overview on a phone 360 px wide, by touch
 - **THEN** the toolbar has three rows: "All PDFs", the name of what is open and "Add PDFs";
-  contents, search, tags and zoom; the remaining tools with "Add sections" and "Edit"; every
-  button is 40 px high
+  contents, "Add sections", "Edit", search and tags; zoom and the remaining tools; every button
+  is 40 px high
 
 #### Scenario: Files of one course
 - **WHEN** `talk_part1.pdf`, `talk_part2.pdf` and `plain.pdf` are chosen

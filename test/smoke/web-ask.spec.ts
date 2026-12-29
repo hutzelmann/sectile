@@ -369,7 +369,9 @@ test('leads by touch through one PDF on a phone, in a sheet as high as the scree
   await expect(page.getByTestId('toc-toggle')).not.toHaveAttribute('data-missing');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.getByTestId('note-action').tap();
-  await expect(page.getByTestId('toc-toggle')).toHaveAttribute('data-missing');
+  // Taken back: on a phone "Add sections" alone stands for what is missing.
+  await expect(page.getByTestId('sections-add')).toHaveAccessibleName(/Add sections|Paste the answer/);
+  await expect(page.getByTestId('toc-toggle')).toHaveCount(0);
   await context.close();
 });
 

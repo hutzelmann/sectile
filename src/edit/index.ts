@@ -134,7 +134,7 @@ export function editing(options: EditingOptions = {}): EditingExtension {
     missing: (deck) => (deck.model.tags.length === 0 ? [{ name: 'tags of your own', why: '“Edit” in the toolbar adds them.' }] : []),
     tapSelects: () => state.on,
     tool: {
-      label: 'Edit', icon: PENCIL, title: 'Edit sections and tags. The PDF itself is not changed.',
+      label: 'Edit', icon: PENCIL, title: 'Edit sections and tags. The PDF itself is not changed.', place: 'contents',
       pressed: () => state.on,
       press: () => { if (state.on) end(state); else if (state.deck) begin(state); },
     },

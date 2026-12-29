@@ -56,8 +56,8 @@ Double-click a page to enlarge it. Links on it work, and its text can be selecte
 
 The buttons of the toolbar are icons; rest the pointer on one to read its name. "Words on
 buttons" in the settings puts a word beside each, where all of them fit on one row. They need a
-wide window: from about 1150 pixels in the viewer alone, about 1400 on the web page, more with
-several PDFs. On a narrow screen there are none.
+wide window: from about 1000 pixels in the viewer alone, about 1250 on the web page, about 1450
+there with several PDFs. On a narrow screen there are none.
 
 - **The table of contents** lists all headings, each with the number of its cards; in a packed
   zip, with the page it starts on instead.

@@ -187,8 +187,8 @@ export class Missing implements ReactiveController {
 
   /** The button in the place of the contents or the fold button. */
   button(of: 'toc' | 'fold'): TemplateResult | typeof nothing {
-    // A narrow viewer has room for one.
-    if (!this.dimmed || (of === 'fold' && this.#parts.view.state.narrow)) return nothing;
+    // A narrow viewer has room for one way to add what is missing: "Add sections" where that stands, else the contents button.
+    if (!this.dimmed || (this.#parts.view.state.narrow && (of === 'fold' || this.#entry !== null))) return nothing;
     const { testId, name, word, icon } = BUTTONS[of];
     const label = `${name}: not in this PDF. How to add it`;
     return html`<button class="tool missing" data-testid=${testId} data-missing aria-label=${label} title=${label}

@@ -50,7 +50,7 @@ slides, every page under its chapter and section.
 ### Correct a heading yourself
 
 On the web page you put a wrong name or level right where you see it, without another answer.
-Press **Edit**, the pencil at the end of the toolbar. The table of contents opens (in a narrow window, where
+Press **Edit**, the pencil beside the table of contents. The table of contents opens (in a narrow window, where
 it would cover the pages, it stays as it is; **Done** closes it again unless you had it open), a line under the toolbar says **Editing**, and then:
 
 - every heading has a **…** menu: **Rename**, **One level up**, **One level down**, **Remove

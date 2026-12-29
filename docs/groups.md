@@ -49,8 +49,8 @@ made by you, by an assistant's answer, or by a list you saved or kept.
   [Keep on this device](keep.md). It is off unless you switch it on.
 
 In the viewer, the button at the start of the toolbar switches between the group and its PDFs,
-and **All PDFs** leads back to the list, where the PDFs are arranged and saved. **Edit** at the
-end of the toolbar changes the sections and tags of what is shown.
+and **All PDFs** leads back to the list, where the PDFs are arranged and saved. **Edit**, beside the
+table of contents, changes the sections and tags of what is shown.
 
 ### What a group is called
 

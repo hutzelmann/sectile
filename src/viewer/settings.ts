@@ -151,7 +151,7 @@ export class Settings implements ReactiveController {
       ${this.#looks()}
       ${this.#switch('talkLine', 'Line while presenting', 'Which page of how many, and the end.')}
       ${this.#parts.view.state.narrow ? nothing : html`${this.#switch('map', 'Map beside the pages', 'The small picture of all pages at the right.')}
-      ${this.#switch('buttonWords', 'Words on buttons')}`}
+      ${this.#switch('buttonWords', 'Words on buttons', this.#parts.toolbar.state.unfit ? 'The window is too narrow for them now.' : undefined)}`}
       <div class="set-row"><small>Remembered in this browser, with the zoom. They hold nothing of your PDFs.</small>
         <button class="set-reset" data-testid="settings-reset" @click=${() => this.#reset()}>Reset settings</button></div>
     </div>`;

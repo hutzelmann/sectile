@@ -315,7 +315,8 @@ export class Search implements ReactiveController {
 
   status(): string {
     const model = this.#parts.document.model;
-    return model ? searchStatus({
+    // A box that gave its room to the words of the buttons has none for this: the line of the search says the count.
+    return model && !this.#parts.toolbar.state.squeezed ? searchStatus({
       total: model.frames.length, found: this.#found?.size ?? null, narrow: this.#parts.view.state.narrow,
       read: this.state.progress, checking: this.#parts.previews.state.checking,
     }) : '';

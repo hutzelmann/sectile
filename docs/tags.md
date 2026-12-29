@@ -21,7 +21,7 @@ bring its tags, and you can [add your own](#add-your-own-tags). Where there are 
 On the web page, and wherever a page installed
 [editing](embedding.md#let-readers-correct-the-sections). The PDF is never changed.
 
-1. Press **Edit**, the pencil at the end of the toolbar. A line under the toolbar says "Editing". **Add
+1. Press **Edit**, the pencil beside the table of contents. A line under the toolbar says "Editing". **Add
    tags** in the panel of the tag button (**Edit tags** where there are some) leads to the same
    place, with the field of step 3 open.
 2. Select pages: click, Ctrl+click or Space, Shift+click; on a touch screen a tap selects while

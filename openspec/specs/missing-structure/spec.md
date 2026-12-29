@@ -153,7 +153,8 @@ extensions.
 ### Requirement: Calm
 The viewer SHALL NOT open the panel by itself and SHALL NOT show a count or a badge for what
 is missing. It SHALL draw at most the two controls of the toolbar as missing, whatever the PDF
-lacks; in a narrow viewer only the contents control. A host SHALL be able to switch all of it
+lacks; in a narrow viewer only the contents control, and none where "Add sections" or "Paste
+the answer" stands, which leads to the same dialog. A host SHALL be able to switch all of it
 off with `missing-features="hide"`.
 
 #### Scenario: Opening a PDF without anything

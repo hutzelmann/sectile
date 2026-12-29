@@ -46,7 +46,7 @@ export interface ViewerParts {
     allTags(): boolean;
     tags(): ReturnType<ExtensionHost['tags']>;
     keys(): ReturnType<ExtensionHost['keys']>;
-    /** Their buttons at the end of the toolbar, as they stand now. */
+    /** Their buttons in the toolbar, as they stand now. */
     tools(): ReturnType<ExtensionHost['tools']>;
     /** Offers a key to the extensions; true when one took it. */
     key(event: KeyboardEvent, where: 'grid' | 'lightbox'): boolean;

@@ -4,7 +4,11 @@
 
 - The buttons of the toolbar are icons, at every width; their names are in the tooltips. "Words
   on buttons" in the settings (attribute `button-words`) puts a word beside each, where all of
-  them fit on one row.
+  them fit on one row: the search box gets narrower for them and the zoom slider goes. Where
+  they still have no room, Settings says so.
+- The toolbar has a new order: the PDF, its contents and "Edit" at the left, then search and
+  tags, the tools for the view, and "Download", "About this PDF" and "Settings" at the right.
+  An extension's button can ask for the place beside the contents (`place: 'contents'`).
 
 ## 0.2.0
 

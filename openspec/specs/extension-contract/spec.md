@@ -219,20 +219,23 @@ contents. Without such an extension the table of contents SHALL be as before.
 - **THEN** its entries stand in the place of the viewer's, and the viewer's come back when it
   says so no longer
 
-### Requirement: A button of its own at the end of the toolbar
-An extension SHALL be able to put one button with an icon and a word at the end of the toolbar,
+### Requirement: A button of its own in the toolbar
+An extension SHALL be able to put one button with an icon and a word into the toolbar,
 such as the way into a mode of its own. It SHALL give the word, which is the button's accessible
 name and shows where the reader switched words on (see `navigation`), the icon, optionally what a
 resting pointer is told (else the word), optionally whether the button is drawn as pressed now,
-and what a press does. The viewer SHALL draw it after its own tools while a PDF is shown, SHALL
-say with `aria-pressed` what the extension says, and SHALL give it the test id `<id>-tool`. In
-a narrow viewer it SHALL end the tools, before the name of the section in view, which there comes last in the document too. Without such an extension
+and what a press does; and it MAY ask for the place beside the table of contents (`place:
+'contents'`), for what works on the headings. The viewer SHALL draw it there, else after its
+tools for the view (see `navigation`, "Order of the toolbar"), while a PDF is shown, SHALL
+say with `aria-pressed` what the extension says, and SHALL give it the test id `<id>-tool`. Without
+such an extension
 the toolbar SHALL be as before.
 
 #### Scenario: A mode
 - **WHEN** an extension with the id `edit` gives such a button "Edit" that says it is pressed
   while its mode is on, and the reader presses it
-- **THEN** the toolbar ends with "Edit", found by the test id `edit-tool`, and it is marked as
+- **THEN** the toolbar holds "Edit" after its own tools for the view, or beside the table of
+  contents where it asks for that, found by the test id `edit-tool`, and it is marked as
   pressed until it is pressed again
 
 ### Requirement: A button on a heading row

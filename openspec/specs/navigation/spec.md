@@ -427,6 +427,28 @@ including all headings, is available.
 - **WHEN** a host page calls `goTo("2:14")` after `ready`
 - **THEN** the grid scrolls to the tile `2:14`
 
+### Requirement: Order of the toolbar
+The toolbar SHALL hold, from the left: what a host page puts at its start (on the web page "All
+PDFs", the list of what is open and "Add PDFs"); the table of contents, then the button for
+sections where there is one ("Add sections", "Paste the answer" or "Sections"), then the buttons
+that extensions ask to have there, such as "Edit"; the section in view, with the button of the
+selection at its end; the search box and the tag button; the zoom control, the fold button, the
+button of the bar, the button for the overlay steps and the other buttons of extensions; a thin
+line; "Download", "About this PDF" and "Settings". A viewer narrower than 640 px SHALL keep that
+order, have no line, and put the section in view after "Settings", in the room the last row
+leaves; where it offers "Add sections" or "Paste the answer" it SHALL leave out the control of
+the table of contents that stands for missing sections. Tab and a screen reader SHALL go through the controls in the order in which they stand.
+Neither selecting a page nor beginning to edit SHALL move a button that stands there.
+
+#### Scenario: From the left
+- **WHEN** the web page shows the fixture deck 1600 px wide
+- **THEN** the toolbar reads "All PDFs", "Add PDFs", the contents, "Edit", the section in view,
+  search, tags, zoom, fold, steps, "About this PDF" and "Settings"
+
+#### Scenario: Nothing moves
+- **WHEN** the reader selects a page, or presses "Edit"
+- **THEN** every button of the toolbar stands where it stood, those of the selection aside
+
 ### Requirement: Host controls at the start of the toolbar
 The viewer SHALL let a host page put its own controls at the start of the toolbar, before the
 button of the table of contents. The toolbar SHALL keep its height.
@@ -451,11 +473,16 @@ word SHALL show it beside its icon: "Contents", "Add sections" (or "Paste the an
 "Edit" and those of the page. The buttons that are parts of a control have none: those in the
 search box and the two of the zoom control; nor has a button that shows a number for the
 selection or the bar. The words SHALL show all or none: where they do not all fit on one row,
-and in a narrow viewer, none shows. "Fit" means that the toolbar has one row, the search box is
-at least as wide as its least width, the zoom control keeps its width and the section in view,
-with the button of the selection, keeps 120 px. Which words show SHALL NOT depend on the
-section in view. The accessible names and the tooltips SHALL be the same with and without
-words, and the toolbar SHALL be as high.
+and in a narrow viewer, none shows. "Fit" means that the toolbar has one row and the section in
+view, with the button of the selection, keeps 120 px. For the words the search box SHALL get
+narrower, down to 180 px, and the zoom slider SHALL shrink and, where that is not enough, go,
+its two buttons staying; both before the words go. While the search box is narrower than 250 px
+it SHALL show no count, and the line of the search SHALL say the count instead. While "Words on
+buttons" is on and the words do not fit, Settings SHALL say under the switch "The window is too
+narrow for them now."; it SHALL say nothing there while the switch is off or the words show. Which words show SHALL NOT depend on the
+section in view. What fits SHALL be measured anew when a control of the host page changes its
+size, such as when the name of what is open is filled in. The accessible names and the tooltips
+SHALL be the same with and without words, and the toolbar SHALL be as high.
 
 The word of the fold button SHALL say what the next press does, as its name does: "Fold" (into
 piles), "Collapse" (all sections) or "Expand" (all), and the button SHALL keep its width while
@@ -471,6 +498,18 @@ which a host page can show those of its own controls.
 - **WHEN** the words are switched on and the viewer gets narrower step by step
 - **THEN** at each width either every button with a word shows it, on one row, or none does,
   and in a viewer 390 px wide none does
+
+#### Scenario: No room
+- **WHEN** the words are switched on in a viewer too narrow for them and the reader opens
+  Settings
+- **THEN** the switch is on and says below that the window is too narrow for them now; the
+  sentence goes when the window gets wide enough or the switch is off
+
+#### Scenario: Room from the search box and the slider
+- **WHEN** the words are switched on, on the web page 1280 px wide with one PDF, and the reader
+  searches
+- **THEN** the words show on one row, the search box is at least 180 px wide and holds no count,
+  and the line of the search says it
 
 #### Scenario: Switched
 - **WHEN** the reader switches "Words on buttons" on, on the web page 1600 px wide

@@ -39,7 +39,7 @@ export function presentFound(parts: ViewerParts, chosen: number | null = null, t
  */
 function countWords(parts: ViewerParts, count: number, total: number): string {
   if (count === 0) return parts.view.layout?.rows.length === 0 ? '' : parts.search.emptyWords();
-  if (parts.search.found?.size === count) return '';
+  if (parts.search.found?.size === count && !parts.toolbar.state.squeezed) return '';
   return parts.view.state.narrow ? `${count}/${total}` : `${count} of ${total} pages shown`;
 }
 

@@ -40,7 +40,7 @@ export interface Extension {
   readonly contents?: ContentsPart;
   /** What it adds to the tags. */
   readonly tags?: TagsPart;
-  /** Its button with words at the end of the toolbar, such as the way into a mode of its own. */
+  /** Its button in the toolbar, such as the way into a mode of its own. */
   readonly tool?: ToolPart;
   /** True: for as long as it says so, a tap with a finger on a card selects or deselects it
    *  instead of enlarging the page. */
@@ -89,6 +89,8 @@ export interface ToolPart {
   icon: string;
   /** Said to a pointer that rests on it; default: the label. */
   title?: string;
+  /** `contents`: it stands beside the button of the table of contents, for what works on the headings. Default: after the viewer's tools for the view. */
+  place?: 'contents';
   /** True: it is drawn as pressed, such as while its mode is on. */
   pressed?(): boolean;
   press(): void;

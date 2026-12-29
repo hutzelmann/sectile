@@ -76,6 +76,8 @@ async function settled(page: Page, width: number) {
   await page.setViewportSize({ width, height: 800 });
   await page.waitForFunction((to) => document.querySelector('sectile-viewer:not([hidden])')!.clientWidth === to, width);
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  // A name the page fills in later is measured a frame after it: the line must come to fit, at once or then.
+  await expect.poll(async () => (await measured(page)).fits, { message: `at ${width} px` }).toBe(true);
   return measured(page);
 }
 
@@ -118,7 +120,7 @@ test.describe('the buttons of the line with the page\'s own', () => {
         seen.add(all);
         expect(bar.words, `at ${width} px`).toEqual(all ? bar.worded : []);
         if (all) expect(bar, `at ${width} px`).toMatchObject({ rows: 1, fits: true });
-        if (all) expect(bar.search, `at ${width} px`).toBeGreaterThanOrEqual(250);
+        if (all) expect(bar.search, `at ${width} px`).toBeGreaterThanOrEqual(180);
         expect(bar.unnamed).toEqual([]);
       }
       expect(seen).toEqual(new Set([true, false]));
@@ -126,6 +128,47 @@ test.describe('the buttons of the line with the page\'s own', () => {
       expect((await settled(page, 390)).words).toEqual([]);
     });
   }
+
+  test('stand in their order, which is the order read, and stay where they are while a page is selected or the headings are edited (scenarios: From the left, Nothing moves)', async ({ page }) => {
+    await shownOnPage(page, cases[1]);
+    /** The controls of the line as they stand: the page's, then the viewer's in the order of the document. */
+    const line = () => page.evaluate(() => {
+      const shown = document.querySelector('sectile-viewer:not([hidden])')!;
+      const items = [...shown.querySelectorAll(':scope > [slot]'), ...shown.shadowRoot!.querySelector('.bar')!.children];
+      return items.filter((item) => item.tagName !== 'SLOT' && item.getClientRects().length > 0)
+        .map((item) => ({ name: (item as HTMLElement).dataset.testid ?? item.classList[0], left: Math.round(item.getBoundingClientRect().left) }))
+        .filter(({ name }) => name !== 'divider');
+    });
+    const before = await line();
+    expect(before.map(({ name }) => name)).toEqual(['all-pdfs', 'deck-add', 'toc-toggle', 'edit-tool', 'where', 'search', 'tags-toggle', 'zoom',
+      'collapse-all', 'overlays-toggle', 'info-toggle', 'settings-toggle']);
+    expect([...before].sort((a, b) => a.left - b.left)).toEqual(before);
+    await viewer(page).evaluate((shown) => { (shown as unknown as { selection: string }).selection = '1'; });
+    await expect(viewer(page).getByTestId('selection-toggle')).toBeVisible();
+    expect(await line()).toEqual(before);
+    await viewer(page).getByTestId('edit-tool').click();
+    await expect(viewer(page).getByTestId('edit-done')).toBeVisible();
+    expect(await line()).toEqual(before);
+  });
+
+  test('at 1280 px the search box and the zoom slider give their room to the words, and the line of the search says the count (scenario: Room from the search box and the slider)', async ({ page }) => {
+    await asked(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await shownOnPage(page, cases[1]);
+    await expect.poll(async () => (await measured(page)).words).toContain('All PDFs');
+    expect(await measured(page)).toMatchObject({ rows: 1, fits: true });
+    expect((await measured(page)).search).toBeGreaterThanOrEqual(180);
+    await expect(viewer(page).getByTestId('zoom-slider')).toBeHidden();
+    await expect(viewer(page).getByTestId('zoom-in')).toBeVisible();
+    await viewer(page).getByTestId('search').fill('anchorage');
+    await expect(viewer(page).locator('.results')).toContainText(/\d+ of \d+ pages shown/);
+    await expect(viewer(page).getByTestId('search-status')).toBeHidden();
+    // In a wide window the box says it again, and the slider is back.
+    await page.setViewportSize({ width: 1800, height: 800 });
+    await expect(viewer(page).getByTestId('search-status')).toContainText(/\d+ of \d+/);
+    await expect(viewer(page).locator('.results')).not.toContainText('pages shown');
+    await expect(viewer(page).getByTestId('zoom-slider')).toBeVisible();
+  });
 
   test('the switch shows and hides the words at once, the page\'s too, without a change of height, also in a PDF opened next (scenario: Switched)', async ({ page }) => {
     await shownOnPage(page, cases[1]);
@@ -187,11 +230,46 @@ plain.describe('the words of the buttons in the viewer alone', () => {
     await expect(map).toBeVisible();
   });
 
+  plain('are measured anew when a control of the host page changes its size (scenario: Controls of a host page)', async ({ page }) => {
+    await asked(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openDeck(page);
+    await page.evaluate(() => {
+      const button = Object.assign(document.createElement('button'), { slot: 'toolbar-start', textContent: 'Here', title: 'Here', ariaLabel: 'Here' });
+      document.querySelector('sectile-viewer')!.append(button);
+    });
+    await expect.poll(async () => (await words(page)).length).toBeGreaterThan(0);
+    const control = page.locator('sectile-viewer > button');
+    // A name filled in later, as a list of what is open has: the words go, and come back with the room.
+    await control.evaluate((button) => { button.style.width = '600px'; });
+    await expect.poll(() => words(page)).toEqual([]);
+    await control.evaluate((button) => { button.style.width = ''; });
+    await expect.poll(async () => (await words(page)).length).toBeGreaterThan(0);
+  });
+
+  plain('where the words have no room, Settings says so under the switch (scenario: No room)', async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 800 });
+    await openDeck(page);
+    const sentence = page.getByTestId('settings').getByText('The window is too narrow for them now.');
+    await page.getByTestId('settings-toggle').click();
+    await expect(sentence).toHaveCount(0);
+    await page.getByTestId('set-buttonWords').click();
+    await expect(sentence).toBeVisible();
+    expect(await words(page)).toEqual([]);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect.poll(async () => (await words(page)).length).toBeGreaterThan(0);
+    await expect(sentence).toHaveCount(0);
+    await page.setViewportSize({ width: 900, height: 800 });
+    await expect(sentence).toBeVisible();
+    await page.getByTestId('set-buttonWords').click();
+    await expect(sentence).toHaveCount(0);
+  });
+
   plain('are all there or none, the same while the reader scrolls (scenario: Steady while scrolling)', async ({ page }) => {
     await asked(page);
     await page.setViewportSize({ width: 1280, height: 800 });
     await openDeck(page);
-    const all = ['Contents', 'Fold', 'Steps', 'About', 'Settings', 'Download'];
+    const all = ['Contents', 'Fold', 'Steps', 'Download', 'About', 'Settings'];
     await expect.poll(() => words(page)).toEqual(all);
     expect(await measured(page)).toMatchObject({ rows: 1, fits: true });
     expect((await measured(page)).where).toBeGreaterThanOrEqual(120);

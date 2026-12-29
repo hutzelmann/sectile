@@ -34,10 +34,10 @@ export const toolbar = css`
     flex: 1 1 150px;
     min-width: 150px;
   }
-  .bar[data-tight] .zoom {
+  .bar[data-tight] .zoom, .bar[data-no-slider] .zoom {
     flex: none;
   }
-  .bar[data-tight] .zoom input, .bar[data-tight] .divider {
+  .bar[data-tight] .zoom input, .bar[data-tight] .divider, .bar[data-no-slider] .zoom input {
     display: none;
   }
   .tool {
@@ -66,6 +66,10 @@ export const toolbar = css`
     font: inherit;
     font-weight: var(--_bold);
     white-space: nowrap;
+  }
+  /* For words the search box gets narrower than else. */
+  .bar[data-words] .search {
+    min-width: 180px;
   }
   /* Words take no room from the section in view and the button of the selection beyond this. */
   .bar[data-words] .where {

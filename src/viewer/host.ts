@@ -192,7 +192,7 @@ export class ExtensionHost {
     return this.bars().filter(({ ext, bar }) => this.guard(ext, () => bar.present(), false));
   }
 
-  /** The buttons extensions put at the end of the toolbar, as they stand now. */
+  /** The buttons extensions put into the toolbar, as they stand now. */
   tools(): { id: string; tool: ToolPart; pressed: boolean; press(): void }[] {
     return this.#collect((ext) => (ext.tool ? { id: ext.id, tool: ext.tool, pressed: ext.tool.pressed?.() === true, press: () => this.guard(ext, () => ext.tool!.press(), undefined) } : null));
   }

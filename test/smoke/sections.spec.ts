@@ -132,10 +132,11 @@ test.describe('what a PDF without sections shows in the toolbar', () => {
     await expect(fold(page)).toHaveCount(0);
   });
 
-  test('has one control in a narrow viewer', async ({ page }) => {
+  test('has one way to them in a narrow viewer: "Add sections", without the controls marked as missing', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await open(page, 'flat-deck.pdf');
-    await expect(toc(page)).toBeVisible();
+    await expect(page.getByTestId('sections-add')).toBeVisible();
+    await expect(toc(page)).toHaveCount(0);
     await expect(fold(page)).toHaveCount(0);
   });
 });

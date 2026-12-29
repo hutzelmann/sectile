@@ -42,7 +42,7 @@ Name the PDF.js worker script in `worker-src` (`pdfjs-dist/build/pdf.worker.min.
 | `zoom` | number | Card width in CSS pixels. Default: as on the last visit. |
 | `minimap` | `on`, `off` | The map at the start. Without it: the reader's choice in the settings, else `on`. A viewer narrower than 640 px shows none. |
 | `appearance` | `device`, `light`, `dark` | The colours of the viewer: those of the system, or light or dark whatever the system says. At the start; without it: the reader's choice in the settings, else `device`, which is the viewer as before: it follows the system. |
-| `button-words` | `on`, `off` | `on`: the buttons of the toolbar show their words where all of them fit on one row. At the start; without it: the reader's choice in the settings, else `off`. |
+| `button-words` | `on`, `off` | `on`: the buttons of the toolbar show their words where all of them fit on one row; the search box gets narrower for them, and the zoom slider goes. At the start; without it: the reader's choice in the settings, else `off`. |
 | `talk-line` | `on`, `off` | `off`: a presentation does not say beside its "Leave" button which page of how many is shown. At the start; without it: the reader's choice in the settings, else `on`. |
 | `leaf-bookmarks` | `auto` (default), `title`, `heading`, `part` | What [bookmarks without children](any-pdf.md#bookmarks) are. |
 | `structure` | `auto` (default), `labels`, `pages` | `pages`: every page is a card, also where [pages share a label](any-pdf.md#pages-and-page-labels). |
@@ -130,7 +130,7 @@ const edit = viewer.use(editing());
 viewer.addEventListener('sectionsedit', ({ detail }) => keep(detail.name, detail.text));
 ```
 
-The reader then finds **Edit**, a pencil, at the end of the toolbar
+The reader then finds **Edit**, a pencil beside the table of contents,
 ([what it offers](sections.md#correct-a-heading-yourself)), for every PDF; "Change sections"
 moves into the line of editing, as **Sections with AI**, and **Remove sections** from the
 dialog to below the table of contents. Where a PDF has no sections, **Add sections** first
