@@ -49,3 +49,10 @@ export const heading = (page: Page, name: string): Locator => page.getByRole('he
 export async function textRead(page: Page): Promise<void> {
   await expect(page.getByTestId('search-status')).toHaveText('');
 }
+
+/** Chooses, in the panel of the search, what becomes of the pages that do not match, and closes the panel again. */
+export async function chooseUnmatched(within: Page | Locator, value: 'hide' | 'headings' | 'grey'): Promise<void> {
+  await within.getByTestId('search-options').click();
+  await within.getByTestId(`unmatched-${value}`).check();
+  await within.getByTestId(`unmatched-${value}`).press('Escape');
+}

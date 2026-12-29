@@ -81,7 +81,6 @@ export class SectileViewer extends LitElement {
     noSettings: { type: Boolean, attribute: 'no-settings' },
     hostSections: { type: Boolean, attribute: 'host-sections' },
     hostSaves: { attribute: 'host-saves' },
-    emptySections: { type: String, attribute: 'empty-sections' },
     unmatched: { type: String },
     tocNumbers: { type: String, attribute: 'toc-numbers' },
     plainPreviews: { type: Boolean, attribute: 'plain-previews' },
@@ -153,9 +152,8 @@ export class SectileViewer extends LitElement {
    * What a search does with sections that hold no match: `hide` (default) removes them,
    * `keep` leaves their headings and puts a placeholder where their slides were.
    */
-  declare emptySections: 'hide' | 'keep';
-  /** What a search does with the pages that do not match: `hide` (default), or `grey`: they stay in the overview, greyed. */
-  declare unmatched: 'hide' | 'grey';
+  /** What a search does with the pages that do not match: `hide` (default), `headings`: hidden, with every heading kept, or `grey`: they stay in the overview, greyed. */
+  declare unmatched: 'hide' | 'headings' | 'grey';
   /**
    * What the contents show beside a heading: `slides` (default), the number of its slides, for
    * work on a deck; `pages`, the label of the page it starts on, as PDF readers do, for readers.
@@ -288,7 +286,7 @@ export class SectileViewer extends LitElement {
     this.fileName = null;
     this.noDownload = this.noSettings = false;
     this.hostSections = false; this.hostSaves = null;
-    this.emptySections = this.unmatched = 'hide';
+    this.unmatched = 'hide';
     this.tocNumbers = 'slides';
     this.plainPreviews = false; this.noReadTitles = false;
     this.relatedOnly = false;

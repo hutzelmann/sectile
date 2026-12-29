@@ -8,7 +8,6 @@ import { downloadControl } from './download.js';
 import { icons } from './icons.js';
 import { drawn, type ViewerParts } from './parts.js';
 import { iconOf } from './pieces.js';
-import { renderResults } from './results.js';
 import { barName, renderBarButton } from './surfaces.js';
 import { readStoredFlag, storeFlag } from './util.js';
 
@@ -22,7 +21,7 @@ export class Toolbar {
   readonly #sizes = new ResizeObserver(() => requestAnimationFrame(() => this.checkWrap()));
   /**
    * `changes`: the bar below the toolbar is open; its button hides it. `unfit`: words are asked for and have no room.
-   * `squeezed`: the search box gave room to the words and has none for its count.
+   * `squeezed`: the search box gave room to the words and says its count short.
    */
   readonly state: { changes: boolean; unfit: boolean; squeezed: boolean };
 
@@ -129,7 +128,7 @@ export class Toolbar {
 
   #searchBox(model: DocumentModel | null, tagged: boolean): TemplateResult {
     return html`
-          <div class="search ${this.#parts.search.status() === '' ? '' : 'has-status'} ${this.#parts.search.query === '' ? '' : 'filled'}">
+          <div class="search ${this.#parts.search.status() === '' ? '' : 'has-status'} ${this.#parts.search.short ? 'short' : ''} ${this.#parts.search.query === '' ? '' : 'filled'}">
             <span class="search-icon" aria-hidden="true">${icons.search}</span>
             <input type="search" placeholder="Search pages" aria-label="Search pages" data-testid="search"
               .value=${this.#parts.search.query} @input=${this.#parts.search.onInput} ?disabled=${!model}
@@ -142,6 +141,7 @@ export class Toolbar {
               @blur=${() => { if (this.#parts.tags.state.list) this.#parts.tags.state.list = null; }} />
             ${this.#parts.tags.state.list && model ? this.#parts.tags.list(model, this.#parts.tags.state.list) : nothing}
             <span class="search-status" data-testid="search-status">${this.#parts.search.status()}</span>
+            <span class="said" role="status" data-testid="search-said">${this.#parts.search.said()}</span>
             ${this.#searchButtons()}
           </div>`;
   }
@@ -204,8 +204,7 @@ export class Toolbar {
     const open = this.state.changes && entries.length > 0;
     // A section that shows always needs no open bar; alone, it names the bar.
     const always = this.#parts.surfaces.always();
-    // The line of the search stands first, next to the search box it belongs to.
-    return html`${renderResults(this.#parts)}
+    return html`
       <div class="changes" data-testid="changes" role="group" aria-label=${open || always === null ? barName(entries) : always}
         ?hidden=${!open && always === null}>
       ${this.#parts.surfaces.renderSections(open)}

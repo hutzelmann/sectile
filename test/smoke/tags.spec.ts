@@ -97,8 +97,6 @@ test.describe('tag panel', () => {
     await expect(page.getByTestId('tags-count')).toHaveCount(0);
     await search(page).fill('#exam -#grapnel');
     await expect(page.getByTestId('tags-count')).toHaveText('2');
-    // The line of the search takes its height above the panel when the search has run: the chip is pointed at where it then stands.
-    await expect(page.getByTestId('results')).toBeVisible();
     await openPanel(page);
     await chip(page, 'example').hover();
     await chip(page, 'example').getByTestId('tag-pin').click();
@@ -167,8 +165,6 @@ test.describe('chips edit the query', () => {
     await openDeck(page);
     await openPanel(page);
     await search(page).fill('#exam | #homework');
-    // The chip is pressed where it stands once the line of the search has taken its height above the panel.
-    await expect(page.getByTestId('results')).toBeVisible();
     await chip(page, 'exam').locator('.facet-main').click();
     await expect(search(page)).toHaveValue('#homework');
     await expect.poll(() => labels(page)).toEqual(['1:05', '2:09']);

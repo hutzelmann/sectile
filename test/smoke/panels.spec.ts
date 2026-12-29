@@ -18,7 +18,7 @@ const focusedPage = (page: Page): Promise<string | null> => page.evaluate(() => 
 
 /** The panels that pop out of the toolbar: the button, the panel and what Tab reaches first in it. */
 const POPPED = [
-  { button: 'search-options', panel: 'search-panel', first: 'keep-empty' },
+  { button: 'search-options', panel: 'search-panel', first: 'unmatched-hide' },
   { button: 'tags-toggle', panel: 'tag-panel', first: null },
   { button: 'info-toggle', panel: 'info', first: null },
 ];

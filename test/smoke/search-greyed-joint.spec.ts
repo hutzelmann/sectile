@@ -1,6 +1,6 @@
 /* Greyed pages together with the keys of the grid, a finger held on a page, the strip of the selection, and editing. */
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
-import { lightboxLabel, openDeck, textRead, tile } from './viewer-helpers.js';
+import { chooseUnmatched, lightboxLabel, openDeck, textRead, tile } from './viewer-helpers.js';
 import { card, covered, open as openPage, pick } from './web-helpers.js';
 import { greyedFree, headings, here, name, startEditing } from './edit-helpers.js';
 
@@ -27,7 +27,7 @@ async function greyedAttack(page: Page): Promise<void> {
   await page.getByTestId('search').fill('anchor');
   // Narrow, the count is said short.
   await expect(page.getByTestId('search-status')).toHaveText(/^7( of |\/)54$/);
-  await page.getByTestId('others-grey').click();
+  await chooseUnmatched(page, 'grey');
   await expect(tile(page, '0:05')).toHaveClass(/\bdim\b/);
 }
 
@@ -117,7 +117,7 @@ test.describe('greyed pages while editing', () => {
     await expect(shown(page).locator('canvas.preview[data-ready]').first()).toBeVisible();
     await shown(page).getByTestId('search').fill('anchor');
     await expect(shown(page).getByTestId('search-status')).toHaveText('3 of 20');
-    await shown(page).getByTestId('others-grey').click();
+    await chooseUnmatched(shown(page), 'grey');
     await expect(shown(page).locator('.tile.dim').first()).toBeVisible();
   });
 
@@ -134,7 +134,6 @@ test.describe('greyed pages while editing', () => {
     await expect(shown(page).getByTestId('search-status')).toHaveText('3 of 20');
     // The grid draws what is near the view only: the greyed pages there stay greyed.
     await expect(shown(page).locator('.tile.dim').first()).toBeVisible();
-    await expect(shown(page).getByTestId('results')).toBeVisible();
     // The new heading counts what was found below it.
     await expect(shown(page).locator('.heading-button[data-count]', { hasText: 'Between' })).toHaveAttribute('data-count', /^\d+ of \d+$/);
   });
@@ -172,15 +171,15 @@ test.describe('greyed pages under a finger, in a narrow viewer', () => {
     await touch(cdp, 'touchEnd', []);
     await page.waitForTimeout(100);
   }
-  /** The height between the line of the search and the strip of the selection, where the pages are. */
-  async function room(page: Page): Promise<{ left: number; lineBottom: number; stripTop: number }> {
-    const line = (await page.getByTestId('results').boundingBox())!;
+  /** The height between the toolbar and the strip of the selection, where the pages are. */
+  async function room(page: Page): Promise<{ left: number; barBottom: number; stripTop: number }> {
+    const bar = (await page.locator('.bar').boundingBox())!;
     const strip = (await page.getByTestId('selection').boundingBox())!;
-    return { left: Math.round(strip.y - (line.y + line.height)), lineBottom: Math.round(line.y + line.height), stripTop: Math.round(strip.y) };
+    return { left: Math.round(strip.y - (bar.y + bar.height)), barBottom: Math.round(bar.y + bar.height), stripTop: Math.round(strip.y) };
   }
 
   for (const width of [390, 360]) {
-    test(`at ${width}: held, a greyed page is selected, taps add its neighbours, and line and strip leave most of the height to the pages`, async ({ page, context }) => {
+    test(`at ${width}: held, a greyed page is selected, taps add its neighbours, and the strip leaves most of the height to the pages`, async ({ page, context }) => {
       await page.setViewportSize({ width, height: 844 });
       await greyedAttack(page);
       const cdp = await context.newCDPSession(page);
@@ -194,19 +193,15 @@ test.describe('greyed pages under a finger, in a narrow viewer', () => {
       await tile(page, '0:05').locator('.thumb').tap();
       expect(await selection(page)).toBe('0:03-0:05');
       await expect(page.locator('sectile-lightbox dialog')).toBeHidden();
-      // Both at once: the line below the toolbar and the strip below the grid.
-      await expect(page.getByTestId('results')).toBeVisible();
       await expect(page.getByTestId('selection')).toBeVisible();
       await expect(page.getByTestId('selection-count')).toHaveText('3 pages');
-      const { left, lineBottom, stripTop } = await room(page);
-      expect(stripTop).toBeGreaterThan(lineBottom);
+      const { left, barBottom, stripTop } = await room(page);
+      expect(stripTop).toBeGreaterThan(barBottom);
       expect(left).toBeGreaterThanOrEqual(844 * 0.7);
-      // Nothing of the line or the strip reaches out of the viewer.
-      for (const part of ['results', 'selection']) {
-        const box = (await page.getByTestId(part).boundingBox())!;
-        expect(box.x).toBeGreaterThanOrEqual(0);
-        expect(box.x + box.width).toBeLessThanOrEqual(width);
-      }
+      // Nothing of the strip reaches out of the viewer.
+      const strip = (await page.getByTestId('selection').boundingBox())!;
+      expect(strip.x).toBeGreaterThanOrEqual(0);
+      expect(strip.x + strip.width).toBeLessThanOrEqual(width);
       console.log(`room at ${width}: ${JSON.stringify(await room(page))}`);
       if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/joint-${width}.png` });
       // Taken out one by one, the selection ends and a tap enlarges again.

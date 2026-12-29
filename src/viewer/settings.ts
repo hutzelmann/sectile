@@ -16,8 +16,8 @@ const SWITCHES = {
   buttonWords: { key: 'sectile.button-words', unset: false },
 } as const;
 type Switch = keyof typeof SWITCHES;
-/** What becomes of the pages a search did not find, as the reader chose last: no row, the line of the results sets it. */
-const GREYED = 'sectile.greyed';
+/** What becomes of the pages a search did not find, as the reader chose last: no row, the panel of the search sets it. */
+const UNMATCHED = 'sectile.unmatched';
 /** The colours: one of three, kept unless it is that of the device. */
 const APPEARANCE = 'sectile.appearance';
 const LOOKS = { device: 'Like the device', light: 'Light', dark: 'Dark' } as const;
@@ -69,8 +69,9 @@ export class Settings implements ReactiveController {
     Object.assign(this.state, Object.fromEntries(names.map((name) => [name, read[name]])));
     // Light or dark is the element's colour scheme; that of the device leaves the element as the page has it.
     host.style.setProperty('--_scheme', this.state.appearance === 'device' ? '' : this.state.appearance);
-    const grey = readStoredFlag(GREYED);
-    if (!host.hasAttribute('unmatched') && (grey !== null || reset)) host.unmatched = grey ? 'grey' : 'hide';
+    // An earlier key held "greyed or not".
+    const kept = readStored(UNMATCHED) ?? (readStoredFlag('sectile.greyed') ? 'grey' : null);
+    if (!host.hasAttribute('unmatched') && (kept !== null || reset)) host.unmatched = kept === 'grey' || kept === 'headings' ? kept : 'hide';
   }
 
   /** Takes over the attributes of the host page that changed. */
@@ -79,26 +80,26 @@ export class Settings implements ReactiveController {
     if (names.length > 0) this.#apply(names);
   }
 
-  /** The reader chose "Hidden" or "Greyed" for the other pages under a search. */
-  greyed(grey: boolean): void {
-    storeFlag(GREYED, grey);
-    this.#tell('greyed');
+  /** The reader chose what becomes of the pages a search does not find. */
+  unmatched(value: string): void {
+    store(UNMATCHED, value);
+    this.#tell('unmatched');
   }
 
   /** A setting changed, here or in another viewer of the page; after "Reset settings" what else the viewer remembers is as at a first visit. */
   readonly #changed = (event: Event): void => {
     const { scroll, zoom, panels, toolbar } = this.#parts;
-    const what = (event as CustomEvent<Name | 'greyed' | 'reset'>).detail;
+    const what = (event as CustomEvent<Name | 'unmatched' | 'reset'>).detail;
     scroll.holdTop();
     // What the reader switched holds, whatever the host page's attribute began with; a reset begins anew.
-    if (what !== 'reset') return this.#apply(what === 'greyed' ? [] : [what], false);
+    if (what !== 'reset') return this.#apply(what === 'unmatched' ? [] : [what], false);
     this.#apply(NAMES, true, true);
     zoom.reset();
     panels.state.selection = false;
     toolbar.setOpen(true);
   };
 
-  #tell(what: Name | 'greyed' | 'reset'): void {
+  #tell(what: Name | 'unmatched' | 'reset'): void {
     window.dispatchEvent(new CustomEvent(SETTINGS_EVENT, { detail: what }));
   }
 

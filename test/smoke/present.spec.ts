@@ -133,7 +133,7 @@ test.describe('presentation', () => {
       window.addEventListener('fullscreenchange', hold, true);
       (window as unknown as { release: () => void }).release = () => held.forEach((target) => target.dispatchEvent(new Event('fullscreenchange', { bubbles: true, composed: true })));
     });
-    await page.getByTestId('results-present').click();
+    await page.keyboard.press('f');
     await expect.poll(() => full(page)).toBe(true);
     // Firefox takes this key for itself and leaves the full screen; Chromium hands it to the page.
     await page.keyboard.press('Escape');
@@ -142,7 +142,8 @@ test.describe('presentation', () => {
     await expect(dialog(page)).not.toHaveAttribute('open', '');
     await expect(page.locator('.tile').first()).toBeVisible();
     // And the next presentation is one like any other.
-    await page.getByTestId('results-present').click();
+    await page.locator('.tile .thumb').first().focus();
+    await page.keyboard.press('f');
     await expect.poll(() => full(page)).toBe(true);
     await expect(exit(page)).toBeAttached();
     await page.keyboard.press('Escape');

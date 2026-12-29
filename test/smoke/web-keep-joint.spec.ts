@@ -1,5 +1,6 @@
 /* What is kept on this device together with the search that greys pages, and with a finger held on a page. */
 import { expect, type Page } from '@playwright/test';
+import { chooseUnmatched } from './viewer-helpers.js';
 import { card, covered, open, pick, test, viewer } from './web-helpers.js';
 import { done, greyedFree, headings, here, name, startEditing } from './edit-helpers.js';
 import { keepOn, kept, stored } from './keep-helpers.js';
@@ -23,7 +24,7 @@ async function keptAndGreyed(page: Page): Promise<void> {
   await expect(viewer(page).locator('canvas.preview[data-ready]').first()).toBeVisible();
   await viewer(page).getByTestId('search').fill('anchor');
   await expect(viewer(page).getByTestId('search-status')).toHaveText(/^3( of |\/)20$/);
-  await viewer(page).getByTestId('others-grey').click();
+  await chooseUnmatched(viewer(page), 'grey');
   await expect(dim(page).first()).toBeVisible();
 }
 
@@ -34,10 +35,9 @@ async function comeBack(page: Page): Promise<void> {
   await expect(viewer(page).locator('canvas.preview[data-ready]').first()).toBeVisible({ timeout: 20000 });
 }
 
-/** Nothing of the search is there: no word, no line about the other pages, no page greyed or selected. */
+/** Nothing of the search is there: no word, no page greyed or selected. */
 async function plain(page: Page): Promise<void> {
   await expect(viewer(page).getByTestId('search')).toHaveValue('');
-  await expect(viewer(page).getByTestId('results')).toBeHidden();
   await expect(dim(page)).toHaveCount(0);
   expect(await selection(page)).toBe('');
 }

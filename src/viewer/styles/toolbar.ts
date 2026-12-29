@@ -278,7 +278,7 @@ export const toolbar = css`
   .search.has-status > input {
     padding-right: calc(var(--_small) + 96px);
   }
-  .narrow .search.has-status > input {
+  .search.short.has-status > input {
     padding-right: calc(var(--_small) + 60px);
   }
   /* A filled field has a cross to empty it, left of the options button. */
@@ -288,7 +288,7 @@ export const toolbar = css`
   .search.filled.has-status > input {
     padding-right: calc(2 * var(--_small) + 94px);
   }
-  .narrow .search.filled.has-status > input {
+  .search.short.filled.has-status > input {
     padding-right: calc(2 * var(--_small) + 58px);
   }
   .search.filled .search-status {
@@ -345,6 +345,15 @@ export const toolbar = css`
   .search-status:empty {
     display: none;
   }
+  /* Said, not seen. */
+  .said {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   .search-options .icon {
     width: 16px;
     height: 16px;
@@ -356,19 +365,37 @@ export const toolbar = css`
   .search-panel {
     width: min(440px, 100%);
   }
-  .switch {
+  .unmatched {
     display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    padding-bottom: 14px;
+    flex-direction: column;
+    margin: 0;
+    padding: 0 0 8px;
+    border: 0;
     border-bottom: 1px solid var(--_border);
+  }
+  .unmatched legend, .syntax caption {
+    padding: 0 0 6px;
+    color: var(--_muted);
+    font-size: 11px;
+    font-weight: var(--_bold);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .unmatched label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: var(--_small);
     cursor: pointer;
   }
-  .switch input {
+  .narrow .unmatched label {
+    min-height: 40px;
+  }
+  .unmatched input {
     flex: none;
     width: 16px;
     height: 16px;
-    margin: 1px 0 0;
+    margin: 0;
     accent-color: var(--_accent);
   }
   .syntax {
@@ -379,12 +406,6 @@ export const toolbar = css`
   }
   .syntax caption {
     text-align: left;
-    padding-bottom: 6px;
-    color: var(--_muted);
-    font-size: 11px;
-    font-weight: var(--_bold);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
   .syntax th {
     text-align: left;

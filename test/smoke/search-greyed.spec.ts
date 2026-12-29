@@ -1,15 +1,18 @@
 /* A search that keeps the pages it did not find in the overview, greyed. */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { dialog, heading, lightboxLabel, openDeck, textRead, tile } from './viewer-helpers.js';
+import { chooseUnmatched, dialog, heading, lightboxLabel, openDeck, textRead, tile } from './viewer-helpers.js';
 import { group, open as openPage, pick } from './web-helpers.js';
 
 type Viewer = HTMLElement & { unmatched: 'hide' | 'grey'; src: string | null; model: { frames: unknown[] } | null };
 interface Filter { query: string; count: number; total: number; unmatched: string }
 
 const search = (page: Page): Locator => page.getByTestId('search');
-const line = (page: Page): Locator => page.getByTestId('results');
-const hidden = (page: Page): Locator => page.getByTestId('others-hide');
-const greyed = (page: Page): Locator => page.getByTestId('others-grey');
+/** The choice in force, read in the panel of the search. */
+async function expectChosen(page: Page, value: string): Promise<void> {
+  await page.getByTestId('search-options').click();
+  await expect(page.getByTestId(`unmatched-${value}`)).toBeChecked();
+  await page.keyboard.press('Escape');
+}
 const among = (page: Page): Locator => page.getByTestId('lightbox-among');
 const thumb = (page: Page, label: string): Locator => tile(page, label).locator('.thumb');
 const stage = (page: Page): Locator => page.locator('sectile-lightbox .stage');
@@ -32,31 +35,26 @@ async function greyedAttack(page: Page): Promise<void> {
   await textRead(page);
   await search(page).fill('anchor');
   await expect(page.getByTestId('search-status')).toHaveText('7 of 54');
-  await greyed(page).click();
+  await chooseUnmatched(page, 'grey');
   await expect(tile(page, '0:05')).toHaveClass(/\bdim\b/);
 }
 
 test.describe('pages not found, greyed', () => {
-  test('the line of the search shows with a query only, says the count once, and switches between hidden and greyed (scenarios: Found without a hint, At rest, Greyed instead of hidden, Under a search)', async ({ page }) => {
+  test('the choice in the panel of the search greys the pages not found; no line comes and goes, and the search box says the count (scenarios: The count, Greyed instead of hidden)', async ({ page }) => {
     await openDeck(page);
     await textRead(page);
-    await expect(line(page)).toHaveCount(0);
+    const top = async (): Promise<number> => (await page.locator('.scroller').boundingBox())!.y;
+    const before = await top();
     expect(await count(page, '0. Organization')).toBe('13');
 
     await search(page).fill('anchor');
-    await expect(line(page)).toBeVisible();
-    await expect(line(page).getByRole('group', { name: 'Other pages in the overview' })).toHaveText(/Other pages in the overview:\s*Hidden\s*Greyed/);
-    await expect(hidden(page)).toHaveAttribute('aria-pressed', 'true');
-    await expect(greyed(page)).toHaveAttribute('aria-pressed', 'false');
-    // The count stands in the search box, and not a second time in the line.
     await expect(page.getByTestId('search-status')).toHaveText('7 of 54');
-    await expect(page.getByTestId('results-count')).toHaveCount(0);
+    // Nothing stands between the toolbar and the pages.
+    expect(await top()).toBe(before);
     await expect(tile(page, '0:05')).toHaveCount(0);
     expect(await count(page, '0. Organization')).toBe('2 of 13');
 
-    await greyed(page).click();
-    await expect(greyed(page)).toHaveAttribute('aria-pressed', 'true');
-    await expect(hidden(page)).toHaveAttribute('aria-pressed', 'false');
+    await chooseUnmatched(page, 'grey');
     // Every page is there again: those found as before, the others greyed and said so.
     await expect(tile(page, '0:03')).not.toHaveClass(/\bdim\b/);
     await expect(tile(page, '0:05')).toHaveClass(/\bdim\b/);
@@ -69,7 +67,6 @@ test.describe('pages not found, greyed', () => {
     expect(told[told.length - 2]).toEqual({ query: 'anchor', count: 7, total: 54, unmatched: 'hide' });
 
     await page.getByTestId('search-clear').click();
-    await expect(line(page)).toHaveCount(0);
     await expect(page.locator('.tile.dim')).toHaveCount(0);
     expect(await count(page, '0. Organization')).toBe('13');
   });
@@ -78,7 +75,7 @@ test.describe('pages not found, greyed', () => {
     await greyedAttack(page);
     await search(page).fill('');
     await search(page).fill('grading');
-    await expect(greyed(page)).toHaveAttribute('aria-pressed', 'true');
+    await expectChosen(page, 'grey');
     await expect(page.locator('.tile.dim').first()).toBeVisible();
 
     // Another PDF in the same viewer.
@@ -86,20 +83,20 @@ test.describe('pages not found, greyed', () => {
     await expect.poll(() => page.evaluate(() => (document.querySelector('sectile-viewer') as unknown as Viewer).model?.frames.length)).toBe(5);
     await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
     await search(page).fill('2');
-    await expect(greyed(page)).toHaveAttribute('aria-pressed', 'true');
+    await expectChosen(page, 'grey');
     await expect(page.locator('.tile.dim').first()).toBeVisible();
 
     // The choice is remembered: after a reload the others are greyed still, unless the host page says otherwise.
     await page.reload();
     await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
     await search(page).fill('anchor');
-    await expect(greyed(page)).toHaveAttribute('aria-pressed', 'true');
+    await expectChosen(page, 'grey');
     await page.evaluate(() => document.querySelector('sectile-viewer')!.setAttribute('unmatched', 'hide'));
-    await expect(hidden(page)).toHaveAttribute('aria-pressed', 'true');
+    await expectChosen(page, 'hide');
     await expect(page.locator('.tile.dim')).toHaveCount(0);
 
     await page.evaluate(() => document.querySelector('sectile-viewer')!.setAttribute('unmatched', 'grey'));
-    await expect(greyed(page)).toHaveAttribute('aria-pressed', 'true');
+    await expectChosen(page, 'grey');
     await expect(tile(page, '0:05')).toHaveClass(/\bdim\b/);
   });
 
@@ -144,18 +141,17 @@ test.describe('pages not found, greyed', () => {
     await expect(dialog(page)).not.toHaveAttribute('open', '');
     const top = async (): Promise<number> => (await tile(page, '1:02').boundingBox())!.y;
     const before = await top();
-    await greyed(page).click();
+    await chooseUnmatched(page, 'grey');
     await expect(page.locator('.tile.dim').first()).toBeAttached();
     await expect.poll(async () => Math.abs((await top()) - before)).toBeLessThanOrEqual(2);
-    await hidden(page).click();
+    await chooseUnmatched(page, 'hide');
     await expect(page.locator('.tile.dim')).toHaveCount(0);
     await expect.poll(async () => Math.abs((await top()) - before)).toBeLessThanOrEqual(2);
   });
 
-  test('presenting from the overview goes through the pages found, ends in the overview, and takes a greyed page in between in three steps (scenarios: Present these, Back to the overview, At the page chosen, Another page in between)', async ({ page }) => {
+  test('presenting from the overview goes through the pages found, ends in the overview, and takes a greyed page in between in three steps (scenarios: From the overview, Back to the overview, At the page chosen, Another page in between)', async ({ page }) => {
     await greyedAttack(page);
-    await expect(page.getByTestId('results-present')).toHaveText('Present these 7');
-    await page.getByTestId('results-present').click();
+    await page.keyboard.press('f');
     await expect.poll(() => full(page)).toBe(true);
     // The first page found, at its first step.
     await expect(lightboxLabel(page)).toHaveText('0:03');
@@ -185,7 +181,7 @@ test.describe('pages not found, greyed', () => {
 
   test('after a page from outside, the talk goes on where it left off, forwards and backwards (scenarios: On after a page in between, Back to where the talk stood)', async ({ page }) => {
     await greyedAttack(page);
-    await page.getByTestId('results-present').click();
+    await page.keyboard.press('f');
     await expect.poll(() => full(page)).toBe(true);
     await page.keyboard.press('Shift+ArrowRight');
     await page.keyboard.press('Shift+ArrowRight');
@@ -203,7 +199,7 @@ test.describe('pages not found, greyed', () => {
 
   test('two pages from outside in a row keep the place, and steps within a page are as ever (scenarios: Two in a row, Steps)', async ({ page }) => {
     await greyedAttack(page);
-    await page.getByTestId('results-present').click();
+    await page.keyboard.press('f');
     await expect.poll(() => full(page)).toBe(true);
     await page.keyboard.press('Shift+ArrowRight');
     await expect(lightboxLabel(page)).toHaveText('0:08');
@@ -226,7 +222,7 @@ test.describe('pages not found, greyed', () => {
 
   test('from the last page found, going on after a page from outside ends as without one (scenario: At the end)', async ({ page }) => {
     await greyedAttack(page);
-    await page.getByTestId('results-present').click();
+    await page.keyboard.press('f');
     await expect.poll(() => full(page)).toBe(true);
     await page.keyboard.press('End');
     await expect(lightboxLabel(page)).toHaveText('3:10');
@@ -242,7 +238,7 @@ test.describe('pages not found, greyed', () => {
 
   test('the large view says where Next leads from a page outside; another query ends the place (scenarios: Named, Another query)', async ({ page }) => {
     await greyedAttack(page);
-    await page.getByTestId('results-present').click();
+    await page.keyboard.press('f');
     await expect.poll(() => full(page)).toBe(true);
     for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowRight');
     await expect(lightboxLabel(page)).toHaveText('2:11');
@@ -287,7 +283,7 @@ test.describe('pages not found, greyed', () => {
     expect(await selection(page)).toBe('');
     await tile(page, '0:06').evaluate((element) => element.scrollIntoView({ block: 'start' }));
     await expect(tile(page, '0:03')).not.toBeInViewport();
-    await page.getByTestId('results-present').click();
+    await page.keyboard.press('f');
     await expect.poll(() => full(page)).toBe(true);
     await expect(lightboxLabel(page)).toHaveText('0:08');
     await page.keyboard.press('Escape');
@@ -313,7 +309,7 @@ test.describe('pages not found, greyed', () => {
     expect(await selection(page)).toBe('0:03, 0:04');
 
     // With the others hidden Ctrl+A takes the same seven.
-    await hidden(page).click();
+    await chooseUnmatched(page, 'hide');
     await thumb(page, '0:03').click();
     await page.keyboard.press('Control+a');
     await expect(page.getByTestId('selection-toggle')).toContainText('7');
@@ -344,31 +340,22 @@ test.describe('pages not found, greyed', () => {
     await expect(page.locator('.tile:not(.dim)').first()).toBeInViewport();
   });
 
-  test('nothing found greys every page and says so; the line is the one place for the choice, and the search panel rests the setting for empty sections (scenarios: Nothing found, Greyed)', async ({ page }) => {
+  test('nothing found greys every page, and the search box says so, aloud once (scenario: Nothing found)', async ({ page }) => {
     await greyedAttack(page);
     await search(page).fill('zzzzqqqq');
-    await expect(page.getByTestId('results-count')).toHaveText('No page matches “zzzzqqqq”.');
+    await expect(page.getByTestId('search-status')).toHaveText('0 of 54');
+    await expect(page.getByTestId('search-said')).toHaveText('No page matches “zzzzqqqq”.');
+    await expect(page.getByRole('status').filter({ hasText: 'No page matches' })).toHaveCount(1);
     await expect(page.getByTestId('empty')).toHaveCount(0);
     await expect(page.locator('.tile').first()).toHaveClass(/\bdim\b/);
     await expect(page.locator('.tile:not(.dim)')).toHaveCount(0);
-    await expect(greyed(page)).toHaveCount(0);
-
-    await search(page).fill('anchor');
-    await page.getByTestId('search-options').click();
-    await expect(page.getByTestId('search-panel').getByRole('checkbox')).toHaveCount(1);
-    await expect(page.getByTestId('keep-empty')).toBeDisabled();
-    await expect(page.locator('.ghost')).toHaveCount(0);
-    await hidden(page).click();
-    await expect(hidden(page)).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByTestId('keep-empty')).toBeEnabled();
-    await expect(tile(page, '0:05')).toHaveCount(0);
   });
 
   test('tags grey the pages that do not carry them (scenario: Tags)', async ({ page }) => {
     await openDeck(page, './?file=tags.pdf');
     await textRead(page);
     await search(page).fill('#exam');
-    await greyed(page).click();
+    await chooseUnmatched(page, 'grey');
     const found = await filters(page);
     const { count: tagged, total } = found[found.length - 1];
     expect(tagged).toBeGreaterThan(0);
@@ -383,7 +370,7 @@ test.describe('pages not found, greyed', () => {
     await page.getByTestId('tags-toggle').click();
     await page.locator('[data-testid="tag-chip"][data-tag="exam"] .facet-main').click();
     await expect(search(page)).toHaveValue('#exam');
-    await expect(greyed(page)).toHaveAttribute('aria-pressed', 'true');
+    await expectChosen(page, 'grey');
     await expect(page.locator('.tile.dim').first()).toBeVisible();
     await expect(page.locator('.tile:not(.dim)').first()).toBeVisible();
   });
@@ -392,7 +379,7 @@ test.describe('pages not found, greyed', () => {
     await openDeck(page, 'lecture.html?pdf=Offshore-Sailings-1-Networks.pdf&pdf=Offshore-Sailings-2-Storage.pdf');
     await textRead(page);
     await search(page).fill('journals');
-    await greyed(page).click();
+    await chooseUnmatched(page, 'grey');
     await expect(page.getByTestId('search-status')).not.toHaveText('');
     // The page found came into view, in the second PDF.
     expect(await count(page, 'Storage')).toMatch(/^[1-9]\d* of \d+$/);
@@ -411,8 +398,8 @@ test.describe('pages not found, greyed', () => {
     await openDeck(page, 'lecture.html?pdf=Offshore-Sailings-1-Networks.pdf&pdf=Offshore-Sailings-2-Storage.pdf');
     await textRead(page);
     await search(page).fill('storage');
-    await greyed(page).click();
-    await page.getByTestId('results-present').click();
+    await chooseUnmatched(page, 'grey');
+    await page.keyboard.press('f');
     await expect.poll(() => full(page)).toBe(true);
     const first = await lightboxLabel(page).textContent();
     await page.keyboard.press('Shift+ArrowRight');
@@ -517,32 +504,29 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-test.describe('the line of the search on a phone 360 px wide, by touch', () => {
+test.describe('the search on a phone 360 px wide, by touch', () => {
   test.use({ viewport: { width: 360, height: 740 }, hasTouch: true });
 
-  test('is one row with both buttons, each 40 px high, and the toolbar keeps its rows (scenario: Phone)', async ({ page }) => {
+  test('takes no height from the pages, and its panel holds the choice in rows 40 px high (scenario: Phone)', async ({ page }) => {
     await openPage(page);
     await pick(page, 'Offshore-Sailings-1-Networks.pdf', 'Offshore-Sailings-2-Storage.pdf', 'Offshore-Sailings-3-Passages.pdf');
     await group(page);
     await page.getByTestId('lecture-open').click();
     const shown = page.locator('sectile-viewer:not([hidden])');
     await expect(shown.locator('canvas.preview[data-ready]').first()).toBeVisible();
-    const bar = async (): Promise<number> => (await shown.locator('.bar').boundingBox())!.height;
-    const before = await bar();
+    const top = async (): Promise<number> => (await shown.locator('.scroller').boundingBox())!.y;
+    const before = await top();
     await shown.getByTestId('search').fill('journals');
-    await expect(shown.getByTestId('results')).toBeVisible();
-    expect(await bar()).toBe(before);
-    const row = (await shown.getByTestId('results').boundingBox())!;
-    expect(row.height).toBeLessThanOrEqual(48);
-    for (const id of ['others-hide', 'others-grey']) {
-      const box = (await shown.getByTestId(id).boundingBox())!;
-      expect(box.height).toBe(40);
-      expect(box.x + box.width).toBeLessThanOrEqual(360);
+    await expect(shown.getByTestId('search-status')).toHaveText(/^\d+\/\d+$/);
+    expect(await top()).toBe(before);
+    await shown.getByTestId('search-options').tap();
+    for (const value of ['hide', 'headings', 'grey']) {
+      const row = (await shown.locator(`label:has([data-testid="unmatched-${value}"])`).boundingBox())!;
+      expect(row.height).toBeGreaterThanOrEqual(40);
+      expect(row.x + row.width).toBeLessThanOrEqual(360);
     }
-    await expect(shown.getByTestId('results')).toContainText('Other pages:');
-    await shown.getByTestId('others-grey').tap();
-    await expect(shown.locator('.tile.dim').first()).toBeVisible();
-    // Nothing of the line is cut off.
-    expect(await shown.getByTestId('results').evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await shown.getByTestId('unmatched-grey').tap();
+    await expect(shown.locator('.tile.dim').first()).toBeAttached();
+    await expect(shown.getByTestId('search-panel')).toBeVisible();
   });
 });

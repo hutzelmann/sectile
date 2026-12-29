@@ -1,17 +1,5 @@
-/* Where a presentation begun from the overview starts. */
-
-/**
- * Where "Present these" starts: at the one page selected if it is one of them, else where a
- * talk through these pages stopped (`resume`) before their last, else at the first of them.
- */
-export function presentFirst(found: readonly number[], selected: ReadonlySet<number>, resume: number | null): number | null {
-  const [one] = selected.size === 1 ? [...selected] : [];
-  // The page a talk was left on is selected by that: it is the talk's place, not a choice of its own.
-  if (one !== undefined && one !== resume && found.includes(one)) return one;
-  // A talk that ran to its end begins anew.
-  if (resume !== null && found.includes(resume) && resume !== found[found.length - 1]) return resume;
-  return found[0] ?? null;
-}
+/* Presenting from the overview: where it starts, and the way there. */
+import type { ViewerParts } from './parts.js';
 
 /**
  * Where a presentation begun from the overview starts: at the one page selected, else at the
@@ -22,4 +10,26 @@ export function presentStart(found: readonly number[], selected: ReadonlySet<num
   if (selected.size === 1) return [...selected][0];
   if (found.length === 0) return null;
   return found.find((index) => index >= (top ?? 0)) ?? found[found.length - 1];
+}
+
+/**
+ * Presents from the overview; leaving the presentation leads back to it. False where the browser
+ * has no full screen. `chosen` is the page to begin at.
+ */
+export function presentFound(parts: ViewerParts, chosen: number | null = null): boolean {
+  const model = parts.document.model;
+  if (!model || !globalThis.document.fullscreenEnabled) return false;
+  const start = chosen ?? presentStart(parts.search.order(), parts.selection.state.selected, parts.scroll.topFrame());
+  const frame = start === null ? undefined : model.frames[start];
+  if (!frame) return false;
+  // The first step: a talk builds the page up.
+  parts.opening.activate({ frame, step: 0, whole: true });
+  const lightbox = parts.host.renderRoot.querySelector('sectile-lightbox');
+  // Within the reader's click still, which the browser asks for before it gives the full screen.
+  void parts.host.updateComplete.then(() => lightbox?.updateComplete).then(() => {
+    if (!parts.opening.state.position) return;
+    parts.opening.fromOverview = true;
+    lightbox?.present();
+  });
+  return true;
 }

@@ -49,8 +49,7 @@ Name the PDF.js worker script in `worker-src` (`pdfjs-dist/build/pdf.worker.min.
 | `overlays` | `collapse` (default), `expand` | One card per page, or one per step of a page that builds up. |
 | `no-read-titles` | flag | Do not [read titles from the pages](any-pdf.md#titles-read-from-the-pages). |
 | `toc-numbers` | `slides` (default), `pages` | Beside a heading in the contents: the number of its cards, or the page it starts on. |
-| `empty-sections` | `hide` (default), `keep` | Sections without a match under a search. |
-| `unmatched` | `hide`, `grey` | The pages a search does not find: left out, or kept in the overview greyed. Without it: as the reader chose last ("Hidden" or "Greyed"), else `hide`. |
+| `unmatched` | `hide`, `headings`, `grey` | The pages a search does not find: left out; left out with every heading kept, and a placeholder in a section without a match (where the PDF has no headings, as `hide`); or kept in the overview greyed. Without it: as the reader chose last in the search panel, else `hide`. |
 | `plain-previews` | flag | Do not sharpen and darken small previews. |
 | `related-only` | flag | Show only the selected pages and those linked with them. |
 | `missing-features` | `show` (default), `hide` | Whether the viewer offers to [add sections](sections.md) to a PDF without them. |
@@ -109,7 +108,7 @@ or `unreadable`.
 | `pagechange` | [the page shown](#the-page-shown), or `null` | Another page is shown enlarged, or none any more. |
 | `largeview` | `{ open }` | The enlarged page opened or closed. |
 | `selectionchange` | `{ labels, text, frames }` | The selection changed. `text` is the range text. On a touch screen a finger held on a page selects it, so the event comes from there too. |
-| `filter` | `{ query, count, total, unmatched }` | The search result changed: cards found, of all cards, and what becomes of the others (`hide` or `grey`). |
+| `filter` | `{ query, count, total, unmatched }` | The search result changed: cards found, of all cards, and what becomes of the others (`hide`, `headings` or `grey`). |
 | `outlinechange` | `{ given }` | The headings changed; `given`: they come from `outline`. |
 | `outlinecheck` | `{ share, off, shift }` | The titles of `outline` were looked for on their pages: the share found, the pages not found, a shift that would fit better. |
 | `sectionsanswer` | `{ text, names, undone, removed }` | The visitor added sections from an assistant's answer: all that was pasted, and the PDFs that got sections. `removed`: the sections given for the PDFs of `names` were removed. `undone`: the last of either was undone. |
@@ -233,7 +232,7 @@ numbers and the words `light` and `dark`: no name, no text and nothing else of a
 |---|---|
 | `sectile.appearance` | `light` or `dark`; absent for the colours of the device |
 | `sectile.talk-line`, `sectile.minimap`, `sectile.button-words` | `1` or `0`: the three switches |
-| `sectile.greyed` | `1` or `0`: the other pages under a search are greyed or hidden |
+| `sectile.unmatched` | `hide`, `headings` or `grey`: what becomes of the pages a search does not find |
 | `sectile.zoom`, `sectile.zoom-fills` | the card width in pixels, and whether whole columns filled the row |
 | `sectile.selection`, `sectile.changes` | `1` or `0`: the selection panel and the bar under the toolbar are open |
 | `sectile.click-hint` | `1`: a mouse was told that a double click enlarges |

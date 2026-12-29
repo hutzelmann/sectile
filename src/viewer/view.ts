@@ -126,7 +126,7 @@ export class GridView implements ReactiveController {
    * matches changed and the grid holds every page anyway, greyed or not, no row moves.
    */
   update(has: (key: string) => boolean, refiltered: boolean): boolean {
-    const keys = ['model', 'tileWidth', 'rowWidth', 'collapsed', 'piled', 'unfolded', 'overlays', 'emptySections', 'unmatched'];
+    const keys = ['model', 'tileWidth', 'rowWidth', 'collapsed', 'piled', 'unfolded', 'overlays', 'unmatched'];
     const other = !this.#layout || keys.some(has);
     if (!other && !refiltered && !has('matches')) return false;
     const model = this.#parts.document.model;
@@ -171,7 +171,7 @@ export class GridView implements ReactiveController {
       expandAll: this.#parts.host.overlays === 'expand',
       matches,
       shownHeadings: matches ? this.#shown : null,
-      keepEmptySections: this.#parts.host.emptySections === 'keep',
+      keepEmptySections: this.#parts.search.keepsHeadings,
     });
   }
 

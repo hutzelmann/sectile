@@ -107,6 +107,6 @@ export interface FilterDetail {
   /** Number of frames shown. */
   count: number;
   total: number;
-  /** What becomes of the frames not found: left out of the grid, or kept there greyed. */
-  unmatched: 'hide' | 'grey';
+  /** What becomes of the frames not found: left out of the grid, left out with every heading kept, or kept there greyed. */
+  unmatched: 'hide' | 'headings' | 'grey';
 }

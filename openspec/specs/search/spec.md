@@ -3,14 +3,15 @@
 ## Purpose
 
 Lets the reader find slides by typing words, tolerating typos, and reduces the grid to the slides
-that match, or keeps the others in it greyed.
+that match; the reader may keep every heading, or the others greyed.
 
 ## Requirements
 
 ### Requirement: Search filters the grid
 While the search box holds a query, the grid SHALL show only frames that match, unless the
 reader or the host page chose to keep the others greyed (see "Pages not found, greyed"). A
-heading with no remaining frame below it SHALL be hidden. Clearing the query SHALL restore the
+heading with no remaining frame below it SHALL be hidden, unless the headings are to stay (see
+"Headings stay"). Clearing the query SHALL restore the
 full grid and SHALL keep what was found in view, among all the others again. A new query SHALL
 open folded sections and piles, so that no match is hidden in them.
 
@@ -89,11 +90,10 @@ with it. Typo tolerance SHALL NOT apply to exclusions.
 - **THEN** the frame is still shown
 
 ### Requirement: Syntax help
-The search box SHALL offer a panel that explains the syntax with examples and holds the options
-of the search. The panel SHALL close on Escape and on a click into the grid. In a deck with tags,
+The search box SHALL offer a panel that holds, at its top, the choice for pages that do not
+match, and explains the syntax with examples below it. The panel SHALL close on Escape and on a click into the grid. In a deck with tags,
 the panel SHALL also explain `#tag` and `-#tag` with a tag of that deck. It SHALL hold neither
-the keys, which "About this PDF" lists, nor a second control for what becomes of the pages not
-found: the line below the toolbar is the one place for that. Where the panel is taller than the
+the keys, which "About this PDF" lists. Where the panel is taller than the
 grid, as on a phone held sideways, it SHALL scroll.
 
 #### Scenario: Opening the help
@@ -109,26 +109,103 @@ grid, as on a phone held sideways, it SHALL scroll.
 - **THEN** it lists an example `#task` and an example `-#task`, and in the fixture deck without
   tags it lists neither
 
-### Requirement: Sections without a match
-By default a heading with no remaining frame below it SHALL be hidden. With the setting
-`emptySections` at `keep`, every heading SHALL stay, and where none of a section's own frames
-match, one placeholder of the size of a tile SHALL stand in their place. The reader SHALL be able
-to switch between the two in the search panel; the host page by the attribute `empty-sections`.
-While the pages not found are kept greyed, no section is without a page: the setting SHALL have
-no effect and its switch SHALL be disabled and say why.
+### Requirement: The choice for pages that do not match
+The panel of the search SHALL hold one choice, radio buttons in one group named "Pages that do
+not match": "Hidden" (the default), "Hidden, headings stay" and "Greyed, in their places". None
+SHALL be disabled, and none SHALL need more than its words. In a PDF without headings "Hidden,
+headings stay" SHALL NOT be offered, and a remembered choice of it SHALL act as "Hidden" there
+without being forgotten. The choice SHALL take effect at once, also before anything is typed,
+and SHALL leave the panel open. No other control SHALL hold it, and no line SHALL appear below
+the toolbar under a search.
 
-#### Scenario: Sections kept
-- **WHEN** `emptySections` is `keep` and a query matches one frame in one section
+The choice SHALL stay for later searches, for another PDF opened in the same viewer and for
+later visits in this browser; "Reset settings" SHALL forget it. The host page SHALL be able to
+set it with the attribute `unmatched` (`hide`, `headings` or `grey`), which then decides.
+
+Changing it SHALL keep the page the reader was at where it is: the one selected alone, gone to,
+or enlarged last, where it is in view; else the first page found that is in view, near the place
+where it stood; else, with no page found in view, the view SHALL go to the next page found after
+it, else to the last one before it.
+
+#### Scenario: By keyboard
+- **WHEN** the reader opens the panel by key, tabs to the choice and presses Down twice
+- **THEN** "Greyed, in their places" is chosen, the panel stays open, and Escape closes it and
+  gives the focus back to its button
+
+#### Scenario: No headings
+- **WHEN** "Hidden, headings stay" was chosen and a PDF without bookmarks is shown
+- **THEN** the panel offers the two other choices with "Hidden" checked, and in the fixture deck
+  opened afterwards "Hidden, headings stay" is checked
+
+#### Scenario: Remembered
+- **WHEN** the reader chooses "Greyed, in their places", reloads the page and searches again
+- **THEN** it is checked and the other pages are greyed; after "Reset settings" "Hidden" is
+
+#### Scenario: The host decides
+- **WHEN** another choice was made at an earlier visit and the host page sets `unmatched="hide"`
+- **THEN** "Hidden" is checked
+
+#### Scenario: The place stays
+- **WHEN** the reader has enlarged and closed `1:02`, a page found, and chooses "Greyed, in their
+  places", then "Hidden"
+- **THEN** `1:02` stays where it is on the screen both times
+
+#### Scenario: To greyed among several PDFs
+- **WHEN** five PDFs are one overview, `anchor` finds 7 pages, all in the last PDF, the others
+  are hidden so that the first page found stands near the top, and the reader chooses "Greyed,
+  in their places"
+- **THEN** that page is still in view near where it stood, behind the 50 greyed pages of the
+  other PDFs
+
+#### Scenario: Back to hidden
+- **WHEN** the reader has scrolled on to a page found further behind and chooses "Hidden"
+- **THEN** that page is still in view
+
+#### Scenario: No page found in view
+- **WHEN** only greyed pages are in view, at the head of the overview, and the reader chooses
+  "Hidden"
+- **THEN** the first page found after the place is in view
+
+#### Scenario: Phone
+- **WHEN** the web page shows several PDFs 360 pixels wide by touch and the reader searches and
+  opens the panel
+- **THEN** the pages begin where they began without a search, and each choice is a row at least
+  40 px high
+
+### Requirement: Headings stay
+With "Hidden, headings stay", every heading SHALL stay, and where none of a section's own frames
+match, one placeholder of the size of a tile SHALL stand in their place.
+
+#### Scenario: Headings stay
+- **WHEN** the choice is "Hidden, headings stay" and a query matches one frame in one section
 - **THEN** all headings are shown, that section shows its frame, and every other section that has
   frames of its own shows one placeholder saying that nothing matches
 
-#### Scenario: Switching while filtered
-- **WHEN** the reader turns the switch on while a matching frame is in view
-- **THEN** that frame stays in view
+### Requirement: The count in the search box
+While a search or a filter holds, also a filter without a query, the search box SHALL say how
+many of the pages it lets through, as "7 of 54"; in a narrow viewer, and where the box is
+narrower than 250 px for the words on the buttons, as "7/54". The count SHALL be said nowhere
+else on the screen. What the screen does not otherwise announce SHALL be announced once: the
+count of a filter without a query or one that narrows it, and that no page matches where the
+grid keeps its pages or headings.
 
-#### Scenario: Greyed
-- **WHEN** `emptySections` is `keep`, the other pages are greyed and a query matches one frame
-- **THEN** no placeholder is shown, and the switch in the search panel is disabled
+#### Scenario: The count
+- **WHEN** the reader types `anchor` on the fixture deck
+- **THEN** the search box says "7 of 54" and the pages begin where they began before
+
+#### Scenario: A filter without a query
+- **WHEN** "related only" leaves 5 of the 54 pages and the search box is empty
+- **THEN** the search box says "5 of 54"
+
+#### Scenario: Nothing found
+- **WHEN** the others are greyed and the reader types a word no page holds
+- **THEN** every card is greyed, the search box says "0 of 54", and that no page matches the word
+  is announced once
+
+#### Scenario: Nothing found, hidden
+- **WHEN** the others are hidden and the reader types a word no page holds
+- **THEN** the empty grid says that no page matches the word, and it is not announced a second
+  time
 
 ### Requirement: Matching headings keep their section
 When a heading matches the query, all frames below it SHALL be shown.
@@ -173,7 +250,7 @@ The text of all steps of a frame SHALL count as the text of that frame.
 ### Requirement: Filter change is announced
 The viewer SHALL fire a `filter` event with the query and the number of matching frames whenever
 the search result changes, also when the number stays the same. The event SHALL say what becomes
-of the frames not found (`unmatched`: `hide` or `grey`), and SHALL fire also when that is
+of the frames not found (`unmatched`: `hide`, `headings` or `grey`), and SHALL fire also when that is
 switched while a search or filter holds.
 
 #### Scenario: Host shows a count
@@ -181,12 +258,12 @@ switched while a search or filter holds.
 - **THEN** the host receives a `filter` event with the count 12 and `unmatched` `hide`
 
 #### Scenario: Switched
-- **WHEN** the reader then chooses "Greyed"
+- **WHEN** the reader then chooses "Greyed, in their places"
 - **THEN** the host receives a `filter` event with the count 12 and `unmatched` `grey`
 
 ### Requirement: Groups without a match
 By default a group with no remaining frame SHALL be hidden with its name, and the tiles that
-remain SHALL close up in the row. With `emptySections` at `keep`, such a group SHALL keep its
+remain SHALL close up in the row. Where the headings stay, such a group SHALL keep its
 name and its surface, with one placeholder of the size of a tile in the place of its tiles; the
 tiles of the next group SHALL follow the placeholder in the same row.
 
@@ -195,12 +272,12 @@ tiles of the next group SHALL follow the placeholder in the same row.
 - **THEN** the grid shows the name "Topic 2" above `1:12` and no "Topic 1"
 
 #### Scenario: Group kept
-- **WHEN** `emptySections` is `keep` and the same query is active, at five tiles per row
+- **WHEN** the headings stay and the same query is active, at five tiles per row
 - **THEN** "Topic 1" stands above one placeholder saying that nothing matches, and "Topic 2"
   with `1:12` follows it in the same row
 
 #### Scenario: Folded group under a kept search
-- **WHEN** "Topic 1" is folded, `emptySections` is `keep` and the same query is active
+- **WHEN** "Topic 1" is folded, the headings stay and the same query is active
 - **THEN** "Topic 1" shows its stub and no placeholder
 
 ### Requirement: Tag terms in the syntax
@@ -279,12 +356,10 @@ toolbar is short of room, the zoom slider SHALL give way first; the toolbar SHAL
   cut off
 
 ### Requirement: Pages not found, greyed
-The viewer SHALL offer a second way to treat the frames a search or filter does not let through:
-they stay in the grid where they are, greyed, with every heading. Hiding them SHALL stay the
-default. The choice SHALL hold for everything that filters: words, tags, exclusions, `OR`, page
-numbers, the tag panel, "related only" and the filters of extensions. It SHALL stay for later
-searches, for another PDF opened in the same viewer and for later visits in this browser. The host
-page SHALL be able to set it with the attribute `unmatched` (`hide` or `grey`), which then decides.
+With "Greyed, in their places" the frames a search or filter does not let through SHALL stay in
+the grid where they are, greyed, with every heading. This SHALL hold for everything that filters:
+words, tags, exclusions, `OR`, page numbers, the tag panel, "related only" and the filters of
+extensions.
 
 A greyed card SHALL be told from the others at a glance in light and dark and on every chapter
 colour, not by colour alone: its accessible name SHALL end in ", not found". Its number and title
@@ -294,7 +369,7 @@ found.
 
 #### Scenario: Greyed instead of hidden
 - **WHEN** the reader types `anchor` on the fixture deck, which finds 7 of 54, and chooses
-  "Greyed"
+  "Greyed, in their places"
 - **THEN** the grid holds all 54 cards under all headings, 7 as before and 47 greyed, and the
   name of a greyed card ends in ", not found"
 
@@ -323,73 +398,6 @@ found.
 - **WHEN** greyed cards are shown in light and in dark on each of the six chapter colours
 - **THEN** number and title of each have a contrast of at least 4.5 : 1 against the caption's
   ground
-
-### Requirement: The line of the search
-While a search or filter holds, a line directly below the toolbar SHALL hold a switch of two
-buttons with words, "Hidden" and "Greyed", in a group named "Other pages in the overview"
-("Other pages:" in a narrow viewer), with the one in
-force marked as pressed. Switching SHALL keep the page the reader was at where it is: the one
-selected alone, gone to, or enlarged last, where it is in view; else the first page found that
-is in view, near the place where it stood; else, with no page found in view, the view SHALL go
-to the next page found after it, else to the last one before it. Without a search or filter the line
-SHALL NOT be there. Where the browser allows the full screen, the line SHALL hold a button that
-presents the pages found (see presentation). The number found SHALL be said once: in the search
-box; the line SHALL say a count only where the search box says none, and SHALL say so when
-nothing was found. Where every page is found, the switch SHALL be absent. The search panel SHALL
-hold the same choice as a switch. In a narrow viewer the line SHALL be one row, and its buttons
-40 px high where the pointer is a finger. The reader's choice of "Hidden" or "Greyed" SHALL be
-remembered in this browser as the zoom is, and "Reset settings" SHALL forget it; the attribute
-`unmatched` of the host page SHALL decide where it is set.
-
-#### Scenario: Remembered
-- **WHEN** the reader chooses "Greyed", reloads the page and searches again
-- **THEN** "Greyed" is pressed and the other pages are greyed; after "Reset settings" "Hidden" is
-
-#### Scenario: The host decides
-- **WHEN** "Greyed" was chosen at an earlier visit and the host page sets `unmatched="hide"`
-- **THEN** "Hidden" is pressed
-
-#### Scenario: Found without a hint
-- **WHEN** the reader types `anchor` on the fixture deck
-- **THEN** below the toolbar "Other pages in the overview:" stands before "Hidden", pressed,
-  and "Greyed", and the count "7 of 54" stands in the search box only
-
-#### Scenario: The place stays
-- **WHEN** the reader has enlarged and closed `1:02`, a page found, and chooses "Greyed", then
-  "Hidden"
-- **THEN** `1:02` stays where it is on the screen both times
-
-#### Scenario: At rest
-- **WHEN** the search is cleared
-- **THEN** the line is gone
-
-#### Scenario: To greyed among several PDFs
-- **WHEN** five PDFs are one overview, `anchor` finds 7 pages, all in the last PDF, the others
-  are hidden so that the first page found stands near the top, and the reader chooses "Greyed"
-- **THEN** that page is still in view near where it stood, behind the 50 greyed pages of the
-  other PDFs
-
-#### Scenario: Back to hidden
-- **WHEN** the reader has scrolled on to a page found further behind and chooses "Hidden"
-- **THEN** that page is still in view
-
-#### Scenario: No page found in view
-- **WHEN** only greyed pages are in view, at the head of the overview, and the reader chooses
-  "Hidden"
-- **THEN** the first page found after the place is in view
-
-#### Scenario: Nothing found
-- **WHEN** the others are greyed and the reader types a word no page holds
-- **THEN** every card is greyed and the line says that no page matches the word
-
-#### Scenario: Nothing found, said once
-- **WHEN** the others are hidden and the reader types a word no page holds
-- **THEN** the empty grid says that no page matches the word, and the line above it
-  does not say it a second time
-
-#### Scenario: Phone
-- **WHEN** the web page shows several PDFs 360 pixels wide by touch and the reader searches
-- **THEN** the line is one row with both buttons and "Present", and the toolbar keeps its rows
 
 ### Requirement: Where a search among greyed pages leads
 While the pages not found are greyed, a new query SHALL leave the grid where it is when a page

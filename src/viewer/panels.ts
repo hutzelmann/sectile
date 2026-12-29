@@ -83,15 +83,23 @@ function renderInfo({ model, name, bytes, structure, read, go, others, keys }: I
     </div>`;
 }
 
-/** The panel below the search box: what to do with empty sections, and the syntax. */
-function renderOptions(tag: Tag | null, keepEmpty: boolean, onKeepEmpty: (keep: boolean) => void, lacking: boolean, grey: boolean): TemplateResult {
+/** What can become of the pages that do not match, in the order offered. */
+const UNMATCHED = { hide: 'Hidden', headings: 'Hidden, headings stay', grey: 'Greyed, in their places' } as const;
+type Unmatched = keyof typeof UNMATCHED;
+
+/** The panel below the search box: what becomes of the pages that do not match, and the syntax. */
+function renderOptions(tag: Tag | null, chosen: string, headed: boolean, choose: (unmatched: Unmatched) => void): TemplateResult {
+  // A PDF without headings has none that could stay: the choice remembered acts as "Hidden" there.
+  const offered = (Object.keys(UNMATCHED) as Unmatched[]).filter((value) => headed || value !== 'headings');
+  const checked = offered.find((value) => value === chosen) ?? 'hide';
   return html`
     <div class="popover search-panel" data-testid="search-panel" role="group" aria-label="Search options" tabindex="-1">
-      <label class="switch">
-        <input type="checkbox" data-testid="keep-empty" .checked=${keepEmpty} ?disabled=${grey}
-          @change=${(event: Event) => onKeepEmpty((event.target as HTMLInputElement).checked)} />
-        <span>Keep sections without a match, with a placeholder${lacking ? ' (this PDF has no sections)' : grey ? ' (while the other pages are hidden)' : ''}</span>
-      </label>
+      <fieldset class="unmatched">
+        <legend>Pages that do not match</legend>
+        ${offered.map((value) => html`
+          <label><input type="radio" name="unmatched" data-testid="unmatched-${value}" .checked=${value === checked}
+            @change=${() => choose(value)} /><span>${UNMATCHED[value]}</span></label>`)}
+      </fieldset>
       <table class="syntax">
         <caption>How to search</caption>
         <tr><th><code>rye bread</code></th><td>both words, in any order; small typos are fine</td></tr>
@@ -173,17 +181,18 @@ export interface SearchState {
   total: number;
   /** Slides the search finds; null without one. */
   found: number | null;
-  narrow: boolean;
+  /** Little room in the box. */
+  short: boolean;
   /** Share of the slide text that is read. */
   read: number;
   /** Previews carried over a rebuild that are not checked against the new version yet. */
   checking: number;
 }
 
-/** The words beside the search box. The count is that of the search, also while "related only" shows fewer slides. */
-export function searchStatus({ total, found, narrow, read, checking }: SearchState): string {
-  // Little room beside the typed words on a phone: the count only.
-  if (narrow) return found !== null ? `${found}/${total}` : '';
+/** The words beside the search box: how many pages the query and the filters let through, and what is still being done. */
+export function searchStatus({ total, found, short, read, checking }: SearchState): string {
+  // Little room beside the typed words: the count only.
+  if (short) return found !== null ? `${found}/${total}` : '';
   const parts: string[] = [];
   if (found !== null) parts.push(`${found} of ${total}`);
   if (read < 1) parts.push(`reading ${Math.round(read * 100)} %`);
@@ -437,9 +446,8 @@ export class Panels implements ReactiveController {
   }
 
   options(): TemplateResult {
-    return renderOptions(this.#parts.document.model?.tags[0] ?? null, this.#parts.host.emptySections === 'keep', (keep) => {
-      this.#parts.scroll.keepPlace();
-      this.#parts.host.emptySections = keep ? 'keep' : 'hide';
-    }, this.#parts.missing.dimmed, this.#parts.search.greys);
+    const model = this.#parts.document.model;
+    return renderOptions(model?.tags[0] ?? null, this.#parts.host.unmatched, (model?.headings.length ?? 0) > 0,
+      (unmatched) => this.#parts.search.treat(unmatched));
   }
 }

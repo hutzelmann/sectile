@@ -7,7 +7,7 @@ import { SearchIndex } from '../core/search.js';
 import type { FilterDetail } from './details.js';
 import { throughFilters } from './filters.js';
 import { searchStatus } from './panels.js';
-import { presentFound } from './results.js';
+import { presentFound } from './start.js';
 import { drawn, type ViewerParts } from './parts.js';
 
 export class Search implements ReactiveController {
@@ -55,6 +55,11 @@ export class Search implements ReactiveController {
   /** True where the pages outside the matches stay in the grid, greyed. */
   get greys(): boolean {
     return this.#parts.host.unmatched === 'grey';
+  }
+
+  /** True where every heading stays, with a placeholder for a section without a match. */
+  get keepsHeadings(): boolean {
+    return this.#parts.host.unmatched === 'headings';
   }
 
   /** The pages the grid lays out; null for all: without a filter, and where the others are greyed. */
@@ -267,11 +272,11 @@ export class Search implements ReactiveController {
   }
 
   /** The reader chose what becomes of the pages not found: what is at the top stays there. */
-  treat(unmatched: 'hide' | 'grey'): void {
+  treat(unmatched: FilterDetail['unmatched']): void {
     if (unmatched === this.#parts.host.unmatched) return;
     this.#parts.scroll.show(this.#chosenPlace());
     this.#parts.host.unmatched = unmatched;
-    this.#parts.settings.greyed(unmatched === 'grey');
+    this.#parts.settings.unmatched(unmatched);
     if (this.state.matches) this.#tell();
   }
 
@@ -313,12 +318,29 @@ export class Search implements ReactiveController {
     return `No page matches “${query}”.${this.state.progress < 1 ? ' The text is still being read.' : ''}`;
   }
 
+  /** The count in the search box: of the pages that the query and the filters let through. */
   status(): string {
     const model = this.#parts.document.model;
-    // A box that gave its room to the words of the buttons has none for this: the line of the search says the count.
-    return model && !this.#parts.toolbar.state.squeezed ? searchStatus({
-      total: model.frames.length, found: this.#found?.size ?? null, narrow: this.#parts.view.state.narrow,
+    return model ? searchStatus({
+      total: model.frames.length, found: this.state.matches?.size ?? null, short: this.short,
       read: this.state.progress, checking: this.#parts.previews.state.checking,
     }) : '';
+  }
+
+  /** Little room in the box: on a phone, and where it gave room to the words of the buttons. */
+  get short(): boolean {
+    return this.#parts.view.state.narrow || this.#parts.toolbar.state.squeezed;
+  }
+
+  /**
+   * What the search box says aloud, unseen: that no page matches where the grid keeps its pages or headings and so does
+   * not say it, and the count of a filter without a query or one that narrows it.
+   */
+  said(): string {
+    const { matches } = this.state;
+    const total = this.#parts.document.model?.frames.length;
+    if (!matches || total === undefined) return '';
+    if (matches.size === 0) return this.#parts.view.layout?.rows.length === 0 ? '' : this.emptyWords();
+    return this.#found?.size === matches.size ? '' : `${matches.size} of ${total} pages shown`;
   }
 }

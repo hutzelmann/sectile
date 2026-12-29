@@ -477,7 +477,7 @@ and in a narrow viewer, none shows. "Fit" means that the toolbar has one row and
 view, with the button of the selection, keeps 120 px. For the words the search box SHALL get
 narrower, down to 180 px, and the zoom slider SHALL shrink and, where that is not enough, go,
 its two buttons staying; both before the words go. While the search box is narrower than 250 px
-it SHALL show no count, and the line of the search SHALL say the count instead. While "Words on
+it SHALL say its count short, as in a narrow viewer. While "Words on
 buttons" is on and the words do not fit, Settings SHALL say under the switch "The window is too
 narrow for them now."; it SHALL say nothing there while the switch is off or the words show. Which words show SHALL NOT depend on the
 section in view. What fits SHALL be measured anew when a control of the host page changes its
@@ -508,8 +508,8 @@ which a host page can show those of its own controls.
 #### Scenario: Room from the search box and the slider
 - **WHEN** the words are switched on, on the web page 1280 px wide with one PDF, and the reader
   searches
-- **THEN** the words show on one row, the search box is at least 180 px wide and holds no count,
-  and the line of the search says it
+- **THEN** the words show on one row, the search box is at least 180 px wide and says its count
+  short, with room for the typed words
 
 #### Scenario: Switched
 - **WHEN** the reader switches "Words on buttons" on, on the web page 1600 px wide

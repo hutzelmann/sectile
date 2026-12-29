@@ -155,47 +155,25 @@ on leaving. A refusal SHALL NOT disturb the presentation.
 - **THEN** the screen lock was requested once and released
 
 ### Requirement: Presenting from the overview
-Where the browser allows the full screen, the line of the search SHALL hold a button, and the
-overview the key `F`, that present the pages a search found, at the first step of a page. `F`
-SHALL begin at the page chosen (the card that has the focus when `F` is pressed, else the one
-page selected, found or not), else at the first page found that is in view or after it, else at
-the last page found. The button, which says "Present these 7", SHALL begin at the one page
-selected if it is among the pages found, else where a talk through these pages stopped before
-the last of them, else at the first page found, wherever the view stands. The page a talk was
-left on, which is selected by that, SHALL count as the talk's place and not as a page selected. Without
-a search `F` SHALL present all pages in the same way. The cancelable `select` event SHALL fire
-as for any page that is opened. Leaving a presentation begun this way SHALL lead back to the
-overview, at the page shown last, and not to the lightbox.
+Where the browser allows the full screen, the key `F` in the overview SHALL present the pages a
+search found, at the first step of a page. It SHALL begin at the page chosen (the card that has
+the focus when `F` is pressed, else the one page selected, found or not), else at the first page
+found that is in view or after it, else at the last page found. Without a search `F` SHALL
+present all pages in the same way. The overview SHALL hold no button for it: a page enlarged
+has one. The cancelable `select` event SHALL fire as for any page that is opened. Leaving a
+presentation begun this way SHALL lead back to the overview, at the page shown last, and not to
+the lightbox.
 
-#### Scenario: From the first
-- **WHEN** `anchor` finds 7 pages, the reader has scrolled to the last of them and activates
-  "Present these 7"
-- **THEN** the first page found fills the screen
-
-#### Scenario: On where it stopped
-- **WHEN** the reader has presented up to `1:02`, left the presentation, scrolled elsewhere and
-  activates "Present these 7" again
-- **THEN** `1:02` fills the screen
-
-#### Scenario: A page selected
-- **WHEN** one page found is selected and the reader activates "Present these 7"
-- **THEN** that page fills the screen
-
-#### Scenario: A greyed page selected
-- **WHEN** one greyed page is selected, as after it was enlarged, and the reader activates
-  "Present these 7"
-- **THEN** the talk goes on where it stopped, else the first page found fills the screen; `F`
-  with the focus on the greyed page presents that page
-
-#### Scenario: After the end
-- **WHEN** a talk was left on the last page found and the reader activates "Present these 7"
-- **THEN** the first page found fills the screen
-
-#### Scenario: Present these
-- **WHEN** `anchor` finds 7 pages, the grid stands at its top, nothing is selected and the
-  reader activates "Present these 7"
+#### Scenario: From the page in view
+- **WHEN** `anchor` finds 7 pages, the grid stands at its top, nothing is selected and the reader
+  presses `F`
 - **THEN** the first page found fills the screen at its first step, and Right leads through the
   7 pages found only
+
+#### Scenario: Presenting from a greyed page
+- **WHEN** the others are greyed, the reader enlarges a greyed page by a double click and
+  presses `F`
+- **THEN** that page fills the screen, and Right shows the next page found after it
 
 #### Scenario: At the page chosen
 - **WHEN** the others are greyed, the reader clicks the greyed `0:05` and presses `F`

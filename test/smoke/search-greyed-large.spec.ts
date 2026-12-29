@@ -1,6 +1,6 @@
 /* Greyed pages in a large overview of several PDFs, where the pages found lie far apart. */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { dialog, lightboxLabel, openDeck, textRead } from './viewer-helpers.js';
+import { chooseUnmatched, dialog, lightboxLabel, openDeck, textRead } from './viewer-helpers.js';
 
 /** Five PDFs, 104 pages; "anchor" finds 7, all in the last PDF, behind 50 pages of the others. */
 const FIVE = `lecture.html?${['Offshore-Sailings-1-Networks', 'Offshore-Sailings-2-Storage', 'Offshore-Sailings-3-Passages', 'Offshore-Sailings-4-Backups', 'deck'].map((name) => `pdf=${name}.pdf`).join('&')}`;
@@ -45,13 +45,13 @@ for (const [name, size] of [['wide', { width: 1280, height: 800 }], ['at 390', {
     // Several presentations in a row, each after scrolling through 104 pages: in Firefox beside seven other workers one such test took 34 s.
     test.describe.configure({ timeout: 90000 });
 
-    test('the switch keeps the first page found in view where it stood, to "Greyed" and back (scenarios: To greyed among several PDFs, Back to hidden)', async ({ page }) => {
+    test('the choice keeps the first page found in view where it stood, to "Greyed" and back (scenarios: To greyed among several PDFs, Back to hidden)', async ({ page }) => {
       await openFive(page, 'anchor');
       await expect(status(page)).toHaveText(/^7/);
       // Hidden, the first page found stands near the top: page `0:03` of the fifth PDF.
       await expect(at(page, 54)).toBeInViewport();
       const before = await top(at(page, 54));
-      await page.getByTestId('others-grey').click();
+      await chooseUnmatched(page, 'grey');
       await expect(at(page, 53)).toHaveClass(/\bdim\b/);
       // Fifty greyed pages came before it: it is still in view, where it stood.
       await expect(at(page, 54)).toBeInViewport();
@@ -61,33 +61,33 @@ for (const [name, size] of [['wide', { width: 1280, height: 800 }], ['at 390', {
       // Further on, at a page found far behind; back to "Hidden" it stays in view too.
       await scrollTo(page, 88);
       const later = await top(at(page, 88));
-      await page.getByTestId('others-hide').click();
+      await chooseUnmatched(page, 'hide');
       await expect(at(page, 87)).toHaveCount(0);
       await expect(at(page, 88)).toBeInViewport();
       // Hidden, the pages before it are fewer than a view: it stands as near as the top allows.
       expect(await top(at(page, 88))).toBeLessThanOrEqual(later + 40);
       // And to "Greyed" once more: the first page found that is in view is the one that stays.
       const first = await page.locator('.tile').evaluateAll((tiles, edge) => Number(tiles.find((tile) => tile.getBoundingClientRect().bottom > edge)!.getAttribute('data-frame')), (await scroller(page).boundingBox())!.y);
-      await page.getByTestId('others-grey').click();
+      await chooseUnmatched(page, 'grey');
       await expect(at(page, first - 1)).toHaveClass(/\bdim\b/);
       await expect(at(page, first)).toBeInViewport();
     });
 
-    test('from greyed pages only, the switch to "Hidden" goes to the next page found, and none in view is not a reason to stay (scenario: No page found in view)', async ({ page }) => {
+    test('from greyed pages only, the choice "Hidden" goes to the next page found, and none in view is not a reason to stay (scenario: No page found in view)', async ({ page }) => {
       await openFive(page, 'anchor');
-      await page.getByTestId('others-grey').click();
+      await chooseUnmatched(page, 'grey');
       await scroller(page).evaluate((element) => { element.scrollTop = 0; });
       await expect(at(page, 0)).toBeInViewport();
-      await page.getByTestId('others-hide').click();
+      await chooseUnmatched(page, 'hide');
       await expect(at(page, 54)).toBeInViewport();
       // And from the head of the overview to "Greyed": the next page found comes into view.
-      await page.getByTestId('others-grey').click();
+      await chooseUnmatched(page, 'grey');
       await expect(at(page, 54)).toBeInViewport();
     });
 
     test('a query typed among greyed pages brings the next page found into view, else the last before, and moves nothing where one is in view (scenarios: Typed among several PDFs, None after the place, One in view)', async ({ page }) => {
       await openFive(page, 'backups');
-      await page.getByTestId('others-grey').click();
+      await chooseUnmatched(page, 'grey');
       await scroller(page).evaluate((element) => { element.scrollTop = 0; });
       // Nothing found in view at the head: the first page found comes, in the fifth PDF.
       await search(page).fill('anchor');
@@ -107,79 +107,32 @@ for (const [name, size] of [['wide', { width: 1280, height: 800 }], ['at 390', {
       expect(await scrollTop(page)).toBe(stood);
     });
 
-    test('"Present these" begins at the first page found, goes on where a talk stopped, and begins at a page selected (scenarios: From the first, On where it stopped, A page selected)', async ({ page }) => {
+    test('F presents the pages found from the first in view or after it, and from the page chosen, greyed or not (scenarios: From the page in view, At the page chosen)', async ({ page }) => {
       await openFive(page, 'anchor');
-      await page.getByTestId('others-grey').click();
-      // Scrolled to the last pages found: the button still begins at the first.
-      await scrollTo(page, 99);
-      await page.getByTestId('results-present').click();
-      await expect.poll(() => full(page)).toBe(true);
-      await expect(lightboxLabel(page)).toHaveText('0:03');
-      await page.keyboard.press('Shift+ArrowRight');
-      await page.keyboard.press('Shift+ArrowRight');
-      await expect(lightboxLabel(page)).toHaveText('1:02');
-      await page.keyboard.press('Escape');
-      await expect(dialog(page)).not.toHaveAttribute('open', '');
-      // Stopped at `1:02`, and scrolled away: the talk goes on there.
+      await chooseUnmatched(page, 'grey');
       await scroller(page).evaluate((element) => { element.scrollTop = 0; });
-      await page.getByTestId('results-present').click();
-      await expect.poll(() => full(page)).toBe(true);
-      await expect(lightboxLabel(page)).toHaveText('1:02');
-      await page.keyboard.press('Escape');
-      await expect(dialog(page)).not.toHaveAttribute('open', '');
-      // One page found that is selected is where it begins.
-      await scrollTo(page, 94);
-      await at(page, 94).locator('.thumb').click();
-      await expect(at(page, 94)).toHaveClass(/\bselected\b/);
-      await page.getByTestId('results-present').click();
-      await expect.poll(() => full(page)).toBe(true);
-      await expect(lightboxLabel(page)).toHaveText('3:04');
-    });
-
-    test('"Present these" does not begin at a greyed page that is selected, and begins anew after a talk that ran to its end (scenarios: A greyed page selected, After the end)', async ({ page }) => {
-      await openFive(page, 'anchor');
-      await page.getByTestId('others-grey').click();
-      // A greyed page selected, nothing presented yet: the button begins at the first page found.
-      await scrollTo(page, 95);
-      await at(page, 95).locator('.thumb').click();
-      await expect(at(page, 95)).toHaveClass(/\bselected\b/);
-      await page.getByTestId('results-present').click();
+      await expect(at(page, 0)).toBeInViewport();
+      await page.keyboard.press('f');
       await expect.poll(() => full(page)).toBe(true);
       await expect(lightboxLabel(page)).toHaveText('0:03');
       await page.keyboard.press('Shift+ArrowRight');
       await expect(lightboxLabel(page)).toHaveText('0:08');
       await page.keyboard.press('Escape');
       await expect(dialog(page)).not.toHaveAttribute('open', '');
-      // The talk stopped at `0:08`; a greyed page is selected again: it goes on at `0:08`.
-      await scrollTo(page, 95);
-      await at(page, 95).locator('.thumb').click();
-      await expect(at(page, 95)).toHaveClass(/\bselected\b/);
-      await page.getByTestId('results-present').click();
-      await expect.poll(() => full(page)).toBe(true);
-      await expect(lightboxLabel(page)).toHaveText('0:08');
-      // F on that greyed page still presents it: the detour stays possible.
-      await page.keyboard.press('Escape');
-      await expect(dialog(page)).not.toHaveAttribute('open', '');
+      // A greyed page with the focus is the page chosen.
       await scrollTo(page, 95);
       await at(page, 95).locator('.thumb').focus();
       await page.keyboard.press('f');
       await expect.poll(() => full(page)).toBe(true);
       await expect(lightboxLabel(page)).toHaveText('3:05');
-      // On to the end of the talk, the last page found, and out: the button begins at the first again.
-      for (let i = 0; i < 6; i++) await page.keyboard.press('Shift+ArrowRight');
-      await expect(lightboxLabel(page)).toHaveText('3:10');
       await page.keyboard.press('Escape');
-      await expect(dialog(page)).not.toHaveAttribute('open', '');
-      await page.getByTestId('results-present').click();
-      await expect.poll(() => full(page)).toBe(true);
-      await expect(lightboxLabel(page)).toHaveText('0:03');
     });
   });
 }
 
 test('the buttons of the large view name the PDF they lead into when it is another one (scenarios: Into another PDF, Within the PDF)', async ({ page }) => {
   await openFive(page, 'restore');
-  await page.getByTestId('others-grey').click();
+  await chooseUnmatched(page, 'grey');
   // The only page found is page 6 of "Backups". From a greyed slide of the PDF after it:
   await scrollTo(page, 55);
   await at(page, 55).locator('.thumb').dblclick();

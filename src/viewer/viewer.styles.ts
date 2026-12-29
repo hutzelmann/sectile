@@ -15,7 +15,7 @@ import { barGroups } from './styles/bar-groups.js';
 import { note } from './styles/note.js';
 import { selection } from './styles/selection.js';
 import { missing } from './styles/missing.js';
-import { results } from './styles/results.js';
+import { notFound } from './styles/notfound.js';
 import { settings } from './styles/settings.js';
 
 /*
@@ -42,6 +42,6 @@ export const viewerStyles = [
   note,
   selection,
   missing,
-  results,
+  notFound,
   settings,
 ];

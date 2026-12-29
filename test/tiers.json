@@ -51,11 +51,11 @@
         "src/viewer/lightbox/**", "src/viewer/lightbox*.ts", "src/viewer/opening.ts", "src/viewer/start.ts", "src/viewer/rest.ts",
         "src/viewer/styles/lightbox*.ts", "src/core/present.ts"
       ],
-      "specs": ["lightbox-*", "viewer-lightbox", "present", "rest", "text", "pagechange", "keys", "viewer-search", "search-greyed*", "parts", "changes", "marks", "lecture"]
+      "specs": ["lightbox-*", "viewer-lightbox", "present", "rest", "text", "pagechange", "keys", "viewer-search", "search-*", "parts", "changes", "marks", "lecture"]
     },
     "search": {
-      "sources": ["src/viewer/search.ts", "src/viewer/results.ts", "src/viewer/textindex.ts", "src/viewer/filters.ts", "src/viewer/styles/results.ts", "src/core/search.ts", "src/core/query.ts"],
-      "specs": ["viewer-search", "search-greyed*", "settings", "titles", "tags", "keys", "extension", "lecture", "folders", "statistics", "web-viewer"]
+      "sources": ["src/viewer/search.ts", "src/viewer/textindex.ts", "src/viewer/filters.ts", "src/viewer/styles/notfound.ts", "src/core/search.ts", "src/core/query.ts"],
+      "specs": ["viewer-search", "search-*", "settings", "titles", "tags", "keys", "extension", "lecture", "folders", "statistics", "web-viewer"]
     },
     "sections": {
       "sources": [
@@ -75,18 +75,18 @@
     },
     "piles and folding": {
       "sources": ["src/viewer/pile.ts", "src/viewer/folds.ts", "src/viewer/trays.ts", "src/viewer/styles/folds.ts", "src/viewer/styles/trays.ts", "src/core/tray.ts"],
-      "specs": ["piles", "folders", "groups-*", "parts", "grid-keys", "keys", "viewer-zoom", "marks", "tags", "search-greyed*"]
+      "specs": ["piles", "folders", "groups-*", "parts", "grid-keys", "keys", "viewer-zoom", "marks", "tags", "search-*"]
     },
     "selection": {
       "sources": ["src/viewer/selection.ts", "src/viewer/selectionpanel.ts", "src/viewer/longpress.ts", "src/viewer/address.ts", "src/viewer/styles/selection.ts", "src/core/selection.ts", "src/core/links.ts"],
-      "specs": ["viewer-selection", "touch-select*", "web-phone-bar", "web-keep-joint", "search-greyed*", "keys", "grid-keys", "panels", "viewer-hosts", "folders", "piles", "marks", "changes", "present"]
+      "specs": ["viewer-selection", "touch-select*", "web-phone-bar", "web-keep-joint", "search-*", "keys", "grid-keys", "panels", "viewer-hosts", "folders", "piles", "marks", "changes", "present"]
     },
     "grid, zoom and map": {
       "sources": [
         "src/viewer/gridkeys.ts", "src/viewer/zoom.ts", "src/viewer/map.ts", "src/viewer/minimap.ts", "src/viewer/scroll.ts", "src/viewer/place.ts",
         "src/viewer/navigate.ts", "src/viewer/measures.ts", "src/viewer/styles/zoom.ts", "src/core/zoom.ts", "src/core/pixels.ts"
       ],
-      "specs": ["viewer-grid", "viewer-zoom", "viewer-map", "grid-keys", "keys", "panels", "piles", "folders", "groups-*", "parts", "place-fresh", "toolbar", "viewer-hosts", "viewer-selection", "search-greyed*", "marks", "changes"]
+      "specs": ["viewer-grid", "viewer-zoom", "viewer-map", "grid-keys", "keys", "panels", "piles", "folders", "groups-*", "parts", "place-fresh", "toolbar", "viewer-hosts", "viewer-selection", "search-*", "marks", "changes"]
     },
     "toolbar and panels": {
       "sources": [
@@ -97,11 +97,11 @@
     },
     "settings": {
       "sources": ["src/viewer/settings.ts", "src/viewer/styles/settings.ts"],
-      "specs": ["settings", "web-settings", "search-greyed*", "toolbar", "panels", "keys", "viewer-zoom", "viewer-map", "viewer-search", "web-look", "web-viewer"]
+      "specs": ["settings", "web-settings", "search-*", "toolbar", "panels", "keys", "viewer-zoom", "viewer-map", "viewer-search", "web-look", "web-viewer"]
     },
     "tags": {
       "sources": ["src/viewer/tags.ts", "src/viewer/tagpanel.ts", "src/viewer/tagstyle.ts", "src/viewer/styles/tags.ts", "src/core/tags.ts"],
-      "specs": ["tags", "web-tags*", "toolbar", "panels", "web-keep-joint", "search-greyed*"]
+      "specs": ["tags", "web-tags*", "toolbar", "panels", "web-keep-joint", "search-*"]
     }
   }
 }

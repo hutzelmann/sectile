@@ -43,14 +43,15 @@ the viewer's files, has the licences of everything shipped.
 **Search**
 
 - Titles and text, tolerant of typos, with `OR`, `-word`, `"phrases"` and `#tag`.
-- The other pages are **Hidden**, or **Greyed** in their places. Headings say how many of their
-  pages were found.
+- Pages that do not match are **Hidden**, **Hidden, headings stay**, or **Greyed, in their
+  places**, chosen in the panel of the search box. Headings say how many of their pages were
+  found, and the search box how many were found in all.
 
 **Presenting**
 
 - Enlarge a page or present it full screen, with the usual keys, a click or a swipe.
-- **Present these** shows only the pages found. A talk that showed a greyed page in between
-  goes on where it left off.
+- A presentation during a search goes through the pages found. A talk that showed a greyed page
+  in between goes on where it left off.
 - Beside its "Leave" button a presentation says for a moment which page of how many is shown,
   and when it was the last.
 

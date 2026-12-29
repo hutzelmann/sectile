@@ -590,10 +590,11 @@ test.describe('sections of the PDF that look wrong', () => {
     await expect(page.getByTestId('sections-add')).toHaveCount(0);
   });
 
-  test('are missed by the search switch where there are none', async ({ page }) => {
+  test('leave the search panel without "headings stay" where there are none', async ({ page }) => {
     await open(page, 'flat-deck.pdf');
     await page.getByTestId('search-options').click();
-    await expect(page.getByTestId('search-panel')).toContainText('(this PDF has no sections)');
+    await expect(page.getByTestId('search-panel').getByRole('radio')).toHaveCount(2);
+    await expect(page.getByTestId('unmatched-headings')).toHaveCount(0);
   });
 });
 

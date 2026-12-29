@@ -196,42 +196,59 @@ test.describe('the settings panel', () => {
   });
 });
 
-test.describe('"Hidden" and "Greyed" under a search', () => {
+test.describe('what becomes of the pages that do not match', () => {
   const others = (page: Page) => page.evaluate(() => (document.querySelector('sectile-viewer') as unknown as { unmatched: string }).unmatched);
   const find = async (page: Page) => {
     await openDeck(page);
     await page.getByTestId('search').fill('anchorage');
-    await expect(page.getByTestId('others-grey')).toBeVisible();
+    await page.getByTestId('search-options').click();
   };
+  const choice = (page: Page, value: string) => page.getByTestId(`unmatched-${value}`);
 
-  test('the choice is remembered as the zoom is, and reset with it (scenario: Remembered)', async ({ page }) => {
+  for (const value of ['headings', 'grey']) {
+    test(`"${value}" is remembered as the zoom is, and reset with it (scenario: Remembered)`, async ({ page }) => {
+      await find(page);
+      await expect(choice(page, 'hide')).toBeChecked();
+      await choice(page, value).check();
+      expect(await stored(page)).toMatchObject({ 'sectile.unmatched': value });
+      await page.reload();
+      await find(page);
+      await expect(choice(page, value)).toBeChecked();
+      expect(await others(page)).toBe(value);
+      await gear(page).click();
+      await panel(page).getByRole('button', { name: 'Reset settings' }).click();
+      expect(await others(page)).toBe('hide');
+      expect(await stored(page)).not.toHaveProperty(['sectile.unmatched']);
+      // The panel of the search is still open.
+      await expect(choice(page, 'hide')).toBeChecked();
+    });
+  }
+
+  test('what an earlier version stored as "greyed" still greys, until another choice is made', async ({ page }) => {
+    await page.addInitScript(() => {
+      if (!window.localStorage.getItem('sectile.unmatched')) window.localStorage.setItem('sectile.greyed', '1');
+    });
     await find(page);
-    await expect(page.getByTestId('others-hide')).toHaveAttribute('aria-pressed', 'true');
-    await page.getByTestId('others-grey').click();
-    expect(await stored(page)).toMatchObject({ 'sectile.greyed': '1' });
+    await expect(choice(page, 'grey')).toBeChecked();
+    await choice(page, 'hide').check();
     await page.reload();
     await find(page);
-    await expect(page.getByTestId('others-grey')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('.tile.dim').first()).toBeVisible();
-    await gear(page).click();
-    await panel(page).getByRole('button', { name: 'Reset settings' }).click();
-    await expect(page.getByTestId('others-hide')).toHaveAttribute('aria-pressed', 'true');
-    expect(await others(page)).toBe('hide');
+    await expect(choice(page, 'hide')).toBeChecked();
   });
 
   test('an attribute of the host page decides (scenario: The host decides)', async ({ page }) => {
     await page.addInitScript(() => {
-      window.localStorage.setItem('sectile.greyed', '1');
+      window.localStorage.setItem('sectile.unmatched', 'grey');
       new MutationObserver((_, observer) => {
         const viewer = document.querySelector('sectile-viewer');
         if (!viewer) return;
-        viewer.setAttribute('unmatched', 'hide');
+        viewer.setAttribute('unmatched', 'headings');
         observer.disconnect();
       }).observe(document, { childList: true, subtree: true });
     });
     await find(page);
-    expect(await others(page)).toBe('hide');
-    await expect(page.getByTestId('others-hide')).toHaveAttribute('aria-pressed', 'true');
+    expect(await others(page)).toBe('headings');
+    await expect(choice(page, 'headings')).toBeChecked();
   });
 });
 

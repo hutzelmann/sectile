@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openDeck, tile, lightboxLabel, textRead } from './viewer-helpers.js';
+import { chooseUnmatched, lightboxLabel, openDeck, textRead, tile } from './viewer-helpers.js';
 
 test.describe('search', () => {
   test('filters to matching slides, tolerating a typo', async ({ page }) => {
@@ -36,9 +36,9 @@ test.describe('search', () => {
   test('says when nothing matches', async ({ page }) => {
     await openDeck(page);
     await page.getByTestId('search').fill('zzzzqqqq');
-    // Said once, in the empty grid, with the word the PDF has: the line above it does not repeat it.
+    // Said once, in the empty grid, with the word the PDF has: the search box does not say it aloud again.
     await expect(page.getByTestId('empty')).toHaveText('No page matches “zzzzqqqq”.');
-    await expect(page.getByTestId('results')).toHaveCount(0);
+    await expect(page.getByTestId('search-said')).toHaveText('');
     await expect(page.locator('.tile')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(tile(page, '0:02')).toBeVisible();
@@ -115,9 +115,7 @@ test.describe('search syntax and options', () => {
     await expect(page.getByRole('heading')).toHaveCount(2); // default: sections without a match are gone
     await expect(page.locator('.ghost')).toHaveCount(0);
 
-    await page.getByTestId('search-options').click();
-    await page.getByTestId('keep-empty').check();
-    await page.keyboard.press('Escape');
+    await chooseUnmatched(page, 'headings');
     // The match keeps its place; the kept sections are above and below it.
     await expect(tile(page, '2:03')).toBeInViewport();
     await page.locator('.scroller').evaluate((el) => { el.scrollTop = 0; });
@@ -149,7 +147,7 @@ test.describe('search syntax and options', () => {
     expect(gap).toBe(false);
 
     // The host can set the same by attribute.
-    await page.evaluate(() => document.querySelector('sectile-viewer')!.setAttribute('empty-sections', 'hide'));
+    await page.evaluate(() => document.querySelector('sectile-viewer')!.setAttribute('unmatched', 'hide'));
     await expect(page.locator('.ghost')).toHaveCount(0);
   });
 

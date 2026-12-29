@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { chooseUnmatched } from './viewer-helpers.js';
 import { openDeck, type Viewer, tile, heading, rowOf, columns, show, order, type TrayBox, trays, box } from './groups-helpers.js';
 
 test.describe('jump to a group', () => {
@@ -115,10 +116,7 @@ test.describe('search with groups', () => {
     await openDeck(page);
     await page.getByTestId('search').fill('1:12');
     await expect(page.locator('.tile')).toHaveCount(1);
-    await page.getByTestId('search-options').click();
-    await page.getByTestId('keep-empty').check();
-    // The panel is closed first: a press beside it would close it and do nothing else.
-    await page.keyboard.press('Escape');
+    await chooseUnmatched(page, 'headings');
     await show(page, '1:12');
     expect(await order(rowOf(page, '1:12'))).toEqual(['h3:Topic 1', 'placeholder', 'h3:Topic 2', '1:12']);
     const placeholder = rowOf(page, '1:12').locator('.ghost');

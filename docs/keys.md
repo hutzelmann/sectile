@@ -18,14 +18,13 @@ behind the options button of the search box lists the syntax.
 The keys are listed in the viewer itself, in one place: the part **Keys** of **About this PDF**
 in the toolbar; `?` opens it. On a touch device that part says what a finger does instead.
 
-Under a search a line below the toolbar asks what becomes of the other pages: **Hidden**, or
-**Greyed**. Greyed, they stay in the overview where they are and can be selected, enlarged and
-presented like any page, while the arrows of the enlarged page and of the presentation still
-go through the pages found only. `Enter` in the search box then goes to the next page found,
-`Shift+Enter` to the one before. **Present these** in that line, or `F` in the overview, presents
-the pages found. The button begins at the first of them, or where your talk stopped before
-its end, or at the one page found that you selected; `F` begins at the page the keys stand on,
-greyed or not, else at the one page selected, else at the first one found in view.
+The same panel asks what becomes of the **pages that do not match**: **Hidden**, **Hidden,
+headings stay**, or **Greyed, in their places**. Greyed, they stay in the overview where they
+are and can be selected, enlarged and presented like any page, while the arrows of the enlarged
+page and of the presentation still go through the pages found only. `Enter` in the search box
+then goes to the next page found, `Shift+Enter` to the one before. `F` in the overview presents
+the pages found. It begins at the page the keys stand on, greyed or not, else at the one page
+selected, else at the first one found in view.
 
 ## Grid
 

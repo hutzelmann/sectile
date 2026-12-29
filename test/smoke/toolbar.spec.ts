@@ -151,7 +151,7 @@ test.describe('the buttons of the line with the page\'s own', () => {
     expect(await line()).toEqual(before);
   });
 
-  test('at 1280 px the search box and the zoom slider give their room to the words, and the line of the search says the count (scenario: Room from the search box and the slider)', async ({ page }) => {
+  test('at 1280 px the search box and the zoom slider give their room to the words, and the box says the count short (scenario: Room from the search box and the slider)', async ({ page }) => {
     await asked(page);
     await page.setViewportSize({ width: 1280, height: 800 });
     await shownOnPage(page, cases[1]);
@@ -161,12 +161,13 @@ test.describe('the buttons of the line with the page\'s own', () => {
     await expect(viewer(page).getByTestId('zoom-slider')).toBeHidden();
     await expect(viewer(page).getByTestId('zoom-in')).toBeVisible();
     await viewer(page).getByTestId('search').fill('anchorage');
-    await expect(viewer(page).locator('.results')).toContainText(/\d+ of \d+ pages shown/);
-    await expect(viewer(page).getByTestId('search-status')).toBeHidden();
+    await expect(viewer(page).getByTestId('search-status')).toHaveText(/^\d+\/\d+$/);
+    // Room for the typed words stays beside the count and the buttons.
+    expect(await viewer(page).getByTestId('search').evaluate((input) => input.getBoundingClientRect().width
+      - parseFloat(getComputedStyle(input).paddingLeft) - parseFloat(getComputedStyle(input).paddingRight))).toBeGreaterThanOrEqual(36);
     // In a wide window the box says it again, and the slider is back.
     await page.setViewportSize({ width: 1800, height: 800 });
     await expect(viewer(page).getByTestId('search-status')).toContainText(/\d+ of \d+/);
-    await expect(viewer(page).locator('.results')).not.toContainText('pages shown');
     await expect(viewer(page).getByTestId('zoom-slider')).toBeVisible();
   });
 

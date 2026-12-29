@@ -75,6 +75,9 @@ test.describe('links between slides', () => {
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
     // The selected slide, the two it links to and the two that link to it; nothing else.
     await expect.poll(shown).toEqual(['0:02', '0:06', '2:02', '3:01', '3:02']);
+    // A filter without a query: the search box says how many pages it lets through.
+    await expect(page.getByTestId('search-status')).toHaveText('5 of 54');
+    await expect(page.getByTestId('search-said')).toHaveText('5 of 54 pages shown');
     await expect(tile(page, '2:02')).toHaveClass(/selected/);
     await expect(tile(page, '0:02')).toHaveClass(/link-to/);
     await expect(tile(page, '3:02')).toHaveClass(/link-from/);
