@@ -3,60 +3,20 @@
 // A working view, not a history: the states live in a temporary folder and go when the
 // server stops.
 import { spawn } from 'node:child_process';
-import { createReadStream, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { homedir, tmpdir } from 'node:os';
-import { basename, dirname, extname, join, resolve, sep } from 'node:path';
+import { tmpdir } from 'node:os';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spotRunner } from './spotlight.mjs';
+import { TYPES, fileSize, sendFile, watchApi } from './watch-api.mjs';
 import { WATCH_USAGE, parseWatchArgs } from './watch-args.mjs';
 import { buildWatcher, stateStore } from './watch-states.mjs';
 
 /** Everything of the server's own lives under this path prefix. */
 const API = '/__sectile/';
 const POLL_MS = 200;
-
-const TYPES = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript',
-  '.pdf': 'application/pdf', '.wasm': 'application/wasm', '.css': 'text/css', '.json': 'application/json',
-  '.txt': 'text/plain; charset=utf-8',
-};
-
-/** Sends a file, whole or the range asked for. */
-function sendFile(req, res, file, size) {
-  const headers = {
-    'Content-Type': TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream',
-    'Cache-Control': 'no-store',
-    'Accept-Ranges': 'bytes',
-  };
-  const match = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
-  if (match && (match[1] !== '' || match[2] !== '')) {
-    const start = match[1] === '' ? Math.max(0, size - Number(match[2])) : Number(match[1]);
-    const end = match[1] === '' || match[2] === '' ? size - 1 : Math.min(size - 1, Number(match[2]));
-    if (start > end || start >= size) {
-      res.writeHead(416, { 'Content-Range': `bytes */${size}` }).end();
-      return;
-    }
-    res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1 });
-    if (req.method === 'HEAD') res.end();
-    else createReadStream(file, { start, end }).on('error', () => res.destroy()).pipe(res);
-    return;
-  }
-  res.writeHead(200, { ...headers, 'Content-Length': size });
-  if (req.method === 'HEAD') res.end();
-  else createReadStream(file).on('error', () => res.destroy()).pipe(res);
-}
-
-/** Size of a regular file, or null. */
-function fileSize(file) {
-  try {
-    const info = statSync(file);
-    return info.isFile() ? info.size : null;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Name of the git repository that holds a folder: the first folder upwards with a `.git`
@@ -67,13 +27,6 @@ function repositoryName(folder) {
     if (existsSync(join(dir, '.git'))) return basename(dir);
     if (dirname(dir) === dir) return null;
   }
-}
-
-/** A path as one writes it: inside the home folder from `~`. */
-function homePath(path, home = homedir()) {
-  if (!home || home === sep) return path;
-  if (path === home) return '~';
-  return path.startsWith(home + sep) ? `~${sep}${path.slice(home.length + 1)}` : path;
 }
 
 /** The file below `root` that a URL path names, or null when the path leaves the root. */
@@ -263,23 +216,9 @@ async function startWatch(options) {
   /** Settling state of files that have no snapshot yet. */
   const pending = new Map();
 
-  const stateOf = (entry) => {
-    // The hash names the bytes: a page keeps what it renders of a state under it.
-    const brief = (snapshot) => (snapshot ? { id: snapshot.id, time: snapshot.time, hash: snapshot.hash } : null);
-    const ring = entry.ring;
-    return {
-      file: entry.name, head: brief(ring.head), previous: brief(ring.previous), start: brief(ring.start),
-      pinned: brief(ring.pinned), builds: ring.list().map(brief), keep: ring.keep,
-      baseFolder: baseFolder !== null && fileSize(join(baseFolder, entry.name)) !== null,
-    };
-  };
-  const json = (res, status, body) => {
-    res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(body));
-  };
-  const known = (name) => {
-    const entry = name !== null && isPlainPdfName(name) ? files.get(name) : undefined;
-    return entry?.ring ? entry : null;
-  };
+  const api = watchApi({
+    files, pathOf, broadcast, clients, folder, baseFolder, single, kinds, shelve, isPlainPdfName, spotlight, spotRegions,
+  });
 
   const page = () => {
     const html = readFileSync(join(standalone, 'index.html'), 'utf8');
@@ -310,73 +249,8 @@ async function startWatch(options) {
 
     if (path.startsWith(API)) {
       const [action, ...rest] = path.slice(API.length).split('/');
-      const entry = known(url.searchParams.get('file'));
-      if (action === 'pin' && req.method === 'POST' && rest.length === 0) {
-        const done = entry?.ring.pin(url.searchParams.get('id') ?? entry.ring.head.id);
-        if (!entry || !done) return json(res, 404, { error: 'no such state' });
-        for (const old of done.dropped) rmSync(pathOf(entry, old), { force: true });
-        return json(res, 200, stateOf(entry));
-      }
-      if (action === 'reset' && req.method === 'POST' && rest.length === 0) {
-        if (!entry) return json(res, 404, { error: 'no such file' });
-        for (const old of entry.ring.reset().dropped) rmSync(pathOf(entry, old), { force: true });
-        // Other pages that show this file learn that its earlier states are gone.
-        broadcast('change', { file: entry.name, id: entry.ring.head.id, time: entry.ring.head.time });
-        return json(res, 200, stateOf(entry));
-      }
-      if (!reading) {
-        res.writeHead(405).end('method not allowed');
-        return;
-      }
-      if (action === 'files' && rest.length === 0) {
-        const list = [...files.values()].filter((item) => item.ring).map((item) => ({
-          name: item.name, time: item.ring.head.time, builds: item.ring.list().length - 1, hash: item.ring.head.hash,
-          size: fileSize(pathOf(item, item.ring.head)),
-          pages: item.fields?.pages ?? null, title: item.fields?.title ?? null,
-          subject: item.fields?.subject ?? null, keywords: item.fields?.keywords ?? null,
-        })).sort((a, b) => (a.name < b.name ? -1 : 1));
-        return json(res, 200, { folder, folderShown: homePath(folder), files: list, shelves: single ? [] : shelve(list, kinds) });
-      }
-      if (action === 'state' && rest.length === 0) {
-        return entry ? json(res, 200, stateOf(entry)) : json(res, 404, { error: 'no such file' });
-      }
-      if (action === 'snapshot' && rest.length === 2) {
-        const item = known(rest[1]);
-        const snapshot = item?.ring.find(rest[0]);
-        const size = snapshot ? fileSize(pathOf(item, snapshot)) : null;
-        if (size === null) return json(res, 404, { error: 'no such state' });
-        return sendFile(req, res, pathOf(item, snapshot), size);
-      }
-      if (action === 'base' && rest.length === 1 && baseFolder && isPlainPdfName(rest[0])) {
-        const file = join(baseFolder, rest[0]);
-        const size = fileSize(file);
-        if (size !== null) return sendFile(req, res, file, size);
-      }
-      if (action === 'spotlight' && rest.length === 0 && spotlight && entry) {
-        // Where page `page` of state `head` differs from page `basePage` of state `against`
-        // (a state's id, or "base" for the base folder). Pages count from 0.
-        const number = (name) => (/^\d{1,6}$/.test(url.searchParams.get(name) ?? '') ? Number(url.searchParams.get(name)) + 1 : null);
-        const [page, basePage] = [number('page'), number('basePage')];
-        const head = entry.ring.find(url.searchParams.get('head') ?? '');
-        const against = url.searchParams.get('against') ?? '';
-        const before = against === 'base' ? null : entry.ring.find(against);
-        const beforePdf = against === 'base' ? (baseFolder ? join(baseFolder, entry.name) : null) : before ? pathOf(entry, before) : null;
-        if (page === null || basePage === null || !head || !beforePdf || fileSize(beforePdf) === null) {
-          return json(res, 404, { error: 'no such pages' });
-        }
-        const key = `${entry.name}\u0000${against === 'base' ? `base:${statSync(beforePdf).mtimeMs}` : before.hash}:${basePage}\u0000${head.hash}:${page}`;
-        spotRegions(beforePdf, basePage, pathOf(entry, head), page, key)
-          .then((answer) => (answer ? json(res, 200, answer) : json(res, 502, { error: 'the spotlight program gave no answer' })));
-        return;
-      }
-      if (action === 'events' && rest.length === 0) {
-        res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
-        res.write(': sectile watch\n\n');
-        clients.add(res);
-        req.on('close', () => clients.delete(res));
-        return;
-      }
-      return json(res, 404, { error: 'not found' });
+      api(req, res, { action, rest, url, reading });
+      return;
     }
 
     if (!reading) {
