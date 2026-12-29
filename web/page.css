@@ -557,6 +557,7 @@ sectile-viewer::part(doc-title) { display: none; }
 /* The word of a button of the page in the viewer's toolbar: while the viewer's buttons show theirs. */
 .tool-word { display: none; font-weight: 600; white-space: nowrap; }
 sectile-viewer[data-words] > button:has(.tool-word) { width: auto; gap: 6px; padding: 0 10px; }
+sectile-viewer[data-words][data-snug] > button:has(.tool-word) { padding: 0 7px; }
 sectile-viewer[data-words] [data-testid="all-pdfs"] .dot { position: static; }
 sectile-viewer[data-words] .tool-word { display: inline; }
 /* On a phone it fills the first row between "All PDFs" and "Add PDFs", so that the tools begin on the next one. */

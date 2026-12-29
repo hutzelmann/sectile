@@ -171,6 +171,25 @@ test.describe('the buttons of the line with the page\'s own', () => {
     await expect(viewer(page).getByTestId('zoom-slider')).toBeVisible();
   });
 
+  test('before the words go, the buttons with them stand closer, the page\'s too (scenario: Closer before none)', async ({ page }) => {
+    await asked(page);
+    await shownOnPage(page, cases[1]);
+    const spacing = () => page.evaluate(() => {
+      const shown = document.querySelector('sectile-viewer:not([hidden])')!;
+      const own = shown.shadowRoot!.querySelector('[data-testid="info-toggle"]')!;
+      const pages = shown.querySelector('[data-testid="all-pdfs"]')!;
+      return { snug: shown.hasAttribute('data-snug'), paddings: [own, pages].map((button) => getComputedStyle(button).paddingLeft) };
+    });
+    await settled(page, 1800);
+    const wide = await spacing();
+    expect(wide).toEqual({ snug: false, paddings: ['10px', '10px'] });
+    // Which width that is depends on the fonts: it is looked for.
+    let narrowest = wide;
+    for (let width = 1400; (await settled(page, width)).words.length > 0; width -= 8) narrowest = await spacing();
+    expect(narrowest).toEqual({ snug: true, paddings: ['7px', '7px'] });
+    expect((await spacing()).snug).toBe(false);
+  });
+
   test('the switch shows and hides the words at once, the page\'s too, without a change of height, also in a PDF opened next (scenario: Switched)', async ({ page }) => {
     await shownOnPage(page, cases[1]);
     const before = await measured(page);

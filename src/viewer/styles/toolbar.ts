@@ -67,6 +67,9 @@ export const toolbar = css`
     font-weight: var(--_bold);
     white-space: nowrap;
   }
+  .bar[data-words][data-snug] .tool:has(.word) {
+    padding: 0 7px;
+  }
   /* For words the search box gets narrower than else. */
   .bar[data-words] .search {
     min-width: 180px;

@@ -476,7 +476,9 @@ selection or the bar. The words SHALL show all or none: where they do not all fi
 and in a narrow viewer, none shows. "Fit" means that the toolbar has one row and the section in
 view, with the button of the selection, keeps 120 px. For the words the search box SHALL get
 narrower, down to 180 px, and the zoom slider SHALL shrink and, where that is not enough, go,
-its two buttons staying; both before the words go. While the search box is narrower than 250 px
+its two buttons staying; where that is not enough either, the buttons with words SHALL stand
+closer, those of the page too (the element then has the attribute `data-snug`): fonts differ in
+width. All of this before the words go. While the search box is narrower than 250 px
 it SHALL say its count short, as in a narrow viewer. While "Words on
 buttons" is on and the words do not fit, Settings SHALL say under the switch "The window is too
 narrow for them now."; it SHALL say nothing there while the switch is off or the words show. Which words show SHALL NOT depend on the
@@ -510,6 +512,11 @@ which a host page can show those of its own controls.
   searches
 - **THEN** the words show on one row, the search box is at least 180 px wide and says its count
   short, with room for the typed words
+
+#### Scenario: Closer before none
+- **WHEN** the words are switched on and the viewer gets narrower until no word shows
+- **THEN** at the narrowest width with words the buttons stand closer, and in a wide window
+  they do not
 
 #### Scenario: Switched
 - **WHEN** the reader switches "Words on buttons" on, on the web page 1600 px wide

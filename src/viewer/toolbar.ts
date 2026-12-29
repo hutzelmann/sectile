@@ -218,8 +218,9 @@ export class Toolbar {
    * the host's own controls and the reader's text size, not on the width alone. Set by hand.
    *
    * The words of the buttons show all or not at all: where the reader asked for them and they
-   * leave room on one row. The search box gets narrower for them, then the zoom slider goes.
-   * The element says so (`data-words`) for the page's own buttons.
+   * leave room on one row. The search box gets narrower for them, then the zoom slider goes,
+   * then the buttons with words stand closer. The element says so (`data-words`, `data-snug`)
+   * for the page's own buttons.
    */
   #fit(): void {
     const { host, settings, view } = this.#parts;
@@ -228,16 +229,20 @@ export class Toolbar {
     const zoom = bar.querySelector<HTMLElement>('.zoom');
     // Measured as one row: the zoom control gives way first, and shows that room is short.
     const short = () => bar.scrollWidth > bar.clientWidth + 1 || (zoom ? zoom.scrollWidth > zoom.clientWidth + 1 : false);
-    const words = (on: boolean) => { for (const at of [bar, host]) at.toggleAttribute('data-words', on); };
+    const both = (name: string, on: boolean) => { for (const at of [bar, host]) at.toggleAttribute(name, on); };
     const asked = settings.state.buttonWords && !view.state.narrow;
     bar.removeAttribute('data-tight');
     bar.removeAttribute('data-no-slider');
-    words(asked);
+    both('data-snug', false);
+    both('data-words', asked);
     // With words the section in view keeps a width of its own (see styles): scrolling to another one changes nothing.
     if (asked && short()) {
       bar.setAttribute('data-no-slider', '');
+      // Fonts differ in width: a few pixels are not worth the words.
+      if (short()) both('data-snug', true);
       if (short()) {
-        words(false);
+        both('data-words', false);
+        both('data-snug', false);
         bar.removeAttribute('data-no-slider');
       }
     }
