@@ -164,15 +164,44 @@ const then = (run) => {
 };
 let timer = 0;
 
+/** True while a write that reads the store or the PDFs first is under way: nothing else is written into it. */
 let writing = false;
 async function writeNow() {
-  if (!keep.on) return;
-  writing = true;
-  try {
-    await writeList();
-  } finally {
-    writing = false;
-  }
+  if (keep.on) await writeList();
+}
+
+/** The highest revision handed to the store, written or not. */
+let sent = 0;
+/** The keys of the bytes in the store, as far as this tab wrote them. */
+let inStore = new Set();
+/** The record that is on its way alone: the list it is of, and the promise of {@link recordAlone}. */
+let onWay = null;
+
+/**
+ * The record alone, where no PDF was added (a name, a group, the sections, the place, a PDF
+ * removed, whose bytes go with it) and the bytes of every PDF are in the store: put before
+ * anything is awaited, and finished by the browser without this page, so that a tab closed in
+ * that moment has it. Null where it cannot be done so; else the promise tells whether it was written.
+ */
+function recordAlone() {
+  const list = [...state.entries];
+  if (writing || keep.failure || keep.rev === null || keep.replace || !list.every((entry) => entry.probed && entry.stored !== undefined)) return null;
+  const now = signature();
+  if (onWay?.now === now) return onWay.written;
+  const rev = Math.max(keep.rev, sent) + 1;
+  const keys = list.map((entry) => entry.stored);
+  const put = writeLast(recordOf(list, keys), rev, [...inStore].filter((key) => !keys.includes(key)));
+  if (!put) return null;
+  sent = rev;
+  inStore = new Set(keys);
+  const written = put.then((ok) => {
+    if (onWay?.written === written) onWay = null;
+    // Not of a list that was switched off or emptied meanwhile, and not over a later one.
+    if (ok && keep.on && keep.rev !== null && rev > keep.rev) Object.assign(keep, { rev, written: now });
+    return ok;
+  });
+  onWay = { now, written };
+  return written;
 }
 
 /**
@@ -183,17 +212,12 @@ function lastMoment() {
   if (!keep.on) return;
   changed();
   if (!keep.pending) return;
-  const list = [...state.entries];
-  const ready = !writing && !keep.failure && keep.rev !== null && list.every((entry) => entry.probed && entry.stored !== undefined);
-  const now = signature();
-  const written = ready ? writeLast(recordOf(list, list.map((entry) => entry.stored)), keep.rev + 1) : null;
+  const written = recordAlone();
   if (!written) return void flush();
   clearTimeout(timer);
-  keep.rev += 1;
-  // The tab may only have been hidden: then the line says what came of it. Nothing else is written meanwhile.
+  // The tab may only have been hidden: then the line says what came of it.
   void then(async () => {
-    if (await written) keep.written = now;
-    else keep.rev -= 1;
+    await written;
     keep.pending = signature() !== keep.written;
     if (keep.pending) timer = setTimeout(flush, WAIT);
   }).then(draw);
@@ -209,18 +233,28 @@ async function writeList() {
     Object.assign(keep, { pending: false, failure: null });
     return;
   }
+  // Without the bytes where they are there; with them, or where that failed, the store is read first.
+  if (!(await recordAlone())) await writeWhole(list, now);
+  // What changed while it was written is written next.
+  keep.pending = keep.failure === null && signature() !== keep.written;
+  if (keep.pending) timer = setTimeout(flush, WAIT);
+}
+
+/** The PDFs that are not in the store, and the record with them. */
+async function writeWhole(list, now) {
+  writing = true;
   try {
     const expect = keep.replace ? 'any' : keep.rev;
     const { rev, keys } = await write({ files: list.map(({ file, stored }) => ({ file, stored })), make: (stored) => recordOf(list, stored), expect });
     // Not of a PDF removed meanwhile: its key may be another's by the time "Undo" brings it back.
     list.forEach((entry, at) => { if (state.entries.includes(entry)) entry.stored = keys[at]; });
     Object.assign(keep, { rev, written: now, failure: null, replace: false });
+    inStore = new Set(keys);
   } catch (error) {
     Object.assign(keep, { failure: error instanceof KeepError ? error.why : 'refused', failed: now });
+  } finally {
+    writing = false;
   }
-  // What changed while it was written is written next.
-  keep.pending = keep.failure === null && signature() !== keep.written;
-  if (keep.pending) timer = setTimeout(flush, WAIT);
 }
 
 /** Writes what is pending now. */

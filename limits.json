@@ -32,7 +32,7 @@
       "src/core/present.ts::presentKey": 16,
       "src/core/tags.ts::parseTagRecord": 22,
       "src/viewer/lightbox/lightbox.ts::render": 29,
-      "src/viewer/lightbox/lightbox.ts::updated": 31,
+      "src/viewer/lightbox/lightbox.ts::updated": 30,
       "src/viewer/lightbox/picture.ts::show": 25,
       "src/viewer/minimap.ts::describe": 17,
       "src/watch/logic/diff.ts::commonSubsequence": 17,

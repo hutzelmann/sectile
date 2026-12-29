@@ -61,6 +61,10 @@ switch is on or off, and **Reset settings** in the viewer's settings forgets the
 A change is written whole or not at all: after a crash in the middle of it, the list is there as
 it was kept before.
 
+A name, a group, sections, tags or the place you change are kept even if you close the tab in
+that very moment. PDFs take longer: close the tab while the line still says "Keeping…" after
+adding PDFs, and the next visit may find the list as it was before them.
+
 ## Where it is kept
 
 In a database of the browser called `sectile-page:` and the folder of the page. A browser keeps

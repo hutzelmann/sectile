@@ -191,7 +191,10 @@ export async function write({ files, make, expect }) {
     const now = await held(transaction);
     if (now.rev !== before.rev || now.keys.length !== before.keys.length) throw new KeepError('elsewhere');
     const result = putAll(transaction, { files, make, bytes }, now);
-    await finished(transaction);
+    const written = finished(transaction);
+    // All of it is on its way: the browser finishes it, also where the tab is closed meanwhile.
+    transaction.commit?.();
+    await written;
     hang(db);
     return result;
   } catch (error) {
@@ -201,15 +204,16 @@ export async function write({ files, make, expect }) {
 }
 
 /**
- * The record alone, at once: for a change made in the last moment before the tab is hidden or
- * closed, where the bytes are all there. Nothing is awaited before the write is on its way, and
- * the browser is told to finish it without this page. False where it cannot be done so; the
- * promise tells whether it was written.
+ * The record alone, at once, and with it the bytes of PDFs that left the list (`gone`, their
+ * keys): for a change that adds no PDF, also in the last moment before the tab is hidden or
+ * closed. Nothing is awaited before the write is on its way, and the browser is told to finish
+ * it without this page. Null where it cannot be done so; the promise tells whether it was written.
  */
-export function writeLast(record, rev) {
+export function writeLast(record, rev, gone = []) {
   if (!conn) return null;
   try {
-    const transaction = conn.transaction(SET, 'readwrite');
+    const transaction = conn.transaction([PDFS, SET], 'readwrite');
+    for (const key of gone) transaction.objectStore(PDFS).delete(key);
     transaction.objectStore(SET).put({ ...record, format: FORMAT, rev, written: Date.now() }, SET);
     const written = finished(transaction).then(() => true, () => false);
     transaction.commit?.();

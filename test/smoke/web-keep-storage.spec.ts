@@ -26,7 +26,7 @@ function hollow(folder: string, name: string, size: number): string {
  * takes long is, until the browser is killed.
  */
 const hooks = () => {
-  const state = { puts: 0, full: false, refused: false, hold: false };
+  const state = { puts: 0, full: false, refused: false, hold: false, slow: 0 };
   Object.assign(window, { __store: state });
   const put = IDBObjectStore.prototype.put;
   IDBObjectStore.prototype.put = function (this: IDBObjectStore, value: unknown, key?: IDBValidKey) {
@@ -40,6 +40,21 @@ const hooks = () => {
     }
     return put.call(this, value, key);
   };
+  // With `slow`, what is read of the store before a write comes that many ms late, as on a busy machine.
+  const get = IDBObjectStore.prototype.get;
+  IDBObjectStore.prototype.get = function (this: IDBObjectStore, key: IDBValidKey | IDBKeyRange) {
+    const request = get.call(this, key);
+    if (state.slow === 0 || this.transaction.mode !== 'readonly') return request;
+    const late = { result: undefined as unknown, error: null, onerror: null, set onsuccess(tell: () => void) {
+      request.onsuccess = () => { late.result = request.result; setTimeout(tell, state.slow); };
+    } };
+    return late as unknown as IDBRequest;
+  };
+  // A write that takes long has not ended when the page says that nothing more comes.
+  const commit = IDBTransaction.prototype.commit;
+  IDBTransaction.prototype.commit = function (this: IDBTransaction) {
+    if (!state.hold) commit.call(this);
+  };
   const openDb = IDBFactory.prototype.open;
   IDBFactory.prototype.open = function (this: IDBFactory, name: string, version?: number) {
     if (state.refused) throw new DOMException('The operation is insecure.', 'SecurityError');
@@ -50,7 +65,7 @@ const hooks = () => {
     return state.refused ? Promise.reject(new DOMException('The operation is insecure.', 'SecurityError')) : databases.call(this);
   };
 };
-const setStore = (page: Page, change: { full?: boolean; refused?: boolean; hold?: boolean }) => page.evaluate((change) => {
+const setStore = (page: Page, change: { full?: boolean; refused?: boolean; hold?: boolean; slow?: number }) => page.evaluate((change) => {
   Object.assign((window as unknown as { __store: object }).__store, change);
 }, change);
 
@@ -210,6 +225,44 @@ profile.describe('a later visit', () => {
     ({ context, page } = await visit());
     await open(page);
     await expect(page.getByTestId('kept-name')).toHaveText('Last name');
+  });
+
+  profile('the tab closed when the write of a change has just begun, on a machine where reading the store takes long: the change is kept', async ({ visit }) => {
+    let { context, page } = await visit();
+    await chapters(page);
+    await keepOn(page);
+    // What a write reads of the store first comes two seconds late: nothing of a new name may wait for it.
+    await setStore(page, { slow: 2000 });
+    await renameGroup(page, 'Late name');
+    // Past the moment the page waits for a next change, and within those two seconds.
+    await page.waitForTimeout(500);
+    await page.close({ runBeforeUnload: true });
+    const next = await context.newPage();
+    await open(next);
+    await expect(offer(next)).toBeVisible();
+    const record = (await stored(next)).record!;
+    expect(record.pdfs).toHaveLength(4);
+    expect(record.label).toBe('Late name');
+    // Two changes, the second while the first is on its way, and closed at once: the store has the second.
+    await openKept(next, 4);
+    await kept(next);
+    await next.evaluate(() => new Promise<void>((resolve) => {
+      const rename = (name: string): void => {
+        (document.querySelector('[data-testid="lecture-rename"]') as HTMLElement).click();
+        const input = document.querySelector('[data-testid="lecture-name"]') as HTMLInputElement;
+        input.value = name;
+        input.form!.requestSubmit();
+      };
+      rename('One before');
+      // Just after the page has begun to write the first.
+      setTimeout(() => { rename('The last'); resolve(); }, 125);
+    }));
+    await next.close({ runBeforeUnload: true });
+    await context.close();
+    ({ context, page } = await visit());
+    await open(page);
+    await expect(page.getByTestId('kept-name')).toHaveText('The last');
+    expect((await stored(page)).record!.pdfs).toHaveLength(4);
   });
 
   profile('the tab closed right after scrolling: the place is read in that moment, and the overview opens there', async ({ visit }) => {

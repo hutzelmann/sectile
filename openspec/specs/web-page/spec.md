@@ -851,7 +851,10 @@ without a press: PDFs added in the list or while a PDF is shown, PDFs removed, n
 sections, tags, and the place in the PDF shown, which the page looks at now and then. The line
 SHALL say "Keeping…" from the moment of a change until it is written, and "Kept" only then. A
 change pending when the tab is hidden or closed SHALL be written at once. Editing SHALL write
-the record alone, never the PDFs again.
+the record alone, never the PDFs again, and SHALL put it into the storage without reading
+anything first, also while an earlier change is on its way: a tab closed in any moment after
+such a change SHALL leave it kept. PDFs whose bytes are still being written when the tab is
+closed MAY be missing at the next visit, which then finds the list as it was kept before.
 
 #### Scenario: A PDF added
 - **WHEN** a PDF is added to a kept list of four
@@ -864,6 +867,15 @@ the record alone, never the PDFs again.
 #### Scenario: The last moment
 - **WHEN** the reader renames a group and the tab is closed at once
 - **THEN** the next visit is offered the list under the new name
+
+#### Scenario: The write has begun
+- **WHEN** the reader renames a group and the tab is closed half a second later, on a machine
+  where reading the storage takes two seconds
+- **THEN** the next visit is offered the list under the new name
+
+#### Scenario: Two changes
+- **WHEN** the reader renames a group twice within a moment and the tab is closed at once
+- **THEN** the next visit is offered the list under the second name
 
 ### Requirement: The start page offers what is kept
 Where something is kept, the start page SHALL show a row above the area for PDFs: "Kept on this
