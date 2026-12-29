@@ -45,7 +45,7 @@ the viewer's files, has the licences of everything shipped.
   and attach the PDF, which is sent to the assistant and may leave your device. sectile
   contacts no service itself.
 - **Edit** corrects headings where you see them: rename, move a level up or down, remove, or
-  select a page and start one there with "Section here". The PDF is never changed, and "Undo" takes each step back.
+  select a page and start one there with "Section here", or press `S` on it. The PDF is never changed, and "Undo" takes each step back.
 - Pages without bookmarks are named by the title read from the page.
 
 **Tags**

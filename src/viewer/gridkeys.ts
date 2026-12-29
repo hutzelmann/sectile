@@ -16,6 +16,15 @@ const FOLDS = '.heading-button, button.stub';
 /** What Tab stays within: a page with what it offers, a heading with what it offers, a pile. */
 const SCOPE = '.tile, [data-heading], button.stub';
 
+/**
+ * Whether the last press was a key and not a pointer, anywhere in the window: the press that opens a PDF is made on
+ * the page around the viewer, on a card or a button of a list. True before any press. The browser's own `:focus-visible`
+ * does not tell: a focus given by script keeps what the button before it had, also after a tap on that button.
+ */
+let keyed = true;
+globalThis.addEventListener?.('keydown', () => { keyed = true; }, true);
+globalThis.addEventListener?.('pointerdown', () => { keyed = false; }, true);
+
 /** What the keys ask of the selection. */
 export interface KeysSelection {
   readonly size: number;
@@ -34,6 +43,11 @@ export class GridKeys {
   #wanted: string[] = [];
   /** What had the focus before the drawing; null while the viewer had none. */
   #held: { key: string | null } | null = null;
+  /**
+   * A key leads to the page that gets the focus next: it shows the ring of the keys. Firefox shows none by itself
+   * for a focus given by script after a click or tap; a pointer's own focus never shows one.
+   */
+  byKey = false;
 
   constructor(parts: ViewerParts, selection: KeysSelection) {
     this.#parts = parts;
@@ -115,6 +129,9 @@ export class GridKeys {
   focused(event: FocusEvent): void {
     const tile = (event.target as Element).closest?.<HTMLElement>('.tile');
     if (tile) this.#at = Number(tile.dataset.frame);
+    // The grid itself, as after a PDF is opened: the page the keys come in at shows its ring where a key opened it.
+    else (event.target as Element).toggleAttribute?.('data-keys', keyed);
+    this.byKey = false;
     this.apply();
   }
 
@@ -143,7 +160,8 @@ export class GridKeys {
     if (this.#wanted.length === 0) return;
     const found = this.#wanted.map((key) => sheet.querySelector<HTMLElement>(`[data-fk="${key}"]`)).find((element) => element !== null);
     this.#wanted = [];
-    found?.focus({ preventScroll: true });
+    // Wanted by a key: see `byKey`.
+    found?.focus({ preventScroll: true, focusVisible: true });
   }
 
   /** A key pressed while the focus is in the grid; true when it was one of the grid's. */
@@ -186,6 +204,7 @@ export class GridKeys {
   enter(): boolean {
     const home = this.home();
     if (home === null) return false;
+    this.byKey = true;
     this.#parts.navigate.reveal(home, { focus: true });
     return true;
   }
@@ -285,6 +304,7 @@ export class GridKeys {
     if (!ground || target === null) return;
     if (extend) this.#selection.extendTo(from, target, ground.rows.flat().filter((index): index is number => index !== null));
     this.#at = target;
+    this.byKey = true;
     this.#parts.navigate.reveal(target, { focus: true });
   }
 }

@@ -44,7 +44,8 @@ Double-click a page to enlarge it. Links on it work, and its text can be selecte
   selection as a page range, such as `0:02-0:05, 1:03`, to copy. In an overview of several PDFs
   it names each PDF with its own page numbers: `Networks: 3, 7 · Storage: 2`.
   On a phone, and in any viewer narrower than 640 px, the range stands in a strip below the
-  pages instead, with **Copy** and **Clear**, for as long as pages are selected.
+  pages instead, with **Copy** and **Clear**, for as long as pages are selected; a range too
+  long for its line ends in "…", and **Copy** gives all of it.
 - A selected page shows its relations: pages it links to and pages that link to it are marked in
   the grid and the map. "Only these" hides everything else.
 - A packed or embedded PDF has links to single pages (`#p=2:14`). The web page has none, as

@@ -49,7 +49,7 @@ page does:
 |---|---|
 | `F2` on a heading of the table of contents, while editing | rename it; `Enter` keeps, `Esc` leaves |
 | `Enter` on **…**, `↑` `↓`, `Esc` | open the menu of a heading or of a tag you added, move in it, close it |
-| `Space` on a page, while editing | select it; **Section here** in the line of editing then starts a section there |
+| `S` on a page, while editing | start a section there, as **Section here** in the line of editing does at the first selected page |
 | `T`, while editing | open the field for the tags of the selected pages; `↑` `↓` move in its list, `Enter` takes the entry, `Esc` closes it |
 | `Ctrl+Z` | undo the last change to the sections or tags |
 | `Esc` | end editing, once no name is typed and no menu or field is open |
@@ -78,7 +78,7 @@ enlarges it.
 
 A panel takes the focus when it opens, so that `Tab` goes on inside it; `Esc` closes it and
 puts the focus back where it was: on its button, or on the page from which a key such as `?`
-opened it. When what has the focus vanishes, as the button of the selection does after
+opened it. `Tab` past its last control goes on to the pages and closes it, as a click there does. When what has the focus vanishes, as the button of the selection does after
 **Clear**, the focus goes to the page the keys stand on: the keys work at once. A click or tap beside an open panel or menu closes
 it and does nothing else. A button of the toolbar always acts at once; where the window is
 narrow, the open panel closes with that press.

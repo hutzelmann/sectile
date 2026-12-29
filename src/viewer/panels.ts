@@ -233,19 +233,36 @@ export class Panels implements ReactiveController {
    * it. True when something of the viewer's went. Such a press does nothing else: see `spent`.
    */
   pressed(event: PointerEvent): boolean {
-    const { host, view, missing, extensions } = this.#parts;
+    const { host } = this.#parts;
     // The button of a panel or a menu opens and closes it itself, and acts.
     const opener = (event.target as Element).closest?.('[aria-haspopup]');
     // Before anything closes: a menu of an extension or of the page closes by itself, and is known by its button.
     const open = [host.renderRoot, host].flatMap((within) => [...within.querySelectorAll('[aria-expanded="true"]:not(.heading-button)')]);
-    let closed = !opener && extensions.closePanel(false);
+    const closed = this.#leave(!opener);
+    this.#pressed = opener ? null : { open, closed };
+    return closed;
+  }
+
+  /** What goes when a press or the keys go on to the pages; true when something went. */
+  #leave(extension = true): boolean {
+    const { view, missing, extensions } = this.#parts;
+    let closed = extension && extensions.closePanel(false);
     closed = missing.close(false) || closed;
     for (const name of view.state.narrow ? COVERING : COVERING.slice(0, -1)) {
       closed ||= this.state[name];
       this.state[name] = false;
     }
-    this.#pressed = opener ? null : { open, closed };
     return closed;
+  }
+
+  /**
+   * The one rule for Tab past the last control of a panel: the focus goes on to the pages, and that is a press
+   * there by keyboard, so the panel closes. No panel stays open behind a focus that went on and out of the viewer,
+   * where Escape would not reach it. A pointer's own press has closed what it closes.
+   */
+  left(event: FocusEvent): void {
+    const from = event.relatedTarget as Element | null;
+    if (from?.closest?.('.popovers, .toc') && (event.target as Element).matches(':focus-visible')) this.#leave();
   }
 
   /**

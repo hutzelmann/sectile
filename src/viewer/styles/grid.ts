@@ -23,8 +23,8 @@ export const grid = css`
   }
   /* Where the keys stand: a ring of its own outside the card, in the colour of the text, so that it is told from a selected page and seen before the preview is drawn. */
   .tile:has(.thumb:focus-visible),
-  /* While the grid itself has the focus, as after a PDF is opened: the page the keys come in at. */
-  .scroller:focus-visible .tile:has(.thumb:not([tabindex='-1'])) {
+  /* While the grid itself has the focus, as after a PDF is opened by a key: the page the keys come in at. */
+  .scroller[data-keys]:focus .tile:has(.thumb:not([tabindex='-1'])) {
     outline: 3px solid var(--_fg);
     outline-offset: 3px;
     z-index: 1;

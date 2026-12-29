@@ -48,16 +48,17 @@ function decorate(state: EditState, target: Target): Decoration | null {
   }] };
 }
 
-/** Ctrl+Z or Cmd+Z takes back, in reading as in editing; T opens the tag field; Escape closes the field or the menu, then ends editing. */
+/** Ctrl+Z or Cmd+Z takes back, in reading as in editing; T opens the tag field, S starts a section at the page that has the focus; Escape closes the field or the menu, then ends editing. */
 function key(state: EditState, work: TagWork, event: KeyboardEvent): boolean {
-  const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
   if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'z') return state.undo();
-  if (state.on && plain && event.key.toLowerCase() === 't') {
-    toggleField(work, true);
-    return true;
-  }
-  if (event.key !== 'Escape' || !state.on) return false;
-  escape(state, work);
+  if (!state.on) return false;
+  const letter = event.ctrlKey || event.metaKey || event.altKey ? '' : event.key.toLowerCase();
+  if (letter === 't') toggleField(work, true);
+  else if (letter === 's' && state.offered) {
+    const tile = event.composedPath().find((node) => node instanceof HTMLElement && node.matches('.tile')) as HTMLElement | undefined;
+    state.startHere(tile ? Number(tile.dataset.frame) : undefined);
+  } else if (event.key === 'Escape') escape(state, work);
+  else return false;
   return true;
 }
 
@@ -116,7 +117,7 @@ export function editing(options: EditingOptions = {}): EditingExtension {
     keys: [
       ['`F2`', 'while editing, on a heading of the table of contents: renames it; `Enter` keeps, `Esc` leaves'],
       ['`T`', 'while editing: opens the field for the tags of the selected pages'],
-      ['`Space`', 'while editing, on a page: selects it; “Section here” in the line of editing then starts a section there'],
+      ['`S`', 'while editing, on a page: starts a section there, as “Section here” does at the first selected page'],
       ['`Esc`', 'while editing: ends it, once no name is typed and no menu or field is open'],
       ['`Ctrl` `Z`', 'undoes the last change to the sections or tags'],
     ],

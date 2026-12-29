@@ -51,7 +51,9 @@ it would cover the pages, it stays as it is; **Done** closes it again unless you
 - a heading between the pages has a pencil that leads to its entry;
 - a section starts as a tag is set: select a page, then press **Section here** in the line
   (**Section** on a phone). The section starts at that page, at the first of several, named by
-  the page until you type another name.
+  the page until you type another name. By keyboard, `S` on a page starts it there at once.
+  On a phone the table of contents closes once the name is given, and the pages are free for
+  the next section.
 
 The line says what you did and holds **Tag** (for [tags of your own](tags.md#add-your-own-tags)),
 **Section here**, **Ask for sections**, **Done** and **Undo**. **Undo** undoes step by step (`Ctrl+Z`, on a Mac

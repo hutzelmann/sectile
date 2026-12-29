@@ -498,7 +498,7 @@ export class SectileViewer extends LitElement {
       // Closing the dialog restores focus to where it was before; move it afterwards.
       const lightbox = this.renderRoot.querySelector('sectile-lightbox');
       void (lightbox?.updateComplete ?? Promise.resolve()).then(() => {
-        this.renderRoot.querySelector<HTMLElement>(`.tile[data-frame="${frame}"] .thumb`)?.focus({ preventScroll: true });
+        this.renderRoot.querySelector<HTMLElement>(`.tile[data-frame="${frame}"] .thumb`)?.focus({ preventScroll: true, focusVisible: this.#selection.keys.byKey || undefined });
       });
     }
   }

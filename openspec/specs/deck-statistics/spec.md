@@ -47,7 +47,7 @@ leaves. No other panel SHALL hold a table of keys.
 
 #### Scenario: Keys of editing
 - **WHEN** the reader edits and opens the table with `?` from a page
-- **THEN** it says that Space selects a page, where "Section here" then starts a section, and that
+- **THEN** it says that `S` on a page starts a section there, as "Section here" does, and that
   Escape ends editing, and both do so; Escape first closes the table and gives the focus back to the page
 
 #### Scenario: Keys of an extension

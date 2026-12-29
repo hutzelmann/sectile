@@ -15,9 +15,6 @@ const DOTS = '<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill=
 export { PENCIL };
 const TICK = '<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
 
-/** Below this width the viewer is as narrow as a phone, and the table of contents lies over the pages. */
-const NARROW = 640;
-
 /** The colours a chapter can have; they go round. */
 const CHAPTER_COLOURS = 6;
 
@@ -36,7 +33,7 @@ export function begin(state: EditState): void {
   state.focus = first ? { key: first.key, what: 'entry' } : null;
   const { ctx } = state;
   // The headings to work on stand in the table of contents: it opens, unless it would lie over the pages.
-  if (ctx && first && ctx.element.clientWidth >= NARROW) state.showContents();
+  if (ctx && first && !state.narrow) state.showContents();
   ctx?.refresh({ keepPlace: true });
 }
 
@@ -144,7 +141,7 @@ function nameKey(state: EditState, row: Row, event: KeyboardEvent): void {
 function go(state: EditState, frame: number): void {
   const { ctx } = state;
   if (!ctx) return;
-  if (ctx.element.clientWidth < NARROW) ctx.contents(false);
+  if (state.narrow) ctx.contents(false);
   ctx.reveal(frame);
 }
 
@@ -216,9 +213,9 @@ export function drawLine(state: EditState, host: HTMLElement, work: TagWork): vo
   const none = state.undoable === 0;
   render(html`
     <span class="edit-what">${unsafeHTML(PENCIL)}<span>Editing</span></span>
-    <span class="edit-said" role="status" aria-live="polite" data-testid="edit-said">${state.line}</span>
+    <span class="edit-said${state.said === null ? ' hint' : ''}" role="status" aria-live="polite" data-testid="edit-said">${state.line}</span>
     ${tagTool(work)}
-    ${state.offered ? html`<button class="edit-here" data-testid="edit-here" title="Start a section at the first selected page" @click=${() => state.startHere()}>Section<span> here</span></button>` : nothing}
+    ${state.offered ? html`<button class="edit-here" data-testid="edit-here" title="Start a section at the first selected page (S: at the page the keys stand on)" @click=${() => state.startHere()}>Section<span> here</span></button>` : nothing}
     <button class="edit-ask" data-testid="edit-ask" aria-haspopup="dialog" title="An AI assistant writes them" @click=${() => ask(state, work)}>Ask for ${asksTags(state, work) ? 'tags' : 'sections'}</button>
     <button class="edit-done" data-testid="edit-done" title="Leave editing. Nothing is discarded." @click=${() => end(state)}>Done</button>
     <button class="edit-undo" data-testid="edit-undo" aria-disabled=${none ? 'true' : 'false'} title=${none ? 'Nothing to undo yet' : 'Undo the last change'}

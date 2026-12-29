@@ -69,6 +69,45 @@ test.describe('keyboard, names and focus', () => {
     await expect(target).toBeFocused();
   }
 
+  test('a PDF opened from the list by Enter or Space shows the ring of the keys on its first page, opened by a click none: card, "Open as one overview" and the chooser of the toolbar (scenario: Opened from the list)', async ({ page }) => {
+    await pick(page, ...TALK);
+    await covered(page, 3);
+    const tiles = page.locator('sectile-viewer:not([hidden]) .tile');
+    const framed = async () => {
+      await expect(tiles.first()).toBeVisible();
+      await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])')?.shadowRoot?.activeElement?.className)).toBe('scroller');
+      return tiles.evaluateAll((all) => all.filter((tile) => getComputedStyle(tile).outlineStyle !== 'none').length);
+    };
+    const back = async () => {
+      await page.getByTestId('all-pdfs').click();
+      await expect(card(page, 'plain.pdf')).toBeVisible();
+    };
+    for (const target of [card(page, 'plain.pdf'), page.getByTestId('lecture-open')]) {
+      // The list gave its button the focus by itself; the click is what opens.
+      await target.click();
+      expect(await framed()).toBe(0);
+      await back();
+      for (const key of ['Enter', 'Space']) {
+        await target.focus();
+        await page.keyboard.press(key);
+        expect(await framed(), key).toBe(1);
+        await back();
+      }
+    }
+    // The chooser in the toolbar: by mouse none, by keys the ring.
+    await card(page, 'talk_part1.pdf').click();
+    await deckSelect(page).click();
+    await page.locator('[data-testid="deck-tree"] [data-name="plain.pdf"]').click();
+    await shown(page, 'plain.pdf');
+    expect(await framed()).toBe(0);
+    await deckSelect(page).focus();
+    await page.keyboard.press('Enter');
+    await page.locator('[data-testid="deck-tree"] [data-name="talk_part1.pdf"]').focus();
+    await page.keyboard.press('Enter');
+    await shown(page, 'talk_part1.pdf');
+    expect(await framed()).toBe(1);
+  });
+
   test('does everything with the keyboard alone (scenario: Keyboard only)', async ({ page }) => {
     await tabTo(page, page.getByTestId('choose'));
     await chooseAfter(page, () => page.keyboard.press('Enter'), TALK.map(fixture));

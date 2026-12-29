@@ -35,6 +35,7 @@ test('reading is the normal state: nothing to edit shows until "Edit", and "Done
   await expect(page.getByTestId('toc')).toBeVisible();
   await expect(page.getByTestId('edit')).toContainText('Editing');
   await expect(line(page)).toHaveText('The PDF itself is not changed.');
+  await expect(line(page)).toBeVisible();
   await expect(edit(page)).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('edit-ask')).toHaveText('Ask for sections');
   await expect(page.getByTestId('edit-remove-sections')).toHaveText('Remove sections');
@@ -141,12 +142,30 @@ test('the table of keys says how a section is started and how editing ends by ke
   await page.keyboard.type('Backups');
   await page.keyboard.press('Enter');
   await expect.poll(() => headings(page).then((all) => all.at(-1))).toBe('1 Backups');
+  // In a wide viewer the contents stay beside the pages.
+  await expect(shown.getByTestId('toc')).toBeVisible();
   await undo(page).click();
   await undo(page).click();
+  // S on a page starts the section there, with nothing selected; a selection made for something else stays.
+  await shown.locator('.tile[data-label="1"] .thumb').click();
+  await page.keyboard.press('Control+End');
+  await expect(thumb).toBeFocused();
+  await page.keyboard.press('s');
+  await expect(name(page)).toBeFocused();
+  await expect(line(page)).toHaveText('A section begins at page 5. Type its name.');
+  await page.keyboard.type('Sails');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => headings(page).then((all) => all.at(-1))).toBe('1 Sails');
+  expect(await shown.evaluate((el) => (el as HTMLElement & { selection: string }).selection)).toBe('1');
+  // The letter typed into a name is a letter.
+  expect(await headings(page)).toHaveLength(GIVEN.length + 1);
+  await undo(page).click();
+  await undo(page).click();
+  await expect(here(page)).toHaveAttribute('title', /S: at the page the keys stand on/);
   await thumb.focus();
   await page.keyboard.press('?');
   const rows = shown.getByTestId('keys-help').locator('tr');
-  await expect(rows.filter({ hasText: 'while editing, on a page: selects it; “Section here” in the line of editing then starts a section there' }).locator('kbd')).toHaveText(['Space']);
+  await expect(rows.filter({ hasText: 'while editing, on a page: starts a section there, as “Section here” does at the first selected page' }).locator('kbd')).toHaveText(['S']);
   await expect(rows.filter({ hasText: 'while editing: ends it, once no name is typed and no menu or field is open' }).locator('kbd')).toHaveText(['Esc']);
   // The arrows go from heading to heading among the pages, not in the table of contents.
   await expect(rows.filter({ hasText: 'on a heading among the pages: to the heading before and after' })).toHaveCount(1);
@@ -319,11 +338,17 @@ test.describe('on touch', () => {
     await edit(page).tap();
     await expect(page.getByTestId('toc')).toHaveCount(0);
     await expect(edit(page)).toHaveAttribute('aria-pressed', 'true');
+    // Nothing happened yet: that the PDF is not changed would take a row of its own here, and is left out. What happens is said.
+    await expect(line(page)).toBeHidden();
+    const tools = (await done(page).boundingBox())!;
+    const pages = (await page.locator('sectile-viewer:not([hidden]) .scroller').boundingBox())!;
+    expect(pages.y - (tools.y + tools.height)).toBeLessThan(12);
     await page.getByTestId('toc-toggle').tap();
     await more(page, 'Switching').tap();
     await item(page, 'down').tap();
     await expect.poll(() => headings(page)).toEqual(['1 Networks', '2 Rigging', '3 Switching', '1 Storage']);
     await expect(line(page)).toHaveText('“Switching” is one level down.');
+    await expect(line(page)).toBeVisible();
     for (const control of [undo(page), done(page)]) await expect(control).toBeInViewport({ ratio: 1 });
     // No scrolling sideways, and what happened is said in the line, not beside a second button.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -351,10 +376,22 @@ test.describe('on touch', () => {
     await page.keyboard.press('Enter');
     await expect.poll(() => headings(page)).toEqual([...GIVEN, '1 Backups']);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    // The name is given: the contents that lay over the pages are closed, and the pages are free for the next section.
+    await expect(page.getByTestId('toc')).toHaveCount(0);
+    // The tick does the same, and its tap goes to nothing under it.
+    await undo(page).tap();
+    await undo(page).tap();
+    await expect.poll(() => headings(page)).toEqual(GIVEN);
+    await shown.locator('.tile[data-label="5"] .thumb').tap();
+    await here(page).tap();
+    await expect(name(page)).toBeFocused();
+    await shown.getByTestId('edit-keep').tap();
+    await expect(page.getByTestId('toc')).toHaveCount(0);
+    await expect.poll(() => headings(page)).toHaveLength(GIVEN.length + 1);
+    expect(await shown.evaluate((el) => (el as HTMLElement & { selection: string }).selection)).toBe('');
+    await expect(page.locator('sectile-lightbox dialog')).toBeHidden();
     await done(page).tap();
     await expect(done(page)).toHaveCount(0);
-    // The contents that the new name opened close with "Done".
-    await expect(page.getByTestId('toc')).toHaveCount(0);
   });
 });
 

@@ -51,7 +51,8 @@ viewer is at least 640 px wide, beginning SHALL open the table of contents, wher
 to work on stand; in a narrower viewer, where it would lie over the pages, it SHALL stay as it
 is. While editing, a line under the toolbar SHALL say "Editing" (not in a window up to 600 px wide,
 where "Edit" pressed above says it and its buttons keep one row) and, until something was changed, that
-the PDF itself is not changed; it SHALL hold "Tag", "Section here" (where headings can be changed), "Ask for sections" (or "Ask for tags", see `missing-structure`), "Done" and "Undo", in
+the PDF itself is not changed (not in a window up to 600 px wide either: there what the line says has a row of
+its own, which shows once something happened); it SHALL hold "Tag", "Section here" (where headings can be changed), "Ask for sections" (or "Ask for tags", see `missing-structure`), "Done" and "Undo", in
 this order (the button that acts before the one that undoes, as everywhere), also while the table of contents is closed. In a window up to 600 px wide
 "Section here" SHALL read "Section" and the buttons SHALL stand closer, so that the five keep one row of 390 px. "Done" SHALL stand nowhere else and SHALL
 end editing; Escape SHALL end it while no name is typed and no menu or tag field is open. A table of contents
@@ -204,15 +205,20 @@ PDF without any heading; not in one whose bookmarks name several parts of one pa
 several pages selected the first SHALL count. With no page selected the line SHALL say to
 select a page first, and at a page that begins a section already it SHALL say so; neither
 changes anything. Once the section is started no page SHALL be selected, so that the next one
-starts at another page. "Section here" has no key of its own: Space selects the page the keys
-stand on, and the button is reached with Tab.
+starts at another page. While editing, the key `S` on a page SHALL start a section at that page,
+the one the keys stand on, whether or not anything is selected, and SHALL leave the selection
+as it is; "Section here" SHALL name the key in its tooltip, and the table of keys SHALL list it.
+`S` is the letter of the word, as `T` is for tags; it is no key of the viewer or of a browser,
+and in a field it is typed.
 
 "Section here" SHALL put a heading before that page, on the level of the
 heading the page stood under. It SHALL hold the pages from there to the next heading of its
 level or above. Where the page stands directly under a heading before the first of that
 heading's sub-headings, the new heading SHALL be a sub-heading of it, so that it keeps the
 sub-headings it has. The table of contents SHALL open with the new heading's name ready to be typed
-over: the page's title, or "New section". In a PDF without any heading it SHALL start the first
+over: the page's title, or "New section". In a viewer narrower than 640 px, where the table of
+contents lies over the pages, it SHALL close once that name is given, with Enter or the tick, so
+that the pages are free for the next section; in a wider one it SHALL stay. In a PDF without any heading it SHALL start the first
 section, on the first level; the pages before it SHALL stand before the first heading. In an
 overview of several PDFs, where that first section would be the only heading of its PDF and so
 give the PDF its name, the PDF SHALL keep the name it shows and the section SHALL stand below
@@ -229,10 +235,15 @@ answer SHALL be shown under that chapter's name as before, said once.
 - **WHEN** the reader selects a page at which a section begins and presses "Section here"
 - **THEN** the line says that a section begins at that page already, and no heading is added
 
+#### Scenario: By a key
+- **WHEN** the reader edits, has page 1 selected, moves to page 5 with the keys and presses `S`
+- **THEN** a section begins at page 5 with its name ready to be typed, and page 1 is still selected
+
 #### Scenario: On a phone
 - **WHEN** the reader edits in a window 390 px wide, taps a page and then "Section"
 - **THEN** "Tag", "Section", "Ask for sections", "Done" and "Undo" stand in one row, the page
-  was selected and not enlarged, and the name of the new section is ready to be typed
+  was selected and not enlarged, and the name of the new section is ready to be typed; after Enter
+  or a tap on the tick the table of contents is closed, and that tap selects no page
 
 #### Scenario: Done closes what editing opened
 - **WHEN** the table of contents is closed, the reader presses "Edit" and then "Done"

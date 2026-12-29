@@ -220,6 +220,25 @@ test.describe('the focus of a panel that pops out of the toolbar', () => {
     expect(await focused(page)).toBe('search');
   });
 
+  test('goes on to the pages with Tab past the last control, and the panel closes as under a press there (scenario: Tab past the end)', async ({ page }) => {
+    await openDeck(page, './?file=tags.pdf');
+    for (const { button, panel } of [...POPPED, { button: 'settings-toggle', panel: 'settings' }]) {
+      await page.getByTestId(button).focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId(panel)).toBeVisible();
+      for (let i = 0; i < 60 && (await focusedPage(page)) === null; i++) await page.keyboard.press('Tab');
+      expect(await focusedPage(page), button).not.toBeNull();
+      await expect(page.getByTestId(panel), button).toHaveCount(0);
+    }
+    // The keys work on the page reached.
+    await page.keyboard.press('?');
+    await expect.poll(() => focused(page)).toBe('summary');
+    // Back from a panel, to the toolbar, it stays open; a click from inside a panel is the pointer's own.
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expect(page.getByTestId('info')).toBeVisible();
+  });
+
   test('goes back to the page a key opened the panel from, and stays on a page while a panel closes (scenario: From a page)', async ({ page }) => {
     await openDeck(page, './?file=tags.pdf');
     await tile(page, '0:03').locator('.thumb').focus();

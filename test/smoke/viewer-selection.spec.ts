@@ -269,4 +269,25 @@ test.describe('selecting slides', () => {
     await tile(page, '3:06').locator('.thumb').click({ modifiers: ['Shift'] });
     await expect(page.getByTestId('selection-text')).toHaveText('2, 2:03, 3:06');
   });
+
+  test('the strip of a narrow viewer cuts a range that does not fit, with an ellipsis, and "Copy" gives all of it (scenario: A long range)', async ({ page, context, browserName }) => {
+    if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.setViewportSize({ width: 390, height: 780 });
+    await openDeck(page, './?file=tags.pdf');
+    const all = await page.evaluate(() => {
+      const viewer = document.querySelector('sectile-viewer')!;
+      viewer.selection = viewer.model!.frames.filter((_, index) => index % 2 === 0).map((frame) => frame.label).join(',');
+      return viewer.selection;
+    });
+    const text = page.getByTestId('selection-text');
+    await expect(text).toHaveText(all);
+    const cut = await text.evaluate((el) => ({ more: el.scrollWidth > el.clientWidth, sign: getComputedStyle(el).textOverflow, clipped: getComputedStyle(el).overflowX, height: el.getBoundingClientRect().height }));
+    expect(cut).toMatchObject({ more: true, sign: 'ellipsis', clipped: 'hidden' });
+    // One line of text.
+    expect(cut.height).toBeLessThan(40);
+    await expect(page.getByTestId('selection-copy')).toBeInViewport({ ratio: 1 });
+    if (browserName !== 'chromium') return;
+    await page.getByTestId('selection-copy').click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(all);
+  });
 });

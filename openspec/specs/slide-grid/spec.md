@@ -1356,7 +1356,10 @@ range text unless text is marked on the page. Keys held with Alt or Meta SHALL b
 While the grid itself has the focus, not a page, and nothing is selected, an arrow key SHALL
 move the focus to the page Tab would come in at; Home, End and the page keys SHALL scroll the
 grid as the browser does. That page SHALL show the ring of the keys while the grid has the
-focus by a key, as after a PDF is opened by keyboard, and Enter SHALL enlarge it. While the focus is in the
+focus by a key, as after a PDF is opened by keyboard, and Enter SHALL enlarge it; after a PDF is opened by a tap
+or a click the grid has the focus too, and no ring SHALL show until a key is pressed. What counts is the last
+press in the window, a key or a pointer, also where it was made on the page around the viewer, as on a card
+or a button of a list; before any press a focus given by script counts as a key's. While the focus is in the
 table of contents, the search field (but for the down arrow), a panel or anywhere outside the
 grid, the viewer SHALL NOT take these keys: they do what the browser or the page around the
 viewer does with them. A key an extension takes SHALL NOT reach the grid.
@@ -1366,6 +1369,15 @@ viewer does with them. A key an extension takes SHALL NOT reach the grid.
   then the down arrow twice
 - **THEN** the grid scrolls, then the first page in view has the focus, then the page below
   it, and nothing is selected
+
+#### Scenario: Opened by a finger
+- **WHEN** a PDF is chosen and opened by taps in a window 390 px wide
+- **THEN** no page has the ring; after the first arrow key one page has it
+
+#### Scenario: Opened from the list
+- **WHEN** PDFs stand in the list of the web page and one is opened by a tap or a click on its card,
+  on "Open", on "Open as one overview" or in the chooser of the toolbar
+- **THEN** no page has the ring; opened there by Enter or Space, the first page in view has it
 
 #### Scenario: Seen from the start
 - **WHEN** a PDF is shown, the grid itself gets the focus and the reader presses Enter
@@ -1450,7 +1462,9 @@ done its work (a tag chosen in the tag panel, a heading chosen in the table of c
 viewer the tag panel SHALL stay open while tags are chosen and the table of contents beside the
 other panels. Two stay under a press beside them, because pages are pressed while they are
 open: the selection panel and the tag field of editing; both close by their button and by
-Escape.
+Escape. Tab past the last control of a panel SHALL lead on to the pages, and that SHALL count as
+a press there: what such a press closes is closed, so that no panel stays open behind a focus
+that went on, and Escape and `?` work on the page reached.
 
 #### Scenario: Beside a panel
 - **WHEN** the search options, the tags or "About this PDF" are open and the reader clicks a page
@@ -1493,6 +1507,11 @@ Escape.
   Enter on its button, presses Tab and then Escape
 - **THEN** the focus was in the panel, then on what it holds, and is on the button again, with
   the panel closed; `/` then goes to the search
+
+#### Scenario: Tab past the end
+- **WHEN** the settings, "About this PDF", the tags or the search options are open with the focus
+  in them and the reader presses Tab until the focus has left the panel
+- **THEN** the focus is on a page and the panel is closed; `?` opens the table of keys from there
 
 #### Scenario: From a page
 - **WHEN** the focus is on page `0:03` and the reader presses `?` and then Escape
@@ -1604,7 +1623,8 @@ clear of it. The toolbar SHALL get no button for the selection there, so that it
 and no page moves when pages are selected or the selection is cleared. While the tag field of
 editing is open, which says the number itself and clears, the strip SHALL NOT show. The strip
 SHALL stand at the lower edge with the viewer's note above it, so that a note that comes or
-goes does not move "Copy" and "Clear".
+goes does not move "Copy" and "Clear". A range that does not fit beside them SHALL keep one line
+and end in an ellipsis where it is cut; it is not scrolled sideways, and "Copy" gives all of it.
 
 #### Scenario: A neighbour by touch
 - **WHEN** an overview of two PDFs without sections is shown 390 px wide, the reader holds a
@@ -1616,6 +1636,11 @@ goes does not move "Copy" and "Clear".
 - **WHEN** the reader then taps "Copy"
 - **THEN** the note says what was copied above the strip, and the strip and the pages stand
   where they stood
+
+#### Scenario: A long range
+- **WHEN** every second page of a PDF is selected in a viewer 390 px wide
+- **THEN** the strip shows the beginning of the range in one line that ends in an ellipsis, "Copy"
+  stands whole beside it and copies the whole range
 
 #### Scenario: Three rows
 - **WHEN** pages are selected in that overview at 360, 390 and 430 px

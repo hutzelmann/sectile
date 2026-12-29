@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { open, pick, test } from './web-helpers.js';
+import { fixture, open, pick, test } from './web-helpers.js';
 
 /**
  * The toolbar of the web page on a phone, by touch: few rows, so that the pages keep the screen.
@@ -160,5 +160,43 @@ test.describe('selecting neighbours on a phone, with a finger', () => {
     const last = (await shown.locator('.tile').last().boundingBox())!;
     const strip = (await shown.getByTestId('selection').boundingBox())!;
     expect(last.y + last.height).toBeLessThanOrEqual(strip.y);
+  });
+
+  test('a PDF chosen and opened by taps shows no frame of the keys on its first page; the first arrow key brings it (scenario: Opened by a finger)', async ({ page }) => {
+    await open(page);
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByTestId('choose').tap();
+    await (await chooser).setFiles([fixture('plain.pdf')]);
+    await page.getByTestId('open-only').tap();
+    const tiles = page.locator('sectile-viewer:not([hidden]) .tile');
+    const framed = () => tiles.evaluateAll((all) => all.filter((tile) => getComputedStyle(tile).outlineStyle !== 'none').length);
+    await expect(tiles.first().locator('canvas.preview[data-ready]')).toBeVisible();
+    // The grid has the focus, so that the keys work; no finger sees it.
+    expect(await page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])')!.shadowRoot!.activeElement?.className)).toBe('scroller');
+    expect(await framed()).toBe(0);
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(framed).toBe(1);
+  });
+
+  test('PDFs that stand in the list and are opened by a tap show no frame of the keys: "Open as one overview", a card, "Open" (scenario: Opened from the list)', async ({ page }) => {
+    await open(page);
+    const tiles = page.locator('sectile-viewer:not([hidden]) .tile');
+    const framed = async () => {
+      await expect(tiles.first()).toBeVisible();
+      await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])')?.shadowRoot?.activeElement?.className)).toBe('scroller');
+      return tiles.evaluateAll((all) => all.filter((tile) => getComputedStyle(tile).outlineStyle !== 'none').length);
+    };
+    // Put on the list without a press, as PDFs kept on the device are: the list gives its button the focus by itself.
+    await pick(page, ...PARTS);
+    for (const target of [page.getByTestId('lecture-open'), page.locator('[data-testid="card"]').first()]) {
+      await target.tap();
+      expect(await framed()).toBe(0);
+      await page.getByTestId('all-pdfs').tap();
+    }
+    await page.getByTestId('all-pdfs').waitFor({ state: 'hidden' });
+    await page.reload();
+    await pick(page, 'plain.pdf');
+    await page.getByTestId('open-only').tap();
+    expect(await framed()).toBe(0);
   });
 });

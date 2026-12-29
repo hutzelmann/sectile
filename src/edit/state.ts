@@ -60,6 +60,9 @@ interface Step { undone: string; back(): void }
 
 export type Action = 'rename' | 'up' | 'down' | 'remove';
 
+/** Below this width the viewer is as narrow as a phone, and the table of contents lies over the pages. */
+const NARROW = 640;
+
 const HINT = 'The PDF itself is not changed.';
 /** Said with the first change of sections a PDF brought itself: how they come back. `RESTORE` is the button for it where one PDF is shown. */
 export const RESTORE = 'Restore the PDF’s own sections';
@@ -97,6 +100,8 @@ export class EditState {
   acts = 0;
   /** Editing opened the table of contents: it closes with "Done". */
   #opened = false;
+  /** The row of the section started last, until its name is given. */
+  #started: string | null = null;
   /** The one PDF shown brought sections of its own, which were changed here: removing the changed ones restores them. */
   restores = false;
   readonly #steps: Step[] = [];
@@ -260,8 +265,24 @@ export class EditState {
     return (rows[at - 1] ?? rows[at + 1] ?? row).key;
   }
 
+  /** The viewer is as narrow as a phone: the table of contents lies over the pages. */
+  get narrow(): boolean {
+    return (this.ctx?.element.clientWidth ?? NARROW) < NARROW;
+  }
+
   /** Calls a heading anew; an empty name and the same name change nothing. */
   rename(row: Row, name: string): void {
+    const started = row.key === this.#started;
+    this.#started = null;
+    this.#rename(row, name);
+    // The name of a section just started is given: contents that lie over the pages give way to them, for the next section.
+    if (!started || !this.narrow) return;
+    this.focus = null;
+    this.#opened = false;
+    this.ctx?.contents(false);
+  }
+
+  #rename(row: Row, name: string): void {
     const pdf = this.#pdf(row.source);
     const title = cleanName(name);
     this.renaming = null;
@@ -301,10 +322,10 @@ export class EditState {
     return canStart(pdf.entries, frame.pages[0]) && pdf.top?.frameIndex !== frame.index ? null : `A section begins at page ${frame.label} already.`;
   }
 
-  /** "Section here": starts a section at the first page selected; its name is the page's title, ready to be typed over. */
-  startHere(): void {
+  /** "Section here": starts a section at the page `at` (the one a key was pressed on), else at the first page selected; its name is the page's title, ready to be typed over. */
+  startHere(at?: number): void {
     const { ctx, deck } = this;
-    const frame = deck?.model.frames.find((each) => ctx?.selection.has(each.index));
+    const frame = deck?.model.frames.find((each) => (at === undefined ? ctx?.selection.has(each.index) : each.index === at));
     const why = frame ? this.#whyNot(frame) : 'Select a page first: the section starts there.';
     if (!frame || why) {
       this.said = why;
@@ -316,10 +337,10 @@ export class EditState {
     if ('why' in result) return;
     const key = `${frame.source}:${result.at}`;
     // The page was selected for this: the next section starts at another.
-    ctx!.select([]);
+    if (at === undefined) ctx!.select([]);
     this.#apply(frame.source, { outline: outlineOfEntries(result.entries), ...this.#named(pdf, result.entries) }, 'start', `A section begins at page ${frame.label}. Type its name.`,
       `No section begins at page ${frame.label} any more.`, key);
-    this.renaming = key;
+    this.renaming = this.#started = key;
     this.focus = { key, what: 'name' };
     this.showContents();
   }

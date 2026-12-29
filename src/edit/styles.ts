@@ -26,6 +26,10 @@ export const editStyles = `
     order: 1;
     flex-basis: 100%;
   }
+  /* Until something happened it says only that the PDF is not changed: not worth a row of its own, which the pages need. "Edit" says it in its tooltip. */
+  .edit-said.hint {
+    display: none;
+  }
   .edit-done {
     margin-left: auto;
   }

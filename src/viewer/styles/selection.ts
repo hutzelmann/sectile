@@ -204,8 +204,10 @@ export const selection = css`
   .strip .selection-text {
     order: 2;
     max-height: none;
-    overflow: auto hidden;
+    /* Cut where it does not fit, with the sign that it is. Not scrolled sideways: Chromium cuts the text of a scrolled line at the same place. "Copy" gives all of it. */
+    overflow: hidden;
     white-space: nowrap;
+    text-overflow: ellipsis;
   }
   /* The strip is a phone's, also where the browser does not say that a finger points. */
   .strip .selection-button {
