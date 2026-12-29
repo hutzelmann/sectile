@@ -73,7 +73,7 @@ only and never writes into the watched folder or the base folder.
 
 | Option | Does | Default |
 |---|---|---|
-| `--port N` | the port to listen on | 4178 |
+| `--port N` | the port to listen on; 0: one that is free, named in the printed address | 4178 |
 | `--open` | opens the page in the browser | |
 | `--base <folder>` | also compares with the PDFs of the same name in this folder | |
 | `--keep N` | builds kept per PDF | 8 |

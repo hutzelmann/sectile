@@ -15,7 +15,7 @@ const goTo = (page: Page, label: string) => page.evaluate((l) =>
   (document.querySelector('sectile-viewer') as unknown as { goTo(label: string): boolean }).goTo(l), label);
 
 test.describe('sectile watch', () => {
-  // One worker: the block starts its own server on a fixed port and rewrites one folder.
+  // One worker: the block starts its own server and rewrites one folder.
   test.describe.configure({ mode: 'serial' });
   let origin: string;
   let work: string;
@@ -25,10 +25,7 @@ test.describe('sectile watch', () => {
   let store: string;
   const write = (name: string, bytes: Buffer) => writeFileSync(join(folder, name), bytes);
 
-  test.beforeAll(async ({}, testInfo) => {
-    // Repeated runs go on side by side in several workers: a port for each.
-    const port = 4200 + 2 * testInfo.parallelIndex;
-    origin = `http://127.0.0.1:${port}`;
+  test.beforeAll(async () => {
     work = mkdtempSync(join(tmpdir(), 'sectile-watch-test-'));
     folder = join(work, 'build');
     mkdirSync(folder);
@@ -36,7 +33,7 @@ test.describe('sectile watch', () => {
     copyFileSync(join(repo, 'test/fixtures/out/small.pdf'), join(folder, 'small.pdf'));
     writeFileSync(join(folder, 'notes.txt'), 'not a PDF');
     // The tests here build in quick succession and count each build: none is merged into another.
-    ({ server, output } = await startWatch([folder, '--port', String(port), '--keep', '3', '--merge', '0']));
+    ({ server, output, origin } = await startWatch([folder, '--keep', '3', '--merge', '0']));
     store = /earlier states in (\S+) until/.exec(output())![1];
   });
 

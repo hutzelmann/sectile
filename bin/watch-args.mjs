@@ -6,7 +6,7 @@ Serves the viewer for the PDFs of a folder on http://127.0.0.1:<port>/ and updat
 pages when a PDF is rebuilt. Pages that changed are flagged against an earlier state:
 the previous build (default), the start of the session, or a state you pinned.
 
-  --port N         port to listen on (default 4178)
+  --port N         port to listen on (default 4178; 0: a free one)
   --base <folder>  also compare with the PDFs of the same name in this folder
   --keep N         builds kept per PDF besides the start and a pinned one (default 8)
   --quiet <ms>     how long a whole PDF must be unchanged before it is taken up
@@ -52,7 +52,7 @@ const TEXTS = {
 
 /** Options that take a number: what it is called, the least one, and whether it is whole. */
 const NUMBERS = {
-  '--port': ['port', 1, true],
+  '--port': ['port', 0, true],
   '--keep': ['keep', 1, true],
   '--quiet': ['quiet', 1, true],
   '--merge': ['merge', 0, false],

@@ -27,9 +27,7 @@ test.describe('sectile watch of a folder of courses', () => {
     { message: 'every PDF of the folder is listed and read' },
   ).toEqual([...COURSE].sort());
 
-  test.beforeAll(async ({}, testInfo) => {
-    const port = 4360 + testInfo.parallelIndex;
-    origin = `http://127.0.0.1:${port}`;
+  test.beforeAll(async () => {
     work = mkdtempSync(join(tmpdir(), 'sectile-watch-test-'));
     folder = join(work, 'build');
     mkdirSync(folder);
@@ -39,7 +37,7 @@ test.describe('sectile watch of a folder of courses', () => {
       copyFileSync(join(repo, 'test/fixtures/out', name), join(folder, name));
       utimesSync(join(folder, name), before, before);
     }
-    ({ server } = await startWatch([folder, '--port', String(port), '--kinds', 'lecture']));
+    ({ server, origin } = await startWatch([folder, '--kinds', 'lecture']));
   });
 
   test.afterAll(async () => {
@@ -266,7 +264,7 @@ test.describe('sectile watch of a folder of courses', () => {
     await other.close();
   });
 
-  test('names the list after the repository, the folder or --title', async ({ page }, testInfo) => {
+  test('names the list after the repository, the folder or --title', async ({ page }) => {
     // Outside a repository: the folder's name. Outside the home folder: the whole path.
     await page.goto(`${origin}/`);
     await expect(page).toHaveTitle('build · PDFs');
@@ -278,11 +276,10 @@ test.describe('sectile watch of a folder of courses', () => {
     mkdirSync(join(repo, 'build'));
     copyFileSync(join(repo, '../build/crs-sheets.pdf'), join(repo, 'build/crs-sheets.pdf'));
     for (const [args, title] of [[[], 'course · PDFs'], [['--title', 'Winter <term>'], 'Winter <term> · PDFs']] as const) {
-      const port = 4400 + testInfo.parallelIndex;
       // A home folder that holds the repository: its path is written from ~.
-      const { server: own } = await startWatch([join(repo, 'build'), '--port', String(port), ...args], { ...process.env, HOME: work });
+      const { server: own, origin: at } = await startWatch([join(repo, 'build'), ...args], { ...process.env, HOME: work });
       try {
-        await page.goto(`http://127.0.0.1:${port}/`);
+        await page.goto(`${at}/`);
         await expect(page).toHaveTitle(title);
         await expect(page.locator('#watch-index h1')).toHaveText(title.replace(' · PDFs', ''));
         await expect(page.locator('#watch-index .folder')).toHaveText('~/course/build');
@@ -293,22 +290,20 @@ test.describe('sectile watch of a folder of courses', () => {
     }
   });
 
-  test('orders the kinds as --kinds says', async ({}, testInfo) => {
-    const port = 4380 + testInfo.parallelIndex;
-    const { server: own } = await startWatch([folder, '--port', String(port), '--kinds', 'sheets,handout']);
+  test('orders the kinds as --kinds says', async ({}) => {
+    const { server: own, origin: at } = await startWatch([folder, '--kinds', 'sheets,handout']);
     try {
-      const { shelves } = await listing(`http://127.0.0.1:${port}`);
+      const { shelves } = await listing(at);
       expect(shelves[0].entries.map((entry) => entry.label)).toEqual(['Sheets', 'Handout', 'Glossary terms', 'Presentation']);
     } finally {
       await stopWatch(own);
     }
   });
 
-  test('orders the kinds alphabetically without --kinds (scenario: Default order)', async ({}, testInfo) => {
-    const port = 4380 + testInfo.parallelIndex;
-    const { server: own } = await startWatch([folder, '--port', String(port)]);
+  test('orders the kinds alphabetically without --kinds (scenario: Default order)', async ({}) => {
+    const { server: own, origin: at } = await startWatch([folder]);
     try {
-      const { shelves } = await listing(`http://127.0.0.1:${port}`);
+      const { shelves } = await listing(at);
       expect(shelves[0].entries.map((entry) => entry.label)).toEqual(['Glossary terms', 'Handout', 'Presentation', 'Sheets']);
     } finally {
       await stopWatch(own);

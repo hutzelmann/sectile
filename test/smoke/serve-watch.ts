@@ -16,9 +16,14 @@ export interface State {
 }
 
 
-/** Starts `sectile watch` and waits until it has printed its address. */
-export async function startWatch(args: string[], env: NodeJS.ProcessEnv = process.env): Promise<{ server: ChildProcess; output: () => string }> {
-  const server = spawn('node', [join(repo, 'bin/sectile.mjs'), 'watch', ...args], { env });
+/**
+ * Starts `sectile watch` and waits until it has printed its address. Without `--port` among the
+ * arguments the system chooses a free one, so that runs side by side, also in other worktrees,
+ * never meet.
+ */
+export async function startWatch(args: string[], env: NodeJS.ProcessEnv = process.env): Promise<{ server: ChildProcess; output: () => string; origin: string }> {
+  const port = args.includes('--port') ? [] : ['--port', '0'];
+  const server = spawn('node', [join(repo, 'bin/sectile.mjs'), 'watch', ...args, ...port], { env });
   let text = '';
   server.stdout!.on('data', (chunk) => { text += String(chunk); });
   server.stderr!.on('data', (chunk) => { text += String(chunk); });
@@ -26,7 +31,17 @@ export async function startWatch(args: string[], env: NodeJS.ProcessEnv = proces
     server.stdout!.on('data', () => { if (text.includes('until the server stops')) resolve(); });
     server.once('exit', (code) => reject(new Error(`sectile watch exited with code ${code}: ${text}`)));
   });
-  return { server, output: () => text };
+  return { server, output: () => text, origin: /sectile watch: (http:\/\/[^/]+)\//.exec(text)![1] };
+}
+
+/** Starts the test server for one folder on a port the system chooses; gives its address. */
+export async function serveFolder(folder: string): Promise<{ server: ChildProcess; url: string }> {
+  const server = spawn('node', [join(repo, 'test/serve.mjs'), '0', '--only', folder]);
+  const url = await new Promise<string>((resolve, reject) => {
+    server.stdout!.once('data', (line) => resolve(/http:\S+/.exec(String(line))![0]));
+    server.once('exit', (code) => reject(new Error(`test server exited with code ${code}`)));
+  });
+  return { server, url };
 }
 
 export const stopWatch = (server: ChildProcess) => new Promise<void>((resolve) => {

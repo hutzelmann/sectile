@@ -1,4 +1,4 @@
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -6,9 +6,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
 import { expect, test } from '@playwright/test';
+import { serveFolder } from './serve-watch.js';
 
 const repo = fileURLToPath(new URL('../..', import.meta.url));
-const port = 4175;
 
 /** Unpacks a zip written by `sectile pack` (stored or deflated entries). */
 function unzip(bytes: Buffer, target: string): string[] {
@@ -34,10 +34,11 @@ function unzip(bytes: Buffer, target: string): string[] {
 }
 
 test.describe('sectile pack', () => {
-  // One worker: the block starts its own server on a fixed port.
+  // One worker: the block starts its own server.
   test.describe.configure({ mode: 'serial' });
   let work: string;
   let server: ChildProcess;
+  let url: string;
 
   test.beforeAll(async () => {
     work = mkdtempSync(join(tmpdir(), 'sectile-pack-'));
@@ -53,11 +54,7 @@ test.describe('sectile pack', () => {
     // Hosts such as Moodle serve ".mjs" as text; the folder must not need one.
     expect(names.filter((name) => name.endsWith('.mjs'))).toEqual([]);
 
-    server = spawn('node', [join(repo, 'test/serve.mjs'), String(port), '--only', join(work, 'site')]);
-    await new Promise<void>((resolve, reject) => {
-      server.stdout!.once('data', () => resolve());
-      server.once('exit', (code) => reject(new Error(`test server exited with code ${code}`)));
-    });
+    ({ server, url } = await serveFolder(join(work, 'site')));
   });
 
   test.afterAll(() => {
@@ -76,18 +73,18 @@ test.describe('sectile pack', () => {
     const names = unzip(readFileSync(join(folder, 'out.zip')), join(work, 'site/packed'));
     expect(names).toEqual(expect.arrayContaining(['deck.pdf', 'deck.sections.txt', 'sections.txt']));
     expect(readFileSync(join(work, 'site/packed/sections.txt'), 'utf8')).toContain('file: deck.pdf');
-    await page.goto(`http://127.0.0.1:${port}/packed/`);
+    await page.goto(`${url}packed/`);
     await expect(page.getByTestId('toc-toggle')).not.toHaveAttribute('data-missing');
     await page.getByTestId('toc-toggle').click();
     await expect(page.getByTestId('toc').locator('.toc-entry.rank-1')).toHaveCount(4);
   });
 
   test('the unpacked zip shows the deck', async ({ page }) => {
-    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.goto(url);
     await expect(page).toHaveTitle('Small Deck');
     await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
     await expect(page.locator('.tile .label').first()).toHaveText('a');
-    await page.goto(`http://127.0.0.1:${port}/?file=sheet.pdf`);
+    await page.goto(`${url}?file=sheet.pdf`);
     await expect(page).toHaveTitle('Exercise Sheets');
   });
 
@@ -96,7 +93,7 @@ test.describe('sectile pack', () => {
     const config = JSON.parse(/<script type="application\/json" id="sectile-pack">(.*?)<\/script>/.exec(html)![1]);
     const sha = createHash('sha256').update(readFileSync(join(repo, 'test/fixtures/out/small.pdf'))).digest('hex');
     expect(config).toEqual({ file: 'deck.pdf', keys: { 'deck.pdf': sha, 'sheet.pdf': expect.stringMatching(/^[0-9a-f]{64}$/) } });
-    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.goto(url);
     await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
     expect(await page.locator('sectile-viewer').evaluate((viewer) => (viewer as unknown as { cacheKey: string }).cacheKey)).toBe(sha);
     await expect(page.locator('sectile-viewer > a[slot="toolbar-start"]')).toHaveCount(0);
@@ -131,13 +128,9 @@ test.describe('sectile pack', () => {
       join(repo, 'test/fixtures/out/sheet.pdf'), '--json', '-o', join(work, 'other.zip')], { encoding: 'utf8' }));
     expect(other.viewer).toBe(report.viewer);
 
-    const kept = spawn('node', [join(repo, 'test/serve.mjs'), String(port + 1), '--only', site]);
+    const kept = await serveFolder(site);
     try {
-      await new Promise<void>((resolve, reject) => {
-        kept.stdout!.once('data', () => resolve());
-        kept.once('exit', (code) => reject(new Error(`test server exited with code ${code}`)));
-      });
-      await page.goto(`http://127.0.0.1:${port + 1}/`);
+      await page.goto(kept.url);
       await expect(page).toHaveTitle('Small Deck');
       await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
       expect(await page.locator('sectile-viewer').evaluate((viewer) => (viewer as unknown as { cacheKey: string }).cacheKey)).toBe(sha);
@@ -148,7 +141,7 @@ test.describe('sectile pack', () => {
       // Students download the PDF under its own name.
       await expect(page.getByTestId('download')).toHaveAttribute('href', /(^|\/)small\.pdf$/);
     } finally {
-      kept.kill();
+      kept.server.kill();
     }
   });
 
@@ -160,21 +153,17 @@ test.describe('sectile pack', () => {
     unzip(readFileSync(join(work, 'outside.zip')), site);
     // A host page that frames the viewer, as the Moodle app does with an HTML resource.
     writeFileSync(join(site, 'frame.html'), '<!doctype html><iframe src="index.html" style="width:760px;height:600px"></iframe>');
-    const served = spawn('node', [join(repo, 'test/serve.mjs'), String(port + 2), '--only', site]);
+    const served = await serveFolder(site);
     try {
-      await new Promise<void>((resolve, reject) => {
-        served.stdout!.once('data', () => resolve());
-        served.once('exit', (code) => reject(new Error(`test server exited with code ${code}`)));
-      });
       // On its own: the link back, no way out.
-      await page.goto(`http://127.0.0.1:${port + 2}/index.html`);
+      await page.goto(`${served.url}index.html`);
       const alone = page.locator('sectile-viewer > a[slot="toolbar-start"]');
       await expect(alone).toHaveCount(1);
       await expect(alone).toHaveAttribute('href', 'https://moodle.example.org/course/view.php?id=7');
       await expect(alone).toHaveAccessibleName('Course');
 
       // In a frame: the way out only, opening outside the frame.
-      await page.goto(`http://127.0.0.1:${port + 2}/frame.html`);
+      await page.goto(`${served.url}frame.html`);
       const frame = page.frameLocator('iframe');
       await expect(frame.locator('canvas.preview[data-ready]').first()).toBeVisible();
       const out = frame.locator('sectile-viewer > a[slot="toolbar-start"]');
@@ -184,7 +173,7 @@ test.describe('sectile pack', () => {
       await expect(out).toHaveAccessibleName('Open in browser');
       await expect(out).toBeVisible();
     } finally {
-      served.kill();
+      served.server.kill();
     }
   });
 

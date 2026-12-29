@@ -1,24 +1,15 @@
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
+import { serveFolder as serve } from './serve-watch.js';
 
 const repo = fileURLToPath(new URL('../..', import.meta.url));
 
 const embed = (...args: string[]) =>
   execFileSync('node', [join(repo, 'bin/sectile.mjs'), 'embed', ...args], { encoding: 'utf8', stdio: 'pipe' });
-
-/** Starts the test server for one folder on a port the system chooses; gives its address. */
-async function serve(folder: string): Promise<{ server: ChildProcess; url: string }> {
-  const server = spawn('node', [join(repo, 'test/serve.mjs'), '0', '--only', folder]);
-  const url = await new Promise<string>((resolve, reject) => {
-    server.stdout!.once('data', (line) => resolve(/http:\S+/.exec(String(line))![0]));
-    server.once('exit', (code) => reject(new Error(`test server exited with code ${code}`)));
-  });
-  return { server, url };
-}
 
 test.describe('sectile embed', () => {
   let work: string;

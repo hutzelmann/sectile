@@ -7,9 +7,7 @@ import { openWatched, startWatch, stateOf, stopWatch } from './serve-watch.js';
 import { repo, fixture, tile, summaryText, since, sinceMenu, chooseSince } from './watch-helpers.js';
 
 test.describe('sectile watch of a build in several passes', () => {
-  test('takes up a PDF only when the file that ends its build is written', async ({}, testInfo) => {
-    const port = 4320 + testInfo.parallelIndex;
-    const origin = `http://127.0.0.1:${port}`;
+  test('takes up a PDF only when the file that ends its build is written', async ({}) => {
     const work = mkdtempSync(join(tmpdir(), 'sectile-watch-test-'));
     mkdirSync(join(work, 'out'));
     mkdirSync(join(work, 'aux'));
@@ -17,7 +15,7 @@ test.describe('sectile watch of a build in several passes', () => {
     const done = join(work, 'aux/deck.fdb_latexmk');
     copyFileSync(join(repo, 'test/fixtures/out/deck.pdf'), pdf);
     writeFileSync(done, 'first build');
-    const { server } = await startWatch([join(work, 'out'), '--port', String(port), '--done', join(work, 'aux/{name}.fdb_latexmk')]);
+    const { server, origin } = await startWatch([join(work, 'out'), '--done', join(work, 'aux/{name}.fdb_latexmk')]);
     try {
       const head = async () => (await stateOf(origin)).head.id;
       const start = await head();
@@ -41,9 +39,7 @@ test.describe('sectile watch of a build in several passes', () => {
 });
 
 test.describe('sectile watch with a spotlight program', () => {
-  test('dims what did not change on a changed slide, before and after', async ({ page }, testInfo) => {
-    const port = 4340 + testInfo.parallelIndex;
-    const origin = `http://127.0.0.1:${port}`;
+  test('dims what did not change on a changed slide, before and after', async ({ page }) => {
     const work = mkdtempSync(join(tmpdir(), 'sectile-watch-test-'));
     mkdirSync(join(work, 'out'));
     copyFileSync(join(repo, 'test/fixtures/out/deck.pdf'), join(work, 'out/deck.pdf'));
@@ -55,7 +51,7 @@ appendFileSync(${JSON.stringify(join(work, 'calls.txt'))}, process.argv.slice(2)
 const side = (boxes, moved, notes) => ({ notes, pages: [{ page: 1, mostly: false, extra: false, boxes, moved }] });
 console.log(JSON.stringify({ before: side([], [[100, 50, 200, 80]], ['(only moved)']), after: side([[100, 50, 200, 80]], [], []) }));
 `);
-    const { server } = await startWatch([join(work, 'out'), '--port', String(port), '--spotlight', program]);
+    const { server, origin } = await startWatch([join(work, 'out'), '--spotlight', program]);
     try {
       await openWatched(page, `${origin}/?file=deck.pdf`);
       const first = (await stateOf(origin)).head.id;
@@ -116,16 +112,14 @@ test.describe('sectile watch with a base folder', () => {
   let work: string;
   let server: ChildProcess;
 
-  test.beforeAll(async ({}, testInfo) => {
-    const port = 4201 + 2 * testInfo.parallelIndex;
-    origin = `http://127.0.0.1:${port}`;
+  test.beforeAll(async () => {
     work = mkdtempSync(join(tmpdir(), 'sectile-watch-test-'));
     mkdirSync(join(work, 'build'));
     mkdirSync(join(work, 'base'));
     copyFileSync(join(repo, 'test/fixtures/out/deck-v2.pdf'), join(work, 'build/deck.pdf'));
     copyFileSync(join(repo, 'test/fixtures/out/deck.pdf'), join(work, 'base/deck.pdf'));
     // Watching one file: the page opens it without ?file=.
-    ({ server } = await startWatch([join(work, 'build/deck.pdf'), '--port', String(port), '--base', join(work, 'base')]));
+    ({ server, origin } = await startWatch([join(work, 'build/deck.pdf'), '--base', join(work, 'base')]));
   });
 
   test.afterAll(async () => {

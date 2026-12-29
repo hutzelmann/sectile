@@ -8,7 +8,7 @@ import { addKept } from './collect.js';
 import { placeIn } from './collection.js';
 import { byTest } from './dom.js';
 import { drawWhenFree } from './list.js';
-import { changed, dropLock, keep, lockedElsewhere, settled, takeLock } from './keeping.js';
+import { changed, dropLock, keep, lockedElsewhere, opened, settled, takeLock } from './keeping.js';
 import { blocks, state, touch } from './state.js';
 import { say } from './status.js';
 import { NAME, clear, look, readPdfs, supported } from './store.js';
@@ -117,6 +117,8 @@ async function openKept() {
     return drawKept();
   }
   const busy = acted();
+  // Without it the list opens all the same, and its first write takes longer.
+  await opened(record).catch(() => {});
   Object.assign(keep, { on: true, rev: record.rev, written: null, pending: false, failure: null, refusal: null, other: null, replace: false });
   const entries = await addKept(here.map(({ key, name, modified, hash }) => ({
     file: new File([bytes.get(key)], name, { type: 'application/pdf', lastModified: modified }), name, key: hash ?? null, stored: key,

@@ -872,7 +872,8 @@ in the footer SHALL say "Keeping…" from the moment of a change until it is wri
 change pending when the tab is hidden or closed SHALL be written at once. Editing SHALL write
 the record alone, never the PDFs again, and SHALL put it into the storage without reading
 anything first, also while an earlier change is on its way: a tab closed in any moment after
-such a change SHALL leave it kept. PDFs whose bytes are still being written when the tab is
+such a change SHALL leave it kept. The same SHALL hold for the first change after a kept list
+was opened, once its PDFs are read. PDFs whose bytes are still being written when the tab is
 closed MAY be missing at the next visit, which then finds the list as it was kept before.
 While the last changes could not be written, the footer SHALL say only "Anyone who uses this
 browser can open what is kept on this device."
@@ -887,6 +888,11 @@ browser can open what is kept on this device."
 
 #### Scenario: The last moment
 - **WHEN** the reader renames a group and the tab is closed at once
+- **THEN** the next visit is offered the list under the new name
+
+#### Scenario: Right after opening
+- **WHEN** a kept list is opened on a machine where reading the storage takes two seconds, and
+  as soon as its PDFs are there a group is renamed and the tab is closed
 - **THEN** the next visit is offered the list under the new name
 
 #### Scenario: The write has begun

@@ -22,7 +22,8 @@ list its PDFs, sorted, each a link to its view. Given one PDF, the address SHALL
 
 ### Requirement: Local and read-only
 The server SHALL listen on the loopback address only and SHALL answer only requests addressed to
-it by that address. It SHALL serve the viewer's files, PDFs with plain names from the watched
+it by that address. With the port 0 it SHALL listen on a port that is free and name it in the address it
+prints, so that servers started side by side never meet. It SHALL serve the viewer's files, PDFs with plain names from the watched
 folder, the kept states and, when given, PDFs of the same names from the base folder, and nothing
 else. It SHALL support range requests. It SHALL NOT write into the watched folder or the base
 folder. The file rule of the page SHALL stay as strict as on a static host.

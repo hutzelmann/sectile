@@ -163,7 +163,8 @@ async function startWatch(options) {
   if (spotlight && !statSync(spotlight).isFile()) throw new Error(`${spotlight} is not a file`);
   const spotRegions = spotRunner(spotlight);
   const stillBuilding = buildWatcher(options, logic.stillBuilding);
-  const port = options.port ?? 4178;
+  // 0: the system chooses a free one, known once the server listens.
+  let port = options.port ?? 4178;
   const standalone = resolve(dirname(fileURLToPath(import.meta.url)), '../dist/standalone');
   const store = mkdtempSync(join(tmpdir(), 'sectile-watch-'));
 
@@ -410,7 +411,7 @@ async function startWatch(options) {
 
   await new Promise((done, failed) => {
     server.once('error', failed);
-    server.listen(port, '127.0.0.1', done);
+    server.listen(port, '127.0.0.1', () => done(port = server.address().port));
   }).catch((error) => {
     clearInterval(timer);
     clearInterval(beat);

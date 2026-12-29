@@ -26,8 +26,12 @@ function hollow(folder: string, name: string, size: number): string {
  * takes long is, until the browser is killed or `hold` is taken back.
  */
 const hooks = () => {
-  const state = { puts: 0, reads: 0, full: false, refused: false, hold: false, slow: 0, stall: sessionStorage.getItem('stall') === 'yes' };
+  const state = { puts: 0, reads: 0, full: false, refused: false, hold: false, still: false, slow: 0, stall: sessionStorage.getItem('stall') === 'yes' };
   Object.assign(window, { __store: state });
+  // With `still`, the page's wait for a next change (120 ms, WAIT in web/keeping.js) never ends:
+  // what is changed then reaches the store only as the tab is closed.
+  const later = window.setTimeout.bind(window);
+  window.setTimeout = ((run: TimerHandler, ms?: number, ...args: unknown[]) => (state.still && ms === 120 ? 0 : later(run, ms, ...args))) as typeof window.setTimeout;
   const put = IDBObjectStore.prototype.put;
   IDBObjectStore.prototype.put = function (this: IDBObjectStore, value: unknown, key?: IDBValidKey) {
     if (value instanceof ArrayBuffer) {
@@ -72,7 +76,7 @@ const hooks = () => {
     return new Promise(answer);
   };
 };
-const setStore = (page: Page, change: { puts?: number; reads?: number; full?: boolean; refused?: boolean; hold?: boolean; slow?: number; stall?: boolean }) => page.evaluate((change) => {
+const setStore = (page: Page, change: { puts?: number; reads?: number; full?: boolean; refused?: boolean; hold?: boolean; still?: boolean; slow?: number; stall?: boolean }) => page.evaluate((change) => {
   Object.assign((window as unknown as { __store: object }).__store, change);
 }, change);
 
@@ -104,6 +108,17 @@ async function renameGroup(page: Page, name: string): Promise<void> {
   await page.getByTestId('lecture-rename').first().click();
   await page.getByTestId('lecture-name').fill(name);
   await page.getByTestId('lecture-name').press('Enter');
+}
+
+/**
+ * The reader closes the tab and, where the browser asks first, leaves: resolves once the page is
+ * gone. Without the answer Playwright stays on the page, and the browser is closed around it.
+ */
+async function leave(page: Page): Promise<void> {
+  page.on('dialog', (dialog) => { void dialog.accept().catch(() => {}); });
+  const gone = page.waitForEvent('close');
+  await page.close({ runBeforeUnload: true });
+  await gone;
 }
 
 // ---------------------------------------------------------------- a profile that lasts
@@ -219,8 +234,9 @@ profile.describe('a later visit', () => {
     // A second change, and the tab is closed at once: the page writes it as it goes.
     await page.getByTestId('lecture-rename').first().click();
     await page.getByTestId('lecture-name').fill('Last name');
+    await setStore(page, { still: true });
     await page.getByTestId('lecture-name').press('Enter');
-    await page.close({ runBeforeUnload: true });
+    await leave(page);
     const next = await context.newPage();
     await open(next);
     await expect(offer(next)).toBeVisible();
@@ -243,7 +259,7 @@ profile.describe('a later visit', () => {
     await renameGroup(page, 'Late name');
     // Past the moment the page waits for a next change, and within those two seconds.
     await page.waitForTimeout(500);
-    await page.close({ runBeforeUnload: true });
+    await leave(page);
     const next = await context.newPage();
     await open(next);
     await expect(offer(next)).toBeVisible();
@@ -262,13 +278,37 @@ profile.describe('a later visit', () => {
       };
       rename('One before');
       // Just after the page has begun to write the first.
-      setTimeout(() => { rename('The last'); resolve(); }, 125);
+      setTimeout(() => {
+        (window as unknown as { __store: { still: boolean } }).__store.still = true;
+        rename('The last');
+        resolve();
+      }, 125);
     }));
-    await next.close({ runBeforeUnload: true });
+    await leave(next);
     await context.close();
     ({ context, page } = await visit());
     await open(page);
     await expect(page.getByTestId('kept-name')).toHaveText('The last');
+    expect((await stored(page)).record!.pdfs).toHaveLength(4);
+  });
+
+  profile('a change right after a kept list was opened, on a machine where reading the store takes long: kept, also where the tab is closed at once', async ({ visit }) => {
+    let { context, page } = await visit();
+    await grouped(page);
+    await keepOn(page);
+    await context.close();
+    ({ context, page } = await visit());
+    await open(page);
+    // What a write reads of the store first would come two seconds late.
+    await setStore(page, { slow: 2000 });
+    await openKept(page, 4);
+    await setStore(page, { still: true });
+    await renameGroup(page, 'At once');
+    await leave(page);
+    await context.close();
+    ({ page } = await visit());
+    await open(page);
+    await expect(page.getByTestId('kept-name')).toHaveText('At once');
     expect((await stored(page)).record!.pdfs).toHaveLength(4);
   });
 

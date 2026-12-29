@@ -9,7 +9,7 @@ import { byTest } from './dom.js';
 import { drawSave, unsaved, workText } from './save.js';
 import { blocks, entryById, keepHooks, state } from './state.js';
 import { say } from './status.js';
-import { KeepError, NAME, clear, look, supported, write, writeLast } from './store.js';
+import { KeepError, NAME, clear, connect, look, supported, write, writeLast } from './store.js';
 import { partsOf, placeOf } from './viewer.js';
 
 /** A change waits this long for the next one before it is written, in ms. */
@@ -191,6 +191,15 @@ let sent = 0;
 let inStore = new Set();
 /** The record that is on its way alone: the list it is of, and the promise of {@link recordAlone}. */
 let onWay = null;
+
+/**
+ * A kept list was opened: the bytes of its PDFs are in the store, so that every change from the
+ * first on writes the record alone, also one in the moment before the tab closes.
+ */
+export async function opened({ pdfs }) {
+  inStore = new Set(pdfs.map(({ key }) => key));
+  await connect();
+}
 
 /**
  * The record alone, where no PDF was added (a name, a group, the sections, the place, a PDF

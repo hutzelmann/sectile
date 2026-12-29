@@ -204,6 +204,15 @@ export async function write({ files, make, expect }) {
 }
 
 /**
+ * Opens the connection {@link writeLast} writes through, for a kept list that was just opened:
+ * else its first write would have to read the store before a change is on its way.
+ */
+export async function connect() {
+  const db = conn ? null : await open(false);
+  if (db) hang(db);
+}
+
+/**
  * The record alone, at once, and with it the bytes of PDFs that left the list (`gone`, their
  * keys): for a change that adds no PDF, also in the last moment before the tab is hidden or
  * closed. Nothing is awaited before the write is on its way, and the browser is told to finish
