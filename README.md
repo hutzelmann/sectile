@@ -13,7 +13,7 @@ It works with any PDF and runs in the browser: your files are not uploaded anywh
 
 ## What it is for
 
-- **Lecture slides.** The PDFs of all chapters become one overview of the whole course. A page
+- **Lecture slides.** Group the PDFs of all chapters into one overview of the whole course. A page
   built up in several steps is one card, and you present straight from the overview.
 - **A thesis or another long document.** Its chapters and sections stand as headings between
   the pages; you search the text and jump to the place.

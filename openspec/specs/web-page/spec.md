@@ -146,7 +146,7 @@ name and a tooltip that says "Save" is there; else it SHALL be named "All PDFs" 
 The empty page SHALL be one composition around one area to put PDFs in: a heading, one line on
 what the page does, and the area with a button that opens the file picker. A click anywhere in
 the area SHALL open the picker too. In one sentence at the area it SHALL say that several PDFs
-can be added at once and that those of one lecture become one overview, and after it that a
+can be added at once and that those of one lecture can be grouped into one overview, and after it that a
 file saved with "Save" is added together with its PDFs; a drawing MAY show the
 same and SHALL be hidden from a screen reader. That files stay on the device SHALL be said
 once on the page. It SHALL use plain words for lecturers and students and give no list of tips.

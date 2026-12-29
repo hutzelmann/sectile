@@ -1,6 +1,6 @@
 # Several PDFs as one overview
 
-PDFs that belong together, such as one PDF per chapter of a course, open as one overview. Each
+PDFs that belong together, such as one PDF per chapter of a course, can open as one overview. Each
 PDF is a chapter with its own colour, and one search, one table of contents and one map cover
 them all.
 

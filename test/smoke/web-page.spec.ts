@@ -15,7 +15,7 @@ test.describe('the page under /sectile/', () => {
     await expect(page.getByText('Nothing is uploaded.')).toBeVisible();
     // Said once, not again below the page.
     expect((await page.locator('body').innerText()).match(/uploaded|sends nothing/g)).toEqual(['uploaded']);
-    await expect(page.getByTestId('drop')).toContainText('Add several at once: PDFs that belong together become one overview.');
+    await expect(page.getByTestId('drop')).toContainText('Add several at once: group those that belong together into one overview.');
     // The drawing says the same again: a reader of the screen hears the sentence only.
     await expect(page.locator('#empty svg')).toHaveAttribute('aria-hidden', 'true');
     await expect(page.locator('#empty li, #empty kbd')).toHaveCount(0);
