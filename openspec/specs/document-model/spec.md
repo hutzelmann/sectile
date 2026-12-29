@@ -312,11 +312,11 @@ of headings only SHALL be read as sections whose slides have no title. A
 `title:` before the first `file:` SHALL name the whole. A block MAY hold a line `group:` and a
 line `kind:`: blocks with the same words after `group:`, compared without case and spacing,
 SHALL belong together under those words as the first of them writes them, `group: -` SHALL be a
-PDF that stands alone, and where no block has the line all PDFs of the file SHALL be one group;
-`kind:` says what the PDF is in any words. A block MAY hold the line `shown: separately`: the
-PDFs of its group are then shown separately, each opening alone; one block of a group that says
-so speaks for the group, another word after `shown:` SHALL be skipped, and the line SHALL be
-written only for a group that is shown separately. A block MAY hold the line `parts:` before
+PDF that is in no group, and where no block has the line all PDFs of the file SHALL be one group;
+`kind:` says what the PDF is in any words. A block MAY hold the line `shown: separately`, which
+earlier versions wrote for a group whose PDFs each opened alone: it SHALL be read, one block of
+a group that says so speaks for the group, another word after `shown:` SHALL be skipped, and
+the line SHALL NOT be written. A block MAY hold the line `parts:` before
 its entries, with the pages at which a heading of the first level is a part, or `-` for none:
 the headings of the block SHALL then be parts as the line says and not by their names. Two
 headings of the first level on one page are both what the line says of the page. A block MAY hold header lines alone. These lines
@@ -374,8 +374,8 @@ inside them SHALL be read. Writing and reading again SHALL give the same entries
 #### Scenario: Shown separately
 - **WHEN** a file has two groups of two PDFs each, and one block of the first holds
   "shown: separately"
-- **THEN** the first group is said to be shown separately and the second is not, and a file
-  written for groups shown as one holds no such line
+- **THEN** the first group is said to be shown separately and the second is not, and no file
+  that is written holds such a line
 
 ### Requirement: The block of a PDF
 Given a sections file and the name and page count of a PDF, the pure logic SHALL name the

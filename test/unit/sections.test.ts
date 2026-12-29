@@ -413,15 +413,11 @@ describe('a PDF that bears the title of the whole', () => {
 });
 
 
-describe('PDFs of a group shown separately', () => {
+describe('PDFs of a group shown separately, as files written before say it', () => {
   const file = (shown: string) => `sectile: 1\n\nfile: a.pdf\npages: 2\ngroup: Tides\n${shown}\n1 A\n\nfile: b.pdf\npages: 2\ngroup: Tides\n1 B\n\nfile: c.pdf\npages: 2\ngroup: Reefs\n\nfile: d.pdf\npages: 2\ngroup: Reefs\n`;
 
-  it('is a line of its own in the block of a PDF, written and read', () => {
-    const text = formatSections({ files: [
-      { file: 'a.pdf', pages: 2, group: 'Tides', separately: true, items: [] },
-      { file: 'b.pdf', pages: 2, group: 'Tides', separately: false, items: [] },
-    ] });
-    expect(text).toBe('sectile: 1\n\nfile: a.pdf\npages: 2\ngroup: Tides\nshown: separately\n\nfile: b.pdf\npages: 2\ngroup: Tides\n');
+  it('is still read as a line of its own in the block of a PDF', () => {
+    const text = 'sectile: 1\n\nfile: a.pdf\npages: 2\ngroup: Tides\nshown: separately\n\nfile: b.pdf\npages: 2\ngroup: Tides\n';
     expect(parseSections(text).files.map((block) => block.shown)).toEqual(['separately', undefined]);
   });
 
@@ -440,7 +436,8 @@ describe('PDFs of a group shown separately', () => {
     expect(parseSections('sectile: 1\nshown: separately\n\nfile: a.pdf\npages: 2\n').files[0].shown).toBeUndefined();
   });
 
-  it('leaves a file of today as it is: no such line is written for a group shown as one', () => {
-    expect(formatSections({ files: [{ file: 'a.pdf', pages: 2, items: [] }] })).toBe('sectile: 1\n\nfile: a.pdf\npages: 2\n');
+  it('is no longer written: a PDF is in a group or it is not', () => {
+    expect(formatSections({ files: [{ file: 'a.pdf', pages: 2, group: 'Tides', items: [] }, { file: 'b.pdf', pages: 2, group: '', items: [] }] }))
+      .toBe('sectile: 1\n\nfile: a.pdf\npages: 2\ngroup: Tides\n\nfile: b.pdf\npages: 2\ngroup: -\n');
   });
 });

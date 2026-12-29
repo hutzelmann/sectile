@@ -1,4 +1,5 @@
 // Files into the collection, and out of it again.
+import { place } from './arrange.js';
 import { HASH_LIMIT, intake, intakeNote, looksLikePdf, looksLikeSections, stemOf } from './collection.js';
 import { probeNext } from './covers.js';
 import { byTest } from './dom.js';
@@ -18,7 +19,7 @@ function probed(entry) {
   if (state.view === 'list') drawShelves.after?.();
   // With the last first page known, lectures can be told: the list is drawn anew, the focus kept.
   if (state.view !== 'list' || state.entries.some((other) => !other.probed)) return;
-  if (!blocks().some((block) => block.kind === 'lecture' || block.combines)) return;
+  if (!blocks().some((block) => block.kind === 'lecture' || block.suggests)) return;
   // Where the reader is scrolled to stays, and so does the focus; a menu or a name field open there is not drawn over.
   drawWhenFree();
 }
@@ -70,6 +71,16 @@ function waitedFor(entries) {
   return waited.length === 1 ? `The sections kept for ${waited[0]} are added to it.` : `The sections kept for ${waited.length} PDFs are added to them.`;
 }
 
+/** Puts the PDFs just added into the group they were dropped on, where it is still there, and says so. */
+function intoGroup(entries, into) {
+  const group = entries.length > 0 && blocks(true).find((block) => block.kind === 'lecture' && block.key === into);
+  if (!group) return '';
+  entries.reduce((key, entry) => place(entry.id, key), into);
+  // A group that holds other PDFs than before is work that only a saved file keeps.
+  touch();
+  return `${entries.length === 1 ? 'It is' : 'They are'} in “${group.name}”.`;
+}
+
 /** Says what came of the files given, and returns the sentence. */
 function tellAdded(entries, { refused, ignored, about }) {
   const note = [intakeNote(entries.length, refused, ignored, 0, state.view === 'deck'), about].filter(Boolean).join(' ');
@@ -82,7 +93,8 @@ function tellAdded(entries, { refused, ignored, about }) {
   return note;
 }
 
-export function add(given) {
+/** `into`: the key of a group the files were dropped on; the PDFs among them go into it. */
+export function add(given, into = null) {
   adding = adding.then(async () => {
     const candidates = [];
     for (const { file, fromFolder } of given) candidates.push(await examine(file, fromFolder));
@@ -90,7 +102,7 @@ export function add(given) {
     const entries = accepted.map(({ index, name }) => entryOf(given[index].file, name, candidates[index].key));
     state.entries.push(...entries);
     state.refused.push(...refused);
-    const about = [waitedFor(entries), await takeSections(sections.map((candidate) => given[candidates.indexOf(candidate)].file))].filter(Boolean).join(' ');
+    const about = [intoGroup(entries, into), waitedFor(entries), await takeSections(sections.map((candidate) => given[candidates.indexOf(candidate)].file))].filter(Boolean).join(' ');
     const told = { refused, ignored, about };
     const note = tellAdded(entries, told);
     void recount(entries, { ...told, note });
@@ -152,8 +164,8 @@ function listFromTop(id) {
   window.scrollTo(0, 0);
 }
 
-/** What opens the result of adding: the one PDF, or the first group. */
-const primaryButton = () => [byTest('open-only'), byTest('lecture-open')].find((button) => button && !button.hidden);
+/** What the result of adding leads on to: the one PDF or the first group, to open; else what the list suggests to group. */
+const primaryButton = () => [byTest('open-only'), byTest('lecture-open'), byTest('group-these')].find((button) => button && !button.hidden);
 
 /**
  * Adding never opens a PDF: the visitor sees in the list what came of it. Once all first pages

@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { chooseAfter } from './chooser.js';
-import { card, cards, choose, covered, deckSelect, fixture, open, pick, removeCard, shown, TALK, test, viewer } from './web-helpers.js';
+import { card, cards, choose, covered, deckSelect, fixture, group, open, pick, removeCard, shown, TALK, test, viewer } from './web-helpers.js';
 
 test.describe('the page under /sectile/', () => {
   test('says what it does, and asks for nothing outside its folder (scenario: First visit)', async ({ page }) => {
@@ -72,6 +72,7 @@ test.describe('keyboard, names and focus', () => {
   test('a PDF opened from the list by Enter or Space shows the ring of the keys on its first page, opened by a click none: card, "Open as one overview" and the chooser of the toolbar (scenario: Opened from the list)', async ({ page }) => {
     await pick(page, ...TALK);
     await covered(page, 3);
+    await group(page);
     const tiles = page.locator('sectile-viewer:not([hidden]) .tile');
     const framed = async () => {
       await expect(tiles.first()).toBeVisible();

@@ -1,7 +1,7 @@
 /* Editing sections in a joined overview, in a PDF with its own bookmarks, and the name of a PDF in the list. */
 import { expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { asFile, card, covered, fixture, open, pick, test } from './web-helpers.js';
+import { asFile, card, covered, fixture, group, open, pick, test } from './web-helpers.js';
 import { done, edit, headings, here, item, line, more, name, row, startAt, startEditing, undo } from './edit-helpers.js';
 
 const save = (page: Page) => page.getByTestId('save-all');
@@ -17,6 +17,10 @@ test.describe('a joined overview', () => {
   test.beforeEach(async ({ page }) => {
     await pick(page, ...OS);
     await covered(page, 2);
+    await group(page);
+    // The group is work to save: saved here, so that the mark of "Save" tells of the changes alone.
+    await Promise.all([page.waitForEvent('download'), save(page).click()]);
+    await expect(save(page)).toHaveAttribute('data-state', 'saved');
     await page.getByTestId('lecture-open').click();
     await expect.poll(() => headings(page)).toEqual(JOINED);
     await startEditing(page);
@@ -71,7 +75,7 @@ test.describe('a joined overview', () => {
     await undo(page).click();
     await page.keyboard.press('ControlOrMeta+z');
     await expect.poll(() => headings(page)).toEqual(JOINED);
-    await expect(save(page)).toHaveAttribute('data-state', 'none');
+    await expect(save(page)).toHaveAttribute('data-state', 'saved');
   });
 });
 
@@ -174,6 +178,9 @@ test('a PDF without sections is edited too: "Section here" starts the first one 
 test('in the list, "Rename" in the menu of a card calls the PDF anew without any mode, with "Undo" in the line', async ({ page }) => {
   await pick(page, ...OS);
   await covered(page, 2);
+  await group(page);
+  await Promise.all([page.waitForEvent('download'), save(page).click()]);
+  await expect(save(page)).toHaveAttribute('data-state', 'saved');
   await page.locator('#shelves li', { has: card(page, OS[0]) }).getByTestId('move').click();
   await page.getByTestId('card-rename').click();
   await expect(page.getByTestId('card-name')).toBeFocused();
@@ -199,6 +206,7 @@ test('in the list, "Rename" in the menu of a card calls the PDF anew without any
 test('in an overview of PDFs without sections, the first section started by hand stands below its PDF, which keeps its name; by keyboard its name is typed at once', async ({ page }) => {
   await pick(page, 'talk_part1.pdf', 'talk_part2.pdf');
   await covered(page, 2);
+  await group(page);
   await page.getByTestId('lecture-open').click();
   await expect.poll(() => headings(page)).toEqual(['1 Harbour Timetables', '1 Fair-tide Defaults']);
   await startEditing(page);
@@ -250,6 +258,7 @@ test('in an overview of PDFs without sections, the first section started by hand
 test('a PDF whose one chapter came with an answer is still shown under that chapter\'s name in an overview, without a second heading', async ({ page }) => {
   await pick(page, 'talk_part1.pdf', 'talk_part2.pdf');
   await covered(page, 2);
+  await group(page);
   await page.getByTestId('ask-open').click();
   await page.getByTestId('sections-text').fill('sectile: 1\nfile: talk_part1.pdf\npages: 12\n11 Risks\n  12 Borders\n');
   await page.getByTestId('sections-show').click();
@@ -269,6 +278,7 @@ test('a PDF whose one chapter came with an answer is still shown under that chap
 test('a PDF named by its one chapter keeps that name when a second chapter is made by hand: by a level and by "Section here"; no PDF is called by its file name instead', async ({ page }) => {
   await pick(page, 'talk_part1.pdf', 'talk_part2.pdf');
   await covered(page, 2);
+  await group(page);
   await page.getByTestId('ask-open').click();
   await page.getByTestId('sections-text').fill('sectile: 1\nfile: talk_part1.pdf\npages: 12\n11 Risks\n  12 Borders\n');
   await page.getByTestId('sections-show').click();

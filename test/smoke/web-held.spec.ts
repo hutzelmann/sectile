@@ -3,7 +3,7 @@ import { card, cards, open, pick, test } from './web-helpers.js';
 
 /**
  * The list is drawn anew when the last first page is read and the PDFs turn out to be parts of one
- * group. What the reader has open in it by then (the menu of a card, the field for a name) stays.
+ * group, which it then suggests. What the reader has open in it by then (the menu of a card, the field for a name) stays.
  * The moment is forced: the reading waits until the test lets it go.
  */
 async function held(page: Page): Promise<() => void> {
@@ -34,7 +34,7 @@ test.describe('what is open in the list while PDFs are read', () => {
       await expect(page.locator('.move-menu')).toBeVisible();
       go();
       await allRead(page);
-      // The group the two turn out to be waits: drawn now, the list would take the menu away.
+      // The suggestion to group the two waits: drawn now, the list would take the menu away.
       await expect(page.locator('.move-menu [role="menuitem"]').first()).toBeFocused();
       await expect(page.locator('.move-menu')).toBeVisible();
       await page.locator('.move-menu').getByTestId('remove').click();
@@ -52,9 +52,9 @@ test.describe('what is open in the list while PDFs are read', () => {
     go();
     await allRead(page);
     await expect(page.locator('.move-menu')).toBeVisible();
-    await expect(page.getByTestId('lecture-open')).toHaveCount(0);
+    await expect(page.getByTestId('group-these')).toHaveCount(0);
     await page.keyboard.press('Escape');
-    await expect(page.getByTestId('lecture-open')).toBeVisible();
+    await expect(page.getByTestId('group-these')).toBeVisible();
     await expect(itemOf(page, 'talk_part2.pdf').getByTestId('move')).toBeFocused();
   });
 
@@ -69,8 +69,8 @@ test.describe('what is open in the list while PDFs are read', () => {
     await expect(page.locator('.move-menu')).toBeVisible();
     await card(page, 'talk_part1.pdf').click();
     await expect(page.locator('.move-menu')).toHaveCount(0);
-    // The press went no further than the menu: the group that waited shows, and no PDF is opened.
-    await expect(page.getByTestId('lecture-open')).toBeVisible();
+    // The press went no further than the menu: the suggestion that waited shows, and no PDF is opened.
+    await expect(page.getByTestId('group-these')).toBeVisible();
     await expect(page.locator('sectile-viewer:not([hidden])')).toHaveCount(0);
     // The next press is the reader's own: the card opens.
     await card(page, 'talk_part1.pdf').click();
@@ -92,7 +92,7 @@ test.describe('what is open in the list while PDFs are read', () => {
     await page.keyboard.type(' of two');
     await page.keyboard.press('Enter');
     await expect(page.locator('#shelves')).toContainText('Second half of two');
-    // With the name kept, the list shows the group that waited.
-    await expect(page.getByTestId('lecture-open')).toBeVisible();
+    // With the name kept, the list shows the suggestion that waited.
+    await expect(page.getByTestId('group-these')).toBeVisible();
   });
 });

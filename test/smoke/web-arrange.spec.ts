@@ -1,7 +1,7 @@
 /* Arranging the PDFs of the list: their order in a group, which group a PDF is in, and what a group is called. */
 import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page } from '@playwright/test';
-import { asFile, card, covered, fixture, open, pick, status, test } from './web-helpers.js';
+import { asFile, card, covered, fixture, group as take, open, pick, status, test } from './web-helpers.js';
 
 const OS = [1, 2, 3, 4].map((n) => `Offshore-Sailings-${n}-${['Networks', 'Storage', 'Passages', 'Backups'][n - 1]}.pdf`);
 
@@ -26,6 +26,7 @@ test.beforeEach(async ({ page }) => {
 test('the order within a group is changed by keyboard, and is the order of the chapters', async ({ page }) => {
   await pick(page, ...OS);
   await covered(page, 4);
+  await take(page);
   expect(await names(group(page))).toEqual(OS);
   await move(page, OS[1]).focus();
   await page.keyboard.press('Enter');
@@ -56,34 +57,49 @@ test('the order within a group is changed by keyboard, and is the order of the c
   await page.reload();
   await pick(page, ...OS);
   await covered(page, 4);
+  await take(page);
   expect(await names(group(page))).toEqual(OS);
 });
 
-test('a chapter added later joins the arranged group at its end', async ({ page }) => {
+test('a chapter added later does not join the group by itself: one press adds it, at the end', async ({ page }) => {
   await pick(page, OS[0], OS[1]);
   await covered(page, 2);
+  await take(page);
   await move(page, OS[1]).click();
   await page.locator('[data-move="earlier"]').click();
   await pick(page, OS[2]);
   await covered(page, 3);
+  expect(await names(group(page))).toEqual([OS[1], OS[0]]);
+  await expect(page.getByTestId('group-these')).toHaveText('Add to “Offshore Sailings”');
+  await page.getByTestId('group-these').click();
   expect(await names(group(page))).toEqual([OS[1], OS[0], OS[2]]);
+  await expect(page.getByTestId('group-these')).toHaveCount(0);
+  // Two that come later are added together.
+  await pick(page, OS[3], 'Offshore-Sailings-5-Wide.pdf');
+  await covered(page, 5);
+  await expect(page.getByTestId('group-these')).toHaveText('Add these 2 PDFs to “Offshore Sailings”');
 });
 
 test('a PDF is moved into a group, within it and out of it by dragging, and the page does not take it for a file', async ({ page }) => {
   await pick(page, 'Module_1.pdf', 'Module_2.pdf', 'untitled-deck.pdf', 'talk_notes.pdf');
   await covered(page, 4);
+  await take(page);
   expect(await names(group(page))).toEqual(['Module_1.pdf', 'Module_2.pdf']);
-  // Onto a card of the group: into the group, before that card.
-  await item(page, 'untitled-deck.pdf').dragTo(item(page, 'Module_1.pdf'));
+  // Onto the half of a card towards the start: into the group, before that card.
+  await item(page, 'untitled-deck.pdf').dragTo(item(page, 'Module_1.pdf'), { targetPosition: { x: 12, y: 40 } });
   expect(await names(group(page))).toEqual(['untitled-deck.pdf', 'Module_1.pdf', 'Module_2.pdf']);
   await expect(page.getByTestId('veil')).toBeHidden();
   await expect(status(page)).toContainText('1 untitled-deck is 1 of 3 in “Module”.');
   // Within the group.
-  await item(page, 'Module_2.pdf').dragTo(item(page, 'untitled-deck.pdf'));
+  await item(page, 'Module_2.pdf').dragTo(item(page, 'untitled-deck.pdf'), { targetPosition: { x: 12, y: 40 } });
   expect(await names(group(page))).toEqual(['Module_2.pdf', 'untitled-deck.pdf', 'Module_1.pdf']);
+  // Onto the half towards the end: after that card.
+  const width = (await item(page, 'Module_1.pdf').boundingBox())!.width;
+  await item(page, 'Module_2.pdf').dragTo(item(page, 'untitled-deck.pdf'), { targetPosition: { x: width - 12, y: 40 } });
+  expect(await names(group(page))).toEqual(['untitled-deck.pdf', 'Module_2.pdf', 'Module_1.pdf']);
   // Onto the other PDFs: out of the group.
   await item(page, 'Module_1.pdf').dragTo(page.getByTestId('shelf').locator('h2'));
-  expect(await names(group(page))).toEqual(['Module_2.pdf', 'untitled-deck.pdf']);
+  expect(await names(group(page))).toEqual(['untitled-deck.pdf', 'Module_2.pdf']);
   expect(await names(page.getByTestId('shelf'))).toContain('Module_1.pdf');
   await expect(status(page)).toContainText('Module_1.pdf is on its own.');
 });
@@ -91,7 +107,7 @@ test('a PDF is moved into a group, within it and out of it by dragging, and the 
 test('the same by mouse through the menu: to another group, on its own, a new group', async ({ page }) => {
   await pick(page, ...OS, 'Module_1.pdf', 'Module_2.pdf', 'untitled-deck.pdf', 'plain.pdf', 'talk_notes.pdf');
   await covered(page, 9);
-  await expect(group(page)).toHaveCount(2);
+  await take(page, 2);
   const os = page.locator('[data-testid="lecture"]', { has: card(page, OS[0]) });
   await move(page, 'Module_1.pdf').click();
   await page.locator('.move-menu [role="menuitem"]', { hasText: /^Move to “Offshore/ }).click();
@@ -104,7 +120,7 @@ test('the same by mouse through the menu: to another group, on its own, a new gr
   await move(page, OS[3]).click();
   await page.locator('[data-move="alone"]').click();
   expect(await names(os)).toEqual([OS[0], OS[1], OS[2], 'Module_1.pdf']);
-  // What was taken out is not put back by its name when more PDFs come.
+  // What was taken out is not put back by its name when more PDFs come: at most that is offered.
   await pick(page, 'talk_part1.pdf');
   await covered(page, 10);
   expect(await names(os)).toEqual([OS[0], OS[1], OS[2], 'Module_1.pdf']);
@@ -113,14 +129,12 @@ test('the same by mouse through the menu: to another group, on its own, a new gr
   await page.locator('[data-move="begin"]').click();
   await expect(group(page)).toHaveCount(3);
   const made = page.locator('[data-testid="lecture"]', { has: card(page, 'plain.pdf') });
-  // A group of one PDF is called as that PDF, not by a count that reads as its name; one PDF is not shown separately.
+  // A group of one PDF is called as that PDF, not by a count that reads as its name.
   await expect(made.locator('h2')).toHaveText('plain');
   await expect(made.getByTestId('lecture-note')).toHaveText('1 PDF · 5 pages');
-  await expect(made.getByTestId('lecture-separate')).toHaveCount(0);
   await move(page, 'talk_notes.pdf').click();
   await page.locator('.move-menu [role="menuitem"]', { hasText: 'Move to “plain”' }).click();
   expect(await names(made)).toEqual(['plain.pdf', 'talk_notes.pdf']);
-  await expect(made.getByTestId('lecture-separate')).toHaveCount(1);
   await made.getByTestId('lecture-open').click();
   await expect.poll(() => shown(page)).toEqual(['1 plain.pdf', '2 talk_notes.pdf']);
 });
@@ -128,6 +142,7 @@ test('the same by mouse through the menu: to another group, on its own, a new gr
 test('a PDF taken out and moved back is called as before, and a move is taken back with Undo', async ({ page }) => {
   await pick(page, ...OS, 'plain.pdf');
   await covered(page, 5);
+  await take(page);
   const label = card(page, OS[3]).locator('.label');
   const before = await label.textContent();
   expect(before).not.toContain('.pdf');
@@ -152,6 +167,7 @@ test('a PDF taken out and moved back is called as before, and a move is taken ba
 test('a typed name stays with the PDF that is left in a group of two, and the menu leads back into it', async ({ page }) => {
   await pick(page, 'Module_1.pdf', 'Module_2.pdf', 'plain.pdf');
   await covered(page, 3);
+  await take(page);
   await page.getByTestId('lecture-rename').click();
   await page.getByTestId('lecture-name').fill('Harbour talk');
   await page.keyboard.press('Enter');
@@ -170,17 +186,29 @@ test('a typed name stays with the PDF that is left in a group of two, and the me
   expect(await names(group(page))).toEqual(['Module_2.pdf', 'Module_1.pdf']);
   await expect(group(page).locator('h2')).toHaveText('Harbour talk');
   await expect(card(page, 'Module_1.pdf').locator('.label')).toHaveText(before!);
-  // The last PDF taken out ends the group.
+  // The last PDF taken out leaves the group in its place, empty and under its name: nothing goes from under the pointer.
   for (const name of ['Module_1.pdf', 'Module_2.pdf']) {
     await move(page, name).click();
     await page.locator('[data-move="alone"]').click();
   }
+  await expect(group(page).locator('h2')).toHaveText('Harbour talk');
+  await expect(group(page).getByTestId('group-empty')).toBeVisible();
+  await expect(group(page).getByTestId('lecture-open')).toHaveCount(0);
+  // The way back is as before, and "Remove group" ends it.
+  await move(page, 'Module_2.pdf').click();
+  await page.locator('.move-menu [role="menuitem"]', { hasText: 'Move to “Harbour talk”' }).click();
+  expect(await names(group(page))).toEqual(['Module_2.pdf']);
+  await move(page, 'Module_2.pdf').click();
+  await page.locator('[data-move="alone"]').click();
+  await group(page).getByTestId('group-remove').click();
   await expect(group(page)).toHaveCount(0);
+  await expect(status(page)).toContainText('Removed the group “Harbour talk”.');
 });
 
 test('a group is called what the visitor types, in the list and in the viewer, until a reload', async ({ page }) => {
   await pick(page, 'Module_1.pdf', 'Module_2.pdf');
   await covered(page, 2);
+  await take(page);
   const before = (await group(page).locator('h2').boundingBox())!;
   await page.getByTestId('lecture-rename').focus();
   await page.keyboard.press('Enter');
@@ -203,6 +231,7 @@ test('a group is called what the visitor types, in the list and in the viewer, u
   await page.reload();
   await pick(page, 'Module_1.pdf', 'Module_2.pdf');
   await covered(page, 2);
+  await take(page);
   await expect(group(page).locator('h2')).toHaveText('Module');
 });
 
@@ -227,13 +256,15 @@ test.describe('with one, nine and forty PDFs', () => {
     await expect(page.getByTestId('remove')).toHaveCount(0);
   });
 
-  test('forty PDFs are one group that keeps its order, also when one is removed while they are read', async ({ page }) => {
+  test('forty PDFs are grouped with one press and keep their order, also when one is removed while they are read', async ({ page }) => {
     test.slow();
     await page.getByTestId('picker').setInputFiles(parts(40));
     // Removed while the first pages are still being read.
     await page.getByTestId('move').nth(1).click();
     await page.getByTestId('remove').click();
     await expect(page.getByTestId('ready')).toHaveText('All 39 PDFs are ready.', { timeout: 60000 });
+    await expect(page.getByTestId('group-these')).toHaveText('Group these 39 PDFs');
+    await take(page);
     const all = (await names(group(page)))!;
     expect(all).toHaveLength(39);
     expect(all.slice(0, 3)).toEqual(['Part_01.pdf', 'Part_03.pdf', 'Part_04.pdf']);
@@ -250,6 +281,7 @@ test.describe('with one, nine and forty PDFs', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await pick(page, ...OS, 'Module_1.pdf', 'Module_2.pdf', 'untitled-deck.pdf', 'plain.pdf', 'talk_notes.pdf');
     await covered(page, 9);
+    await take(page, 2);
     await move(page, 'talk_notes.pdf').click();
     const box = (await page.locator('.move-menu').boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
@@ -275,12 +307,14 @@ test('a group is called by what its PDFs say, then by their names, then by their
   // The largest line the first pages share, where the file names say less.
   await pick(page, 'hl-week1.pdf', 'hl-week2.pdf', 'Course_Chapter1.pdf', 'Course_Chapter2.pdf');
   await covered(page, 4);
+  await take(page, 2);
   await expect(title('hl-week1.pdf')).toHaveText('Harbour Logistics');
   // What the names share, without the word for a part.
   await expect(title('Course_Chapter1.pdf')).toHaveText('Course');
   // Names that share a word for a part alone say nothing: the count stands for a name.
   await page.getByTestId('picker').setInputFiles([1, 2].map((n) => asFile(`Part_0${n}.pdf`, readFileSync(fixture(`Module_${n}.pdf`)))));
   await covered(page, 6);
+  await take(page);
   await expect(title('Part_01.pdf')).toHaveText('2 PDFs');
   // What the visitor types stands above all of it.
   await page.locator('[data-testid="lecture"]', { has: card(page, 'hl-week1.pdf') }).getByTestId('lecture-rename').click();

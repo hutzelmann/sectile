@@ -3,9 +3,11 @@
 // was open there at its place; "Remove" takes everything kept away, and asks first, since that
 // cannot be taken back. Looking at what is kept creates nothing in the browser.
 import { formatSize } from './sectile.js';
+import { gatherAll } from './arrange.js';
 import { addKept } from './collect.js';
 import { placeIn } from './collection.js';
 import { byTest } from './dom.js';
+import { drawWhenFree } from './list.js';
 import { changed, dropLock, keep, lockedElsewhere, settled, takeLock } from './keeping.js';
 import { blocks, state, touch } from './state.js';
 import { say } from './status.js';
@@ -69,7 +71,7 @@ async function drawKept() {
 /** The block of the list that holds exactly these PDFs as one group. */
 function groupOf(names) {
   const key = (list) => JSON.stringify([...list].sort((a, b) => (a < b ? -1 : 1)));
-  return blocks().find((block) => block.kind === 'lecture' && block.combined && key(block.entries.map(({ entry }) => entry.name)) === key(names));
+  return blocks().find((block) => block.kind === 'lecture' && key(block.entries.map(({ entry }) => entry.name)) === key(names));
 }
 
 /** Where the reader was, once the PDFs are read: in each PDF, and in each group that is still one. */
@@ -125,8 +127,16 @@ async function openKept() {
   if (gone > 0) say(`${gone === 1 ? '1 kept PDF is' : `${gone} kept PDFs are`} no longer there: the browser removed ${gone === 1 ? 'it' : 'them'}.`);
   changed();
   await Promise.all(entries.map((entry) => entry.done));
+  asBefore(record, entries);
   placeAll(record, entries);
   reopen(record, entries, busy);
+}
+
+/** Kept before groups were the reader's to make, and with no work to write down: the group its names made then is one now. */
+function asBefore(record, entries) {
+  if (record.sections !== null || entries.length < 2) return;
+  gatherAll();
+  drawWhenFree();
 }
 
 function askRemove() {

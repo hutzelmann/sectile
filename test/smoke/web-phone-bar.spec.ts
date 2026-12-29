@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { fixture, open, pick, test } from './web-helpers.js';
+import { fixture, group, open, pick, test } from './web-helpers.js';
 
 /**
  * The toolbar of the web page on a phone, by touch: few rows, so that the pages keep the screen.
@@ -54,6 +54,7 @@ for (const width of [360, 390, 430]) {
       test(`${state.name}: at most ${state.rows} rows, read in the order seen`, async ({ page }) => {
         await open(page);
         await pick(page, ...state.files);
+        if (state.files.length > 1) await group(page);
         if (state.answer) {
           await page.getByTestId('ask-open').click();
           await page.getByTestId('sections-text').fill(state.answer);
@@ -104,6 +105,7 @@ test.describe('selecting neighbours on a phone, with a finger', () => {
     test.skip(browserName !== 'chromium', 'real touches are sent through the protocol of Chromium');
     await open(page);
     await pick(page, ...PARTS);
+    await group(page);
     await page.getByTestId('lecture-open').click();
     const shown = page.locator('sectile-viewer:not([hidden])');
     await expect(shown.locator('canvas.preview[data-ready]').first()).toBeVisible({ timeout: 20000 });
@@ -188,6 +190,8 @@ test.describe('selecting neighbours on a phone, with a finger', () => {
     };
     // Put on the list without a press, as PDFs kept on the device are: the list gives its button the focus by itself.
     await pick(page, ...PARTS);
+    // Made a group by a tap, so that no mouse is ever used here.
+    await page.getByTestId('group-these').tap();
     for (const target of [page.getByTestId('lecture-open'), page.locator('[data-testid="card"]').first()]) {
       await target.tap();
       expect(await framed()).toBe(0);

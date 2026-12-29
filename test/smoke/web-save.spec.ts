@@ -1,7 +1,7 @@
 /* The bar of the list: one "Save" that says where the work stands, the browser's question on leaving, and the line with "Undo". */
 import { expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { asFile, card, covered, fixture, open, pick, test } from './web-helpers.js';
+import { asFile, card, covered, fixture, group, open, pick, test } from './web-helpers.js';
 
 const PDFS = ['plain.pdf', 'untitled-deck.pdf', 'talk_notes.pdf'];
 const block = (name: string, pages: number) => `file: ${name}\npages: ${pages}\n1 Start\n  1 First\n  2 Second\n3 End\n  3 Third\n`;
@@ -154,15 +154,23 @@ test('while a PDF is shown, "All PDFs" carries the dot of work not saved, and lo
 test('order, groups and names the reader changed are work to save; removing all leaves nothing to ask about', async ({ page }) => {
   await pick(page, 'Module_1.pdf', 'Module_2.pdf');
   await covered(page, 5);
+  // Merely added: nothing to save.
   expect(await asks(page)).toBe(false);
+  await expect(save(page)).toHaveAttribute('data-state', 'none');
+  // The group taken is work; saved, so that the changes after it start from there.
+  await group(page);
+  await expect(save(page)).toHaveAttribute('data-state', 'unsaved');
+  expect(await asks(page)).toBe(true);
+  await Promise.all([page.waitForEvent('download'), save(page).click()]);
+  await expect(save(page)).toHaveAttribute('data-state', 'saved');
   // The order of a group.
   await page.locator('#shelves li', { has: card(page, 'Module_2.pdf') }).getByTestId('move').click();
   await page.locator('[data-move="earlier"]').click();
   await expect(save(page)).toHaveAttribute('data-state', 'unsaved');
   expect(await asks(page)).toBe(true);
-  // Taken back: as the PDFs alone give it.
+  // Taken back: as saved.
   await page.getByTestId('undo').click();
-  await expect(save(page)).toHaveAttribute('data-state', 'none');
+  await expect(save(page)).toHaveAttribute('data-state', 'saved');
   expect(await asks(page)).toBe(false);
   // A name.
   await page.getByTestId('lecture-rename').click();
@@ -234,9 +242,11 @@ test('several groups can each be opened, and none of the buttons is filled; one 
   await expect(page.locator('#list button.primary:visible')).toHaveCount(0);
   await pick(page, 'Module_1.pdf', 'Module_2.pdf');
   await covered(page, 5);
+  await group(page);
   await expect(page.locator('#list button.primary:visible')).toHaveText(['Open as one overview']);
   await pick(page, 'hl-week1.pdf', 'hl-week2.pdf');
   await covered(page, 7);
+  await group(page);
   await expect(page.getByTestId('lecture-open')).toHaveCount(2);
   await expect(page.locator('#list button.primary:visible')).toHaveCount(0);
   await expect(page.locator('#list button.main')).toHaveText(['Open as one overview', 'Open as one overview']);

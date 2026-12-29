@@ -1,7 +1,7 @@
 /* A search that keeps the pages it did not find in the overview, greyed. */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { dialog, heading, lightboxLabel, openDeck, textRead, tile } from './viewer-helpers.js';
-import { open as openPage, pick } from './web-helpers.js';
+import { group, open as openPage, pick } from './web-helpers.js';
 
 type Viewer = HTMLElement & { unmatched: 'hide' | 'grey'; src: string | null; model: { frames: unknown[] } | null };
 interface Filter { query: string; count: number; total: number; unmatched: string }
@@ -523,6 +523,7 @@ test.describe('the line of the search on a phone 360 px wide, by touch', () => {
   test('is one row with both buttons, each 40 px high, and the toolbar keeps its rows (scenario: Phone)', async ({ page }) => {
     await openPage(page);
     await pick(page, 'Offshore-Sailings-1-Networks.pdf', 'Offshore-Sailings-2-Storage.pdf', 'Offshore-Sailings-3-Passages.pdf');
+    await group(page);
     await page.getByTestId('lecture-open').click();
     const shown = page.locator('sectile-viewer:not([hidden])');
     await expect(shown.locator('canvas.preview[data-ready]').first()).toBeVisible();

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 import { chooseAfter } from './chooser.js';
-import { fixture, asFile, TALK, card, cards, status, open, pick, pickOpen, covered, test, viewer, deckSelect, choose, shown, treeAll, treeChosen, treePdfs, treeGroups } from './web-helpers.js';
+import { fixture, asFile, TALK, card, cards, status, open, pick, pickOpen, covered, group, test, viewer, deckSelect, choose, shown, treeAll, treeChosen, treePdfs, treeGroups } from './web-helpers.js';
 
 /** Keeps the names of the slides and the sections of each PDF the viewer shows. */
 async function recordSlides(page: Page): Promise<void> {
@@ -60,6 +60,8 @@ test.describe('one PDF in the viewer', () => {
 
   test('tells two files of one title apart by name (scenario: The same title in two files)', async ({ page }) => {
     await pick(page, 'talk_part1.pdf', 'talk_part2.pdf');
+    await covered(page, 2);
+    await group(page);
     await card(page, 'talk_part2.pdf').click();
     await shown(page, 'talk_part2.pdf');
     await expect(treeAll(page)).toHaveText(['talk', 'Harbour Timetables', 'Fair-tide Defaults']);
@@ -76,6 +78,8 @@ test.describe('one PDF in the viewer', () => {
 
   test('switches between PDFs in the toolbar (scenario: Switching in the toolbar)', async ({ page }) => {
     await pick(page, ...TALK);
+    await covered(page, 3);
+    await group(page);
     await card(page, 'talk_part1.pdf').click();
     await shown(page, 'talk_part1.pdf');
     await choose(page, 'talk_part2.pdf');
@@ -368,6 +372,7 @@ test.describe('the tree behind the name of what is open', () => {
     await open(page);
     await pick(page, 'Module_1.pdf', 'Module_2.pdf', 'untitled-deck.pdf', 'marp.pdf');
     await covered(page, 4);
+    await group(page);
     await card(page, 'untitled-deck.pdf').click();
     await shown(page, 'untitled-deck.pdf');
     // The button is named by what is open, not by what it is.
@@ -414,6 +419,7 @@ test.describe('the tree behind the name of what is open', () => {
     const long = ['Einfuehrung-in-die-Gartenbaukunde-und-Bodenpflegegrundlagen-1-Grundbegriffe.pdf', 'Einfuehrung-in-die-Gartenbaukunde-und-Bodenpflegegrundlagen-2-Kompostierungsverfahren.pdf'];
     await page.getByTestId('picker').setInputFiles(long.map((name, i) => asFile(name, readFileSync(fixture(`Module_${i + 1}.pdf`)))));
     await covered(page, 2);
+    await group(page);
     await page.getByTestId('lecture-open').click();
     await expect(page.locator('sectile-viewer:not([hidden]) canvas.preview[data-ready]').first()).toBeVisible();
     await deckSelect(page).click();

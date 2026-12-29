@@ -1,10 +1,10 @@
 // Arranging the PDFs of the list: a menu on every card, the same by dragging, and the name of
 // a group. Whatever is done is said in the status line, and the focus stays with the PDF.
-import { alone, begin, place, rename, shift, snapshot } from './arrange.js';
+import { begin, leave, place, rename, shift, snapshot } from './arrange.js';
 import { renameCard } from './byhand.js';
 import { $, closesBeside, element } from './dom.js';
 import { dragOver } from './drag.js';
-import { blocks, canOpen, entryById, touch } from './state.js';
+import { NEW_GROUP, blocks, canOpen, entryById, touch } from './state.js';
 import { say } from './status.js';
 
 /** Draws the list anew; set by the list, which this module is part of. */
@@ -20,7 +20,8 @@ export function armMoves(draw, take, added) {
 }
 
 const blockOf = (id) => blocks().find((block) => block.entries.some(({ entry }) => entry.id === id));
-const groups = () => blocks().filter((block) => block.kind === 'lecture');
+/** Every group, also one that holds no PDF yet. */
+const groups = () => blocks(true).filter((block) => block.kind === 'lecture');
 
 /** What can be done with a PDF, as the menu and the keyboard offer it. */
 function choices(entry) {
@@ -33,7 +34,7 @@ function choices(entry) {
   for (const group of groups()) {
     if (!inGroup || group.key !== block.key) list.push({ id: `to:${group.key}`, words: `Move to “${group.name}”`, run: () => place(entry.id, group.key) });
   }
-  if (inGroup) list.push({ id: 'alone', words: 'Take out of the group', run: () => alone(entry.id) });
+  if (inGroup) list.push({ id: 'alone', words: 'Take out of the group', run: () => leave(entry.id) });
   else list.push({ id: 'begin', words: 'Start a group with this PDF', run: () => begin(entry.id) });
   return list;
 }
@@ -41,31 +42,40 @@ function choices(entry) {
 /** Where a PDF stands now, in words. */
 function placeOf(id) {
   const block = blockOf(id);
+  // In no group: by its file name, which says it without the heading it stands under.
+  if (block?.kind !== 'lecture') return `${entryById(id).name} is on its own.`;
   // Called as its card calls it: the file name stands there only where nothing better is known.
   const name = $(`#shelves li[data-id="${id}"] .label`)?.textContent || entryById(id).name;
-  if (block?.kind !== 'lecture') return `${name} is on its own.`;
   const at = block.entries.findIndex(({ entry }) => entry.id === id);
   return `${name} is ${at + 1} of ${block.entries.length} in “${block.name}”.`;
 }
 
-/** Does it, draws the list, says where the PDF stands, and gives its button the focus again. */
-function done(id, run) {
+/**
+ * Changes the groups: does it, draws the list, says it in `words` and offers "Undo", which brings
+ * the arrangement back as it was. The focus goes to what `focus` names, a selector, after both;
+ * it gets what `run` returned, and nothing after "Undo".
+ */
+export function arrange(run, words, focus) {
   const back = snapshot();
-  run();
+  const result = run();
   // Order and groups are work of the reader that only a saved file keeps.
   touch();
   redraw();
-  // Taken back as a whole: the arrangement as it was before.
-  say(placeOf(id), () => {
+  say(words(result), () => {
     back();
     redraw();
     say('');
-    $(`#shelves li[data-id="${id}"] [data-testid="move"]`)?.focus();
+    $(focus())?.focus();
   }, false);
-  const button = $(`#shelves li[data-id="${id}"] [data-testid="move"]`);
-  button?.focus();
+  const to = $(focus(result));
+  to?.focus();
+  return to;
+}
+
+/** Moves a PDF: says where it stands then, and its button keeps the focus. */
+function done(id, run) {
   // Clear of the note at the lower edge.
-  button?.closest('li').scrollIntoView({ block: 'nearest' });
+  arrange(run, () => placeOf(id), () => `#shelves li[data-id="${id}"] [data-testid="move"]`)?.closest('li').scrollIntoView({ block: 'nearest' });
 }
 
 let openMenu = null;
@@ -144,8 +154,7 @@ export function cardTool(entry) {
   const arrange = canOpen(entry);
   const words = arrange ? `Move or remove ${entry.name}` : `Remove ${entry.name}`;
   const button = element('button', {
-    // The pointer learns here that a card can be dragged too.
-    type: 'button', class: arrange ? 'card-tool' : 'card-tool remove', 'data-testid': arrange ? 'move' : 'remove', 'aria-label': words, title: arrange ? `${sections.has(entry) ? `Move ${entry.name}, change its sections or remove it` : words}. A card can be dragged too.` : words,
+    type: 'button', class: arrange ? 'card-tool' : 'card-tool remove', 'data-testid': arrange ? 'move' : 'remove', 'aria-label': words, title: arrange ? `${sections.has(entry) ? `Move ${entry.name}, change its sections or remove it` : words}` : words,
     ...(arrange ? { 'aria-haspopup': 'menu', 'aria-expanded': 'false' } : {}),
   });
   button.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${arrange ? DOTS : CROSS}</svg>`;
@@ -158,7 +167,8 @@ export function renameButton(block) {
   const button = element('button', { type: 'button', class: 'quiet rename', 'data-testid': 'lecture-rename', 'aria-label': `Rename “${block.name}”` }, 'Rename');
   button.addEventListener('click', () => {
     const heading = button.previousElementSibling;
-    const input = element('input', { type: 'text', value: block.name, maxlength: '80', 'aria-label': 'Name of the group', 'data-testid': 'lecture-name' });
+    // A group that has no name yet has none to type over.
+    const input = element('input', { type: 'text', value: block.name === NEW_GROUP ? '' : block.name, placeholder: NEW_GROUP, maxlength: '80', 'aria-label': 'Name of the group', 'data-testid': 'lecture-name' });
     const form = element('form', { class: 'rename-form' }, input, element('button', { type: 'submit', 'data-testid': 'lecture-name-save' }, 'Save'));
     const end = (key) => {
       redraw();
@@ -166,11 +176,12 @@ export function renameButton(block) {
     };
     form.addEventListener('submit', (event) => {
       event.preventDefault();
-      const key = rename(block.key, input.value) ?? block.key;
-      // A name the reader gave is work that only a saved file keeps.
-      if (input.value.replace(/\s+/g, ' ').trim() !== block.name) touch();
+      const typed = input.value.replace(/\s+/g, ' ').trim();
+      const key = rename(block.key, typed) ?? block.key;
+      // A name the reader gave is work that only a saved file keeps; no file keeps a group without PDFs.
+      if (typed && typed !== block.name && block.entries.length > 0) touch();
       end(key);
-      say(`The group is called “${blocks().find((one) => one.key === key)?.name}”.`);
+      say(`The group is called “${groups().find((one) => one.key === key)?.name}”.`);
     });
     form.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape') return;
@@ -185,12 +196,96 @@ export function renameButton(block) {
   return button;
 }
 
+/**
+ * What a group without a PDF shows in the place of its cards: that PDFs are dragged here, and a
+ * way that needs no dragging, a list of the PDFs to tick.
+ */
+export function emptyField(block) {
+  const pick = element('button', { type: 'button', 'data-testid': 'group-pick' }, 'Pick from the list');
+  const field = element('div', { class: 'empty-group', 'data-testid': 'group-empty' }, element('p', {}, 'Drag PDFs here'), pick);
+  pick.addEventListener('click', () => {
+    const form = element('form', { class: 'pick', 'data-testid': 'group-picker', 'aria-label': `PDFs for “${block.name}”` });
+    // The PDFs that are in no group first: they are the ones most likely meant. Each is called as its card calls it.
+    const all = blocks().toSorted((a, b) => Number(a.kind === 'lecture') - Number(b.kind === 'lecture'));
+    const boxes = all.flatMap((other) => other.entries.filter(({ entry }) => canOpen(entry)).map(({ entry, label }) => {
+      const box = element('input', { type: 'checkbox', value: String(entry.id) });
+      // Where it is now, where that is a group: ticking takes it out of there.
+      form.append(element('label', { title: entry.name }, box, element('span', {}, label, ...(other.kind === 'lecture' ? [element('small', { class: 'meta' }, `in “${other.name}”`)] : []))));
+      return box;
+    }));
+    const close = () => {
+      redraw();
+      $(`#shelves section[data-key="${CSS.escape(block.key)}"] [data-testid="group-pick"]`)?.focus();
+    };
+    const cancel = element('button', { type: 'button', class: 'quiet', 'data-testid': 'group-pick-cancel' }, 'Cancel');
+    cancel.addEventListener('click', close);
+    form.append(element('div', { class: 'actions' }, element('button', { type: 'submit', 'data-testid': 'group-pick-add' }, 'Add to group'), cancel));
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const ids = boxes.filter((box) => box.checked).map((box) => Number(box.value));
+      if (ids.length === 0) return close();
+      arrange(() => ids.reduce((key, id) => place(id, key), block.key),
+        (key) => `${ids.length === 1 ? '1 PDF is' : `${ids.length} PDFs are`} in “${groups().find((group) => group.key === key)?.name}”.`,
+        (key) => `#shelves section[data-key="${CSS.escape(key ?? block.key)}"] :is([data-testid="lecture-open"], [data-testid="group-pick"])`);
+    });
+    form.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      close();
+    });
+    field.replaceChildren(form);
+    boxes[0]?.focus();
+  });
+  return field;
+}
+
 // ---------------------------------------------------------------- dragging
 
 const CARD = 'application/x-sectile-card';
 const shelves = $('#shelves');
 const carriesCard = (event) => event.dataTransfer?.types.includes(CARD) === true;
-const unmark = () => shelves.querySelectorAll('.drop-before, .drop-into').forEach((one) => one.classList.remove('drop-before', 'drop-into'));
+/** The PDF that is carried, by its id; null for a card of another window, which is none of this list. */
+let carried = null;
+const MARKS = ['lands', 'lands-before', 'lands-after'];
+const unmark = () => shelves.querySelectorAll(MARKS.map((mark) => `.${mark}`).join()).forEach((one) => one.classList.remove(...MARKS));
+/** Nothing is marked, and the list looks as it does at rest: the drag is over, as far as the page can tell. */
+function settle() {
+  unmark();
+  shelves.classList.remove('dragging', 'from-group');
+  shelves.querySelector('.dragged')?.classList.remove('dragged');
+}
+/** Every place the carried card can go shows, and the card is dimmed where it was. Said again with each `dragover`: the list may have been drawn anew. */
+function show() {
+  if (carried === null) return;
+  shelves.classList.add('dragging');
+  shelves.classList.toggle('from-group', blockOf(carried)?.kind === 'lecture');
+  shelves.querySelector(`li[data-id="${carried}"]`)?.classList.add('dragged');
+}
+
+/**
+ * Where the card that is carried would land under the pointer: the place it goes into (`zone`),
+ * in a group the card and its side where a bar shows the gap (`bar`), and what puts it there.
+ * Null where it cannot go.
+ */
+function landing(event) {
+  const zone = event.target.closest?.('#shelves section, #shelves .new-group');
+  const id = carried;
+  if (!zone || id === null) return null;
+  if (zone.matches('.new-group')) return { zone, run: () => begin(id) };
+  const { key } = zone.dataset;
+  // Onto the other PDFs: out of its group. A PDF that is in none is among them already.
+  if (!key) return blockOf(id)?.kind === 'lecture' ? { zone, run: () => leave(id) } : null;
+  const over = event.target.closest('li[data-id]');
+  const box = over?.getBoundingClientRect();
+  // The half of a card towards the end: after it. On a phone the cards stand one below the other.
+  const column = matchMedia('(max-width: 480px)').matches;
+  const after = over && (column ? event.clientY > box.top + box.height / 2 : event.clientX > box.left + box.width / 2);
+  const before = after ? over.nextElementSibling : over;
+  // A bar at the side of the card under the pointer; beside the cards, after the last one.
+  const last = zone.querySelector('.cards li:last-child');
+  const bar = over ? [over, after ? 'lands-after' : 'lands-before'] : last ? [last, 'lands-after'] : null;
+  return { zone, bar, run: () => place(id, key, before ? Number(before.dataset.id) : null) };
+}
 
 shelves.addEventListener('dragstart', (event) => {
   const item = event.target.closest?.('li[data-id]');
@@ -198,29 +293,31 @@ shelves.addEventListener('dragstart', (event) => {
   closeMenu();
   event.dataTransfer.setData(CARD, item.dataset.id);
   event.dataTransfer.effectAllowed = 'move';
-  dragOver('card', unmark);
+  carried = Number(item.dataset.id);
+  // Its end is heard at the card itself, which may be out of the page by then.
+  item.addEventListener('dragend', () => { carried = null; }, { once: true });
+  dragOver('card', settle);
+  // After the browser took its picture of the card.
+  requestAnimationFrame(show);
 });
-// Heard on the whole page: the mark is where the card is now, and nowhere once it is beside the list.
+// Heard on the whole page: what is marked is where the card would land now, and nothing once it is beside the list.
 document.addEventListener('dragover', (event) => {
   if (!carriesCard(event)) return;
   unmark();
-  dragOver('card', unmark);
-  const section = event.target.closest?.('#shelves section');
-  if (!section) return;
+  dragOver('card', settle);
+  show();
+  const to = landing(event);
+  if (!to) return;
   event.preventDefault();
   event.dataTransfer.dropEffect = 'move';
-  const item = section.dataset.key ? event.target.closest('li[data-id]') : null;
-  (item ?? section).classList.add(item ? 'drop-before' : 'drop-into');
+  to.zone.classList.add('lands');
+  to.bar?.[0].classList.add(to.bar[1]);
 });
 shelves.addEventListener('drop', (event) => {
-  if (!carriesCard(event)) return;
-  const section = event.target.closest?.('section');
-  const id = Number(event.dataTransfer.getData(CARD));
-  if (!section || !entryById(id)) return;
+  const to = carriesCard(event) ? landing(event) : null;
+  if (!to || !entryById(carried)) return;
   event.preventDefault();
-  const before = event.target.closest('li[data-id]');
-  const { key } = section.dataset;
-  // Onto a group: into it, before the card it was dropped on. Onto the other PDFs: out of its group.
-  if (key) done(id, () => place(id, key, before ? Number(before.dataset.id) : null));
-  else if (blockOf(id)?.kind === 'lecture') done(id, () => alone(id));
+  const id = carried;
+  carried = null;
+  done(id, to.run);
 });

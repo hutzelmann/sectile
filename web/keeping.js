@@ -62,7 +62,7 @@ export const lockedElsewhere = async () => !release && (await navigator.locks.qu
 // ---------------------------------------------------------------- what is written
 
 const shown = () => document.querySelector('main sectile-viewer:not([hidden])');
-const groups = () => blocks().filter((block) => block.kind === 'lecture' && block.combined);
+const groups = () => blocks().filter((block) => block.kind === 'lecture');
 const namesOf = (block) => block.entries.map(({ entry }) => entry.name);
 
 /**

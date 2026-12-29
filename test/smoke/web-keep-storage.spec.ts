@@ -5,8 +5,8 @@ import { randomFillSync } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DB, OS, asks, chapters, keepOn, kept, line, offer, openKept, stored, toggle } from './keep-helpers.js';
-import { cards, covered, fixture, open, pick, status, test } from './web-helpers.js';
+import { DB, OS, asks, grouped, keepOn, kept, line, offer, openKept, stored, toggle } from './keep-helpers.js';
+import { cards, covered, fixture, group, open, pick, status, test } from './web-helpers.js';
 
 const MB = 1024 * 1024;
 
@@ -135,7 +135,7 @@ profile.describe('a later visit', () => {
 
   profile('the browser closed and started again with the same profile: the list is offered and opens', async ({ visit }) => {
     let { context, page } = await visit();
-    await chapters(page);
+    await grouped(page);
     await keepOn(page);
     await renameGroup(page, 'Systems');
     await kept(page);
@@ -172,7 +172,7 @@ profile.describe('a later visit', () => {
 
   profile('the browser is killed in the middle of a write: the earlier list is there, whole', async ({ visit }, testInfo) => {
     let { context, page, dir } = await visit();
-    await chapters(page);
+    await grouped(page);
     await keepOn(page);
     const before = await stored(page);
     // 60 MB more, in a write that is still under way when the browser is killed.
@@ -204,7 +204,7 @@ profile.describe('a later visit', () => {
 
   profile('a change made in the last moment before the tab closes: kept, and never claimed before it is', async ({ visit }) => {
     let { context, page } = await visit();
-    await chapters(page);
+    await grouped(page);
     await keepOn(page);
     // In the very moment of a change the line does not say "Kept".
     await page.getByTestId('lecture-rename').first().click();
@@ -236,7 +236,7 @@ profile.describe('a later visit', () => {
 
   profile('the tab closed when the write of a change has just begun, on a machine where reading the store takes long: the change is kept', async ({ visit }) => {
     let { context, page } = await visit();
-    await chapters(page);
+    await grouped(page);
     await keepOn(page);
     // What a write reads of the store first comes two seconds late: nothing of a new name may wait for it.
     await setStore(page, { slow: 2000 });
@@ -274,7 +274,7 @@ profile.describe('a later visit', () => {
 
   profile('the tab closed right after scrolling: the place is read in that moment, and the overview opens there', async ({ visit }) => {
     const { context, page } = await visit();
-    await chapters(page);
+    await grouped(page);
     await keepOn(page);
     await page.getByTestId('lecture-open').click();
     const shown = 'sectile-viewer:not([hidden])';
@@ -308,6 +308,7 @@ profile.describe('a later visit', () => {
     await session.send('Storage.overrideQuotaForOrigin', { origin: new URL(page.url()).origin, quotaSize: 20 * MB });
     await pick(page, ...OS);
     await covered(page, 4);
+    await group(page);
     await keepOn(page);
     const before = await stored(page);
     await page.getByTestId('picker').setInputFiles(hollow(testInfo.outputDir, 'large.pdf', 25 * MB));
@@ -328,7 +329,7 @@ test.describe('storage that is full or refused', () => {
   test.beforeEach(async ({ page }) => { await page.addInitScript(hooks); });
 
   test('no room for a later change: the earlier list stays whole, the line says what is not kept, and the browser asks again', async ({ page }) => {
-    await chapters(page);
+    await grouped(page);
     await keepOn(page);
     const before = await stored(page);
     await setStore(page, { full: true });
@@ -354,7 +355,7 @@ test.describe('storage that is full or refused', () => {
   });
 
   test('no room, and the PDF that did not fit is removed again: kept as before, without a press', async ({ page }) => {
-    await chapters(page);
+    await grouped(page);
     await keepOn(page);
     await setStore(page, { full: true });
     await pick(page, 'plain.pdf');
@@ -368,7 +369,7 @@ test.describe('storage that is full or refused', () => {
   });
 
   test('no room when switching on: nothing is kept, the switch is off and says why', async ({ page }) => {
-    await chapters(page);
+    await grouped(page);
     await setStore(page, { full: true });
     await toggle(page).click();
     await expect(line(page)).toHaveText(/^Not kept: no room in this browser for [\d.,]+\s[kM]B\.$/);
@@ -387,6 +388,7 @@ test.describe('storage that is full or refused', () => {
     await expect(offer(page)).toBeHidden();
     await pick(page, ...OS);
     await covered(page, 4);
+    await group(page);
     await toggle(page).click();
     await expect(line(page)).toHaveText('Not kept: this browser does not allow it here.');
     await expect(toggle(page)).toHaveAttribute('aria-checked', 'false');
@@ -397,7 +399,7 @@ test.describe('storage that is full or refused', () => {
 
   test('a browser without locks between tabs is not offered the switch', async ({ page }) => {
     await page.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'locks', { get: () => undefined }); });
-    await chapters(page);
+    await grouped(page);
     await expect(page.getByTestId('keep')).toBeHidden();
     await expect(toggle(page)).toBeHidden();
   });
@@ -410,7 +412,7 @@ test.describe('storage that is full or refused', () => {
   ] as const) {
     test(`the browser's own question about lasting storage ${answer}: kept all the same, and the page says only that`, async ({ page }) => {
       await page.addInitScript(`navigator.storage.persist = ${persist.toString()};`);
-      await chapters(page);
+      await grouped(page);
       await keepOn(page);
       await expect(line(page)).toHaveText(/^Kept on this device: 4 PDFs, .*Anyone who uses this browser can open them\.$/);
       expect((await stored(page)).record!.count).toBe(4);
@@ -424,7 +426,7 @@ test.describe('storage that is full or refused', () => {
 
 test.describe('two tabs', () => {
   test('the second tab is told that the list is open in another one, cannot replace it, and is offered it once the first is closed', async ({ page, context }) => {
-    await chapters(page);
+    await grouped(page);
     await keepOn(page);
     const second = await context.newPage();
     await open(second);
@@ -456,7 +458,7 @@ test.describe('two tabs', () => {
   });
 
   test('removed in one tab while another still offers it: "Open" there finds nothing and says nothing wrong', async ({ page, context }) => {
-    await chapters(page);
+    await grouped(page);
     await keepOn(page);
     await page.getByTestId('remove-all').click();
     await expect.poll(async () => (await stored(page)).databases).toEqual([]);
@@ -481,7 +483,7 @@ test.describe('two tabs', () => {
 
 test.describe('what is in the store is not what was written', () => {
   test('a PDF the browser removed: the others open, a note says so, and the record is right again', async ({ page }) => {
-    await chapters(page);
+    await grouped(page);
     await keepOn(page);
     const { record } = await stored(page);
     await page.reload();
@@ -495,7 +497,7 @@ test.describe('what is in the store is not what was written', () => {
   });
 
   test('all PDFs removed by the browser: nothing is offered that cannot be opened, and nothing is left', async ({ page }) => {
-    await chapters(page);
+    await grouped(page);
     await keepOn(page);
     const { record } = await stored(page);
     await page.reload();
@@ -508,7 +510,7 @@ test.describe('what is in the store is not what was written', () => {
   });
 
   test('the whole store cleared while the list is open: the next change writes all of it anew', async ({ page }) => {
-    await chapters(page);
+    await grouped(page);
     await keepOn(page);
     await lose(page, 'all');
     expect((await stored(page)).databases).toEqual([]);
@@ -587,6 +589,8 @@ test.describe('nine PDFs of 30 MB together', () => {
     await expect(page.locator('#shelves li')).toHaveCount(8, { timeout: 30000 });
     await page.getByTestId('picker').setInputFiles(files.slice(8));
     await covered(page, 9);
+    // The two groups the names suggest: the chapters and the parts of the talk.
+    await group(page, 2);
     await keepOn(page);
     const { record, sizes } = await stored(page);
     expect(record!.bytes).toBeGreaterThan(30 * MB);

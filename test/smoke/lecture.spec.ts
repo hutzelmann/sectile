@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { installChanges, installMarks } from './extensions.js';
 import { dialog, heading, lightboxLabel, openDeck, textRead } from './viewer-helpers.js';
-import { open as openPage, pick } from './web-helpers.js';
+import { group, open as openPage, pick } from './web-helpers.js';
 
 const CHAPTERS = ['Networks', 'Storage', 'Passages', 'Backups'];
 const chapter = (name: string): string => `Offshore-Sailings-${CHAPTERS.indexOf(name) + 1}-${name}.pdf`;
@@ -329,6 +329,7 @@ test.describe('PDFs of a lecture with one title between them', () => {
     test(`are called on their cards in the list as they are headed: ${expected.join(', ')}`, async ({ page }) => {
       await openPage(page);
       await pick(page, ...names);
+      await group(page);
       await page.getByTestId('lecture-open').click();
       await expect.poll(() => headings(page).catch(() => [])).toEqual(expected);
       await page.getByTestId('all-pdfs').click();

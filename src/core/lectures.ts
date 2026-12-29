@@ -97,7 +97,7 @@ export function proposeLectures(files: readonly PdfFile[]): Proposal {
 export interface SectionsLecture extends Lecture {
   by: 'sections';
   missing: number;
-  /** The file says that its PDFs are shown separately (`shown: separately` in a block of them). */
+  /** A file written before says that its PDFs are shown separately (`shown: separately` in a block of them): the web page then makes no group of them. */
   apart: boolean;
 }
 

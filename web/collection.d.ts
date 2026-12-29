@@ -33,20 +33,15 @@ export interface Listed { name: string; pages: number | null; cover: { width: nu
 export interface Item<E extends Listed = Listed> { entry: E; label: string; read?: boolean }
 export interface LectureBlock<E extends Listed = Listed> {
   kind: 'lecture';
-  lecture: Lecture & { missing?: number };
-  /** False once separated: shown as a shelf that offers to combine. */
-  combined: boolean;
-  /** The shelf it was combined from by hand, or null when proposed. */
-  shelf: { key: string | null; name: string | null } | null;
+  lecture: Omit<Lecture, 'by'> & { by: Lecture['by'] | 'own'; missing?: number };
+  /** None for a group the visitor made that holds no PDF yet. */
   entries: Item<E>[];
 }
-export type ShelfBlock<E extends Listed = Listed> = Omit<Shelf, 'entries'> & { kind: 'shelf'; entries: Item<E>[]; combines: number };
-/** A group the visitor arranged: its PDFs by id, in order, each with what it is called in the group. */
-export interface Pinned { key: string; title: string | null; apart?: boolean; members: { id: number; title: string | null }[] }
-export interface Choices {
-  apart?: ReadonlySet<string>; joined?: ReadonlySet<string | null>; sections?: SectionsFile | null;
-  pinned?: readonly Pinned[]; alone?: ReadonlySet<number>; titles?: ReadonlyMap<string, string>;
-}
+/** `suggests`: the group its PDFs would be, to be taken with one press; with `joins` they continue the group of that key. */
+export type ShelfBlock<E extends Listed = Listed> = Omit<Shelf, 'entries'> & { kind: 'shelf'; entries: Item<E>[]; suggests?: Lecture & { joins?: string } };
+/** A group the visitor arranged: its PDFs by id, in order, each with what it is called in the group, and its number where it came with one. */
+export interface Pinned { key: string; title: string | null; members: { id: number; title: string | null; key?: string }[] }
+export interface Choices { sections?: SectionsFile | null; pinned?: readonly Pinned[]; titles?: ReadonlyMap<string, string> }
 export function memberTitle(name: string): string;
 export const COUNTED: RegExp;
 export function lecturesOf<E extends Listed>(entries: readonly E[], choices?: Choices): (LectureBlock<E> | ShelfBlock<E>)[];

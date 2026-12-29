@@ -1,6 +1,6 @@
 /* The settings on the web page: they hold in every viewer of the page, and the start page and the list follow the appearance. */
 import { expect, type Page } from '@playwright/test';
-import { TALK, card, choose, covered, deckSelect, keptViewers, open, pick, shown, test, viewer } from './web-helpers.js';
+import { TALK, card, choose, covered, deckSelect, group, keptViewers, open, pick, shown, test, viewer } from './web-helpers.js';
 
 const gear = (page: Page) => viewer(page).getByTestId('settings-toggle');
 /** What the viewer shown holds of the settings, as it is drawn. */
@@ -21,6 +21,7 @@ async function openTalk(page: Page): Promise<void> {
   await open(page);
   await pick(page, ...TALK);
   await covered(page, 3);
+  await group(page);
   await card(page, 'talk_part1.pdf').click();
   await shown(page, 'talk_part1.pdf');
   await read(page);

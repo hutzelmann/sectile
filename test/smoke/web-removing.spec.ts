@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { chapters, keepOn, kept } from './keep-helpers.js';
-import { card, cards, covered, open, pick, removeCard, status, test } from './web-helpers.js';
+import { card, cards, covered, group, open, pick, removeCard, status, test } from './web-helpers.js';
 
 const itemOf = (page: Page, name: string) => page.locator('#shelves li', { has: page.locator(`[data-name="${name}"]`) });
 const menuOf = (page: Page, name: string) => itemOf(page, name).getByTestId('move');
@@ -329,6 +329,7 @@ test.describe('removing in the list', () => {
 
   test('every button that removes has one look, and "Remove" is told from "Cancel"', async ({ page }) => {
     await chapters(page);
+    await group(page);
     await keepOn(page);
     const plain = await colour(page.getByTestId('add'));
     const red = await colour(page.getByTestId('remove-all'));

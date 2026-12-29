@@ -133,7 +133,7 @@ export function wake(viewer, ...controls) {
  */
 export function freeGone() {
   const urls = new Set(state.entries.map((entry) => entry.url));
-  const groups = new Set(blocks().filter((block) => block.kind === 'lecture' && block.combined)
+  const groups = new Set(blocks().filter((block) => block.kind === 'lecture')
     .map((block) => overview(block.entries.filter(({ entry }) => entry.problem === null).map(({ entry }) => entry.url))));
   for (const [key, { viewer }] of kept) {
     if (viewer.dataset.entry ? urls.has(viewer.src) : groups.has(key)) continue;

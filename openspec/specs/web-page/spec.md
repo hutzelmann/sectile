@@ -54,7 +54,8 @@ the buttons SHALL take the line below the heading. Nothing of it SHALL stand bel
 the header of the page SHALL hold no button. One button of the list SHALL be filled at a time,
 and it SHALL open PDFs: where several groups can each be opened, their buttons SHALL be drawn
 alike and none filled. No paragraph SHALL explain grouping, moving or reloading: the "…" menu
-of a card and its tooltip SHALL say that a card can be moved and dragged.
+of a card and its tooltip SHALL say that a card can be moved, its grip that it can be dragged,
+and the buttons at the PDFs ("Group these 4 PDFs", "New group") what makes a group.
 
 #### Scenario: The bar
 - **WHEN** the list shows PDFs
@@ -100,7 +101,7 @@ merely added: a quiet button with muted words that is not faded, said to be not 
 reachable with the keyboard, and saying why when
 pressed), not saved (a dot before the word, the word stronger, and "not saved yet" in its
 accessible name), and saved. The work that counts is what only the file keeps: sections added,
-names, groups and order the reader changed, and whether a group is shown as one or separately.
+names, groups and order the reader changed.
 While such work is not saved, and only then, the
 page SHALL make the browser ask before it is left or reloaded: never for PDFs merely added,
 never after saving, and not once the work was taken back or all PDFs were removed. Where the
@@ -197,8 +198,11 @@ every view: the first PDFs, more PDFs later, several at once.
 
 ### Requirement: Dropping files
 The page SHALL accept PDFs dropped anywhere on it, in every view. While files are dragged over
-the page it SHALL show that dropping adds them. A drop of files SHALL never make the browser
-leave the page. Dropped folders SHALL be searched for PDFs.
+the page it SHALL say in words where a drop puts them, and SHALL NOT draw a frame around the
+page: over a group of the list that group is marked, the words name it, and the PDFs dropped go
+into it; elsewhere they go into the list. The sign SHALL go when the drag ends, however it
+ends. A drop of files SHALL never make the browser leave the page. Dropped folders SHALL be
+searched for PDFs.
 
 #### Scenario: Drop on the empty page
 - **WHEN** two PDFs are dropped on the empty page
@@ -206,9 +210,14 @@ leave the page. Dropped folders SHALL be searched for PDFs.
 
 #### Scenario: Feedback while dragging
 - **WHEN** files are dragged over the page
-- **THEN** a frame covers the page and "Drop to add PDFs" is shown, on the empty page in the
-  area the PDFs go to, which stands out above the frame, and elsewhere in the middle of the
-  frame; both go when the drag leaves
+- **THEN** on the empty page the area the PDFs go to stands out and says "Drop to add PDFs";
+  elsewhere one line at the lower edge says "Drop to add to the list"; both go when the drag
+  leaves
+
+#### Scenario: Dropped on a group
+- **WHEN** two PDFs are dragged over a card of the group "Module" and dropped there
+- **THEN** while they are over it the group is marked and the words read "Drop to add to
+  “Module”"; dropped, they are the last PDFs of that group and the status line says so
 
 #### Scenario: Drop over the open viewer
 - **WHEN** a PDF is open and another is dropped onto the slides
@@ -216,7 +225,7 @@ leave the page. Dropped folders SHALL be searched for PDFs.
 
 #### Scenario: Dragging text
 - **WHEN** selected text is dragged over the page
-- **THEN** no frame is shown
+- **THEN** no sign of files is shown
 
 ### Requirement: Shelves and names
 The list SHALL group the PDFs on shelves by the prefix their file names share, as the watch list
@@ -483,8 +492,9 @@ the state the page puts into the browser's history SHALL name no PDF. A browser 
 titles of the pages it showed in its history, so these names stay there.
 
 #### Scenario: The list
-- **WHEN** four PDFs of one group are in the list, and then a fifth that stands alone
-- **THEN** the tab reads "Offshore Sailings - sectile", then "1 group, 5 PDFs - sectile"
+- **WHEN** four PDFs are in the list, the reader groups them, and a fifth is added
+- **THEN** the tab reads "4 PDFs - sectile", then "Offshore Sailings - sectile", then "1 group,
+  5 PDFs - sectile"
 
 #### Scenario: A page enlarged
 - **WHEN** a page is shown enlarged, the reader moves to the next, and closes it
@@ -518,20 +528,21 @@ first page of one is read meanwhile; it SHALL be drawn anew whenever it opens.
 
 ### Requirement: What is open in the list of cards stays
 While the reader has the menu of a card or a field for a name open in the list, the page SHALL
-NOT draw the list anew for what it finds out by itself (a first page read, PDFs that turn out
-to be one group, sections that came), and SHALL NOT move the focus out of it. The list SHALL
+NOT draw the list anew for what it finds out by itself (a first page read, PDFs that could be
+one group, sections that came), and SHALL NOT move the focus out of it. The same holds while
+the reader ticks PDFs for a group or carries a card. The list SHALL
 follow once the menu or the field is closed, after the press or key that closed it is over, and
 the focus SHALL then be on what had it.
 
 #### Scenario: A press beside the menu while PDFs are read
 - **WHEN** the reader closes that menu by a press on another card
-- **THEN** the menu is closed, the group shows, and no PDF is opened
+- **THEN** the menu is closed, the suggestion to group shows, and no PDF is opened
 
 #### Scenario: A menu opened while PDFs are read
-- **WHEN** two PDFs that form a group are added, the reader opens the menu of a card before
+- **WHEN** two PDFs that could be a group are added, the reader opens the menu of a card before
   their first pages are read, and the reading ends
 - **THEN** the menu is still open with the focus in it, its entries do what they say, and the
-  group shows once the menu is closed
+  suggestion to group shows once the menu is closed
 
 #### Scenario: A name typed while PDFs are read
 - **WHEN** the reader types a name for a PDF and the reading ends meanwhile
@@ -816,7 +827,7 @@ are ready, on a line of its own with room below it on a narrow screen. It SHALL 
 the reader switches it on, and while it is off a quiet line at it SHALL say what it does and
 for whom it is not: "Offers them again next time. Not for shared devices." Switched on, the
 page SHALL keep in this browser the PDFs byte for byte, what "Save" would write (names, groups,
-order, sections, tags, and whether a group is shown separately), whether that work is in a
+order, sections and tags), whether that work is in a
 file, what was open, and the place in each PDF and overview. The line SHALL then say how much
 is kept and who can open it: "Kept on this device: 4 PDFs, 31 MB. Anyone who uses this browser
 can open them." It SHALL say nothing of a file, also where the list holds work that a file

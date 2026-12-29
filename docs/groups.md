@@ -6,19 +6,29 @@ them all.
 
 ## On the web page
 
-Add the PDFs. They are listed as cards with their first page; adding opens nothing by itself.
+Add the PDFs. They are listed as cards with their first page, one beside the other. Adding
+opens nothing and groups nothing by itself: a PDF is in a group or it is not, and a group is
+made by you, by an assistant's answer, or by a list you saved or kept.
 
-- **What is proposed as a group:** PDFs with landscape pages whose names differ in a running
-  number, such as `bread-1-ingredients.pdf` and `bread-2-dough.pdf`, in the order of the
-  numbers. Portrait documents are listed below.
+- **Group these … PDFs** stands at PDFs that look like the chapters of one thing: PDFs with
+  landscape pages whose names differ in a running number, such as `bread-1-ingredients.pdf` and
+  `bread-2-dough.pdf`, in the order of the numbers; and landscape PDFs that share the beginning
+  of their names. One press makes them a group. Until then they are no group.
 - **Open as one overview** opens the group; a card opens that PDF alone.
-- **Show separately** takes a group apart: each PDF then opens alone, and they stay together
-  under their heading. **Save** keeps that too. **Combine … PDFs into one overview**, offered
-  where PDFs in landscape stand together, combines all the PDFs under it.
+- **Ungroup** dissolves a group: its PDFs stand among the others again. **Undo** in the note
+  brings the group back as it was.
+- **New group**, after the last group, makes an empty group and lets you type its name. Its
+  field says **Drag PDFs here**; **Pick from the list** shows the PDFs with a checkbox each,
+  for a keyboard, a screen reader or a touch screen. A group that holds no PDF, also one you
+  just emptied, stays in the list until you remove it or leave the page; it is not saved.
 - The "…" menu of a card moves it within its group, into another group, out of its group, or to
-  the start of a new one. Dragging does the same, and a note offers **Undo**. The order of the
-  cards is the order of the chapters. A group keeps its name as long as one PDF is left in it,
-  so a PDF taken out moves back with one step.
+  the start of a new one. Dragging does the same, and a note offers **Undo**. A card has a grip
+  in its corner where a mouse can reach it. While you drag, every place the card can go has a
+  dashed line, and the place under the pointer is marked: a bar shows where in a group it will
+  stand. The order of the cards is the order of the chapters.
+- PDFs you add later go into the list, not into a group. Where their number continues a group,
+  **Add to “…”** stands at them. Files dragged from your desktop onto a group go into that
+  group; dropped anywhere else they go into the list, and a line of words says which it will be.
 - **Remove**, the last entry of that menu, and **Remove all** act at once. **Undo** takes
   removals back one after the other, the last first, also after you added PDFs; the note says
   how many are left and stays until you close it. Its cross only hides it: `Ctrl+Z` (on a Mac

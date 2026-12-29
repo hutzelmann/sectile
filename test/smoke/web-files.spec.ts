@@ -55,12 +55,13 @@ test.describe('the list', () => {
 
   test('puts the files of one course on a shelf (scenario: Files of one course)', async ({ page }) => {
     await pick(page, ...TALK);
-    // Two PDFs that differ in a running number are proposed as one lecture, in its place.
-    const talk = page.getByTestId('lecture');
+    // Two PDFs that differ in a running number stand together under what they share, and one press groups them.
+    const talk = page.getByTestId('shelf').first();
     await expect(talk.getByRole('heading', { level: 2 })).toHaveText('talk');
+    await expect(talk.getByTestId('group-these')).toHaveText('Group these 2 PDFs');
     // Both talks are titled "Presentation": their cards say what heads them, their first titles.
     await expect(talk.locator('.label')).toHaveText(['Harbour Timetables', 'Fair-tide Defaults']);
-    await expect(page.getByTestId('shelf')).toHaveCount(1);
+    await expect(page.getByTestId('shelf')).toHaveCount(2);
     const other = page.getByTestId('shelf').last();
     await expect(other.getByRole('heading', { level: 2 })).toHaveText('Other PDFs');
     await expect(other.locator('.label')).toHaveText(['plain.pdf']);
@@ -260,7 +261,7 @@ test.describe('dropping files', () => {
   test('shows that a drop adds them, until the drag leaves (scenario: Feedback while dragging)', async ({ page }) => {
     await drag(page, ['dragenter'], ['plain.pdf']);
     await expect(page.getByTestId('veil')).toBeVisible();
-    await expect(page.getByTestId('veil')).toHaveText('Drop to add PDFs');
+    await expect(page.getByTestId('veil')).toHaveText('Drop to add to the list');
     // On the empty page the area the files go to says it, above the veil.
     await expect(page.getByTestId('drop-now')).toBeVisible();
     await expect(page.getByTestId('veil').locator('p')).toBeHidden();
@@ -280,7 +281,7 @@ test.describe('dropping files', () => {
     await expect(cards(page)).toHaveCount(2);
     await drag(page, ['dragenter'], ['plain.pdf']);
     await expect(page.getByTestId('veil').locator('p')).toBeVisible();
-    await expect(page.getByTestId('veil').locator('p')).toHaveText('Drop to add PDFs');
+    await expect(page.getByTestId('veil').locator('p')).toHaveText('Drop to add to the list');
   });
 
   test('opens the picker from anywhere in the area, once', async ({ page }) => {

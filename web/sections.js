@@ -15,11 +15,6 @@ export function keepText(text) {
     state.lectureFile = taken.lecture;
     // It is the latest word about its PDFs: what the visitor arranged before gives way.
     yieldTo(taken.named);
-    // Whether its groups are shown as one or separately, as they were saved.
-    for (const [key, apart] of taken.shown ?? []) {
-      if (apart) state.apart.add(key);
-      else state.apart.delete(key);
-    }
   }
   return taken;
 }
@@ -88,7 +83,7 @@ export function answerInViewer(viewer, { text, names, undone, removed }) {
     return;
   }
   // Kept for each answer, also one of which nothing is taken here: the viewer takes that back too.
-  beforeAnswers.set(viewer, [...beforeAnswers.get(viewer) ?? [], { sections: state.sections, lectureFile: state.lectureFile, work: state.work }]);
+  beforeAnswers.set(viewer, [...beforeAnswers.get(viewer) ?? [], { sections: state.sections, lectureFile: state.lectureFile, pinned: state.pinned, work: state.work }]);
   // A note of the list that offers to take something back is about the list as it was before this.
   say('');
   if (removed) {
@@ -108,8 +103,11 @@ export function answerInViewer(viewer, { text, names, undone, removed }) {
       if (old && old !== block) merged.set(stem, { ...block, title: block.title ?? old.title, kind: block.kind ?? old.kind, group: block.group ?? old.group, tags: block.tags ?? old.tags });
     }
     state.sections = merged;
-    // What the answer calls the whole is what their group is called, as when the list asks.
-    if (taken.lecture) state.lectureFile = taken.lecture;
+    // What the answer calls the whole is what their group is called, as when the list asks: a group nobody named gives way to it.
+    if (taken.lecture) {
+      state.lectureFile = taken.lecture;
+      yieldTo(taken.named);
+    }
     showOthers(viewer, taken.named);
   }
   // Work of the reader that only a saved file keeps.

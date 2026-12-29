@@ -1,7 +1,7 @@
 /* Sections that were added can be changed or removed wherever they show: in the list, in one PDF and in a joined overview. */
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
-import { card, covered, deckSelect, open, pick, test } from './web-helpers.js';
+import { card, covered, deckSelect, group, open, pick, test } from './web-helpers.js';
 
 const block = (name: string, pages: number, chapter = 'Start') => `file: ${name}\npages: ${pages}\n1 ${chapter}\n  1 First\n  2 Second\n3 End\n  3 Third\n`;
 const answer = (...blocks: string[]) => `\`\`\`\nsectile: 1\n${blocks.join('\n')}\`\`\`\n`;
@@ -316,6 +316,7 @@ test('an answer pasted in an open overview names its PDFs and the whole at once'
   await open(page);
   await pick(page, 'Module_1.pdf', 'Module_2.pdf');
   await covered(page, 2);
+  await group(page);
   await page.getByTestId('lecture-open').click();
   const titles = page.locator('sectile-viewer:not([hidden]) .row.heading.rank-1');
   await expect(titles).toHaveCount(2);

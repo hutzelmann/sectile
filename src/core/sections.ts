@@ -17,8 +17,9 @@
  * text is written by an assistant or by hand, so it is read with tolerance and written
  * strictly. A page number alone is a slide without a title; a heading always has one. `group:`
  * says which PDFs belong together (those with the same words), `kind:` what a PDF is, in the
- * words of whoever wrote it; `group: -` is a PDF that stands alone; `shown: separately` says that the PDFs of its group open
- * each alone. A block may hold header lines alone. Key lines of a later version are skipped.
+ * words of whoever wrote it; `group: -` is a PDF that is in no group. `shown: separately` is read
+ * and no longer written: the web page wrote it for a group whose PDFs each opened alone. A block
+ * may hold header lines alone. Key lines of a later version are skipped.
  * A line `tag example: 4, 9-11` gives pages of the PDF a tag (see `pagetags.ts`).
  * `parts: 1, 40` names the pages at which a heading of the first level wraps chapters, and
  * `parts: -` says that none does: the names are then not asked (see `isPartTitle`). It is
@@ -51,7 +52,7 @@ export interface SectionsBlock {
   group?: string | null;
   /** What the PDF is: lecture, exercises, exam, thesis, or any other word. */
   kind?: string | null;
-  /** The PDFs of its group are shown separately: each opens alone, under the heading of the group. */
+  /** A file written before says that the PDFs of its group are shown separately; the web page then takes them for PDFs in no group. */
   shown?: 'separately';
   lines: SectionsLine[];
   /** The tags the block gives pages of its PDF; left out where it gives none. */
@@ -86,7 +87,7 @@ function linesOf(text: string): Numbered[] {
 
 const count = (value: string): number | null => (/^\d+$/.test(value) ? Number(value) : null);
 
-/** What a block says of its PDF beside its name and pages: its group, what it is, how its group is shown. */
+/** What a block says of its PDF beside its name and pages: its group, what it is, and how a file of before says its group is shown. */
 function about(block: SectionsBlock, name: 'group' | 'kind' | 'shown', value: string): void {
   if (name === 'kind') block.kind = value || null;
   else if (name === 'group') block.group = /^[-–—]?$/.test(value) ? '' : value;
@@ -435,8 +436,6 @@ export interface SectionsToWrite {
   title?: string | null;
   files: readonly {
     file: string; pages: number; title?: string | null; group?: string | null; kind?: string | null;
-    /** Its group is shown separately. */
-    separately?: boolean;
     /** Tags added to pages of the PDF, by position from 0. */
     tags?: readonly PageTag[];
     items: readonly RawOutlineItem[];
@@ -481,7 +480,6 @@ export function formatSections({ title, files }: SectionsToWrite): string {
     ...(block.title ? [`title: ${oneLine(block.title)}`] : []),
     ...(typeof block.group === 'string' ? [`group: ${oneLine(block.group) || '-'}`] : []),
     ...(block.kind ? [`kind: ${oneLine(block.kind)}`] : []),
-    ...(block.separately ? ['shown: separately'] : []),
     ...partsLine(block.items),
     ...tagLines(block.tags ?? []),
     ...entryLines(block.items, 0),

@@ -52,72 +52,132 @@ For these PDFs it SHALL win over the proposal from names.
 - **WHEN** the file has three blocks and two of their PDFs are in the collection
 - **THEN** the two form the lecture and one PDF is reported as missing
 
-### Requirement: Lectures in the list of the web page
-The web page SHALL show a proposed lecture as one block with its title, the count of its PDFs
-and pages, its PDFs in order, and a control that opens it as one overview. A PDF's card in the
-block SHALL open that PDF alone. PDFs that belong to no lecture SHALL stay in their shelves.
-Lectures, separated or not, SHALL stand above the other shelves; lectures among themselves and
-shelves among themselves SHALL keep the order of the list.
-A card of a lecture SHALL say its title, or, where the viewer heads the PDF with other words,
+### Requirement: Groups in the list of the web page
+On the web page a PDF SHALL be in a group or in none; there SHALL be no state between. A group
+SHALL come only from the reader (a suggestion taken, "New group", the menu of a card, dragging),
+from a sections file such as an assistant's answer, or from a saved or kept list. Adding PDFs
+SHALL NOT make a group, and a PDF added later SHALL NOT join one by itself.
+The web page SHALL show a group as one block with its title, the count of its PDFs and pages,
+its PDFs in order, a control that opens it as one overview, and "Ungroup". A PDF's card SHALL
+open that PDF alone, in a group or not. PDFs that are in no group SHALL stay in their shelves.
+Groups SHALL stand above what is suggested to group, and that above the other shelves; among
+themselves each kind SHALL keep the order of the list.
+A card of a group SHALL say its title, or, where the viewer heads the PDF with other words,
 those words. The order of the cards says where a PDF stands: a card SHALL say its number before
 its title only where the titles of the group are missing or alike, and never a number alone.
-A lecture SHALL never open by itself: files that are exactly one lecture stand in the list as
-it, and the control that opens it has the focus once all of them are read.
-Under its title a lecture SHALL say the count of its PDFs and of their pages (counted as on the cards), with "1 PDF" for
+Nothing SHALL open by itself: once all PDFs are read the focus is on the control that opens the
+one group, or else on the first suggestion to group.
+Under its title a group SHALL say the count of its PDFs and of their pages (counted as on the cards), with "1 PDF" for
 one; where it is called by its count alone ("7 PDFs"), the count SHALL NOT be said a second time.
-A group of one PDF SHALL NOT offer to be shown separately.
 
 #### Scenario: Chapters and exams added
 - **WHEN** the four chapter PDFs and the two exams are added
-- **THEN** the list shows one lecture block "Offshore Sailings" with four cards and a shelf
-  with the two exams below it
+- **THEN** the list shows no group: the four chapters stand first, under "Offshore Sailings",
+  in the order of their numbers and called as a group would call them, with the button "Group
+  these 4 PDFs"; the two exams stand on a shelf below, and "Save" shows nothing to save
 
-#### Scenario: Exactly one lecture added to the empty page
+#### Scenario: Only chapters added to the empty page
 - **WHEN** only the four chapter PDFs are added to the empty page
-- **THEN** the list shows the lecture and says that all 4 PDFs are ready, nothing opens by
-  itself, and Enter on the focused control opens the lecture as one overview
+- **THEN** the list says that all 4 PDFs are ready, nothing is grouped and nothing opens by
+  itself, the focus is on "Group these 4 PDFs", Enter makes the group, and Enter again opens it
+  as one overview
 
 #### Scenario: Called by its count
-- **WHEN** a lecture of two PDFs with 29 pages has no name but "2 PDFs"
+- **WHEN** a group of two PDFs with 29 pages has no name but "2 PDFs"
 - **THEN** the line under its title reads "29 pages"
 
-### Requirement: Separating and combining
-The visitor SHALL be able to separate a lecture with one action and to combine it again with
-one action. A shelf with two or more landscape PDFs that was not proposed SHALL offer to combine
-its PDFs: the button SHALL say how many PDFs it combines, and SHALL combine exactly the PDFs it
-stands above that can be opened, also those in portrait. A group SHALL NOT be called by the
-heading "Other PDFs" of the PDFs that share nothing, and a name that nobody gave (read from the
-PDFs or from what their names share) SHALL NOT be given to a second group: that one is called
-by the count of its PDFs. The choice SHALL count as work that only a saved file keeps: "Save" SHALL write it, and
-the sections file added again SHALL show the group as it was saved, as one or separately.
-"Show separately" SHALL say what it did, as the heading stays over the PDFs: that they are
-shown separately, each opening alone, and that they stay together under their heading. The
-status line SHALL NOT say so any longer once they are combined again.
+### Requirement: Suggestions, grouping and ungrouping
+Where the pure logic proposes PDFs as a lecture, the web page SHALL show them together, as the
+group would show them, with one button that says how many it groups ("Group these 4 PDFs"); one
+such block for each proposal. Pressed, it SHALL give exactly the group the proposal describes:
+its PDFs, order, titles, numbers and name. A shelf with two or more landscape PDFs that are not
+proposed SHALL offer the same for the PDFs it holds that can be opened, also those in portrait.
+PDFs in no group whose numbers continue a group SHALL be offered to be added to it ("Add to
+“Offshore Sailings”", "Add these 2 PDFs to …"). Nothing SHALL be suggested before every first
+page was looked at. A suggestion not taken SHALL count as not grouped, also for the prompt that
+asks an assistant which PDFs belong together.
+"Ungroup" SHALL dissolve a group with one press: its PDFs stand among the others, the status
+line says so and offers "Undo", which SHALL bring the group back whole, with its name and
+order. What the names suggest MAY be offered again after that.
+A group SHALL NOT be called by the heading "Other PDFs" of the PDFs that share nothing, and a
+name that nobody gave (read from the PDFs or from what their names share) SHALL NOT be given to
+a second group: that one is called by the count of its PDFs. Grouping and ungrouping SHALL
+count as work that only a saved file keeps: "Save" SHALL write which PDFs are a group and which
+are in none, and the sections file added again SHALL show the list so.
+A sections file written before that says `shown: separately` SHALL be read without complaint:
+the PDFs of that group are in no group. The line SHALL NOT be written any more. A list kept
+before groups were written down, which holds nothing of the list in words, SHALL open with the
+groups its names made then.
 
-#### Scenario: Separate
-- **WHEN** "Show separately" is chosen on a lecture of four PDFs
-- **THEN** its PDFs stand as a shelf above the other shelves under the same title, the shelf
-  offers to combine them, and the status line says "4 PDFs are shown separately: each opens
-  alone. They stay together under their heading."
+#### Scenario: Suggestion taken
+- **WHEN** "Group these 4 PDFs" is pressed
+- **THEN** the group "Offshore Sailings" stands first with its four PDFs in the order of their
+  numbers, the status line says "4 PDFs are now the group “Offshore Sailings”." with "Undo",
+  the focus is on "Open as one overview", and "Save" shows work not saved
 
-#### Scenario: Combine again
-- **WHEN** "Combine" is chosen on that shelf
-- **THEN** the lecture block is shown again and the status line is empty
+#### Scenario: Ungroup and undo
+- **WHEN** the reader renames that group "Systems", moves its second PDF to the start, and
+  presses "Ungroup"
+- **THEN** no group is shown, the status line says "“Systems” is ungrouped: its 4 PDFs stand
+  among the others.", and "Group these 4 PDFs" has the focus; "Undo" brings back "Systems" in
+  the order the reader gave it
 
-#### Scenario: Combine what stands under the button
+#### Scenario: Group what stands under the button
 - **WHEN** two landscape PDFs and one in portrait that share nothing stand under "Other PDFs"
-- **THEN** the button reads "Combine 3 PDFs into one overview", it combines the three, and the
-  group is called "3 PDFs", not "Other PDFs"
+- **THEN** the button reads "Group these 3 PDFs", it groups the three, and the group is called
+  "3 PDFs", not "Other PDFs"
 
 #### Scenario: A second group from the same names
-- **WHEN** a group combined by hand is called "set" after what its names share, the visitor
-  arranges it, and two more PDFs of such names are added
+- **WHEN** a group made by hand is called "set" after what its names share, the visitor
+  arranges it, two more PDFs of such names are added and grouped
 - **THEN** the second group is called "2 PDFs", not "set" again
 
+#### Scenario: A chapter added later
+- **WHEN** two chapters are a group and the third is added
+- **THEN** the group holds two PDFs, "Add to “Offshore Sailings”" stands at the third, and
+  pressed it puts the third at the end of the group
+
 #### Scenario: Saved and added again
-- **WHEN** a group is shown separately, the reader presses "Save", reloads, and adds the PDFs
-  with the file
-- **THEN** the group stands under its heading as separate PDFs and offers to combine them
+- **WHEN** the chapters are grouped, another group is made by hand, the reader presses "Save",
+  reloads, and adds the PDFs with the file
+- **THEN** both groups stand as they were saved and nothing is suggested for their PDFs
+
+#### Scenario: A file of before
+- **WHEN** a sections file gives four PDFs one `group:` and says `shown: separately` in one of
+  their blocks
+- **THEN** the four are in no group, and "Group these 4 PDFs" is offered
+
+#### Scenario: A list kept before
+- **WHEN** a kept list of four chapters and one other PDF holds no text of the list
+- **THEN** it opens with the group "Offshore Sailings" of the four chapters
+
+### Requirement: A new group, and a group without PDFs
+From two PDFs on, the list SHALL offer "New group" after its last group. It SHALL make a group
+that holds no PDF, with the field for its name focused; nothing typed leaves it called "New
+group". In the place of its cards such a group SHALL show one field that says "Drag PDFs here"
+and offers "Pick from the list": the PDFs of the list with a checkbox each, called as their
+cards, those in no group first and the others with the group they are in, "Add to group" and
+"Cancel". In the place of the controls that open and ungroup it SHALL offer "Remove group".
+A group whose last PDF is taken out SHALL stay in its place, with its name, as such a group:
+nothing SHALL go away under the pointer. A group without PDFs SHALL NOT be saved or kept,
+SHALL NOT count as work not saved, cannot be opened, and is gone after a reload.
+
+#### Scenario: Made, named and filled by keyboard
+- **WHEN** the reader presses Enter on "New group", types "Handouts", presses Enter, opens
+  "Pick from the list", ticks two PDFs with Space and presses Enter
+- **THEN** the group "Handouts" holds those two PDFs, the status line says "2 PDFs are in
+  “Handouts”." with "Undo", and the focus is on "Open as one overview"
+
+#### Scenario: By touch on a phone
+- **WHEN** on a screen 390 px wide the reader taps "New group", names it, taps "Pick from the
+  list", two PDFs and "Add to group"
+- **THEN** the group holds the two PDFs, every row and button tapped is at least 44 px high,
+  and nothing scrolls sideways
+
+#### Scenario: Emptied
+- **WHEN** the reader drags the PDFs of a group they made out of it one by one
+- **THEN** the group stays where it is under its name with the field "Drag PDFs here", "Save"
+  writes nothing of it, and "Remove group" takes it away, which "Undo" takes back
 
 ### Requirement: Several PDFs in the element
 The element SHALL take a list of PDFs in the property `sources` and show them as one deck. A
@@ -268,23 +328,31 @@ The comparison with an earlier version SHALL offer nothing in a deck of several 
 
 ### Requirement: The visitor arranges the PDFs of the list
 The visitor SHALL be able to change the order of the PDFs within a group, to move a PDF into
-another group, to take it out of its group, and to begin a group with a PDF. Every one of these
-SHALL be possible from a menu on the card, with the keyboard and by touch, and equally by
-dragging the card: onto a card of a group it goes before that card, onto a group to its end,
-onto the other PDFs out of its group. Dragging a card SHALL NOT be taken for dragging a file
-into the page. What was done SHALL be said in the status line, which calls the PDF as its card
-does and not by its file name where the card shows another, and the focus SHALL stay with
-the PDF moved. The order of a group SHALL be the order of its chapters in the overview, with
-its PDFs numbered from 1 as they stand.
+another group, also one without PDFs, to take it out of its group, and to begin a group with a
+PDF. Every one of these SHALL be possible from a menu on the card, with the keyboard and by
+touch, and equally by dragging the card: onto the half of a card towards the start it goes
+before that card, onto the other half after it, onto a group to its end, onto "New group" into
+a group of its own, onto the other PDFs out of its group. Dragging a card SHALL NOT be taken
+for dragging a file into the page. What was done SHALL be said in the status line, which calls
+a PDF in a group as its card does and a PDF in none by its file name, and the focus SHALL stay
+with the PDF moved. The order of a group SHALL be the order of its chapters in the overview,
+with its PDFs numbered from 1 as they stand.
 
-A group SHALL stay, with what it is called, as long as one PDF is left in it, and the menu of
-every other PDF SHALL offer to move that PDF into it; a group left without a PDF SHALL be
-gone. What the visitor arranged SHALL stay when more
-PDFs are added and when the visitor comes back from the viewer; a PDF that the names put beside
-those of an arranged group SHALL join it at its end, and a PDF taken out SHALL NOT be put back
-by its name. Of the visitor's arrangement and a sections file that names several PDFs, the
-later one SHALL hold for those PDFs. A reload SHALL forget the arrangement, as it forgets the
-PDFs, unless the list is kept on this device.
+Where a pointer can rest on things, a card SHALL show a grip with the hand that grabs. While a
+card is dragged it SHALL be dimmed where it was, every place it can go SHALL be outlined, and
+the place under the pointer SHALL be marked as where it lands: the group, and in a group a bar
+at the side of the card it will stand beside. Words SHALL stand only where the place does not
+say it: "Take out of the group". No mark SHALL stay when the drag ends, however it ends: dropped
+on a place or beside one, given up with Escape, ended outside the window, or ended after the
+list was drawn anew under the card. The list SHALL NOT be drawn anew by itself under a carried
+card.
+
+A group SHALL stay, with what it is called, also when no PDF is left in it, and the menu of
+every other PDF SHALL offer to move that PDF into it. What the visitor arranged SHALL stay when
+more PDFs are added and when the visitor comes back from the viewer; a PDF taken out SHALL NOT
+be put back by its name. Of the visitor's arrangement and a sections file that names several
+PDFs, the later one SHALL hold for those PDFs, but a group the visitor named stays. A reload
+SHALL forget the arrangement, as it forgets the PDFs, unless the list is kept on this device.
 
 #### Scenario: Reordered by keyboard
 - **WHEN** the visitor opens the menu of the second of four PDFs of a group with Enter and
@@ -295,7 +363,7 @@ PDFs, unless the list is kept on this device.
 
 #### Scenario: Dragged into a group
 - **WHEN** the visitor drags the card of a PDF that is in no group onto the first card of a group
-- **THEN** it is the first PDF of that group, and the page shows no veil for dropped files
+- **THEN** it is the first PDF of that group, and the page shows no sign of dropped files
 
 #### Scenario: Taken out
 - **WHEN** the visitor takes one of two PDFs out of a group they called "Harbour talk"
@@ -304,7 +372,7 @@ PDFs, unless the list is kept on this device.
 
 #### Scenario: The last PDF taken out
 - **WHEN** the visitor takes the one PDF of a group out of it
-- **THEN** the group is gone
+- **THEN** the group stays, empty, under its name, and the menu of that PDF leads back into it
 
 #### Scenario: A move taken back
 - **WHEN** the visitor takes a PDF out of a group and chooses "Undo" in the status line
@@ -315,9 +383,14 @@ PDFs, unless the list is kept on this device.
 - **WHEN** the visitor takes a PDF out of its group and moves it back through its menu
 - **THEN** it is called in the group as it was called there before, not by its file name
 
-#### Scenario: More chapters later
-- **WHEN** the visitor has put the second chapter before the first and then adds the third
-- **THEN** the group holds the second, the first and the third, in this order
+#### Scenario: Dropped on either half
+- **WHEN** the visitor drops a card of a group on the half of another card towards the end
+- **THEN** it stands after that card
+
+#### Scenario: A drag given up
+- **WHEN** a card is dragged over a group, a PDF is added meanwhile, and the drag is given up
+  with Escape
+- **THEN** nothing in the list is marked
 
 ### Requirement: The visitor names a group
 The name of a group SHALL be changeable in its place in the list, without the layout below it

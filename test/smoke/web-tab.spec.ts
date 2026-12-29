@@ -1,6 +1,6 @@
 /* The title of the tab on the web page: the list, an overview and the page shown enlarged. */
 import { expect } from '@playwright/test';
-import { card, covered, open, pick, test } from './web-helpers.js';
+import { card, covered, group, open, pick, test } from './web-helpers.js';
 
 const OS = [1, 2, 3, 4].map((n) => `Offshore-Sailings-${n}-${['Networks', 'Storage', 'Passages', 'Backups'][n - 1]}.pdf`);
 
@@ -18,6 +18,8 @@ test('the empty page is plain, the list says what there is', async ({ page }) =>
   await expect(page).toHaveTitle('sectile');
   await pick(page, ...OS);
   await covered(page, 4);
+  await expect(page).toHaveTitle('4 PDFs - sectile');
+  await group(page);
   await expect(page).toHaveTitle('Offshore Sailings - sectile');
   // A group and other PDFs: how many of each.
   await pick(page, 'plain.pdf');
@@ -34,6 +36,7 @@ test('the empty page is plain, the list says what there is', async ({ page }) =>
 test('an overview is called by what is open and how large it is; the address names nothing', async ({ page }) => {
   await pick(page, ...OS);
   await covered(page, 4);
+  await group(page);
   await page.getByTestId('lecture-open').click();
   await expect(page).toHaveTitle('Offshore Sailings - 4 PDFs - sectile');
   await page.goBack();
@@ -50,6 +53,7 @@ test('an overview is called by what is open and how large it is; the address nam
 test('a page shown enlarged is the title, with its number as on its card, and the overview again once closed', async ({ page }) => {
   await pick(page, ...OS, 'plain.pdf');
   await covered(page, 5);
+  await group(page);
   await card(page, OS[0]).click();
   await expect(page).toHaveTitle('Networks - 16 pages - sectile');
   const shown = () => page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.current);

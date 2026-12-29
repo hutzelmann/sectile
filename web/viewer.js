@@ -121,7 +121,7 @@ export function fillWhere(keepOpen = false) {
       element('span', { class: 'where-text' }, text), ...(count === null ? [] : [quiet(count === 0 ? 'no sections' : count === 1 ? '1 section' : `${count} sections`)])));
   };
   const groupOf = (group) => {
-    const whole = group.kind === 'lecture' && group.combined;
+    const whole = group.kind === 'lecture';
     if (whole && `lecture:${group.key}` === state.open) shown = group.name;
     // The group itself stands above its PDFs, and opens them as one.
     const head = whole

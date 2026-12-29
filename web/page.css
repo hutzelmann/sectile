@@ -107,7 +107,7 @@ h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 1rem; text-wrap: balance;
 /* One filled button on the page: with something kept it is the one that opens it. */
 #empty:has(.kept:not([hidden]) [data-testid="kept-open"]:not([hidden])) .choose .primary { background: var(--card); border-color: var(--border); color: inherit; font-weight: inherit; }
 
-/* While files are dragged over the page, the area says what the veil says, and stands above it. */
+/* While files are dragged over the start page, the area they go to is marked and says so itself. */
 .drop-now {
   position: absolute;
   inset: auto 0 0;
@@ -119,7 +119,6 @@ h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 1rem; text-wrap: balance;
   font-weight: 600;
 }
 body:has(#veil:not([hidden])) .drop {
-  z-index: 31;
   border-style: solid;
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 9%, var(--card));
@@ -295,9 +294,41 @@ button.card:hover { border-color: var(--accent); box-shadow: 0 2px 10px rgb(0 0 
 .move-menu button:hover, .move-menu button:focus-visible { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 /* Removing is apart from moving. */
 .move-menu .removes { margin-top: 0.25rem; border-top-color: var(--border); border-radius: 0 0 8px 8px; }
-.cards li[draggable] { cursor: grab; }
-.cards li.drop-before { box-shadow: -0.375rem 0 0 -0.125rem var(--accent); }
-section.drop-into { outline: 2px dashed var(--accent); outline-offset: 0.25rem; border-radius: 12px; }
+/* A card can be moved by dragging. Where a pointer can rest on it, a grip in its corner says so, with the hand. */
+.grip { position: absolute; top: 0; inset-inline-start: 0; display: none; place-items: center; width: 2rem; height: 2.75rem; color: var(--muted); cursor: grab; }
+.grip svg { box-sizing: content-box; width: 0.875rem; height: 1rem; padding: 0.25rem 0.125rem; border-radius: 6px; background: color-mix(in srgb, var(--card) 92%, transparent); }
+@media (hover: hover) and (pointer: fine) {
+  .grip { display: grid; }
+  .cards li:hover .grip { color: var(--fg); }
+}
+/* "New group" stands after the last group, where the next one will be. */
+.new-group { display: flex; align-items: center; gap: 0.5rem; margin-top: 1rem; }
+/* A group without a PDF: one calm field in the place of its cards. */
+.empty-group { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem 1rem; min-height: 5.5rem; padding: 1rem; border: 1px dashed light-dark(#aab2bd, #5a626c); border-radius: 10px; color: var(--muted); }
+.empty-group p { margin: 0; }
+/* Dragging needs a pointer: without one the field offers the list alone. */
+@media not ((hover: hover) and (pointer: fine)) { .empty-group p { display: none; } }
+.pick { display: flex; flex: 1; flex-direction: column; gap: 0.25rem; color: var(--fg); }
+.pick label { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; overflow-wrap: anywhere; cursor: pointer; }
+.pick label span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; min-width: 0; }
+.pick input { flex: none; width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--accent); }
+.pick .actions { margin-top: 0.5rem; }
+/* While a card is dragged it is dimmed where it was, and every place it can go has a thin dashed line. */
+.cards li.dragged { opacity: 0.4; }
+#shelves.dragging :is(section[data-key], .new-group):not(.lands), #shelves.dragging.from-group section:not([data-key], .lands) { outline: 1px dashed var(--muted); outline-offset: 0.25rem; border-radius: 12px; }
+/* What is marked is where it lands, a card or files from outside: the place under the pointer. */
+#shelves :is(section, .new-group).lands { outline: 2px solid var(--accent); outline-offset: 0.25rem; border-radius: 12px; background-color: color-mix(in srgb, var(--accent) 14%, var(--bg)); }
+/* In a group, a bar in the gap where the card will stand. */
+.cards li.lands-before::before, .cards li.lands-after::after { content: ''; position: absolute; inset-block: 0; width: 4px; border-radius: 2px; background: var(--accent); }
+.cards li.lands-before::before { inset-inline-start: calc(-0.5rem - 2px); }
+.cards li.lands-after::after { inset-inline-end: calc(-0.5rem - 2px); }
+/* Words where the place does not say what happens: a card of a group over the other PDFs. Where there are none, a place of its own. */
+#shelves > section { position: relative; }
+#shelves.from-group section.lands:not([data-key])::after, #shelves .out::after { content: 'Take out of the group'; position: absolute; top: 0; inset-inline-end: 0; padding: 0.25rem 0.75rem; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-size: 0.875rem; font-weight: 600; }
+#shelves .out { display: none; min-height: 3.5rem; }
+#shelves .out::after { position: static; display: inline-block; background: transparent; color: var(--muted); font-weight: inherit; }
+#shelves .out.lands::after { color: var(--accent); }
+#shelves.dragging.from-group:not(:has(section[data-testid="shelf"])) .out { display: grid; place-items: center; }
 .rename { min-height: 2.75rem; padding: 0.125rem 0.5rem; font-size: 0.875rem; }
 .rename-form { display: flex; flex: 1 1 14rem; gap: 0.5rem; min-width: 0; }
 /* The name of a PDF, typed over the name on its card. */
@@ -320,6 +351,9 @@ section.drop-into { outline: 2px dashed var(--accent); outline-offset: 0.25rem; 
   .move-menu { top: calc(50% + 1.25rem); }
   .move-menu.up { top: auto; bottom: calc(50% + 1.25rem); }
   .lecture { padding: 0.75rem; }
+  .cards li.lands-before::before, .cards li.lands-after::after { inset-block: auto; inset-inline: 0; width: auto; height: 4px; }
+  .cards li.lands-before::before { top: calc(-0.25rem - 2px); }
+  .cards li.lands-after::after { bottom: calc(-0.25rem - 2px); }
 }
 
 /* The switch that keeps the list in this browser: at the end of the line that says the PDFs are
@@ -530,19 +564,18 @@ sectile-viewer::part(doc-title) { display: none; }
   .where-panel [data-open], .where-foot button { min-height: 2.75rem; }
 }
 
+/* Files dragged over the page: one line of words at the lower edge says where they go. No frame: what is marked is the place itself. */
 #veil {
   position: fixed;
   z-index: 30;
-  inset: 0;
+  inset: auto 0 1.5rem;
   display: flex;
-  align-items: center;
   justify-content: center;
-  border: 4px dashed var(--accent);
-  background: color-mix(in srgb, var(--bg) 85%, transparent);
-  font-size: 1.5rem;
-  font-weight: 600;
   pointer-events: none;
 }
+/* Above a note that lies at the lower edge. */
+body:has(#status:not(:empty)) #veil { bottom: 5rem; }
+#veil p { margin: 0 1rem; padding: 0.625rem 1.25rem; border-radius: 999px; background: var(--note); color: var(--note-fg); font-weight: 600; box-shadow: 0 8px 28px rgb(0 0 0 / 0.25); overflow-wrap: anywhere; }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }

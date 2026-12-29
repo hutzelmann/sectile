@@ -2,11 +2,11 @@
 import { expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { answer, block } from './edit-helpers.js';
-import { DB, OS, asks, chapters, keepOn, kept, line, offer, openKept, save, stored, toggle } from './keep-helpers.js';
-import { card, cards, covered, pick, removeCard, shown, status, test, viewer } from './web-helpers.js';
+import { DB, OS, asks, chapters, grouped, keepOn, kept, line, offer, openKept, save, stored, toggle } from './keep-helpers.js';
+import { card, cards, covered, group, pick, removeCard, shown, status, test, viewer } from './web-helpers.js';
 
 const WARNING = 'Anyone who uses this browser can open them.';
-const group = (page: Page) => page.getByTestId('lecture');
+const lecture = (page: Page) => page.getByTestId('lecture');
 const place = (page: Page) => viewer(page).evaluate((el: HTMLElement) => (el as unknown as { place: { slide: string } | null }).place?.slide ?? null);
 const scrollTo = (page: Page, top: number) => page.evaluate((top) => {
   document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.shadowRoot!.querySelector('.scroller')!.scrollTop = top;
@@ -20,7 +20,7 @@ async function renameGroup(page: Page, name: string): Promise<void> {
 
 test.describe('off', () => {
   test('the switch is off, says what it does and for whom it is not, and nothing is in the storage', async ({ page }) => {
-    await chapters(page);
+    await grouped(page);
     await expect(toggle(page)).toHaveRole('switch');
     await expect(toggle(page)).toHaveAttribute('aria-checked', 'false');
     await expect(toggle(page)).toHaveAccessibleName('Keep on this device');
@@ -37,7 +37,7 @@ test.describe('off', () => {
   });
 
   test('switched off again, everything kept is gone at once, and the list stays', async ({ page }) => {
-    await chapters(page);
+    await grouped(page);
     await keepOn(page);
     expect((await stored(page)).databases).toEqual([DB]);
     await toggle(page).click();
@@ -66,15 +66,26 @@ test.describe('on', () => {
     await expect(toggle(page)).toHaveAttribute('aria-checked', 'true');
     // No second place says the size: the note at the lower edge is empty.
     await expect(status(page)).toHaveText('');
+    // A plain list of several PDFs is kept as text too, and adding alone is nothing to save.
+    const added = (await stored(page)).record!;
+    expect(added).toMatchObject({ format: 1, label: null, count: 4, unsaved: false, open: null });
+    expect(added.sections).not.toBeNull();
+    // Each PDF stands in the text as one in no group.
+    expect(added.sections).not.toMatch(/^group: [^-]/m);
+    // The group the list suggests, once taken, is what the list is kept as, and it is work to save.
+    await group(page);
+    await kept(page);
     const { record, sizes } = await stored(page);
-    expect(record).toMatchObject({ format: 1, label: 'Offshore Sailings', count: 4, sections: null, unsaved: false, open: null });
+    expect(record).toMatchObject({ format: 1, label: 'Offshore Sailings', count: 4, unsaved: true, open: null });
+    // One group of all is the whole: the text names it as its title.
+    expect(record!.sections).toContain('title: Offshore Sailings');
     expect(record!.pdfs.map((pdf) => pdf.name)).toEqual(OS);
     for (const pdf of record!.pdfs) expect(sizes[pdf.key]).toBe(pdf.size);
     expect(record!.bytes).toBe(record!.pdfs.reduce((sum, pdf) => sum + pdf.size, 0));
   });
 
   test('at the next visit the start page offers it by name and opens nothing by itself', async ({ page }) => {
-    await chapters(page);
+    await grouped(page);
     await keepOn(page);
     await page.reload();
     await expect(offer(page)).toBeVisible();
@@ -94,11 +105,11 @@ test.describe('on', () => {
     await expect(toggle(page)).toHaveAttribute('aria-checked', 'true');
     await kept(page);
     await expect(line(page)).toContainText('Kept on this device: 4 PDFs');
-    await expect(group(page).getByRole('heading')).toHaveText('Offshore Sailings');
+    await expect(lecture(page).getByRole('heading')).toHaveText('Offshore Sailings');
   });
 
   test('names, groups, sections and the dot on "Save" come back; the browser does not ask while all is kept', async ({ page }) => {
-    await chapters(page);
+    await grouped(page);
     await pick(page, 'plain.pdf');
     await covered(page, 5);
     await keepOn(page);
@@ -123,7 +134,7 @@ test.describe('on', () => {
     await expect(page.getByTestId('kept-name')).toHaveText('Systems in practice and 1 more PDF');
     await expect(page.getByTestId('kept-facts')).toContainText('5 PDFs · ');
     await openKept(page, 5);
-    await expect(group(page).getByRole('heading')).toHaveText('Systems in practice');
+    await expect(lecture(page).getByRole('heading')).toHaveText('Systems in practice');
     await expect(save(page)).toHaveAttribute('data-state', 'unsaved');
     await kept(page);
     expect(await asks(page)).toBe(false);
@@ -142,7 +153,7 @@ test.describe('on', () => {
   });
 
   test('one click opens what was open, at the place where it was left', async ({ page }) => {
-    await chapters(page);
+    await grouped(page);
     await keepOn(page);
     await page.getByTestId('lecture-open').click();
     await shown(page, 'Offshore Sailings');
@@ -165,10 +176,10 @@ test.describe('on', () => {
     await expect(toggle(page)).toHaveAttribute('aria-checked', 'true');
   });
 
-  test('a single PDF comes back at its place too, and "Show separately" as it was left', async ({ page }) => {
-    await chapters(page);
+  test('a single PDF comes back at its place too, and a group dissolved stays dissolved', async ({ page }) => {
+    await grouped(page);
     await keepOn(page);
-    await page.getByTestId('lecture-separate').click();
+    await page.getByTestId('ungroup').click();
     await card(page, OS[1]).click();
     await shown(page, OS[1]);
     await viewer(page).getByTestId('zoom-in').click();
@@ -178,20 +189,22 @@ test.describe('on', () => {
     await expect.poll(() => place(page)).not.toBe('1');
     const left = await place(page);
     await expect.poll(async () => (await stored(page)).record?.places.find((one) => one.pdf === OS[1])?.place.slide, { timeout: 15000 }).toBe(left);
-    expect((await stored(page)).record!.sections).toContain('shown: separately');
+    await kept(page);
+    expect((await stored(page)).record!.sections).not.toMatch(/^group: [^-]/m);
 
     await page.reload();
     await page.getByTestId('kept-open').click();
     await shown(page, OS[1]);
     await expect.poll(() => place(page)).toBe(left);
     await page.goBack();
-    await expect(page.getByTestId('lecture-note')).toHaveText('4 separate PDFs');
-    await expect(page.getByTestId('lecture-combine')).toBeVisible();
+    await expect(cards(page)).toHaveCount(4);
+    await expect(lecture(page)).toHaveCount(0);
+    await expect(page.getByTestId('group-these')).toHaveText('Group these 4 PDFs');
     await expect(page.getByTestId('lecture-open')).toHaveCount(0);
   });
 
   test('a place in an overview follows its PDF when the order was changed since', async ({ page }) => {
-    await chapters(page);
+    await grouped(page);
     await keepOn(page);
     await page.getByTestId('lecture-open').click();
     await shown(page, 'Offshore Sailings');
@@ -216,7 +229,7 @@ test.describe('on', () => {
 
 test.describe('removing', () => {
   test('a PDF removed leaves the store too, and "Undo" keeps it again', async ({ page }) => {
-    await chapters(page);
+    await grouped(page);
     await keepOn(page);
     await removeCard(page, OS[3]);
     await expect(status(page)).toContainText('Removed Backups, also from this device. Your file stays untouched.');
@@ -235,7 +248,7 @@ test.describe('removing', () => {
   for (const width of [360, 390]) {
     test(`at ${width} the note about a removal from the device fits: whole, with "Undo", over no button`, async ({ page }) => {
       await page.setViewportSize({ width, height: 780 });
-      await chapters(page);
+      await grouped(page);
       await keepOn(page);
       const boxOf = async (id: string) => (await page.getByTestId(id).boundingBox())!;
       const fits = async (...under: string[]) => {
@@ -264,7 +277,7 @@ test.describe('removing', () => {
   }
 
   test('"Remove all" removes what is kept, says so, and "Undo" keeps it again; other PDFs added then are not kept', async ({ page }) => {
-    await chapters(page);
+    await grouped(page);
     // In a list that is not kept the button says nothing of the device; in a kept one it says so where it is pressed.
     await expect(page.getByTestId('remove-all')).toHaveAttribute('title', '');
     await keepOn(page);
@@ -289,7 +302,7 @@ test.describe('removing', () => {
   });
 
   test('PDFs that "Undo" brings back into a list kept since are kept whole, beside what was added: each its own bytes, also after a reload', async ({ page }) => {
-    await chapters(page);
+    await grouped(page);
     await keepOn(page);
     await page.getByTestId('remove-all').click();
     await pick(page, 'plain.pdf');
@@ -327,7 +340,7 @@ test.describe('removing', () => {
   });
 
   test('"Remove" on the start page asks in its row, "Cancel" leaves everything, "Remove" leaves nothing', async ({ page }) => {
-    await chapters(page);
+    await grouped(page);
     await keepOn(page);
     await renameGroup(page, 'Systems');
     await kept(page);
@@ -354,7 +367,7 @@ test.describe('removing', () => {
 
 test.describe('one kept list', () => {
   test.beforeEach(async ({ page }) => {
-    await chapters(page);
+    await grouped(page);
     await keepOn(page);
     await page.reload();
     await expect(offer(page)).toBeVisible();
@@ -416,7 +429,7 @@ test.describe('one kept list', () => {
 
 test.describe('"Add PDFs" and the phone', () => {
   test('PDFs added to a kept list are kept, and the line counts them', async ({ page }) => {
-    await chapters(page);
+    await grouped(page);
     await keepOn(page);
     await pick(page, 'plain.pdf');
     await covered(page, 5);
@@ -433,7 +446,7 @@ test.describe('"Add PDFs" and the phone', () => {
 
   test('at 390 px the switch has a line of its own with room below, and nothing reaches beyond the screen', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await chapters(page);
+    await grouped(page);
     const boxes = async () => ({
       line: (await line(page).boundingBox())!, toggle: (await toggle(page).boundingBox())!, gain: (await page.locator('#shelves').boundingBox())!,
     });
@@ -454,7 +467,7 @@ test.describe('"Add PDFs" and the phone', () => {
   });
 
   test('with the keyboard alone: on, off, open what is kept', async ({ page }) => {
-    await chapters(page);
+    await grouped(page);
     await toggle(page).focus();
     await page.keyboard.press('Space');
     await kept(page);

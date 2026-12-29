@@ -12,10 +12,8 @@ export const state = {
   entries: [], open: null, view: 'empty', refused: [], removed: [], sections: new Map(),
   // The last sections file that speaks of several PDFs.
   lectureFile: null,
-  // What the visitor separated (keys of lectures) and combined (keys of shelves).
-  apart: new Set(), joined: new Set(),
-  // The groups the visitor arranged: { key, title, typed, apart, members: [{ id, title }] }; and the PDFs they took out of every group.
-  pinned: [], alone: new Set(),
+  // The groups the visitor arranged: { key, title, typed, members: [{ id, title }] }. One may hold no PDF yet.
+  pinned: [],
   // A prompt was copied and its answer has not come.
   asked: false,
   // The work of the reader that only a saved file keeps (sections added, names, groups, order):
@@ -59,19 +57,27 @@ function titleRead(block, common) {
 /**
  * What a group is called: what the visitor typed, else what a sections file says, else what its
  * PDFs say themselves, else what their names share; failing all, or where a group above (`taken`)
- * has that made-up name, the count of its PDFs, or the name of its one PDF.
+ * has that made-up name, the count of its PDFs, or the name of its one PDF. One that holds no PDF
+ * yet is a new group.
  */
 function nameOf(block, taken) {
   const { lecture } = block;
   const own = lecture.by === 'own' ? state.pinned.find((group) => group.key === lecture.key) : null;
   if (lecture.title && (own?.typed || own?.said || lecture.by === 'sections')) return lecture.title;
-  const read = titleRead(block, lecture.title ?? block.shelf?.name ?? null);
+  if (block.entries.length === 0) return lecture.title ?? NEW_GROUP;
+  const read = titleRead(block, lecture.title);
   return (taken.includes(read) ? null : read)
     ?? (block.entries.length === 1 ? lecture.sources[0].title ?? memberTitle(lecture.sources[0].name) : `${block.entries.length} PDFs`);
 }
 
-/** The blocks of the list in order, lectures and shelves, each with its name and its entries. */
-export function blocks() {
+/** What a group is called before it has a name or a PDF. */
+export const NEW_GROUP = 'New group';
+
+/**
+ * The blocks of the list in order, groups and the other PDFs on their shelves, each with its
+ * name and its entries. `empty`: also the groups that hold no PDF yet, which only the list shows.
+ */
+export function blocks(empty = false) {
   const kept = (entry) => state.sections.get(stemOf(entry.name));
   const titles = new Map(state.entries.flatMap((entry) => (kept(entry)?.title ? [[entry.name, kept(entry).title]] : [])));
   // What a PDF is, where a sections file says so: shown on its card. `sectioned`: it shows sections
@@ -83,10 +89,15 @@ export function blocks() {
   // The names of the groups above: one that nobody gave is not given to a second group.
   const taken = [];
   const named = (block) => taken[taken.push(nameOf(block, taken)) - 1];
-  return lecturesOf(state.entries, { apart: state.apart, joined: state.joined, sections: state.lectureFile, pinned: state.pinned, alone: state.alone, titles }).map((block) => kinds(block.kind === 'lecture'
-    ? { ...headed(block, state.sections), key: block.lecture.key, name: named(block) }
-    : block));
+  const all = lecturesOf(state.entries, { sections: state.lectureFile, pinned: state.pinned, titles }).map((block) => {
+    if (block.kind === 'lecture') return kinds({ ...headed(block, state.sections), key: block.lecture.key, name: named(block) });
+    // What the names would make a group is shown as that group would be: its cards, and its name.
+    if (!block.key?.startsWith('suggested:')) return kinds(block);
+    const whole = headed({ ...block, lecture: block.suggests }, state.sections);
+    return kinds({ ...block, entries: whole.entries, name: nameOf(whole, taken) });
+  });
+  return empty ? all : all.filter((block) => block.kind !== 'lecture' || block.entries.length > 0);
 }
 
-/** The lecture of this key that is shown as one, with all its PDFs readable. */
-export const lectureByKey = (key) => blocks().find((block) => block.kind === 'lecture' && block.key === key && block.combined);
+/** The group of this key, where it holds a PDF: it can be opened as one overview. */
+export const lectureByKey = (key) => blocks().find((block) => block.kind === 'lecture' && block.key === key);

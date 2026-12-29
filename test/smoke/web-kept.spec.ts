@@ -1,7 +1,7 @@
 /* What was open is kept, hidden, and shown again at once: nothing is drawn or read a second time. */
 import { expect, type Page } from '@playwright/test';
 import { answer as sectioned, block as given, done as editDone, edit, headings, item, more, name, startEditing } from './edit-helpers.js';
-import { card, choose, covered, deckSelect, keptViewers, open, pick, removeCard, test, viewer } from './web-helpers.js';
+import { card, choose, covered, deckSelect, group, keptViewers, open, pick, removeCard, test, viewer } from './web-helpers.js';
 
 const OS = ['1-Networks', '2-Storage', '3-Passages', '4-Backups'].map((part) => `Offshore-Sailings-${part}.pdf`);
 const SMALL = ['talk_part1.pdf', 'talk_part2.pdf', 'talk_notes.pdf', 'plain.pdf', 'small.pdf', 'groups.pdf', 'sheet.pdf', 'links.pdf', 'handout.pdf', 'exam.pdf'];
@@ -72,6 +72,7 @@ async function overview(page: Page) {
   await open(page);
   await pick(page, ...OS);
   await covered(page, 4);
+  await group(page);
   await page.getByTestId('lecture-open').click();
   await done(page);
   await page.evaluate(() => {
@@ -203,6 +204,7 @@ test.describe('what changed in the list meanwhile shows', () => {
     await open(page);
     await pick(page, 'Module_1.pdf', 'Module_2.pdf');
     await covered(page, 2);
+    await group(page);
     await page.getByTestId('lecture-open').click();
     const before = await done(page);
     expect(await chapters(page)).toEqual([]);
@@ -233,12 +235,19 @@ test.describe('what changed in the list meanwhile shows', () => {
     await open(page);
     await pick(page, ...OS.slice(0, 3));
     await covered(page, 3);
+    await group(page);
     await page.getByTestId('lecture-open').click();
     await done(page);
     await toList(page);
     await expect(keptViewers(page)).toHaveCount(1);
     await pick(page, OS[3]);
     await covered(page, 4);
+    // The PDF does not join by itself: the group and its overview are as before until it is added.
+    await expect(page.getByTestId('lecture').getByTestId('card')).toHaveCount(3);
+    await expect(keptViewers(page)).toHaveCount(1);
+    await expect(page.getByTestId('group-these')).toHaveText('Add to “Offshore Sailings”');
+    await page.getByTestId('group-these').click();
+    await expect(page.getByTestId('lecture').getByTestId('card')).toHaveCount(4);
     // The group is another one: its old overview is freed.
     await expect(keptViewers(page)).toHaveCount(0);
     await page.getByTestId('lecture-open').click();
@@ -284,6 +293,7 @@ test.describe('edited by hand meanwhile', () => {
     await open(page);
     await pick(page, 'Module_1.pdf', 'Module_2.pdf');
     await covered(page, 2);
+    await group(page);
     await addSections(page, answer(block('Module_1.pdf', 3), block('Module_2.pdf', 3)));
     await page.getByTestId('lecture-open').click();
     const whole = await done(page);
@@ -558,6 +568,7 @@ test.describe('a hidden viewer is silent', () => {
     await open(page);
     await pick(page, ...OS);
     await covered(page, 4);
+    await group(page);
     await page.getByTestId('lecture-open').click();
     // Left as soon as its PDFs are read: most previews and the text of most pages are still to come.
     await page.waitForFunction(() => (document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')?.previews.rendered ?? 0) > 0);

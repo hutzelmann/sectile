@@ -1,7 +1,7 @@
-/* Several PDFs of one lecture on the web page. */
+/* Several PDFs as one group on the web page. */
 import { expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { asFile, card, choose, covered, deckSelect, fixture, open, pick, pickOpen, test, viewer, treeChosen } from './web-helpers.js';
+import { asFile, card, choose, covered, deckSelect, fixture, group, open, pick, pickOpen, status, test, viewer, treeChosen } from './web-helpers.js';
 
 const CHAPTERS = ['1-Networks', '2-Storage', '3-Passages', '4-Backups'].map((part) => `Offshore-Sailings-${part}.pdf`);
 const EXAMS = ['Exam-2025-Winter.pdf', 'Exam-2026-Summer.pdf'];
@@ -9,39 +9,67 @@ const EXAMS = ['Exam-2025-Winter.pdf', 'Exam-2026-Summer.pdf'];
 const lecture = (page: Page) => page.getByTestId('lecture');
 const slides = (page: Page) => page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')?.model?.frames.length ?? 0);
 
-test.describe('lectures in the list', () => {
+const suggest = (page: Page) => page.getByTestId('group-these');
+
+test.describe('a group in the list', () => {
   test.beforeEach(async ({ page }) => {
     await open(page);
     await pick(page, ...EXAMS, ...CHAPTERS);
     await covered(page, 6);
   });
 
-  test('proposes the chapters as one lecture and leaves the exams a shelf', async ({ page }) => {
+  test('is not made by adding: the chapters stand together and one press groups them, the exams stay beside them', async ({ page }) => {
+    await expect(lecture(page)).toHaveCount(0);
+    // As the group would show them, above the PDFs nothing is suggested for.
+    const first = page.locator('#shelves > section').first();
+    await expect(first).toHaveAttribute('data-testid', 'shelf');
+    await expect(first.getByRole('heading', { level: 2 })).toHaveText('Offshore Sailings');
+    await expect(first.locator('.label')).toHaveText(['Networks', 'Storage', 'Passages', 'Backups']);
+    await expect(suggest(page)).toHaveText(['Group these 4 PDFs']);
+    await expect(page.getByTestId('save-all')).toHaveAttribute('data-state', 'none');
+    await suggest(page).click();
     await expect(lecture(page)).toHaveCount(1);
     await expect(lecture(page).getByRole('heading', { level: 2 })).toHaveText('Offshore Sailings');
     await expect(lecture(page).getByTestId('lecture-note')).toHaveText('4 PDFs · 50 pages');
     await expect(lecture(page).locator('.label')).toHaveText(['Networks', 'Storage', 'Passages', 'Backups']);
     await expect(page.getByTestId('shelf').locator('.label')).toHaveText(['2025 Winter', '2026 Summer']);
     await expect(page.locator('#shelves > section').first()).toHaveAttribute('data-testid', 'lecture');
-    await expect(page.getByTestId('shelf').getByTestId('lecture-combine')).toHaveCount(0);
-  });
-
-  test('separates it and combines it again, with one press each', async ({ page }) => {
-    await page.getByTestId('lecture-separate').click();
-    await expect(lecture(page)).toHaveCount(0);
-    await expect(page.getByTestId('lecture-note')).toHaveText('4 separate PDFs');
-    const combine = page.getByTestId('lecture-combine');
-    await expect(combine).toHaveText('Combine 4 PDFs into one overview');
-    await expect(combine).toBeFocused();
-    await expect(page.getByTestId('status')).toContainText('4 PDFs are shown separately');
-    await combine.click();
-    await expect(lecture(page)).toHaveCount(1);
+    await expect(suggest(page)).toHaveCount(0);
+    // Said, and the next press opens it: the focus is on what does.
+    await expect(status(page)).toContainText('4 PDFs are now the group “Offshore Sailings”.');
     await expect(page.getByTestId('lecture-open')).toBeFocused();
-    // The line follows the state: combined again, it no longer says that they are separate.
-    await expect(page.getByTestId('status')).toBeEmpty();
+    // A group is work of the reader that only a saved file keeps.
+    await expect(page.getByTestId('save-all')).toHaveAttribute('data-state', 'unsaved');
   });
 
-  test('opens it as one overview, and Back leads to the list', async ({ page }) => {
+  test('is dissolved by "Ungroup" and comes back whole with "Undo", with one press each', async ({ page }) => {
+    await group(page);
+    await card(page, CHAPTERS[1]).locator('xpath=..').getByTestId('move').click();
+    await page.locator('.move-menu [data-move="earlier"]').click();
+    await page.getByTestId('lecture-rename').click();
+    await page.getByTestId('lecture-name').fill('Systems');
+    await page.getByTestId('lecture-name').press('Enter');
+    await page.getByTestId('ungroup').click();
+    await expect(lecture(page)).toHaveCount(0);
+    await expect(status(page)).toContainText('“Systems” is ungrouped: its 4 PDFs stand among the others.');
+    // No state between: nothing says "separate", and what the names suggest is offered again.
+    await expect(page.getByTestId('lecture-note')).toHaveCount(0);
+    await expect(suggest(page)).toHaveText(['Group these 4 PDFs']);
+    await expect(suggest(page)).toBeFocused();
+    // Undo brings the group back as it was: its name and the order the reader gave it.
+    await status(page).getByTestId('undo').click();
+    await expect(lecture(page).getByRole('heading', { level: 2 })).toHaveText('Systems');
+    await expect(lecture(page).locator('.label')).toHaveText(['Storage', 'Networks', 'Passages', 'Backups']);
+    await expect(status(page)).toBeEmpty();
+    // Ungrouped for good, the suggestion gives the group of the names again.
+    await page.getByTestId('ungroup').click();
+    await suggest(page).click();
+    await expect(lecture(page).locator('.label')).toHaveText(['Networks', 'Storage', 'Passages', 'Backups']);
+    await expect(page.getByTestId('lecture-open')).toBeFocused();
+  });
+
+  test('opens as one overview, and Back leads to the list', async ({ page }) => {
+    await group(page);
     await page.getByTestId('lecture-open').click();
     await expect.poll(() => slides(page)).toBe(50);
     await expect(page.locator('#deck-title')).toHaveText('Offshore Sailings');
@@ -53,7 +81,8 @@ test.describe('lectures in the list', () => {
     await expect.poll(() => slides(page)).toBe(50);
   });
 
-  test('switches from the lecture to one PDF of it and back', async ({ page }) => {
+  test('switches from the group to one PDF of it and back', async ({ page }) => {
+    await group(page);
     await page.getByTestId('lecture-open').click();
     await expect.poll(() => slides(page)).toBe(50);
     await choose(page, CHAPTERS[1]);
@@ -65,42 +94,48 @@ test.describe('lectures in the list', () => {
     await expect.poll(() => slides(page)).toBe(50);
   });
 
-  test('opens a PDF of it alone from its card', async ({ page }) => {
+  test('opens a PDF of it alone from its card, grouped or not', async ({ page }) => {
+    await card(page, CHAPTERS[1]).click();
+    await expect.poll(() => slides(page)).toBe(13);
+    await page.getByTestId('all-pdfs').click();
+    await group(page);
     await card(page, CHAPTERS[1]).click();
     await expect.poll(() => slides(page)).toBe(13);
   });
 });
 
-test.describe('files that are one lecture', () => {
+test.describe('files that could be one group', () => {
   test.beforeEach(async ({ page }) => { await open(page); });
 
-  test('stay in the list as one lecture, and Enter opens it', async ({ page }) => {
+  test('stay in the list one beside the other; Enter groups them, and Enter again opens the group', async ({ page }) => {
     await pick(page, ...CHAPTERS);
     await expect(page.getByTestId('ready')).toHaveText('All 4 PDFs are ready.');
+    await expect(suggest(page)).toBeFocused();
+    // They stay as they are: nothing is grouped and nothing opens by itself a moment later.
+    await page.waitForTimeout(500);
+    await expect(lecture(page)).toHaveCount(0);
+    await expect(viewer(page)).toHaveCount(0);
+    await page.keyboard.press('Enter');
     await expect(lecture(page)).toHaveCount(1);
     await expect(page.getByTestId('lecture-open')).toBeFocused();
-    // It stays there: nothing opens by itself a moment later.
-    await page.waitForTimeout(500);
-    await expect(viewer(page)).toHaveCount(0);
     await page.keyboard.press('Enter');
     await expect.poll(() => slides(page)).toBe(50);
     await page.getByTestId('all-pdfs').click();
     await expect(lecture(page)).toHaveCount(1);
   });
 
-  test('can be combined by hand where sectile proposes nothing', async ({ page }) => {
+  test('can be grouped where their names have no numbers', async ({ page }) => {
     await pick(page, 'deck.pdf', 'talk_notes.pdf', 'talk_part1.pdf');
     await covered(page, 3);
     await expect(lecture(page)).toHaveCount(0);
-    const combine = page.getByTestId('lecture-combine');
-    await expect(combine).toHaveText('Combine 2 PDFs into one overview');
-    await combine.click();
+    await expect(suggest(page)).toHaveText('Group these 2 PDFs');
+    await suggest(page).click();
     await expect(lecture(page).locator('.label')).toHaveCount(2);
     await page.getByTestId('lecture-open').click();
     await expect.poll(() => slides(page)).toBeGreaterThan(12);
     await page.getByTestId('all-pdfs').click();
-    await page.getByTestId('lecture-separate').click();
-    await expect(page.getByTestId('lecture-combine')).toBeFocused();
+    await page.getByTestId('ungroup').click();
+    await expect(suggest(page)).toBeFocused();
   });
 });
 
@@ -108,7 +143,7 @@ test.describe('files that are one lecture', () => {
 const named = (name: string, from: string) => asFile(name, readFileSync(fixture(from)));
 const headings = (page: Page) => page.locator('#shelves h2').allTextContents();
 
-test('"Combine" takes every PDF it stands above and says their number, and the group is not called "Other PDFs"', async ({ page }) => {
+test('"Group these" takes every PDF it stands above and says their number, and the group is not called "Other PDFs"', async ({ page }) => {
   await open(page);
   // Two in landscape and one in portrait that share nothing, and one that cannot be opened.
   await pick(page, 'deck.pdf', 'small.pdf', 'sheet.pdf', 'locked.pdf');
@@ -116,27 +151,30 @@ test('"Combine" takes every PDF it stands above and says their number, and the g
   const shelf = page.getByTestId('shelf');
   await expect(shelf.locator('h2')).toHaveText('Other PDFs');
   await expect(shelf.getByTestId('card')).toHaveCount(3);
-  await expect(page.getByTestId('lecture-combine')).toHaveText('Combine 3 PDFs into one overview');
-  await page.getByTestId('lecture-combine').click();
+  await expect(suggest(page)).toHaveText('Group these 3 PDFs');
+  await suggest(page).click();
   await expect(lecture(page).getByTestId('card')).toHaveCount(3);
   // What cannot be opened stays where it was, under the one heading "Other PDFs".
   expect(await headings(page)).toEqual(['3 PDFs', 'Other PDFs']);
   await expect(shelf.getByTestId('card-problem')).toHaveCount(1);
-  await page.getByTestId('lecture-separate').click();
-  await expect(page.getByTestId('lecture-combine')).toHaveText('Combine 3 PDFs into one overview');
+  await page.getByTestId('ungroup').click();
+  await expect(suggest(page)).toHaveText('Group these 3 PDFs');
 });
 
 test('a second group from the same names is not called like the first', async ({ page }) => {
   await open(page);
   await page.getByTestId('picker').setInputFiles([named('set_a.pdf', 'deck.pdf'), named('set_b.pdf', 'small.pdf'), named('set_c.pdf', 'sheet.pdf')]);
   await covered(page, 3);
-  await page.getByTestId('lecture-combine').click();
+  await suggest(page).click();
   expect(await headings(page)).toEqual(['set']);
-  // Arranged, the group is the visitor's; PDFs of the same names that come later are combined beside it.
+  // PDFs of the same names that come later stand beside it, and are grouped for themselves.
   await page.locator('#shelves li').first().getByTestId('move').click();
   await page.locator('.move-menu [data-move="later"]').click();
   await page.getByTestId('picker').setInputFiles([named('set_d.pdf', 'marp.pdf'), named('set_e.pdf', 'pptx.pdf')]);
   await covered(page, 5);
+  await expect(lecture(page)).toHaveCount(1);
+  await expect(suggest(page)).toHaveText('Group these 2 PDFs');
+  await suggest(page).click();
   await expect(lecture(page)).toHaveCount(2);
   expect(await headings(page)).toEqual(['set', '2 PDFs']);
 });
@@ -160,7 +198,7 @@ pages: 16
   4 The layer model
 `;
 
-test('a sections file makes the lecture, with its order, its titles and its sections', async ({ page }) => {
+test('a sections file makes the group, with its order, its titles and its sections', async ({ page }) => {
   await open(page);
   await page.getByTestId('picker').setInputFiles([...CHAPTERS, ...EXAMS].map(fixture));
   await covered(page, 6);
@@ -182,6 +220,7 @@ test.describe('Back and the large view', () => {
   test('closes the large view and keeps the place, then leads to the list', async ({ page }) => {
     await open(page);
     await pick(page, ...CHAPTERS);
+    await group(page);
     await page.getByTestId('lecture-open').click();
     await expect.poll(() => slides(page)).toBe(50);
     const own = await stepOf(page);

@@ -160,7 +160,7 @@ function showViewer(viewer, push, step) {
 function renamed(viewer) {
   if (state.view !== 'deck' || viewer.hidden || !viewer.dataset.lecture || !Array.isArray(viewer.sources)) return;
   const names = viewer.sources.map((source) => source.name).join('\n');
-  const now = blocks().find((block) => block.kind === 'lecture' && block.combined
+  const now = blocks().find((block) => block.kind === 'lecture'
     && block.entries.filter(({ entry }) => canOpen(entry)).map(({ entry }) => entry.name).join('\n') === names);
   if (!now) return;
   const titles = new Map(now.lecture.sources.map((source) => [source.name, source.title]));

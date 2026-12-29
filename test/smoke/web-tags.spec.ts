@@ -1,7 +1,7 @@
 /* Tags the reader adds while editing: by pointer, keyboard and touch, kept in the sections file, with the one "Undo". */
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
-import { asFile, card, covered, open, pick, test } from './web-helpers.js';
+import { asFile, card, covered, group, open, pick, test } from './web-helpers.js';
 import { done, line, undo } from './edit-helpers.js';
 
 const save = (page: Page) => page.getByTestId('save-all');
@@ -460,6 +460,9 @@ test.describe('a joined overview', () => {
     await page.getByTestId('all-pdfs').click();
     await pick(page, ...OS);
     await covered(page, 3);
+    // The group taken is work of its own: saved first, so that only the tags count below.
+    await group(page);
+    await saved(page);
     await page.getByTestId('lecture-open').click();
     await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')?.model?.sources.length)).toBe(2);
     const first = await page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.model!.frames.findIndex((frame) => frame.source === 1));
@@ -474,7 +477,7 @@ test.describe('a joined overview', () => {
     await undo(page).click();
     await expect.poll(tagged).toEqual([]);
     await expect(undo(page)).toHaveAttribute('aria-disabled', 'true');
-    await expect(save(page)).toHaveAttribute('data-state', 'none');
+    await expect(save(page)).toHaveAttribute('data-state', 'saved');
     await page.keyboard.press('t');
     await typed(page).fill('Overview');
     await page.keyboard.press('Enter');

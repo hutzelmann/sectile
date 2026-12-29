@@ -9,7 +9,7 @@ import { blocks, canOpen, keepHooks, state } from './state.js';
 import { allButton } from './viewer.js';
 
 /** Whether there is anything a file would keep: sections, names or groups the PDFs do not hold. */
-const known = () => state.sections.size > 0 || state.pinned.length > 0 || state.work !== 0;
+const known = () => state.sections.size > 0 || state.pinned.some((group) => group.members.length > 0) || state.work !== 0;
 
 /** Whether the reader did something that only a file keeps, and has not saved it since. */
 export const unsaved = () => state.entries.length > 0 && state.work !== state.saved;
@@ -82,7 +82,6 @@ function everything() {
       file: entry.name, pages: entry.pages, title: kept?.title ?? source?.title ?? null, kind: kept?.kind ?? null,
       // One group of all is the whole; else each PDF says where it belongs, or that it stands alone.
       ...(one || listed.length < 2 ? {} : { group: names.get(block) ?? '' }),
-      separately: block.kind === 'lecture' && !block.combined,
       tags: tagsFor(state.sections, { name: entry.name, pages: entry.pages, alone: false }),
       items: sectionsFor(state.sections, { name: entry.name, pages: entry.pages, alone: false })?.items ?? [],
     };
@@ -91,8 +90,11 @@ function everything() {
   return { title, text: formatSections({ title, files }) };
 }
 
-/** The work as "Save" would write it, or null where there is none: what "Keep on this device" keeps of it. */
-export const workText = () => (known() ? everything().text : null);
+/**
+ * What "Keep on this device" keeps of the work: the list as "Save" would write it. Of two PDFs or
+ * more always, so that it says which are a group and which are not; null only where there is nothing to say.
+ */
+export const workText = () => (known() || state.entries.length > 1 ? everything().text : null);
 
 function save() {
   if (button.dataset.state === 'none') return say(WHAT.none);

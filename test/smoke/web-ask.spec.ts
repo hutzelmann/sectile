@@ -228,6 +228,9 @@ test('offers sections for PDFs that form no group, once their first pages are re
 test('leads by keyboard through a lecture opened from the list', async ({ page }) => {
   await open(page);
   await pick(page, 'Module_1.pdf', 'Module_2.pdf');
+  // By keys the group too: what the names suggest has the focus, then what opens the group.
+  await expect(page.getByTestId('group-these')).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.getByTestId('lecture-open')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(viewer(page)).toBeFocused();

@@ -1,14 +1,19 @@
 // Files dropped onto the page or pasted into it.
 import { add, addFiles } from './collect.js';
 import { looksLikeSections } from './collection.js';
-import { byTest } from './dom.js';
+import { $, byTest } from './dom.js';
 import { dragOver, ownDrag } from './drag.js';
 
 const veil = byTest('veil');
-const hide = () => { veil.hidden = true; };
+function hide() {
+  veil.hidden = true;
+  $('#shelves .lands')?.classList.remove('lands');
+}
 
 /** Files from outside: what began in the page (a picture of it, say) may carry a file too, and is none to add. */
 const carriesFiles = (event) => event.dataTransfer?.types.includes('Files') === true && !ownDrag();
+/** The group the files are over: dropped there, they go into it. */
+const groupUnder = (event) => event.target.closest?.('#shelves section[data-key]') ?? null;
 
 /** Every file below a dropped folder. */
 async function filesBelow(folder) {
@@ -28,7 +33,7 @@ async function filesBelow(folder) {
   }
 }
 
-function drop(data) {
+function drop(data, into) {
   // All of this before the first await: the items are gone after the event.
   const files = [];
   const folders = [];
@@ -42,18 +47,23 @@ function drop(data) {
     }
   }
   const given = files.map((file) => ({ file, fromFolder: false }));
-  if (folders.length === 0) return given.length > 0 ? add(given) : undefined;
+  if (folders.length === 0) return given.length > 0 ? add(given, into) : undefined;
   return Promise.all(folders.map(filesBelow)).then((found) =>
-    add([...given, ...found.flat().map((file) => ({ file, fromFolder: true }))]));
+    add([...given, ...found.flat().map((file) => ({ file, fromFolder: true }))], into));
 }
 
 // A drag of files is always taken, so that a drop that misses never makes the browser leave the
-// page and lose the PDFs. The veil shows as long as the browser says that they are over the page.
+// page and lose the PDFs. What is marked is where they land: the group they are over, and words
+// say it; elsewhere the words alone say that they go into the list.
 for (const type of ['dragenter', 'dragover']) {
   window.addEventListener(type, (event) => {
     if (!carriesFiles(event)) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = 'copy';
+    hide();
+    const group = groupUnder(event);
+    group?.classList.add('lands');
+    veil.firstElementChild.textContent = group ? `Drop to add to “${group.querySelector('h2').textContent}”` : 'Drop to add to the list';
     veil.hidden = false;
     dragOver('files', hide);
   });
@@ -61,7 +71,7 @@ for (const type of ['dragenter', 'dragover']) {
 window.addEventListener('drop', (event) => {
   if (!carriesFiles(event)) return;
   event.preventDefault();
-  void drop(event.dataTransfer);
+  void drop(event.dataTransfer, groupUnder(event)?.dataset.key ?? null);
 });
 /** An assistant's answer pasted onto the page, outside a text box, is a sections file. */
 function pasteText(event, text) {

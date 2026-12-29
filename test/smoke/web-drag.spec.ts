@@ -1,14 +1,15 @@
 /* What a drag marks on the web page, and that no mark is left when the drag ends, however it ends. */
 import { expect, type Page } from '@playwright/test';
-import { card, cards, covered, fixture, open, pick, test } from './web-helpers.js';
+import { card, cards, covered, fixture, group, open, pick, test } from './web-helpers.js';
 
 const item = (page: Page, name: string) => page.locator('#shelves li', { has: card(page, name) });
 /** Everything a drag marks in the list, and the sign of files dragged over the page. */
-const marks = (page: Page) => page.locator('#shelves .drop-before, #shelves .drop-into');
+const marks = (page: Page) => page.locator('#shelves.dragging, #shelves .dragged, #shelves .lands, #shelves .lands-before, #shelves .lands-after');
 const veil = (page: Page) => page.getByTestId('veil');
 
 /** Takes the card with the mouse and carries it a little, so that the browser begins a drag. */
 async function take(page: Page, name: string): Promise<void> {
+  await item(page, name).scrollIntoViewIfNeeded();
   const box = (await item(page, name).boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
@@ -25,6 +26,7 @@ test.beforeEach(async ({ page }) => {
   await open(page);
   await pick(page, 'Module_1.pdf', 'Module_2.pdf', 'untitled-deck.pdf', 'talk_notes.pdf');
   await covered(page, 4);
+  await group(page);
 });
 
 test.describe('a card dragged', () => {
@@ -147,15 +149,15 @@ test.describe('the events a browser sends', () => {
     });
     await covered(page, 2);
     await page.waitForTimeout(300);
-    // The card that is carried is still the one in the page, and no group has formed under it.
+    // The card that is carried is still the one in the page, and nothing is suggested under it.
     expect(await page.evaluate(() => (window as unknown as { held: Element }).held.isConnected)).toBe(true);
-    await expect(page.getByTestId('lecture')).toHaveCount(0);
+    await expect(page.getByTestId('group-these')).toHaveCount(0);
     await page.evaluate(() => {
       clearInterval((window as unknown as { going: number }).going);
       (window as unknown as { held: Element }).held.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
     });
     // Once it is let go, the list follows.
-    await expect(page.getByTestId('lecture')).toHaveCount(1);
+    await expect(page.getByTestId('group-these')).toHaveCount(1);
   });
 
   test('the sign of files stays while they are held over the page, whatever is told of entering and leaving', async ({ page }) => {

@@ -4,10 +4,9 @@ import { cardName, lectureNote, problemText, readyNote, reasonOf } from './colle
 import { $, byTest, element } from './dom.js';
 import { dragged } from './drag.js';
 import { pagesShown } from './headings.js';
-import { cardTool, renameButton } from './move.js';
-import { setApart } from './arrange.js';
-import { blocks, canOpen, state, touch } from './state.js';
-import { say } from './status.js';
+import { arrange, cardTool, emptyField, renameButton } from './move.js';
+import { begin, gather, ungroup } from './arrange.js';
+import { blocks, canOpen, state } from './state.js';
 
 /** The date a file was last changed, where the names alone do not tell two PDFs apart. */
 function dateOf(entry) {
@@ -62,6 +61,8 @@ function fillCard(button, entry, label, said = {}) {
   button.replaceChildren(cover, element('span', { class: 'card-text' }, element('span', { class: 'label' }, label), ...cardLines(entry, { read, kind, marked, changed }, date)));
 }
 
+const GRIP = '<svg viewBox="0 0 14 16" fill="currentColor"><circle cx="4.5" cy="3" r="1.4"/><circle cx="9.5" cy="3" r="1.4"/><circle cx="4.5" cy="8" r="1.4"/><circle cx="9.5" cy="8" r="1.4"/><circle cx="4.5" cy="13" r="1.4"/><circle cx="9.5" cy="13" r="1.4"/></svg>';
+
 /** A PDF that cannot be read: it says why, and is not a button. */
 function problemCard(entry) {
   return element('div', { class: 'card problem', 'data-testid': 'card-problem', 'data-name': entry.name },
@@ -77,8 +78,10 @@ function cardOf({ entry, label, ...said }) {
     fillCard(button, entry, label, said);
     item.append(button);
   }
-  // What can be done with the PDF belongs to its card: one small button in its corner.
-  item.append(cardTool(entry));
+  // What can be done with the PDF belongs to its card: one small button in its corner, and a grip that says it can be dragged.
+  const grip = element('span', { class: 'grip', 'aria-hidden': 'true', title: 'Drag to move' });
+  grip.innerHTML = GRIP;
+  item.append(cardTool(entry), grip);
   return item;
 }
 
@@ -97,22 +100,6 @@ export function updateCard(entry) {
   if (focused) item.querySelector('.card-tool').focus();
 }
 
-/** A group was formed, or is shown as one or separately: drawn anew, the focus stays, and the line says `note` and nothing of before. */
-function shownAs(focus, note = '') {
-  // Work that only a saved file keeps.
-  touch();
-  drawShelves();
-  say(note);
-  $(focus)?.focus();
-}
-
-/** What a lecture's PDFs are once separated, or a shelf's once combined. */
-function change(set, key, add, focus, note) {
-  if (add) set.add(key);
-  else set.delete(key);
-  shownAs(focus, note);
-}
-
 function actionButton(testId, words, action, look = 'quiet') {
   // One strong button, to open; what else can be done with a group is as quiet as its "Rename".
   const button = element('button', { type: 'button', 'data-testid': testId, ...(look ? { class: look } : {}) }, words);
@@ -120,58 +107,70 @@ function actionButton(testId, words, action, look = 'quiet') {
   return button;
 }
 
-/** What a block is made of: it stays the same when the block is combined or separated, and moves. */
-const madeOf = (block) => (block.kind === 'lecture' && !block.shelf ? `lecture:${block.key}` : `shelf:${block.shelf?.key ?? block.key ?? ''}`);
-const inBlock = (of, testId) => `#shelves [data-of="${CSS.escape(of)}"] [data-testid="${testId}"]`;
+const inGroup = (key, testId) => `#shelves section[data-key="${CSS.escape(key)}"] [data-testid="${testId}"]`;
+const counted = (count) => (count === 1 ? '1 PDF' : `${count} PDFs`);
 
-/** The buttons of a block: what opens, separates or combines its PDFs. */
-function actionsOf(block, open, several) {
-  const at = madeOf(block);
-  if (block.kind === 'shelf') {
-    if (!block.combines) return [];
-    return [actionButton('lecture-combine', `Combine ${block.combines} PDFs into one overview`,
-      () => change(state.joined, block.key, true, inBlock(at, 'lecture-open')), '')];
-  }
-  // A group the visitor arranged keeps its arrangement while it is shown as separate PDFs.
-  const own = block.lecture.by === 'own';
-  const apart = (is, focus, note) => () => { setApart(block.key, is); shownAs(focus, note); };
-  if (!block.combined) {
-    return [actionButton('lecture-combine', `Combine ${block.entries.length} PDFs into one overview`,
-      own ? apart(false, inBlock(at, 'lecture-open')) : () => change(state.apart, block.key, false, inBlock(at, 'lecture-open')), '')];
-  }
-  // The heading stays over them: said, so that the group is not taken for gone or for unchanged.
-  const note = `${block.entries.length} PDFs are shown separately: each opens alone. They stay together under their heading.`;
-  // One combined by hand goes back to being its shelf; a proposed one is remembered as separated.
-  const separate = own ? apart(true, inBlock(at, 'lecture-combine'), note) : () => (block.shelf
-    ? change(state.joined, block.shelf.key, false, inBlock(at, 'lecture-combine'), note)
-    : change(state.apart, block.key, true, inBlock(at, 'lecture-combine'), note));
+/** What a block of PDFs that are in no group suggests, as one button: to group them, or to add them to the group they continue. */
+function suggestion(block, at) {
+  const { sources, joins } = block.suggests;
+  const into = joins && blocks().find((one) => one.key === joins)?.name;
+  const words = !into ? `Group these ${sources.length} PDFs` : sources.length === 1 ? `Add to “${into}”` : `Add these ${sources.length} PDFs to “${into}”`;
+  return actionButton('group-these', words, () => arrange(() => gather(block),
+    (key) => `${counted(sources.length)} ${sources.length === 1 ? 'is' : 'are'} ${into ? 'added to' : 'now the group'} “${blocks().find((one) => one.key === key)?.name}”.`,
+    (key) => (key ? inGroup(key, 'lecture-open') : `#shelves [data-block="${at}"] [data-testid="group-these"]`)), '');
+}
+
+/** The buttons of a block: what opens or dissolves a group, or makes one of the PDFs that stand together. */
+function actionsOf(block, at, open, several) {
+  if (block.kind === 'shelf') return block.suggests ? [suggestion(block, at)] : [];
+  const first = block.entries[0]?.entry.id;
+  const count = block.entries.length;
+  // Dissolved, the focus is with its PDFs: on what would group them again, else on the first of them. After "Undo" on the group.
+  const after = (gone) => (!gone ? `${inGroup(block.key, 'lecture-open')}, ${inGroup(block.key, 'group-remove')}`
+    : [`#shelves section:has(li[data-id="${first}"]) [data-testid="group-these"]`, `#shelves li[data-id="${first}"] .card`, '[data-testid="group-new"]'].find((one) => $(one)));
+  // A group without a PDF has nothing to open and nothing to set free.
+  if (count === 0) return [actionButton('group-remove', 'Remove group', () => arrange(() => ungroup(block.key), () => `Removed the group “${block.name}”.`, after))];
   return [
     // One blue button on the page: where several groups can be opened, each is drawn as strong as the others, and none filled.
     actionButton('lecture-open', 'Open as one overview', () => open(block.key), several ? 'main' : 'primary'),
-    // One PDF is not shown separately.
-    ...(block.entries.length > 1 ? [actionButton('lecture-separate', 'Show separately', separate)] : []),
+    actionButton('ungroup', 'Ungroup', () => arrange(() => ungroup(block.key),
+      () => `“${block.name}” is ungrouped: its ${count === 1 ? 'PDF stands' : `${count} PDFs stand`} among the others.`, after)),
   ];
 }
 
 function blockOf(block, at, { alone, open, several, differs }) {
-  const lecture = block.kind === 'lecture' && block.combined;
-  const section = element('section', { 'data-testid': lecture ? 'lecture' : 'shelf', 'data-block': String(at), 'data-of': madeOf(block) });
-  if (lecture) section.className = 'lecture';
-  if (block.kind === 'lecture') section.dataset.key = block.key;
-  const actions = actionsOf(block, open, several);
+  const lecture = block.kind === 'lecture';
+  const section = element('section', { 'data-testid': lecture ? 'lecture' : 'shelf', 'data-block': String(at) });
+  if (lecture) Object.assign(section, { className: 'lecture' }).dataset.key = block.key;
+  const actions = actionsOf(block, at, open, several);
   const head = [];
   if (!alone || block.key !== null || actions.length > 0) head.push(element('h2', {}, block.name));
-  if (block.kind === 'lecture') head.push(renameButton(block));
-  if (block.kind === 'lecture') head.push(element('p', { class: 'meta', 'data-testid': 'lecture-note' }, lectureNote(block, pagesShown)));
+  if (lecture) head.push(renameButton(block), element('p', { class: 'meta', 'data-testid': 'lecture-note' }, lectureNote(block, pagesShown)));
   if (actions.length > 0) head.push(element('div', { class: 'actions' }, ...actions));
   if (head.length > 0) section.append(element('div', { class: 'block-head' }, ...head));
-  section.append(element(lecture ? 'ol' : 'ul', { class: 'cards' },
+  // A group without a PDF says how one gets into it, in the place of its cards.
+  section.append(lecture && block.entries.length === 0 ? emptyField(block) : element(lecture ? 'ol' : 'ul', { class: 'cards' },
     ...block.entries.map((item) => cardOf({ ...item, marked: item.sectioned && differs }))));
   return section;
 }
 
-/** Whether the reader has something open in the list, the menu of a card or a field for a name, or carries a card. */
-export const listHeld = () => $('#shelves .move-menu, #shelves .rename-form') !== null || dragged() === 'card';
+const PLUS = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>';
+
+/** "New group", after the last group: an empty one, its name ready to be typed. A card dragged onto it begins one. */
+function newGroup() {
+  const button = element('button', { type: 'button', class: 'quiet new-group', 'data-testid': 'group-new' });
+  button.innerHTML = `${PLUS}<span>New group</span>`;
+  button.addEventListener('click', () => {
+    const key = begin();
+    drawShelves();
+    $(inGroup(key, 'lecture-rename')).click();
+    $(`#shelves section[data-key="${CSS.escape(key)}"]`).scrollIntoView({ block: 'nearest' });
+  });
+  return button;
+}
+
+/** Whether the reader has something open in the list, the menu of a card, a field for a name or the PDFs to pick, or carries a card. */
+export const listHeld = () => $('#shelves .move-menu, #shelves .rename-form, #shelves .pick') !== null || dragged() === 'card';
 
 /** Draws the list anew and gives the focus back to what had it there. */
 function drawKept() {
@@ -199,14 +198,17 @@ export function drawWhenFree(draw = drawKept) {
 // Heard on the way down: the click that closed a menu goes no further (move.js).
 for (const type of ['click', 'keyup', 'sectile-drag']) document.addEventListener(type, () => setTimeout(() => { if (waits) drawWhenFree(); }), true);
 
-/** Draws the blocks of the list; `open` opens the lecture of a key. */
+/** Draws the blocks of the list; `open` opens the group of a key. */
 export function drawShelves(open = drawShelves.open) {
   drawShelves.open = open;
   waits = false;
-  const all = blocks();
-  const several = all.filter((block) => block.kind === 'lecture' && block.combined).length > 1;
-  const how = { alone: all.length === 1, open, several, differs: differ(all) };
-  $('#shelves').replaceChildren(...all.map((block, at) => blockOf(block, at, how)));
+  const all = blocks(true);
+  const groups = all.filter((block) => block.kind === 'lecture');
+  const how = { alone: all.length === 1, open, several: groups.filter((block) => block.entries.length > 0).length > 1, differs: differ(all) };
+  const drawn = all.map((block, at) => blockOf(block, at, how));
+  // Groups are made of two PDFs or more. Where a card of a group is dragged and no other PDFs stand below, a place to take it out to.
+  if (state.entries.filter(canOpen).length > 1) drawn.splice(groups.length, 0, newGroup());
+  $('#shelves').replaceChildren(...drawn, element('section', { class: 'out', 'data-testid': 'take-out' }));
   drawReady();
   drawShelves.after?.();
 }

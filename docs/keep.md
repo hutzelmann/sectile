@@ -6,7 +6,7 @@ them: the list has a switch, **Keep on this device**. It is off unless you switc
 ## What it does
 
 - **On**, the page keeps in this browser: the PDFs, their names, groups and order, sections and
-  tags you added, whether a group is shown separately, and the place where you were. What you
+  tags you added, and the place where you were. What you
   change later is kept by itself. The line at the switch says how much is kept, such as
   "Kept on this device: 9 PDFs, 31 MB", and that anyone who uses this browser can open them.
   Whether names, groups or sections you gave are saved as a file is what the dot on **Save** says.

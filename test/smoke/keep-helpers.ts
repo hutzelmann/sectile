@@ -1,6 +1,6 @@
 /* Shared by the tests of "Keep on this device". */
 import { expect, type Page } from '@playwright/test';
-import { covered, open, pick } from './web-helpers.js';
+import { covered, group, open, pick } from './web-helpers.js';
 
 /** Four chapters that the list proposes as one group, "Offshore Sailings". */
 export const OS = ['Offshore-Sailings-1-Networks.pdf', 'Offshore-Sailings-2-Storage.pdf', 'Offshore-Sailings-3-Passages.pdf', 'Offshore-Sailings-4-Backups.pdf'];
@@ -61,6 +61,12 @@ export async function chapters(page: Page): Promise<void> {
   await open(page);
   await pick(page, ...OS);
   await covered(page, 4);
+}
+
+/** The four chapters as the group the list proposes, taken with one press. */
+export async function grouped(page: Page): Promise<void> {
+  await chapters(page);
+  await group(page);
 }
 
 /** Whether the browser would ask before the page is left or reloaded. */

@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { covered, open, pick, status, test, viewer } from './web-helpers.js';
+import { covered, group, open, pick, status, test, viewer } from './web-helpers.js';
 
 /**
  * What the page and the viewer it shows have in common: one note in one place and of one look,
@@ -12,6 +12,7 @@ async function overview(page: Page, ...files: string[]): Promise<void> {
   await open(page);
   await pick(page, ...files);
   await covered(page, files.length);
+  if (files.length > 1) await group(page);
   await page.getByTestId(files.length > 1 ? 'lecture-open' : 'open-only').click();
   await expect(viewer(page).locator('.thumb').first()).toBeVisible({ timeout: 20000 });
 }

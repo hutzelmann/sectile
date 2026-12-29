@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  HASH_LIMIT, cardName, intake, intakeNote, looksLikePdf, looksLikeSections, problemText, sectionsNote, uniqueName, choiceTexts, type Candidate, readyNote, keepSections, placeAmong, placeIn } from '../../web/collection.js';
+  HASH_LIMIT, cardName, intake, intakeNote, looksLikePdf, looksLikeSections, problemText, sectionsNote, uniqueName, choiceTexts, type Candidate, readyNote, placeAmong, placeIn } from '../../web/collection.js';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 const at = (offset: number) => bytes(`${' '.repeat(offset)}%PDF-1.7`);
@@ -193,12 +193,5 @@ describe('a place that was kept, in a PDF or a group that changed since', () => 
     expect(placeAmong({ place: { slide: '7' }, parts }, parts.slice(0, 2))).toBeNull();
     expect(placeAmong(null, parts)).toBeNull();
     expect(placeAmong(undefined, parts)).toBeNull();
-  });
-});
-
-describe('a sections file says which groups are shown separately', () => {
-  it('by the keys the list knows its groups by', () => {
-    const text = 'sectile: 1\n\nfile: a.pdf\npages: 2\ngroup: Tides\nshown: separately\n\nfile: b.pdf\npages: 2\ngroup: Tides\n\nfile: c.pdf\npages: 2\ngroup: Reefs\n\nfile: d.pdf\npages: 2\ngroup: Reefs\n';
-    expect(keepSections(new Map(), text).shown).toEqual([['sections:tides', true], ['sections:reefs', false]]);
   });
 });

@@ -1,6 +1,6 @@
 /* A viewer just made and given a place stands where that place was read, at every width, again and again. */
 import { expect, type Page } from '@playwright/test';
-import { card, covered, open, pick, test, viewer } from './web-helpers.js';
+import { card, covered, group, open, pick, test, viewer } from './web-helpers.js';
 import { OS } from './keep-helpers.js';
 
 interface Stand { top: number; place: unknown }
@@ -65,6 +65,7 @@ for (const width of [390, 600, 700, 900, 1280]) {
       await open(page);
       await pick(page, ...OS);
       await covered(page, 4);
+      await group(page);
       await page.getByTestId('lecture-open').click();
       await expect(viewer(page).locator('canvas.preview[data-ready]').first()).toBeVisible({ timeout: 20000 });
       await fiveTimes(page, 777);

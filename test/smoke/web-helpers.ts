@@ -43,6 +43,20 @@ export async function covered(page: Page, count: number): Promise<void> {
 }
 
 /**
+ * Takes what the list suggests, as a reader does with one press each: PDFs whose names say that
+ * they belong together become a group. Adding PDFs makes no group by itself. `count`: how many
+ * suggestions to take, the first one each time.
+ */
+export async function group(page: Page, count = 1): Promise<void> {
+  const groups = page.getByTestId('lecture');
+  for (let taken = 0; taken < count; taken++) {
+    const before = await groups.count();
+    await page.getByTestId('group-these').first().click();
+    await expect(groups).toHaveCount(before + 1);
+  }
+}
+
+/**
  * Every test of the web page: no console error, and nothing that trips its policy. A test that
  * trips it on purpose empties both lists.
  */
