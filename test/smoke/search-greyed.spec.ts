@@ -355,6 +355,8 @@ test.describe('pages not found, greyed', () => {
     await openDeck(page, './?file=tags.pdf');
     await textRead(page);
     await search(page).fill('#exam');
+    // The search runs a moment after the typing: its count says that it has.
+    await expect(page.getByTestId('search-status')).toHaveText(/^\d+ of \d+$/);
     await chooseUnmatched(page, 'grey');
     const found = await filters(page);
     const { count: tagged, total } = found[found.length - 1];
