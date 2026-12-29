@@ -392,9 +392,8 @@ describe('a change by hand keeps what each heading is', () => {
     // Below the part before it, a part is a chapter with its chapters as sections.
     const down = after(raw, done(shiftLevel(entries, at(entries, 'Part II · Practice'), 1)));
     expect(down).toEqual(expect.arrayContaining(['0 Part I · Basics', '1 Part II · Practice', '2 3. Tools', '2 4. Cases']));
-    // Out of its part, a chapter is a chapter beside it.
-    const up = after(raw, done(shiftLevel(entries, at(entries, '1. Principles'), -1)));
-    expect(up).toEqual(expect.arrayContaining(['0 Part I · Basics', '1 1. Principles', '2 2. Methods', '0 Part II · Practice']));
+    // A chapter does not move out of its part: the chapters after it would become its sections.
+    expect(why(shiftLevel(entries, at(entries, '1. Principles'), -1))).toBe('A chapter is the first level in a part.');
     const deck = entriesOf(buildModel(DECK)).entries;
     const started = done(startSection(deck, 1, 'Overview'));
     const numbered = renameEntry(started, at(started, 'Layers'), '1. Layers')!;

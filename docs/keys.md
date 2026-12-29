@@ -50,6 +50,7 @@ page does:
 | `F2` on a heading of the table of contents, while editing | rename it; `Enter` keeps, `Esc` leaves |
 | `Enter` on **…**, `↑` `↓`, `Esc` | open the menu of a heading or of a tag you added, move in it, close it |
 | `S` on a page, while editing | start a section there, as **Section here** in the line of editing does at the first selected page |
+| `Shift+S` on a page, while editing | open the levels for a heading there: part, chapter, section or below; `↑` `↓` move, `Enter` starts, `Esc` closes |
 | `T`, while editing | open the field for the tags of the selected pages; `↑` `↓` move in its list, `Enter` takes the entry, `Esc` closes it |
 | `Ctrl+Z` | undo the last change to the sections or tags |
 | `Esc` | end editing, once no name is typed and no menu or field is open |

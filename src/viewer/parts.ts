@@ -52,6 +52,8 @@ export interface ViewerParts {
     key(event: KeyboardEvent, where: 'grid' | 'lightbox'): boolean;
     /** Whether one takes what the dialog for sections did among its own steps. */
     answered(said: string, back: () => void): boolean;
+    /** What begins making sections by hand, where an extension offers that for the PDF shown. */
+    byHand(): (() => void) | null;
     /** Lifts their filters that hide this slide. */
     lift(frame: number): void;
     /** What they add to a slide or a group. */

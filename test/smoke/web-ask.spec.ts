@@ -1,7 +1,7 @@
 /* Sections through an AI assistant on the web page: the same steps in the list, in a lecture and in one PDF. */
 import { expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { asFile, card, covered, fixture, group, open, pick, test, viewer } from './web-helpers.js';
+import { asFile, card, covered, fixture, group, open, pick, test, viewer, withAI } from './web-helpers.js';
 
 const block = (name: string, pages: number) => `file: ${name}\npages: ${pages}\n1 Start\n  1 First\n  2 Second\n3 End\n  3 Third\n`;
 const answer = (...blocks: string[]) => `Here are the sections.\n\n\`\`\`\nsectile: 1\n${blocks.join('\n')}\`\`\`\n`;
@@ -309,7 +309,10 @@ test('leads by keyboard through a lecture opened from the list', async ({ page }
   });
   await tabTo(page, 'sections-add');
   await page.keyboard.press('Enter');
-  // The dialog opens on the step to do.
+  // The dialog opens on the two ways; the second leads to the step to do.
+  await expect(page.getByTestId('way-hand')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
   await expect(page.getByTestId('prompt-copy')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('prompt-copy')).toHaveText('Copied');
@@ -341,6 +344,7 @@ test('leads by touch through one PDF on a phone, in a sheet as high as the scree
   await page.getByTestId('sections-add').tap();
   const sheet = (await page.getByTestId('structure').boundingBox())!;
   expect([Math.round(sheet.width), Math.round(sheet.height)]).toEqual([390, 844]);
+  await page.getByTestId('way-ai').tap();
   await page.getByTestId('prompt-copy').tap();
   await expect(page.getByTestId('step-2')).toHaveAttribute('aria-current', 'step');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('file: plain.pdf\npages: 5');
@@ -369,6 +373,7 @@ test('keeps the sections pasted in the viewer for when the PDF is opened again f
   await pick(page, 'plain.pdf');
   await page.getByTestId('open-only').click();
   await page.getByTestId('sections-add').click();
+  await withAI(page);
   await box(page).fill(answer(block('plain.pdf', 5)));
   await page.getByTestId('sections-show').click();
   await expect.poll(() => sections(page)).toBeGreaterThan(1);
@@ -387,6 +392,7 @@ test('keeps what an answer pasted for one PDF holds for the others', async ({ pa
   await covered(page, 2);
   await card(page, 'plain.pdf').click();
   await page.getByTestId('sections-add').click();
+  await withAI(page);
   await box(page).fill(answer(block('plain.pdf', 5), block('untitled-deck.pdf', 36)));
   await page.getByTestId('sections-show').click();
   await expect(page.getByTestId('status')).toHaveText('The answer holds sections for 1 other PDF: kept for it.');

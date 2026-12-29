@@ -80,7 +80,7 @@ describe('judging an outline', () => {
   it('sees a list of slides so short that its titles became headings', () => {
     const short = [entry('One', 0, [entry('A', 1), entry('', 2)]), entry('Two', 18, [entry('B', 19)])];
     expect(judge(short).warnings).toContain(
-      'Too few pages are on the list, so every line with a title became a heading. Ask for a line for every page, or for headings only.',
+      'Too few pages are on the list, so every line with a title became a heading. Ask the assistant for a line for every page, or for headings only.',
     );
     expect(buildModel({ ...raw, outline: short }).headings.map((heading) => heading.title)).toEqual(['One', 'A', 'Two', 'B']);
   });

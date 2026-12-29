@@ -76,6 +76,10 @@ export interface ContentsPart {
   /** True: it offers the way to change sections itself; the viewer's own entry for that at the
    *  foot is not drawn. */
   readonly sections?: boolean;
+  /** Asked where the PDF shown has no sections: what begins making them by hand here, or null
+   *  where that cannot be. With it the dialog for sections first offers both ways, by hand and
+   *  with an assistant, and calls it once the dialog has closed for the first. */
+  byHand?(): (() => void) | null;
 }
 
 /** A button with words in the toolbar. Its test id is `<id>-tool`. */

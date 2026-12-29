@@ -3,7 +3,7 @@
 ## Purpose
 
 Lets the reader correct the headings where they see them: names, levels, a heading removed, a
-section started at a page, with one "Undo". It is an extension that a page installs; the PDF is
+part, a chapter, a section or a heading below started at a page, with one "Undo". It is an extension that a page installs; the PDF is
 never changed, and the page is told of every change. The same state of editing holds the tags
 the reader adds (see `reader-tags`).
 
@@ -52,9 +52,9 @@ to work on stand; in a narrower viewer, where it would lie over the pages, it SH
 is. While editing, a line under the toolbar SHALL say "Editing" (not in a window up to 600 px wide,
 where "Edit" pressed above says it and its buttons keep one row) and, until something was changed, that
 the PDF itself is not changed (not in a window up to 600 px wide either: there what the line says has a row of
-its own, which shows once something happened); it SHALL hold "Tag", "Section here" (where headings can be changed), "Ask for sections" (or "Ask for tags", see `missing-structure`), "Done" and "Undo", in
+its own, which shows once something happened); it SHALL hold "Tag", "Section here" with the button for its level joined to it (where headings can be changed), "Sections with AI" (or "Tags with AI", see `missing-structure`), "Done" and "Undo", in
 this order (the button that acts before the one that undoes, as everywhere), also while the table of contents is closed. In a window up to 600 px wide
-"Section here" SHALL read "Section" and the buttons SHALL stand closer, so that the five keep one row of 390 px. "Done" SHALL stand nowhere else and SHALL
+"Section here" SHALL read "Section", "Tag" SHALL show without its icon and the buttons SHALL stand closer, so that they keep one row of 390 px; the button for the level SHALL be at least 32 px wide there. "Done" SHALL stand nowhere else and SHALL
 end editing; Escape SHALL end it while no name is typed and no menu or tag field is open. A table of contents
 that editing opened (with "Edit", with the pencil of a heading, or for the name of a new section) SHALL close when
 editing ends; one that was open before SHALL stay open. The toolbar SHALL
@@ -90,7 +90,9 @@ the same in both states.
 
 ### Requirement: While editing, every action is in view
 While editing, every heading in the table of contents SHALL have a "…" button that opens a
-menu with "Rename", "One level up", "One level down" and "Remove heading". The button SHALL be
+menu with "Rename", "One level up", "One level down" and "Remove heading". On a chapter of the
+one PDF shown the menu SHALL also hold "Start a part here" (see "Parts are made, renamed and
+removed by hand"). The button SHALL be
 there without hovering and SHALL be reachable with the keyboard and by touch; the menu SHALL
 move with the arrow keys and close with Escape, with the focus back on its button. An action
 that is not possible SHALL be drawn as not available and SHALL say why. Every heading between
@@ -138,7 +140,8 @@ finger; a finger renames through "…".
 below it. One level down SHALL put it below the heading before it on its level, and SHALL NOT
 be available where no heading stands there. One level up SHALL put it beside the heading it was
 under, and what followed it there SHALL lie below it. No level SHALL be skipped, and no page
-SHALL change its place.
+SHALL change its place. A chapter of a part SHALL NOT move up: beside its part it would take the
+chapters after it as its sections; the menu SHALL say so.
 
 #### Scenario: A chapter that stood as a section
 - **WHEN** "Rigging" stands below "Networks" with two sections of its own, and the reader
@@ -155,7 +158,9 @@ A rename, a move of level, a removal and a section started by hand SHALL NOT mak
 heading or a chapter of a part by the numbers in the names: the outline made of the list SHALL
 say of every heading whether it is a part, and the model SHALL take that in the place of the
 rule of the numbers. A heading that is renamed SHALL keep its rank, and so SHALL every other
-heading. A heading that is moved a level and one that is started SHALL be no part. The text of
+heading. A heading that is moved a level and one that is started as a chapter or below SHALL be
+no part; a part is made only where the reader starts one (see "Parts are made, renamed and
+removed by hand"). The text of
 a sections file made of such an outline SHALL say it in a line `parts:`, and only where the
 names read alone would give another rank to some heading; read again, it SHALL give the same
 ranks.
@@ -185,7 +190,9 @@ ranks.
 ### Requirement: Remove a heading
 "Remove heading" SHALL take the heading away and keep its pages: they SHALL join what stands
 before them. The headings below it SHALL go below the heading before it on its level, and where
-none stands there SHALL move up one level. A PDF SHALL lose no page by it. The last heading of a
+none stands there SHALL move up one level. The chapters of a removed part SHALL stay chapters:
+they SHALL join the part before it, and SHALL stand outside any part where a chapter or nothing
+stands there; the menu SHALL say before that its chapters stay. A PDF SHALL lose no page by it. The last heading of a
 PDF SHALL NOT be removable this way, and the menu SHALL say that "Remove sections" takes all
 away.
 
@@ -197,6 +204,11 @@ away.
 #### Scenario: The first chapter
 - **WHEN** the reader removes the first chapter of a PDF
 - **THEN** its pages stand before the first heading, and its sections are chapters
+
+#### Scenario: A part
+- **WHEN** the reader removes the second of two parts, and then the first
+- **THEN** the chapters of the second are chapters of the first, and then all are chapters
+  outside any part; no section became a chapter and no chapter a section
 
 ### Requirement: Start a section at a page
 A section SHALL start as a tag is set: the reader selects a page, then presses "Section here"
@@ -215,8 +227,10 @@ and in a field it is typed.
 heading the page stood under. It SHALL hold the pages from there to the next heading of its
 level or above. Where the page stands directly under a heading before the first of that
 heading's sub-headings, the new heading SHALL be a sub-heading of it, so that it keeps the
-sub-headings it has. The table of contents SHALL open with the new heading's name ready to be typed
-over: the page's title, or "New section". In a viewer narrower than 640 px, where the table of
+sub-headings it has; where it stands directly in a part, the new heading SHALL be a chapter of
+that part. The line SHALL say what began, with the word of its level ("A chapter begins at page
+5. Type its name."). The table of contents SHALL open with the new heading's name ready to be typed
+over: the page's title, or "New" with the word of its level ("New chapter"). In a viewer narrower than 640 px, where the table of
 contents lies over the pages, it SHALL close once that name is given, with Enter or the tick, so
 that the pages are free for the next section; in a wider one it SHALL stay. In a PDF without any heading it SHALL start the first
 section, on the first level; the pages before it SHALL stand before the first heading. In an
@@ -241,7 +255,7 @@ answer SHALL be shown under that chapter's name as before, said once.
 
 #### Scenario: On a phone
 - **WHEN** the reader edits in a window 390 px wide, taps a page and then "Section"
-- **THEN** "Tag", "Section", "Ask for sections", "Done" and "Undo" stand in one row, the page
+- **THEN** "Tag", "Section" with the button for its level, "Sections with AI", "Done" and "Undo" stand in one row, the page
   was selected and not enlarged, and the name of the new section is ready to be typed; after Enter
   or a tap on the tick the table of contents is closed, and that tap selects no page
 
@@ -286,6 +300,136 @@ answer SHALL be shown under that chapter's name as before, said once.
 - **WHEN** the reader then moves "Borders" one level up, or starts a section before "Risks"
 - **THEN** the first PDF is still headed "Risks", with both chapters below it, the second PDF is
   called as before, and "Undo" brings back the one heading "Risks"
+
+### Requirement: The level of a new heading can be chosen
+Joined to "Section here", which keeps its one press and its key, a small button SHALL open a
+menu of the levels the new heading can have at the first selected page: "Part", "Chapter",
+"Section" and "Subsection" always, and deeper ones ("Sub-subsection", then "Level 5 heading")
+only where the page allows them. The words SHALL say what the heading will be, and the same
+words SHALL stand in the line and in the name a new heading gets. The menu SHALL be headed by
+the page ("Starts at page 12"), and each level SHALL say below its word where it lands and what
+it holds: the heading it lies in, its pages, and the headings it takes below it ("In “Flour”,
+pages 12–19, over “Types” and “Rye”"). The level "Section here" takes SHALL carry its key. A
+level that cannot be SHALL be drawn as not available and SHALL say why in the menu, and a press
+on it SHALL do nothing: a level that would skip one ("No chapter stands above this page."), the
+level of a heading that begins at the page ("“Flour” begins at this page."), the first page of
+a PDF among several, a PDF whose headings cannot be changed. Where a heading begins at the
+page, a heading SHALL be possible above it, which then takes it, and directly below it, as its
+first sub-heading on the same page; "Section here" itself SHALL say there, as before, that a
+section begins at that page already. A heading started above deeper ones SHALL hold what
+follows up to the next heading of its level or above; what would then skip a level SHALL move
+up just as far as it must, and nothing else SHALL change its level. With no page selected the
+menu SHALL hold one line that says to select a page first.
+
+The button SHALL have an accessible name, SHALL say that it opens a menu and whether it is
+open, and SHALL follow "Section here" in the order of the Tab key. The menu SHALL behave as the
+"…" menus: the arrow keys, Home and End move in it, Escape closes it with the focus back on
+what opened it, Tab leaves and closes it, and a press beside it closes it. When it opens, the
+focus SHALL stand on the level "Section here" takes, else on the first that can be. While
+editing, `Shift` `S` on a page SHALL open it for that page, the one the keys stand on, whether
+or not anything is selected, and SHALL leave the selection as it is; Escape SHALL then give the
+page the focus back. The table of keys SHALL list it. In a window up to 600 px wide the menu
+SHALL lie under the line and within the screen.
+
+#### Scenario: A PDF without headings
+- **WHEN** the reader edits a PDF of 36 pages without headings, selects page 3 and opens the menu
+- **THEN** it reads "Starts at page 3", "Part" and "Chapter" each say "Pages 3–36", "Chapter"
+  carries the key, and "Section" and "Subsection" are not available: "No chapter stands above
+  this page.", "No section stands above this page."
+
+#### Scenario: In a section
+- **WHEN** page 9 lies in the subsection "Routes" of the section "Layers" of the chapter "Networks"
+- **THEN** the menu offers "Chapter", "Section: In “Networks”…", "Subsection: In “Layers”…" and
+  "Sub-subsection: In “Routes”…", and "Subsection" carries the key
+
+#### Scenario: Above deeper headings
+- **WHEN** the reader starts a chapter at a page of a section that is followed by a subsection
+  and a section of the same chapter
+- **THEN** the menu said before "over" both, both are sections of the new chapter, and "Undo"
+  twice (the name, then the heading) brings back what was
+
+#### Scenario: Where a heading begins
+- **WHEN** the chapter "Networks" begins at the selected page
+- **THEN** "Chapter" says "“Networks” begins at this page." and is not available, "Part" and
+  "Section" are, and "Section here" says "A section begins at page 3 already."
+
+#### Scenario: Nothing selected
+- **WHEN** the reader opens the menu with no page selected
+- **THEN** it holds "Select a page first" and "The heading starts there." and nothing to press
+
+#### Scenario: By keyboard
+- **WHEN** the reader moves to page 3 with the keys, presses `Shift` `S`, the up arrow and Escape
+- **THEN** the menu opened with the focus on "Chapter", moved to "Part", and closed with the
+  focus on page 3; pressed again with Enter, a chapter begins there and no page is selected
+
+#### Scenario: On a phone
+- **WHEN** the reader edits in a window 390 px wide, taps a page, the button and "Chapter"
+- **THEN** the line kept one row, the menu lay within the screen, and the name of the new
+  chapter is ready to be typed
+
+### Requirement: Parts are made, renamed and removed by hand
+A part is the level above chapters. "Part" in the menu of levels SHALL start one at the
+selected page, and the "…" menu of a chapter of the one PDF shown SHALL hold "Start a part
+here", which starts one at the page where that chapter begins; the menu of no other heading
+SHALL hold it. A part SHALL take the chapters from its page up to the next part, or to the end,
+and both entries SHALL name them before the press ("Pages 23–36, over “Passages” and
+“Backups”"). The chapters before the first part SHALL stay chapters outside any part; no part
+SHALL be made up for them. Every chapter SHALL keep its colour, its sections and its pages. In
+a part, "Part" SHALL start a second one that takes the chapters from there on. Where the page
+lies in a chapter, the part SHALL end that chapter as a new chapter would, and the pages up to
+the next chapter SHALL lie in the part, so that a PDF can be worked through page by page; where
+that chapter goes on with a section after the page, no part SHALL start, and the menu SHALL say
+so and name the chapter and that section, since the section would lose its chapter. Where a
+part begins at the page already, none SHALL start. Outside any chapter (in a PDF without
+headings, before the first chapter, directly in a part) a part SHALL start and hold the pages
+until chapters are started in it. A chapter SHALL be startable on the page where its part
+begins. The chapters SHALL need no numbers in their names: the outline says of every heading
+whether it is a part, and the sections file says it in its line `parts:` where the names alone
+would say otherwise; the saved file added again and the list kept on the device SHALL bring
+the parts back as they were. A part SHALL be renamed and removed as any heading (see "Remove a
+heading"), and every step SHALL be taken back with "Undo". Among several PDFs shown as one each
+PDF is the first level and takes the colour: no part and no chapter SHALL be started there,
+"Part" and "Chapter" in the menu SHALL say so, and the other levels SHALL be named as they show
+there (the first level of a PDF is a section); a part a PDF holds SHALL be one again where the
+PDF is shown alone.
+
+#### Scenario: From the menu of a chapter
+- **WHEN** a PDF has the chapters "Networks", "Storage", "Passages" and "Backups", none with a
+  number, and the reader chooses "Start a part here" on "Passages" and types "At sea"
+- **THEN** the entry said "over “Passages” and “Backups”" before, "At sea" is a part over these
+  two, "Networks" and "Storage" are chapters outside any part, and the menu of a section holds
+  no such entry
+
+#### Scenario: A second part
+- **WHEN** the reader then starts a part at "Networks"
+- **THEN** it takes "Networks" and "Storage", up to "At sea"
+
+#### Scenario: Page by page
+- **WHEN** in a PDF without headings the reader starts a part at page 1, chapters at pages 3 and
+  13, and a part at page 23
+- **THEN** the second part begins at page 23 and ends the chapter that began at page 13
+
+#### Scenario: A chapter that goes on
+- **WHEN** the selected page lies in the chapter "Networks" before its section "Layers"
+- **THEN** "Part" is not available and says "The chapter “Networks” goes on with “Layers”: a
+  part starts where a chapter starts."
+
+#### Scenario: Part and chapter on one page
+- **WHEN** the reader starts a part at page 10 and selects page 10 again
+- **THEN** "Chapter" is available and says "In" that part, and started, the part and its first
+  chapter begin at page 10
+
+#### Scenario: Saved, kept and brought back
+- **WHEN** parts were made over chapters without numbers, and the reader saves and adds the
+  file again with the PDF, or reloads the page with "Keep on this device" on
+- **THEN** the file holds a line `parts:` with the pages of the parts, the same parts stand
+  over the same chapters, and a heading started then is counted from them
+
+#### Scenario: Several PDFs
+- **WHEN** an overview of two PDFs is edited and the reader opens the menu at the second page
+  of the first
+- **THEN** "Part" and "Chapter" say "Among several PDFs each PDF is the first level.", and
+  "Section" starts a heading below the heading of that PDF
 
 ### Requirement: The heading of a PDF in a joined overview
 In an overview of several PDFs, renaming the heading of a PDF SHALL change what that PDF is
@@ -333,7 +477,7 @@ Sections that the dialog adds, replaces or removes while editing SHALL be one st
 "Undo" for it, and the changes made before it SHALL still be taken back after it.
 
 #### Scenario: An answer while editing
-- **WHEN** the reader renames a heading, and "Ask for sections" in the line replaces the sections
+- **WHEN** the reader renames a heading, and "Sections with AI" in the line replaces the sections
 - **THEN** the line says what was added and no longer the renaming, exactly one "Undo" is in
   view, and it brings the renamed heading back, and pressed again the old name
 
@@ -376,8 +520,9 @@ the text of a sections file, and how many changes can still be taken back.
 - **THEN** one event is fired whose text holds `file: talk.pdf` and the new name
 
 ### Requirement: The changes keep an outline valid
-The pure logic SHALL offer the four changes on the list of a PDF's entries, usable without a
-user interface. After each, levels SHALL start at the first and never skip one, page numbers
+The pure logic SHALL offer the changes on the list of a PDF's entries, usable without a
+user interface: a heading renamed, moved a level, removed, and started at a page on a level or
+as a part, with the levels a page allows and what a heading started there would hold. After each, levels SHALL start at the first and never skip one, page numbers
 SHALL never go down, and every heading SHALL have a name. A change that would break this SHALL
 be refused with a reason, and the list SHALL be unchanged. The outline made of the list SHALL,
 read again, give the same headings over the same pages, with the same titles of the pages.
@@ -395,7 +540,7 @@ read again, give the same headings over the same pages, with the same titles of 
 "Edit" SHALL stand for every PDF shown. A PDF without any heading SHALL be editable: its first
 section is started at a page, and "Add sections" stays in the toolbar as the way to an
 assistant's answer. In a PDF whose bookmarks name several parts of one page, editing SHALL hold
-the line with "Tag", "Ask for tags", "Done" and "Undo", for its tags (see `reader-tags`),
+the line with "Tag", "Tags with AI", "Done" and "Undo", for its tags (see `reader-tags`),
 and nothing that changes headings.
 
 #### Scenario: No headings

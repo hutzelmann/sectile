@@ -46,8 +46,13 @@ the viewer's files, has the licences of everything shipped.
 - A PDF without bookmarks gets sections from an AI assistant of your choice: you copy a prompt
   and attach the PDF, which is sent to the assistant and may leave your device. sectile
   contacts no service itself.
+- "Add sections" offers both ways: by hand, or with AI.
 - **Edit** corrects headings where you see them: rename, move a level up or down, remove, or
   select a page and start one there with "Section here", or press `S` on it. The PDF is never changed, and "Undo" takes each step back.
+- The button beside "Section here" chooses the level: part, chapter, section or below. Each
+  says where it lands before it is pressed.
+- Parts, the level above chapters, are made by hand: at a page, or from the menu of the chapter
+  a part begins with. The sections file keeps them.
 - Pages without bookmarks are named by the title read from the page.
 
 **Tags**

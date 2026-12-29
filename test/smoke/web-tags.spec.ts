@@ -318,7 +318,7 @@ test.describe('asking an assistant', () => {
     await page.keyboard.press('Enter');
     // While the tag field is open, "Ask an assistant" in the line asks for tags.
     await expect(shown(page).getByTestId('tag-ask-open')).toHaveCount(0);
-    await expect(shown(page).getByTestId('edit-ask')).toHaveText('Ask for tags');
+    await expect(shown(page).getByTestId('edit-ask')).toHaveText('Tags with AI');
     await shown(page).getByTestId('edit-ask').click();
     await expect(shown(page).getByTestId('tag-ask')).toBeVisible();
     await expect(shown(page).getByTestId('tag-ask').getByRole('heading')).toHaveText('Add tags with an assistant');
@@ -497,7 +497,7 @@ test.describe('on touch', () => {
     await shown(page).getByTestId('tags-edit').tap();
     await shown(page).getByTestId('edit-tag').tap();
     // The button for the assistant says what it asks for, and the buttons of the line keep one row.
-    await expect(shown(page).getByTestId('edit-ask')).toHaveText('Ask for sections');
+    await expect(shown(page).getByTestId('edit-ask')).toHaveText('Sections with AI');
     const tops = await Promise.all(['edit-tag', 'edit-ask', 'edit-undo', 'edit-done'].map(async (id) => (await shown(page).getByTestId(id).boundingBox())!.y));
     expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(12);
     await thumbs(page).nth(0).tap();

@@ -63,6 +63,8 @@ export class SectileStructure extends LitElement {
     added: { attribute: false },
     only: { attribute: false },
     byHand: { attribute: false },
+    ways: { attribute: false },
+    back: { attribute: false },
     keeps: { attribute: false },
     changing: { state: true },
     saved: { state: true },
@@ -102,6 +104,10 @@ export class SectileStructure extends LitElement {
   declare only: 'all' | 'others';
   /** The reader can change sections by hand here: a new answer replaces that too, and says so. */
   declare byHand: boolean;
+  /** The two ways to sections, by hand and with an assistant, stand in the place of the steps. */
+  declare ways: boolean;
+  /** The steps were chosen among the two ways: "Back" leads to them again. */
+  declare back: boolean;
   /** The page around the viewer keeps the sections, and this sentence says how; null: they are saved here, as a file. */
   declare keeps: string | null;
   /** The reader asked to replace the sections shown. */
@@ -129,6 +135,8 @@ export class SectileStructure extends LitElement {
     this.added = 0;
     this.only = 'all';
     this.byHand = false;
+    this.ways = false;
+    this.back = false;
     this.keeps = null;
     this.changing = false;
   }
@@ -146,7 +154,7 @@ export class SectileStructure extends LitElement {
     }
     if (this.given) {
       return html`${this.#result()}
-        <div class="actions"><button data-testid="sections-change" @click=${() => { this.changing = true; void this.focusStep(); }}>Ask for other sections</button></div>`;
+        <div class="actions"><button data-testid="sections-change" @click=${() => { this.changing = true; void this.focusStep(); }}>Other sections with AI</button></div>`;
     }
     const lacking = missingNeeds(facts).includes('sections');
     return html`
@@ -154,7 +162,22 @@ export class SectileStructure extends LitElement {
         <p data-testid="structure-lack"><strong>This PDF has no sections.</strong> ${bookmarkSentence(facts)}
           With sections you get a table of contents, a colour for each chapter, and sections you can collapse.</p>`
         : this.#warnings()}
-      ${this.#prompt(facts)}`;
+      ${this.ways ? this.#ways() : html`${this.#back()}${this.#prompt(facts)}`}`;
+  }
+
+  /** The two ways to sections, of equal rank, each with what it takes. */
+  #ways(): TemplateResult {
+    return html`<div class="ways" role="group" aria-label="Two ways to add sections">
+      <button data-testid="way-hand" @click=${() => this.#tell('way', 'hand')}><strong>By hand</strong>
+        <span>Select a page, start a chapter or section there, type its name. Good for a few headings.</span></button>
+      <button data-testid="way-ai" @click=${() => this.#tell('way', 'ai')}><strong>With AI</strong>
+        <span>You give a prompt to an assistant of your choice and paste its answer. The PDF, or text from it, is sent there. Good for many pages.</span></button>
+    </div>`;
+  }
+
+  /** From the steps back to the two ways, where they were chosen there. */
+  #back(): TemplateResult | typeof nothing {
+    return this.back ? html`<div class="actions"><button class="back" data-testid="ways-back" title="By hand or with AI" @click=${() => this.#tell('way', 'choice')}>‹ Back</button></div>` : nothing;
   }
 
   /** What a new answer takes with it, where the reader can change sections by hand. */
@@ -162,10 +185,11 @@ export class SectileStructure extends LitElement {
     return this.byHand ? ': what you changed in them by hand is lost' : '';
   }
 
-  /** Puts the focus on the step to do, where the steps are shown. */
-  async focusStep(): Promise<void> {
+  /** Puts the focus on the step to do, where the steps are shown; on the first of the two ways, or on `way`, where those are. */
+  async focusStep(way: 'hand' | 'ai' = 'hand'): Promise<void> {
     await this.updateComplete;
-    await this.renderRoot.querySelector('sectile-ask')?.focusStep();
+    if (this.ways) this.renderRoot.querySelector<HTMLElement>(`[data-testid="way-${way}"]`)?.focus();
+    else await this.renderRoot.querySelector('sectile-ask')?.focusStep();
   }
 
   /** Slides with a title of their own or one read from them: counted as the prompt holds them, so that both numbers agree. */
@@ -222,7 +246,12 @@ export class SectileStructure extends LitElement {
   /** The same steps for several PDFs: one prompt with their names and page counts, one answer for all. */
   #several(pdfs: readonly AskedPdf[]): TemplateResult {
     const of = this.added === pdfs.length ? 'these PDFs' : `${this.added} of these ${pdfs.length} PDFs`;
-    return html`
+    if (this.ways) {
+      const lacking = pdfs.filter((pdf) => !pdf.added && !pdf.sectioned).length;
+      return html`<p data-testid="structure-lack"><strong>${lacking === pdfs.length ? 'These PDFs have' : `${lacking} of these ${pdfs.length} PDFs ${lacking === 1 ? 'has' : 'have'}`} no sections.</strong>
+        With sections you get a table of contents, and sections you can collapse.</p>${this.#ways()}`;
+    }
+    return html`${this.#back()}
       ${this.added === 0 ? html`<p>Chapters and sections for these PDFs: a table of contents, and sections you can collapse.</p>` : html`
         <p data-testid="sections-replace">A new answer replaces the added sections of the PDFs it names${this.#lost}.</p>`}
       <p class="quiet">${askIntro(true)}</p>

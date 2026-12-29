@@ -48,15 +48,78 @@ export const editStyles = `
   cursor: pointer;
 }
 @media (max-width: 600px) {
-  /* Five buttons in one row of a phone: closer together, closer sides, and "Section" without "here". */
+  /* Five buttons in one row of a phone: closer together, closer sides, "Section" without "here" and "Tag" without its icon. */
   .bar-group[data-testid="edit"] {
     gap: 4px;
   }
   .edit-here, .edit-ask, .edit-undo, .edit-done, .bar-group[data-testid="edit"] .edit-tag {
-    padding: 0 8px;
+    padding: 0 7px;
   }
-  .edit-here span {
+  .edit-here span, .bar-group[data-testid="edit"] .edit-tag .icon {
     display: none;
+  }
+  /* A short word alone is still as wide as a finger. */
+  .bar-group[data-testid="edit"] .edit-tag {
+    min-width: 40px;
+    justify-content: center;
+  }
+
+}
+/* "Section here" and the button for its level are one: joined, with the menu below. */
+.edit-split {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+}
+.edit-split .edit-here {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.edit-level {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  min-height: var(--_small);
+  padding: 0;
+  border: 1px solid var(--_border);
+  border-left: 0;
+  border-radius: 0 var(--_radius-small) var(--_radius-small) 0;
+  background: var(--_card);
+  cursor: pointer;
+}
+.edit-level:hover, .edit-level[aria-expanded="true"] {
+  background: var(--_hover);
+}
+.edit-menu.edit-levels {
+  top: calc(100% + 6px);
+  right: 0;
+  box-sizing: border-box;
+  width: min(300px, calc(100vw - 16px));
+  max-width: none;
+  color: var(--_fg);
+}
+.edit-levels-at {
+  margin: 4px 10px;
+  color: var(--_muted);
+  font-size: 11px;
+}
+@media (max-width: 600px) {
+  /* Under the whole line, as wide as it: the menu stays within the screen wherever its button stands. */
+  .bar-group[data-testid="edit"] {
+    position: relative;
+  }
+  .edit-split {
+    position: static;
+  }
+  /* Wide enough for a finger. */
+  .edit-level {
+    width: 32px;
+  }
+  .edit-menu.edit-levels {
+    left: 0;
+    right: 0;
+    width: auto;
   }
 }
 .edit-done {

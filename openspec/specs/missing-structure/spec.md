@@ -47,7 +47,7 @@ read to its end. A feature that needs nothing from the PDF SHALL never be drawn 
 #### Scenario: Pressed
 - **WHEN** the reader presses the contents control of such a PDF, or focuses it and presses Enter
 - **THEN** the dialog "Add sections with an assistant" opens, the focus is on its first step, and no table of
-  contents opens
+  contents opens (where sections can be made by hand, the dialog "Add sections" with both ways, see below)
 
 #### Scenario: A PDF with sections
 - **WHEN** a PDF with headings is shown
@@ -93,6 +93,61 @@ leads back.
 - **WHEN** a PDF has sections and steps but no tags
 - **THEN** no control in the toolbar is marked as missing, there is no button "Add sections",
   and "About this PDF" names tags among what else a PDF can carry
+
+### Requirement: Two ways to sections, by hand and with an assistant
+Where the PDF shown, or one of several PDFs shown as one, has no sections, no copied prompt
+waits for its answer, and an extension says that sections can be made by hand here, the dialog
+SHALL NOT show the prompt first. Titled "Add sections", it SHALL say in one or two sentences
+that there are no sections and what they give, and then offer two buttons of one rank, alike in
+size and look, each with one sentence that says what it takes: "By hand" (select a page, start a
+chapter or section there, type its name; good for a few headings) and "With AI" (the reader
+gives a prompt to an assistant of their choice and pastes its answer; the PDF, or text from it,
+is sent there; good for many pages). The switch "Sections | Tags" SHALL NOT show beside them.
+"By hand" SHALL close the dialog and let the extension begin; "With AI" SHALL show the steps as
+they are, with a button "Back" above them that leads to the two ways again. The focus SHALL
+stand on the first way when the dialog opens, on the step to do after "With AI", and on "With
+AI" after "Back". "Add sections" and the controls that stand in for the table of contents and
+for folding SHALL open the dialog so. It SHALL show the steps at once, without "Back", where
+that choice was made or does not arise: where no extension offers the way by hand; while a
+copied prompt waits for its answer ("Paste the answer"); when the page or an extension opens it
+to change sections, as "Sections with AI" in the line of editing does; and wherever sections
+are shown (the result, a new answer, bookmarks that look wrong), where the way by hand is
+"Edit" in the toolbar. The viewer SHALL know of that way only through the contract for
+extensions.
+
+#### Scenario: Both ways
+- **WHEN** a PDF without sections is shown on a page that installs editing, and the reader
+  presses "Add sections"
+- **THEN** the dialog "Add sections" says that the PDF has no sections and what they give, and
+  holds "By hand" and "With AI" with their sentences, alike in size and look, and no prompt
+
+#### Scenario: By hand
+- **WHEN** the reader presses "By hand"
+- **THEN** the dialog is closed, editing has begun, its line says to select a page and press
+  "Section here", and the keys stand on the first page
+
+#### Scenario: With AI and back
+- **WHEN** the reader presses "With AI" and then "Back"
+- **THEN** the steps showed, titled "Add sections with an assistant", with the focus on "Copy
+  the prompt", and then the two ways again with the focus on "With AI"
+
+#### Scenario: The choice was made
+- **WHEN** a prompt was copied and the dialog is opened with "Paste the answer", or the dialog
+  is opened with "Sections with AI" in the line of editing of a PDF without sections
+- **THEN** it shows the steps, and neither the two ways nor "Back"
+
+#### Scenario: Without editing
+- **WHEN** the same PDF is shown in a viewer without an extension that makes sections by hand
+- **THEN** "Add sections" opens the steps at once
+
+#### Scenario: Several PDFs
+- **WHEN** an overview of two PDFs without sections is shown with editing installed and the
+  reader presses "Add sections"
+- **THEN** the dialog says that these PDFs have no sections and offers both ways
+
+#### Scenario: On a phone
+- **WHEN** the dialog is opened in a window 390 px wide
+- **THEN** both ways are in view, one below the other
 
 ### Requirement: Calm
 The viewer SHALL NOT open the panel by itself and SHALL NOT show a count or a badge for what
@@ -469,7 +524,7 @@ page around the viewer MAY offer the same in a menu. Opened to change the sectio
 the dialog SHALL begin with one line, "A new answer replaces the sections shown.", then hold
 the steps as where there are none yet, and then say quietly where the sections shown come from
 and how they are kept; it SHALL NOT show the result first. Opened otherwise with sections
-shown, it SHALL show the result, and under it a button "Ask for other sections" that leads to
+shown, it SHALL show the result, and under it a button "Other sections with AI" that leads to
 the same steps. For several PDFs the dialog
 SHALL ask for the sections of all of them again, SHALL begin with "A new answer replaces the
 added sections of the PDFs it names.", and SHALL offer after the steps, quietly, to remove the
@@ -521,7 +576,7 @@ A PDF with good bookmarks of its own SHALL have no such entry.
 #### Scenario: Other sections from the result
 - **WHEN** sections were pasted in a viewer without editing and the reader opens the dialog
   with the button "Sections"
-- **THEN** it shows the result and "Ask for other sections"; pressed, the dialog shows "A new
+- **THEN** it shows the result and "Other sections with AI"; pressed, the dialog shows "A new
   answer replaces the sections shown." above the steps, and keeps "Save as file" and "Remove
   sections" below them
 
@@ -702,13 +757,14 @@ heading over slides that carry added words SHALL NOT count.
 Where a page installed editing of sections, the foot of the table of contents SHALL hold
 neither "Edit" nor "Change sections"; in reading it SHALL hold nothing. While editing, a button
 in the line under the toolbar SHALL offer what "Change sections" offered, and SHALL say what
-the assistant is asked for: "Ask for sections". It SHALL
+is written and by whom: "Sections with AI"; no button SHALL say "Ask for" without saying who is
+asked. Its tooltip SHALL say that an assistant of the reader's choice writes them from a prompt. It SHALL
 open the dialog with the steps, at the steps for a new answer where sections were added; the
 dialog SHALL then hold neither the result nor "Remove sections". Where the extension asks an
 assistant for tags too, the switch "Sections | Tags" in the dialog for sections and in the one
 for tags leads to the other. While
 the tag field is open, and where the dialog for sections offers nothing, the button SHALL read
-"Ask for tags" and SHALL open the dialog for tags instead (see `reader-tags`). The foot SHALL then hold only the way to remove
+"Tags with AI" and SHALL open the dialog for tags instead (see `reader-tags`). The foot SHALL then hold only the way to remove
 sections that are not in the PDF, and only where there are such: for one PDF "Remove sections",
 which brings the PDF's own bookmarks back and can be taken back with "Undo"; for several PDFs
 "Remove sections…", which opens the dialog, where it says of which PDFs. A viewer without
@@ -717,7 +773,7 @@ editing SHALL keep "Change sections" at the foot.
 #### Scenario: Added sections, editing installed
 - **WHEN** sections were added to a PDF and the table of contents is open
 - **THEN** the foot holds nothing; after "Edit" in the toolbar it holds "Remove sections"
-  alone, and "Ask for sections" in the line opens the dialog at the steps for a new answer,
+  alone, and "Sections with AI" in the line opens the dialog at the steps for a new answer,
   without a result and without "Remove sections"
 
 #### Scenario: Several PDFs
@@ -727,7 +783,7 @@ editing SHALL keep "Change sections" at the foot.
 
 #### Scenario: The tag field is open
 - **WHEN** the reader has opened the tag field
-- **THEN** the button in the line reads "Ask for tags", and it opens the dialog for
+- **THEN** the button in the line reads "Tags with AI", and it opens the dialog for
   tags, titled "Add tags with an assistant"
 
 #### Scenario: Without editing

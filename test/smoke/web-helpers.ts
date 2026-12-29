@@ -37,6 +37,11 @@ export async function pickOpen(page: Page, name: string): Promise<void> {
   await openOnly(page);
 }
 
+/** In the dialog that first offers both ways to sections: "With AI", which leads to the steps. */
+export async function withAI(page: Page): Promise<void> {
+  await page.locator('sectile-viewer:not([hidden])').getByTestId('way-ai').click();
+}
+
 /** Waits until every card has its first page. */
 export async function covered(page: Page, count: number): Promise<void> {
   await expect(page.locator('[data-testid="card"] canvas')).toHaveCount(count, { timeout: 20000 });

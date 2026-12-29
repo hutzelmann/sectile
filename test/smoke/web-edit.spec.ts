@@ -37,7 +37,7 @@ test('reading is the normal state: nothing to edit shows until "Edit", and "Done
   await expect(line(page)).toHaveText('The PDF itself is not changed.');
   await expect(line(page)).toBeVisible();
   await expect(edit(page)).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('edit-ask')).toHaveText('Ask for sections');
+  await expect(page.getByTestId('edit-ask')).toHaveText('Sections with AI');
   await expect(page.getByTestId('edit-remove-sections')).toHaveText('Remove sections');
   expect(await handles.count()).toBeGreaterThan(4);
   // "Done" stands in the line, in view with the contents closed too.
@@ -152,7 +152,8 @@ test('the table of keys says how a section is started and how editing ends by ke
   await expect(thumb).toBeFocused();
   await page.keyboard.press('s');
   await expect(name(page)).toBeFocused();
-  await expect(line(page)).toHaveText('A section begins at page 5. Type its name.');
+  // The line names the level: the page lay in a chapter without sections, and a chapter starts beside it.
+  await expect(line(page)).toHaveText('A chapter begins at page 5. Type its name.');
   await page.keyboard.type('Sails');
   await page.keyboard.press('Enter');
   await expect.poll(() => headings(page).then((all) => all.at(-1))).toBe('1 Sails');
@@ -260,8 +261,8 @@ test('between the previews: the pencil of a heading leads to its entry, and "Sec
   await here(page).click();
   // Its name is ready to be typed over; a page without a title gets a plain one.
   await expect(name(page)).toBeFocused();
-  await expect(name(page)).toHaveValue('New section');
-  await expect(line(page)).toHaveText('A section begins at page 5. Type its name.');
+  await expect(name(page)).toHaveValue('New chapter');
+  await expect(line(page)).toHaveText('A chapter begins at page 5. Type its name.');
   await page.keyboard.type('Backups');
   await page.keyboard.press('Enter');
   await expect.poll(() => headings(page)).toEqual([...GIVEN, '1 Backups']);
@@ -355,10 +356,10 @@ test.describe('on touch', () => {
     await expect(page.locator('sectile-viewer:not([hidden])').getByRole('button', { name: 'Undo' })).toHaveCount(1);
     await undo(page).tap();
     await expect.poll(() => headings(page)).toEqual(GIVEN);
-    // One row: "Tag", "Section" (without "here", for the width), "Ask for sections", "Done", "Undo", each for a finger.
+    // One row: "Tag", "Section" (without "here", for the width) with the button for its level, "Sections with AI", "Done", "Undo", each for a finger.
     await page.getByTestId('toc-toggle').tap();
     const shown = page.locator('sectile-viewer:not([hidden])');
-    const boxes = await Promise.all(['edit-tag', 'edit-here', 'edit-ask', 'edit-done', 'edit-undo'].map(async (id) => (await shown.getByTestId(id).boundingBox())!));
+    const boxes = await Promise.all(['edit-tag', 'edit-here', 'edit-level', 'edit-ask', 'edit-done', 'edit-undo'].map(async (id) => (await shown.getByTestId(id).boundingBox())!));
     expect(Math.max(...boxes.map((box) => box.y)) - Math.min(...boxes.map((box) => box.y))).toBeLessThan(2);
     expect(Math.min(...boxes.map((box) => box.height))).toBeGreaterThanOrEqual(40);
     await expect(here(page).locator('span')).toBeHidden();

@@ -329,7 +329,7 @@ test.describe('sections from a pasted text', () => {
     await expect(page.getByTestId('sections-warnings')).toHaveCount(0);
     // Under the result, a button leads to the steps for another answer, which say what it replaces.
     await expect(page.getByTestId('sections-replace')).toHaveCount(0);
-    await expect(page.getByTestId('sections-change')).toHaveText('Ask for other sections');
+    await expect(page.getByTestId('sections-change')).toHaveText('Other sections with AI');
     await page.getByTestId('sections-change').click();
     await expect(page.getByTestId('sections-replace')).toHaveText('A new answer replaces the sections shown.');
     await expect(page.getByTestId('sections-result')).toHaveCount(0);

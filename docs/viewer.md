@@ -9,7 +9,8 @@ See also [keys and search](keys.md) and [what a PDF has to hold](any-pdf.md).
 - **Chapters and sections** have a row of their own. A subsection takes none: its pages follow
   in the same row, on a lighter surface under its name.
 - **Parts.** A heading without a number above chapters numbered "1.", "2." is a part: a quiet
-  divider, without a colour. Click it to fold the part.
+  divider, without a colour. Click it to fold the part. On the web page you can
+  [start parts yourself](sections.md#parts), over chapters with or without numbers.
 - **A card** is one page, named by its page label (`2:14`). A page built up in several steps
   is one card; a toolbar button shows every step as a card.
 - **A caption** does not repeat the title of the card before it or of its heading. The tooltip

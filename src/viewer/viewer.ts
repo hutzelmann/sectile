@@ -218,7 +218,7 @@ export class SectileViewer extends LitElement {
     extensions: {
       closePanel: (focus) => element.#surfaces.closePanel(focus),
       tapSelects: () => element.#extensions.tapSelects(), allTags: () => element.#extensions.allTags(), tags: () => element.#extensions.tags(), keys: () => element.#extensions.keys(), tools: () => element.#extensions.tools(),
-      key: (event, where) => element.#extensions.key(event, where), answered: (said, back) => element.#extensions.answered(said, back),
+      key: (event, where) => element.#extensions.key(event, where), answered: (said, back) => element.#extensions.answered(said, back), byHand: () => element.#extensions.byHand(),
       lift: (frame) => element.#extensions.lift(frame),
       filters: () => element.#extensions.filters(),
       document: (deck, was) => element.#extensions.document(deck, was),

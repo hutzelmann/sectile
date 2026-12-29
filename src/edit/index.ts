@@ -9,13 +9,14 @@
  * `sectionsedit` (`SectionsEditDetail`), so that the page can keep the change.
  */
 import type { Decoration, Extension, Target, ViewerContext } from '../viewer/extension.js';
-import { EditState } from './state.js';
+import { toggleLevels } from './levels.js';
+import { EditState, LEVELS } from './state.js';
 import { editStyles } from './styles.js';
 import { tagStyles } from './tagstyles.js';
 import { TagWork } from './tags.js';
 import { showAsk } from './tagask.js';
 import { drawTagFoot, toggleField } from './tagview.js';
-import { PENCIL, begin, drawEntries, drawFoot, drawLine, end } from './view.js';
+import { PENCIL, begin, beginByHand, drawEntries, drawFoot, drawLine, end } from './view.js';
 
 export type { SectionsEditDetail } from './state.js';
 
@@ -48,24 +49,31 @@ function decorate(state: EditState, target: Target): Decoration | null {
   }] };
 }
 
-/** Ctrl+Z or Cmd+Z takes back, in reading as in editing; T opens the tag field, S starts a section at the page that has the focus; Escape closes the field or the menu, then ends editing. */
+/** Ctrl+Z or Cmd+Z takes back, in reading as in editing; T opens the tag field, S starts a section at the page that has the focus, Shift+S opens the levels for it; Escape closes the field or the menu, then ends editing. */
 function key(state: EditState, work: TagWork, event: KeyboardEvent): boolean {
   if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'z') return state.undo();
   if (!state.on) return false;
   const letter = event.ctrlKey || event.metaKey || event.altKey ? '' : event.key.toLowerCase();
   if (letter === 't') toggleField(work, true);
-  else if (letter === 's' && state.offered) {
-    const tile = event.composedPath().find((node) => node instanceof HTMLElement && node.matches('.tile')) as HTMLElement | undefined;
-    state.startHere(tile ? Number(tile.dataset.frame) : undefined);
-  } else if (event.key === 'Escape') escape(state, work);
+  else if (letter === 's' && state.offered) sectionKey(state, event);
+  else if (event.key === 'Escape') escape(state, work);
   else return false;
   return true;
+}
+
+/** S on a page starts a section there; with Shift the level is chosen first, in the menu. */
+function sectionKey(state: EditState, event: KeyboardEvent): void {
+  const tile = event.composedPath().find((node) => node instanceof HTMLElement && node.matches('.tile')) as HTMLElement | undefined;
+  const at = tile ? Number(tile.dataset.frame) : undefined;
+  if (!event.shiftKey) state.startHere(at);
+  else if (state.menu !== LEVELS) toggleLevels(state, at, tile ?? null);
 }
 
 /** Escape closes what is open, the innermost first: the tag field, a menu, then editing. */
 function escape(state: EditState, work: TagWork): void {
   if (work.open) toggleField(work, false);
   else if (state.menu !== null) {
+    // The menu of a row, or the one of the levels: its button has the focus again.
     state.focus = { key: state.menu, what: 'more' };
     state.menu = null;
     state.ctx?.refresh();
@@ -80,7 +88,7 @@ function setup(state: EditState, viewer: ViewerContext): () => void {
   // A press beside an open menu closes it.
   const press = (event: Event) => {
     if (state.menu === null) return;
-    const inside = event.composedPath().some((node) => node instanceof Element && node.matches('.edit-menu, .edit-more, .edit-at-heading'));
+    const inside = event.composedPath().some((node) => node instanceof Element && node.matches('.edit-menu, .edit-more, .edit-level, .edit-at-heading'));
     if (inside) return;
     state.menu = null;
     viewer.refresh();
@@ -118,6 +126,7 @@ export function editing(options: EditingOptions = {}): EditingExtension {
       ['`F2`', 'while editing, on a heading of the table of contents: renames it; `Enter` keeps, `Esc` leaves'],
       ['`T`', 'while editing: opens the field for the tags of the selected pages'],
       ['`S`', 'while editing, on a page: starts a section there, as “Section here” does at the first selected page'],
+      ['`Shift` `S`', 'while editing, on a page: opens the levels for a heading there: part, chapter, section or below'],
       ['`Esc`', 'while editing: ends it, once no name is typed and no menu or field is open'],
       ['`Ctrl` `Z`', 'undoes the last change to the sections or tags'],
     ],
@@ -136,6 +145,8 @@ export function editing(options: EditingOptions = {}): EditingExtension {
     },
     contents: {
       sections: true,
+      // Where headings can be changed here, also the first is started here.
+      byHand: () => (state.deck && state.offered ? () => beginByHand(state) : null),
       foot: (host) => drawFoot(state, host),
       entries: (host) => drawEntries(state, host),
       replaces: () => state.on && state.offered,

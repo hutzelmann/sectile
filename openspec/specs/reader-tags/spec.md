@@ -300,7 +300,7 @@ sections: the title, a cross that closes it, Escape and a press beside it, and t
 "Sections | Tags" that leads to the other one where sections can be asked for (see
 `missing-structure`). The button for the assistant in the line of editing SHALL open it while
 the tag field is open and where the dialog for sections offers nothing, and SHALL then read
-"Ask for tags"; the tag field itself SHALL hold no way to it. What the answer gives
+"Tags with AI"; the tag field itself SHALL hold no way to it. What the answer gives
 and the button that takes it, "Use these tags", SHALL stand in one box as in the dialog for
 sections, and what is wrong in the answer in boxes of the same look. Its introduction SHALL say in few words that an AI assistant writes them, that
 the PDF is not changed, and that an answer adds tags and takes none away; the three steps say
@@ -312,7 +312,7 @@ SHALL NOT say that sectile contacts no service or that nothing leaves through se
 sentences about what is sent SHALL be those of the sections dialog.
 
 #### Scenario: Opened from the line
-- **WHEN** the tag field is open and the reader presses "Ask for tags" in the line
+- **WHEN** the tag field is open and the reader presses "Tags with AI" in the line
 - **THEN** the dialog "Add tags with an assistant" opens with "Tags" pressed and reads "An AI assistant writes them. The PDF is not
   changed. An answer adds tags and takes none away."; its first step holds the field for the
   tags wanted and "Attach the PDF yourself", chosen

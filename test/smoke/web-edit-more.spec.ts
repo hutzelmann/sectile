@@ -63,7 +63,7 @@ test.describe('a joined overview', () => {
     expect(await top()).not.toBe('1/1');
     await page.setViewportSize({ width: 1280, height: 800 });
     // The line asks an assistant; of several PDFs the dialog removes sections, where it says of which.
-    await expect(page.getByTestId('edit-ask')).toHaveText('Ask for sections');
+    await expect(page.getByTestId('edit-ask')).toHaveText('Sections with AI');
     await expect(page.getByTestId('edit-remove-sections')).toHaveText('Remove sections…');
     await page.getByTestId('edit-remove-sections').click();
     await expect(page.getByTestId('sections-remove')).toBeVisible();

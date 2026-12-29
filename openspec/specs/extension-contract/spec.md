@@ -204,7 +204,9 @@ note after sections were added SHALL end with it.
 An extension SHALL be able to draw at the foot of the table of contents, and to draw the
 entries of the table of contents in the place of the viewer's own for as long as it says so.
 It SHALL be able to say that it offers the way to change sections itself; the viewer SHALL then
-not draw its own entry for that at the foot. It SHALL be able to open and close the table of
+not draw its own entry for that at the foot. It SHALL be able to say, for the PDF shown, that
+sections can be made by hand and what begins that: the dialog for sections then first offers
+both ways (see `missing-structure`), and calls it once it has closed for that way. It SHALL be able to open and close the table of
 contents. Without such an extension the table of contents SHALL be as before.
 
 #### Scenario: A foot

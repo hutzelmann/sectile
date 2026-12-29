@@ -3,6 +3,15 @@
 A PDF without bookmarks, or with one flat bookmark per page, has no headings: no table of
 contents, no colour per chapter, nothing to fold. The viewer then offers **Add sections**.
 
+On the web page that button offers two ways:
+
+- **By hand:** select a page, start a chapter or section there, type its name. Good for a few
+  headings. Editing begins; see [Correct a heading yourself](#correct-a-heading-yourself).
+- **With AI:** the steps below. Good for many pages. **Back** leads to the two ways again.
+
+Where a page does not let you edit, and once you have copied a prompt, the button leads to the
+steps at once.
+
 ## Add sections with an AI assistant
 
 sectile writes a prompt. You give it to an assistant of your choice, with the PDF or with text
@@ -24,14 +33,14 @@ bring the answer back, in three steps:
    another PDF and fits this one is taken, with a warning that names both.
 
 The PDF is not changed, and sectile keeps nothing. The **Sections** button then has **Save as
-file**, which gives you `<name>.sections.txt` to add next time, **Ask for other sections** and
+file**, which gives you `<name>.sections.txt` to add next time, **Other sections with AI** and
 **Remove sections**. It also stands where a PDF's own bookmarks look wrong, such as a chapter
 for every page. On the web page the dialog has no **Save as file**: **Save** at the top of the
 list keeps the sections, with everything else you did there.
 
 Sections that were added can be changed wherever you see them: **Change sections** stands at
-the foot of the table of contents (on the web page: **Edit** in the toolbar, then **Ask for
-sections**). The dialog then begins with the steps, under one line that says what a new answer
+the foot of the table of contents (on the web page: **Edit** in the toolbar, then **Sections
+with AI**). The dialog then begins with the steps, under one line that says what a new answer
 replaces. A new answer replaces the sections it is for, and **Undo**
 brings the ones before back. A PDF with good bookmarks of its own has no such entry.
 
@@ -45,7 +54,7 @@ Press **Edit** at the end of the toolbar. The table of contents opens (in a narr
 it would cover the pages, it stays as it is; **Done** closes it again unless you had it open), a line under the toolbar says **Editing**, and then:
 
 - every heading has a **…** menu: **Rename**, **One level up**, **One level down**, **Remove
-  heading**. What is not possible says why;
+  heading**, and on a chapter **Start a part here**. What is not possible says why;
 - a double click on a heading, or `F2`, renames it in place: `Enter` keeps the name, `Esc`
   leaves it as it was;
 - a heading between the pages has a pencil that leads to its entry;
@@ -53,20 +62,27 @@ it would cover the pages, it stays as it is; **Done** closes it again unless you
   (**Section** on a phone). The section starts at that page, at the first of several, named by
   the page until you type another name. By keyboard, `S` on a page starts it there at once.
   On a phone the table of contents closes once the name is given, and the pages are free for
-  the next section.
+  the next section;
+- the small button joined to **Section here** opens the levels: **Part**, **Chapter**,
+  **Section**, **Subsection**, and deeper ones where the page lies that deep. Each says where
+  it lands before you press it, such as "In “Flour”, pages 12–19, over “Types” and “Rye”"; the
+  one **Section here** takes carries its key `S`. What cannot be is greyed and says why: no
+  level is skipped, and where a heading begins at the page, a new one stands above it or
+  directly below it. `Shift+S` on a page opens the levels for that page.
 
 The line says what you did and holds **Tag** (for [tags of your own](tags.md#add-your-own-tags)),
-**Section here**, **Ask for sections**, **Done** and **Undo**. **Undo** undoes step by step (`Ctrl+Z`, on a Mac
+**Section here** with its levels, **Sections with AI**, **Done** and **Undo**. **Undo** undoes step by step (`Ctrl+Z`, on a Mac
 `Cmd+Z`). **Done** ends editing, and so do `Esc` and **Edit** pressed again; nothing is
 discarded, and a note says once that the changes are not saved yet.
 
 - One level down puts a heading below the heading before it; one level up puts it beside the
   heading it was under. Its sub-headings go with it.
-- A removed heading leaves its pages: they join what stands before.
+- A removed heading leaves its pages: they join what stands before. A removed part leaves its
+  chapters: they join the part before it, or stand outside any part.
 - A name changes no level: a chapter stays a chapter whatever number you give it or take from
   it, and a [part](viewer.md#headings-and-cards) stays a part. A heading you move is a chapter or a
-  section, never a part. A saved sections file says so in a line `parts:`, where the names
-  alone would be read otherwise.
+  section, never a part, and a chapter does not move up out of its part. A saved sections file
+  says so in a line `parts:`, where the names alone would be read otherwise.
 - The PDF itself is never changed. Its headings become sections that you added, also where
   they came from its own bookmarks; **Restore the PDF’s own sections**, below the table of
   contents while you edit, brings those back.
@@ -75,11 +91,12 @@ discarded, and a note says once that the changes are not saved yet.
   heading**, and the PDF is then called like that chapter. A PDF called like its one chapter
   keeps that name when you give it a second chapter.
 - **Section here** starts a heading on the level of the heading the page lies under; before the
-  first section of a chapter it starts a section of that chapter. **One level down** does the
-  rest.
+  first section of a chapter it starts a section of that chapter, and directly in a part a
+  chapter of that part. The line says what began: "A chapter begins at page 5." For another
+  level, open the levels beside it.
 - A PDF without any heading can be edited too: **Section here** at a selected page starts its first
   section.
-- **Ask for sections** in the line leads to the steps for a new answer, in the dialog
+- **Sections with AI** in the line leads to the steps for a new answer, in the dialog
   **Change sections with an assistant**; **Sections | Tags** at the top of that dialog switches
   to the steps for tags. A new answer replaces the sections shown, and what you changed in them
   by hand is lost; the dialog says so in its first line.
@@ -87,6 +104,26 @@ discarded, and a note says once that the changes are not saved yet.
   added. For several PDFs it reads **Remove sections…** and opens the dialog, which says for
   which PDFs.
 - Not yet: a PDF whose bookmarks name several parts of one page.
+
+### Parts
+
+A part is the level above chapters, as "Part I" over the chapters of a book. Start one with
+**Part** in the levels beside **Section here**, or with **Start a part here** in the **…** menu
+of a chapter, since a part begins where a chapter begins. Both say before which chapters the
+part takes.
+
+- A part takes the chapters from its page up to the next part, or to the end. The chapters
+  before the first part stay as they are, outside any part.
+- To give a PDF with chapters its parts, start one at the chapter each part begins with. To
+  build top down in a PDF without headings, start the parts first and the chapters in them;
+  or go page by page: a part started in a chapter ends that chapter, as a new chapter would.
+  Only where the chapter goes on with a section after that page no part starts there: start a
+  chapter first.
+- A part and its first chapter may begin on one page.
+- The chapters need no numbers. The saved file says where the parts are, in its line `parts:`.
+- Chapters keep their colours; a part has none. **About** lists each part above its chapters.
+- **Remove heading** on a part leaves its chapters, and **Undo** takes every step back.
+- Not in several PDFs shown as one: there each PDF is the first level.
 
 In the list, **Rename** in the **…** menu of a PDF says what the PDF is called, there and in an
 overview.

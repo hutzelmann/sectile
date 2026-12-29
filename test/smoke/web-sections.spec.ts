@@ -76,6 +76,7 @@ test.describe('a sections file on the web page', () => {
     await openOnly(page);
     const viewer = page.locator('sectile-viewer:not([hidden])');
     await page.getByTestId('toc-toggle').click();
+    await viewer.getByTestId('way-ai').click();
     await page.getByTestId('sections-text').fill(TEXT);
     await page.getByTestId('sections-show').click();
     // The dialog says where the sections are kept: the page saves them, not the viewer.

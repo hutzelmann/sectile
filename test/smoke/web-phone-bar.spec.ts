@@ -67,6 +67,7 @@ for (const width of [360, 390, 430]) {
         await expect(shown.getByTestId('sections-add').filter({ hasText: 'Add sections' })).toHaveCount(state.add ? 1 : 0);
         if (state.copied) {
           await shown.getByTestId('sections-add').click();
+          await shown.getByTestId('way-ai').click();
           await shown.getByTestId('prompt-copy').click();
           await page.keyboard.press('Escape');
           await expect(shown.getByTestId('sections-add')).toHaveText('Paste answer');

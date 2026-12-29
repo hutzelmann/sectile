@@ -214,6 +214,15 @@ export class ExtensionHost {
     return this.#collect((ext) => (ext.contents ? { ext, part: ext.contents } : null));
   }
 
+  /** What begins making sections by hand for the PDF shown, where an extension offers that; else null. */
+  byHand(): (() => void) | null {
+    for (const { ext, part } of this.contents()) {
+      const begin = this.guard(ext, () => part.byHand?.() ?? null, null);
+      if (begin) return () => this.guard(ext, begin, undefined);
+    }
+    return null;
+  }
+
   /** The extension that draws the entries of the table of contents itself now, if one does. */
   contentsBy(): Extension | null {
     return this.contents().find(({ ext, part }) => part.entries && this.guard(ext, () => part.replaces?.() === true, false))?.ext ?? null;

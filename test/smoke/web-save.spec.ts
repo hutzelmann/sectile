@@ -144,6 +144,7 @@ test('while a PDF is shown, "All PDFs" carries the dot of work not saved, and lo
   await expect(all).toHaveAccessibleName('All PDFs');
   // Sections from an assistant, added in the open PDF, are work not saved as well.
   await shown.getByTestId('sections-add').click();
+  await shown.getByTestId('way-ai').click();
   await shown.getByTestId('sections-text').fill('sectile: 1\nfile: plain.pdf\npages: 5\n1 Start\n  2 First\n3 End\n');
   await shown.getByTestId('sections-show').click();
   await expect(all).toHaveAttribute('data-state', 'unsaved');

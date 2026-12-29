@@ -62,8 +62,10 @@ function answerSaid(items: Parameters<typeof headingsWords>[0], replaced: boolea
 export class Missing implements ReactiveController {
   readonly #parts: ViewerParts;
 
-  /** `open`: the panel is shown, opened by this; null while it is closed. */
-  readonly state: { open: Opener | null };
+  /** `open`: the panel is shown, opened by this; null while it is closed. `steps`: it shows the steps for an assistant's answer, also where it could offer the two ways first. */
+  readonly state: { open: Opener | null; steps: boolean };
+  /** The steps were chosen among the two ways: they offer the way back. */
+  #chose = false;
   /** The panel was opened for this PDF: it stays in the grid, hidden, and keeps what is typed. */
   #used = false;
   #opener: Opener | null = null;
@@ -89,7 +91,7 @@ export class Missing implements ReactiveController {
 
   constructor(parts: ViewerParts) {
     this.#parts = parts;
-    this.state = drawn(parts, { open: null as Opener | null });
+    this.state = drawn(parts, { open: null as Opener | null, steps: false });
     parts.host.addController(this);
   }
 
@@ -213,12 +215,40 @@ export class Missing implements ReactiveController {
     return entry === null ? null : ({ ask: 'add', paste: 'answer', have: 'change' } as const)[entry];
   }
 
-  /** Opens the dialog for the host page; false where it has nothing to offer. */
+  /** Opens the dialog for the host page; false where it has nothing to offer. With `change` it shows the steps at once: who asks so has chosen the assistant. */
   open(change = false): boolean {
     if (this.#entry === null) return false;
-    if (this.state.open === null) this.#open(change && this.#entry === 'have' ? 'change' : 'add');
+    if (this.state.open === null) this.#open(change && this.#entry === 'have' ? 'change' : 'add', change);
     return true;
   }
+
+  /** What begins making sections by hand, where the PDF has none, no answer is awaited and an extension offers it: the dialog then offers both ways. */
+  get #hand(): (() => void) | null {
+    return this.#entry === 'ask' ? this.#parts.extensions.byHand() : null;
+  }
+
+  /** What the dialog shows: both ways until one is chosen, else the steps, with the way back where they were chosen; and how it is headed. */
+  get #shows(): { ways: boolean; back: boolean; title: string } {
+    const hand = this.#hand !== null;
+    const ways = hand && !this.state.steps;
+    return { ways, back: hand && this.#chose, title: ways ? 'Add sections' : `${this.offer === 'change' ? 'Change' : 'Add'} sections with an assistant` };
+  }
+
+  /** The reader chose among the two ways: by hand the dialog goes and editing begins; `ai` shows the steps, `choice` the two ways again. */
+  #way = (event: CustomEvent<'hand' | 'ai' | 'choice'>): void => {
+    const way = event.detail;
+    const hand = this.#hand;
+    if (way === 'hand') {
+      this.close(false);
+      // Once the dialog has closed, which gives the focus back to its opener.
+      void this.#parts.host.updateComplete.then(() => hand?.());
+      return;
+    }
+    this.state.steps = this.#chose = way === 'ai';
+    const steps = event.currentTarget as HTMLElementTagNameMap['sectile-structure'];
+    // Once it is told which of the two it shows.
+    void this.#parts.host.updateComplete.then(() => steps.focusStep('ai'));
+  };
 
   /** The button of its own, with icon and words, beside the contents. */
   addButton(): TemplateResult | typeof nothing {
@@ -257,8 +287,10 @@ export class Missing implements ReactiveController {
     else this.#open(by);
   }
 
-  #open(by: Opener): void {
+  #open(by: Opener, steps = false): void {
     const { panels } = this.#parts;
+    this.state.steps = steps;
+    this.#chose = false;
     // One thing to read at a time.
     panels.state.info = false;
     panels.state.options = false;
@@ -335,19 +367,19 @@ export class Missing implements ReactiveController {
     if (!asked && !facts) return nothing;
     // Where an extension asks an assistant for tags too, the dialog leads there.
     const tags = this.#parts.extensions.tags().find(({ part }) => part.ask)?.part;
-    const title = `${this.offer === 'change' ? 'Change' : 'Add'} sections with an assistant`;
+    const { ways, back, title } = this.#shows;
     const byHand = this.#parts.surfaces.contents().some(({ part }) => part.sections);
     const copied = (event: CustomEvent<boolean>) => { this.#copied = event.detail; this.#parts.host.requestUpdate(); };
     return html`<dialog class="sections-dialog assist-dialog" data-testid="structure" aria-labelledby="sections-title"
       @close=${() => { this.close(); }}
       @click=${(event: Event) => { if (event.target === event.currentTarget) this.close(); }}>
       <h2 id="sections-title">${title}</h2>
-      ${tags ? html`<div class="ask-kinds" role="group" aria-label="What the assistant writes">
+      ${tags && !ways ? html`<div class="ask-kinds" role="group" aria-label="What the assistant writes">
         <button aria-pressed="true" data-testid="ask-sections">Sections</button>
         <button aria-pressed="false" data-testid="ask-tags" @click=${() => { this.close(false); tags.ask!(); }}>Tags</button>
       </div>` : nothing}
-      ${asked ? html`<sectile-structure .pdfs=${asked} .byHand=${byHand} .added=${this.#given} @asked=${copied} @answers=${this.#onAnswers} @remove=${this.#removeAll}></sectile-structure>`
-        : html`<sectile-structure .facts=${facts} .byHand=${byHand} .keeps=${this.#parts.host.hostSaves}
+      ${asked ? html`<sectile-structure .pdfs=${asked} .byHand=${byHand} .ways=${ways} .back=${back} @way=${this.#way} .added=${this.#given} @asked=${copied} @answers=${this.#onAnswers} @remove=${this.#removeAll}></sectile-structure>`
+        : html`<sectile-structure .facts=${facts} .byHand=${byHand} .ways=${ways} .back=${back} @way=${this.#way} .keeps=${this.#parts.host.hostSaves}
           .name=${this.#name} .model=${this.#parts.document.model} .texts=${this.#parts.search.progress === 1 ? this.#parts.text.texts : null}
           .titles=${this.#parts.text.titles} .coming=${this.#titlesMayCome} .given=${this.given} .outline=${this.#parts.host.outline} .judged=${this.judged} .note=${this.given === 'pasted' ? this.#pasted!.note : null} .misfit=${this.misfit} @shift=${this.#shift}
           @asked=${copied} @outline=${this.#onOutline} @remove=${this.#remove}></sectile-structure>`}

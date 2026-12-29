@@ -5,6 +5,7 @@
 import { html, nothing, render, type TemplateResult } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { chapterOf } from '../core/model.js';
+import { afterLevels, levelTool, menuKey } from './levels.js';
 import { RESTORE, type Action, type EditState, type Row } from './state.js';
 import type { TagWork } from './tags.js';
 import { showAsk } from './tagask.js';
@@ -35,6 +36,18 @@ export function begin(state: EditState): void {
   // The headings to work on stand in the table of contents: it opens, unless it would lie over the pages.
   if (ctx && first && !state.narrow) state.showContents();
   ctx?.refresh({ keepPlace: true });
+}
+
+/** Chosen in the dialog that offers both ways to sections: editing begins, the line says the first thing to do, and the keys stand on the first page. */
+export function beginByHand(state: EditState): void {
+  if (!state.on) begin(state);
+  const { ctx } = state;
+  if (!ctx) return;
+  const button = state.narrow ? '“Section”' : '“Section here”';
+  state.said = ctx.selection.size > 0 ? `Press ${button}: a chapter or section starts at the selected page.` : `Select a page, then press ${button}: a chapter or section starts there.`;
+  ctx.refresh({ keepPlace: true });
+  // The button of the first page drawn: Space selects it, S starts a section there.
+  ctx.element.shadowRoot?.querySelector<HTMLElement>('.tile .thumb')?.focus({ preventScroll: true });
 }
 
 const toEdit = (viewer: HTMLElement): void => (viewer.shadowRoot?.querySelector<HTMLElement>('[data-testid="edit-tool"]') ?? viewer).focus({ preventScroll: true });
@@ -69,7 +82,7 @@ export function drawFoot(state: EditState, host: HTMLElement): void {
   render(state.on ? editing : nothing, host);
 }
 
-/** The assistant in the line: for tags while their field is open or where sections cannot be asked for, else for sections. */
+/** What the assistant in the line writes: tags while their field is open or where the dialog for sections has nothing to offer, else sections. */
 const asksTags = (state: EditState, work: TagWork): boolean => work.open || !(state.ctx?.element as Sections | undefined)?.sectionsOffer;
 
 function ask(state: EditState, work: TagWork): void {
@@ -80,6 +93,7 @@ const ACTIONS: readonly { action: Action; words: string }[] = [
   { action: 'rename', words: 'Rename' },
   { action: 'up', words: 'One level up' },
   { action: 'down', words: 'One level down' },
+  { action: 'part', words: 'Start a part here' },
   { action: 'remove', words: 'Remove heading' },
 ];
 
@@ -92,31 +106,14 @@ function choose(state: EditState, row: Row, action: Action): void {
   state.ctx?.refresh();
 }
 
-/** Arrow keys move in the menu; Escape closes it and gives its button the focus; Tab leaves it. */
-function menuKey(state: EditState, row: Row, event: KeyboardEvent): void {
-  const element = event.currentTarget as HTMLElement;
-  const items = [...element.querySelectorAll<HTMLElement>('[role="menuitem"]')];
-  const at = items.indexOf((element.getRootNode() as ShadowRoot).activeElement as HTMLElement);
-  const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 }[event.key];
-  if (to !== undefined) items[(to + items.length) % items.length].focus();
-  else if (event.key === 'Escape' || event.key === 'Tab') {
-    state.menu = null;
-    state.focus = event.key === 'Escape' ? { key: row.key, what: 'more' } : null;
-    state.ctx?.refresh();
-    if (event.key === 'Tab') return;
-  } else return;
-  event.preventDefault();
-  event.stopPropagation();
-}
-
 function menu(state: EditState, row: Row): TemplateResult {
   return html`<div class="edit-menu" role="menu" aria-label="Change “${row.heading.title}”" data-testid="edit-menu"
-    @keydown=${(event: KeyboardEvent) => menuKey(state, row, event)}>
+    @keydown=${(event: KeyboardEvent) => menuKey(state, row.key, event)}>
     ${ACTIONS.map(({ action, words }) => {
       const why = state.why(row, action);
       // What can never apply to the heading of a PDF is left out, not explained.
-      if (row.kind === 'pdf' && why) return nothing;
-      const note = why ?? (action === 'remove' ? state.removeNote(row) : null);
+      if ((row.kind === 'pdf' && why) || (action === 'part' && !state.partOffered(row))) return nothing;
+      const note = why ?? state.note(row, action);
       return html`<button role="menuitem" data-action=${action} class=${action === 'remove' ? 'danger' : ''} aria-disabled=${why ? 'true' : 'false'}
         @click=${() => choose(state, row, action)}><span>${words}</span>${action === 'rename' ? html`<kbd>F2</kbd>` : nothing}
         ${note ? html`<small>${note}</small>` : nothing}</button>`;
@@ -215,10 +212,11 @@ export function drawLine(state: EditState, host: HTMLElement, work: TagWork): vo
     <span class="edit-what">${unsafeHTML(PENCIL)}<span>Editing</span></span>
     <span class="edit-said${state.said === null ? ' hint' : ''}" role="status" aria-live="polite" data-testid="edit-said">${state.line}</span>
     ${tagTool(work)}
-    ${state.offered ? html`<button class="edit-here" data-testid="edit-here" title="Start a section at the first selected page (S: at the page the keys stand on)" @click=${() => state.startHere()}>Section<span> here</span></button>` : nothing}
-    <button class="edit-ask" data-testid="edit-ask" aria-haspopup="dialog" title="An AI assistant writes them" @click=${() => ask(state, work)}>Ask for ${asksTags(state, work) ? 'tags' : 'sections'}</button>
+    ${state.offered ? levelTool(state) : nothing}
+    <button class="edit-ask" data-testid="edit-ask" aria-haspopup="dialog" title="An assistant of your choice writes them from a prompt" @click=${() => ask(state, work)}>${asksTags(state, work) ? 'Tags' : 'Sections'} with AI</button>
     <button class="edit-done" data-testid="edit-done" title="Leave editing. Nothing is discarded." @click=${() => end(state)}>Done</button>
     <button class="edit-undo" data-testid="edit-undo" aria-disabled=${none ? 'true' : 'false'} title=${none ? 'Nothing to undo yet' : 'Undo the last change'}
       @click=${() => { state.undo(); }}>Undo</button>`, host);
   afterLine(work, host);
+  afterLevels(state, host);
 }

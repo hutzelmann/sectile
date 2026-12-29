@@ -77,7 +77,7 @@ function listWarnings({ frames, frameOfPage, headings, leafBookmarks }: Document
   if (cut) return [cut];
   if (leafBookmarks === 'heading') {
     if (!hasBare(outline) || !headings.some((heading) => heading.children.length > 0)) return [];
-    return ['Too few pages are on the list, so every line with a title became a heading. Ask for a line for every page, or for headings only.'];
+    return ['Too few pages are on the list, so every line with a title became a heading. Ask the assistant for a line for every page, or for headings only.'];
   }
   const missing = frames.length - listed(outline, frameOfPage).size;
   if (missing <= frames.length * MISSING) return [];

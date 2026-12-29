@@ -1,7 +1,7 @@
 /* What the editing of one viewer knows: whether it is on, the rows it works on, what can be taken back. */
 import type { DocumentModel, Frame, Heading, RawOutlineItem } from '../core/model.js';
 import {
-  canStart, cleanName, entriesOf, loneTop, outlineOfEntries, ownHeadings, removeHeading, renameEntry, shiftLevel, startSection,
+  canStart, cleanName, entriesOf, levelChoices, levelWord, loneTop, outlineOfEntries, ownHeadings, reachOf, removeHeading, renameEntry, shiftLevel, startHeading, startPart,
   type Edited, type OutlineEntry,
 } from '../core/outlineedit.js';
 import type { PageTag } from '../core/pagetags.js';
@@ -58,7 +58,36 @@ interface Back { outline?: RawOutlineItem[] | null; title?: string | null; tags?
 /** One step that can be taken back. `back` is anything that undoes it, not only a change of headings. */
 interface Step { undone: string; back(): void }
 
-export type Action = 'rename' | 'up' | 'down' | 'remove';
+export type Action = 'rename' | 'up' | 'down' | 'remove' | 'part';
+
+/** The key of the menu of levels beside "Section here", where a row's menu has the row's key. */
+export const LEVELS = 'levels';
+
+/** One level a heading started at a page can have, as the menu shows it. */
+export interface LevelItem {
+  /** The level in the PDF's list; 0 for a part. */
+  level: number;
+  /** What the heading will be: "Part", "Chapter", "Section". */
+  word: string;
+  /** Where it lands and what it holds; null where it cannot be. */
+  note: string | null;
+  /** Why it cannot be; null where it can. */
+  why: string | null;
+  /** True for the level "Section here" takes. */
+  usual: boolean;
+  /** True: not among the choices; "Section here" may still take it. */
+  hidden?: true;
+}
+
+/** Among several PDFs each PDF is the first level and has the colour: no part and no chapter is made there. */
+const AMONG = 'Among several PDFs each PDF is the first level.';
+
+/** Names as a menu says them: one, two, or two and how many more. */
+function named(names: readonly string[]): string {
+  const quoted = names.slice(0, 2).map((name) => `“${name}”`);
+  if (names.length <= 2) return quoted.join(' and ');
+  return `${quoted.join(', ')} and ${names.length - 2} more`;
+}
 
 /** Below this width the viewer is as narrow as a phone, and the table of contents lies over the pages. */
 const NARROW = 640;
@@ -88,6 +117,9 @@ export class EditState {
   /** The row whose menu is open, and the row whose name is typed, by their keys. */
   menu: string | null = null;
   renaming: string | null = null;
+  /** The page the menu of levels was opened at with a key, and what gets the focus back then; else it is for the first page selected. */
+  menuAt: number | undefined = undefined;
+  menuBack: HTMLElement | null = null;
   /** What happened last, for the line; null: the hint. */
   said: string | null = null;
   /** What gets the focus once the rows are drawn anew: a row's key and which of its controls. */
@@ -207,6 +239,7 @@ export class EditState {
     const pdf = this.#pdf(row.source);
     if (!pdf?.entries || !row.editable) return 'The headings of this PDF cannot be changed.';
     if (action === 'rename') return null;
+    if (action === 'part') return this.#part(row)?.why ?? null;
     if (row.kind === 'pdf') return this.#whyPdf(pdf, action);
     const result = this.#changed(pdf.entries, row.at, action);
     if (!('why' in result)) return null;
@@ -220,11 +253,25 @@ export class EditState {
     return loneTop(pdf.entries!) >= 0 ? null : 'Each PDF keeps one heading, and this one has several chapters below it. Rename it instead.';
   }
 
-  /** What removing the heading of a PDF does, said before it is done; null for any other row. */
-  removeNote(row: Row): string | null {
+  /** What an action does, said in the menu before it is done: removing the heading of a PDF or a part, starting a part; null where nothing is to say. */
+  note(row: Row, action: Action): string | null {
     const pdf = this.#pdf(row.source);
-    if (row.kind !== 'pdf' || !pdf?.entries || this.why(row, 'remove')) return null;
-    return `The PDF is then called “${pdf.entries[loneTop(pdf.entries)].title}”.`;
+    if (!pdf?.entries || this.why(row, action)) return null;
+    if (action === 'part') return this.#part(row)?.note ?? null;
+    if (action !== 'remove') return null;
+    if (row.kind === 'pdf') return `The PDF is then called “${pdf.entries[loneTop(pdf.entries)].title}”.`;
+    return row.heading.rank === 0 ? 'Its chapters stay.' : null;
+  }
+
+  /** "Start a part here" stands in the menu of a chapter of the one PDF shown: a part begins where a chapter begins. */
+  partOffered(row: Row): boolean {
+    return row.kind === 'own' && row.heading.rank === 1 && this.deck?.sources.length === 1;
+  }
+
+  /** The part that can start where a row's heading begins. */
+  #part(row: Row): LevelItem | null {
+    const frame = this.deck?.model.frames[row.heading.frameIndex];
+    return (frame && this.#choices(frame).find((each) => each.level === 0)) ?? null;
   }
 
   #changed(entries: readonly OutlineEntry[], at: number, action: Action): Edited {
@@ -237,6 +284,7 @@ export class EditState {
     const pdf = this.#pdf(row.source);
     if (!pdf?.entries || this.why(row, action)) return;
     const { title } = row.heading;
+    if (action === 'part') return this.startHere(row.heading.frameIndex, 0);
     if (row.kind === 'pdf') {
       const name = pdf.entries[loneTop(pdf.entries)].title;
       this.#apply(row.source, { title: name }, 'title', `“${title}” is removed: the PDF is called “${name}”.`, `“${title}” heads the PDF again.`, `${row.source}:pdf`);
@@ -244,7 +292,7 @@ export class EditState {
     }
     const result = this.#changed(pdf.entries, row.at, action);
     if ('why' in result) return;
-    const said = action === 'remove' ? `“${title}” is removed. Its pages stay.` : `“${title}” is one level ${action}.`;
+    const said = action === 'remove' ? `“${title}” is removed. Its ${row.heading.rank === 0 ? 'chapters' : 'pages'} stay.` : `“${title}” is one level ${action}.`;
     const key = action === 'remove' ? this.#keyNear(row) : `${row.source}:${result.at}`;
     this.#apply(row.source, { outline: outlineOfEntries(result.entries), ...this.#named(pdf, result.entries) }, action === 'remove' ? 'remove' : 'level', said,
       action === 'remove' ? `“${title}” is a heading again.` : `“${title}” is back on the level it had.`, key);
@@ -322,24 +370,74 @@ export class EditState {
     return canStart(pdf.entries, frame.pages[0]) && pdf.top?.frameIndex !== frame.index ? null : `A section begins at page ${frame.label} already.`;
   }
 
-  /** "Section here": starts a section at the page `at` (the one a key was pressed on), else at the first page selected; its name is the page's title, ready to be typed over. */
-  startHere(at?: number): void {
-    const { ctx, deck } = this;
-    const frame = deck?.model.frames.find((each) => (at === undefined ? ctx?.selection.has(each.index) : each.index === at));
-    const why = frame ? this.#whyNot(frame) : 'Select a page first: the section starts there.';
+  /** The page a new heading is for: the one a key was pressed on or a menu was opened at, else the first selected. */
+  #frameFor(at?: number): Frame | undefined {
+    return this.deck?.model.frames.find((each) => (at === undefined ? this.ctx?.selection.has(each.index) : each.index === at));
+  }
+
+  /** Where a heading started lands and what it holds, in the words of a menu: "In “Flour”, pages 12–19, over “Types” and “Rye”". */
+  #reach(frame: Frame, pdf: Pdf, entries: readonly OutlineEntry[], at: number): string {
+    const { deck } = this;
+    const { last, under, over } = reachOf(entries, at, deck!.sources[frame.source].pages);
+    const end = deck!.model.frames.findLast((each) => each.source === frame.source && each.pages[0] <= last) ?? frame;
+    const pages = end === frame ? `page ${frame.label}` : `pages ${frame.label}–${end.label}`;
+    const within = under ?? pdf.top?.title ?? null;
+    const where = within === null ? pages.replace('p', 'P') : `In “${within}”, ${pages}`;
+    return over.length > 0 ? `${where}, over ${named(over)}` : where;
+  }
+
+  /** Every level a heading at a page can have, with those that cannot be and why. */
+  #choices(frame: Frame): LevelItem[] {
+    const pdf = this.#pdf(frame.source);
+    if (!pdf) return [];
+    const several = pdf.top !== null;
+    // Among several PDFs the first level of a PDF lies below the PDF's heading, unless that heading is its one chapter.
+    const below = several && !pdf.merged ? 1 : 0;
+    const word = (rank: number) => levelWord(rank + below);
+    const blocked = !pdf.entries ? 'The headings of this PDF cannot be changed.' : pdf.top?.frameIndex === frame.index ? 'This page begins its PDF.' : null;
+    return levelChoices(pdf.entries ?? [], frame.pages[0], 'x', below === 1 ? 2 : 3, word).flatMap(({ level, rank, usual, result }): LevelItem[] => {
+      if (several && level === 0) return [0, 1].map((each) => ({ level: -each, word: levelWord(each), note: null, why: AMONG, usual: false }));
+      const why = blocked ?? ('why' in result ? result.why : null);
+      const note = 'why' in result || why ? null : this.#reach(frame, pdf, result.entries, result.at);
+      // The level of a PDF's one chapter is the PDF's own.
+      return [{ level, word: word(rank), note, why, usual: usual && !blocked, ...(pdf.merged && level === 1 ? { hidden: true as const } : {}) }];
+    });
+  }
+
+  /** The levels to choose from for a heading at a page; null while no page is selected. */
+  levels(at?: number): { frame: Frame; items: LevelItem[] } | null {
+    const frame = this.#frameFor(at);
+    return frame ? { frame, items: this.#choices(frame).filter((each) => !each.hidden) } : null;
+  }
+
+  /**
+   * "Section here": starts a heading at the page `at` (the one a key was pressed on), else at the first page selected; its name
+   * is the page's title, ready to be typed over. On `level` where one was chosen (0: a part), else on the level the page lies under.
+   */
+  startHere(at?: number, level?: number): void {
+    const { ctx } = this;
+    const frame = this.#frameFor(at);
+    const item = frame && this.#choices(frame).find((each) => (level === undefined ? each.usual : each.level === level));
+    const why = !frame ? 'Select a page first: the section starts there.' : level === undefined ? this.#whyNot(frame) : item?.why ?? null;
     if (!frame || why) {
       this.said = why;
+      this.menu = null;
       return ctx?.refresh();
     }
+    this.#start(frame, (item?.word ?? 'Section').toLowerCase(), level, at === undefined);
+  }
+
+  /** Starts a heading at a page, called by the page's title or by `word`, with its name ready to be typed over. `selected`: the page was selected for it. */
+  #start(frame: Frame, word: string, level: number | undefined, selected: boolean): void {
     const pdf = this.#pdf(frame.source)!;
-    const name = cleanName(frame.title ?? this.#read[frame.index] ?? '') || 'New section';
-    const result = startSection(pdf.entries!, frame.pages[0], name);
+    const name = cleanName(frame.title ?? this.#read[frame.index] ?? '') || `New ${word}`;
+    const result = level === 0 ? startPart(pdf.entries!, frame.pages[0], name) : startHeading(pdf.entries!, frame.pages[0], name, level);
     if ('why' in result) return;
     const key = `${frame.source}:${result.at}`;
     // The page was selected for this: the next section starts at another.
-    if (at === undefined) ctx!.select([]);
-    this.#apply(frame.source, { outline: outlineOfEntries(result.entries), ...this.#named(pdf, result.entries) }, 'start', `A section begins at page ${frame.label}. Type its name.`,
-      `No section begins at page ${frame.label} any more.`, key);
+    if (selected) this.ctx!.select([]);
+    this.#apply(frame.source, { outline: outlineOfEntries(result.entries), ...this.#named(pdf, result.entries) }, 'start', `A ${word} begins at page ${frame.label}. Type its name.`,
+      `No ${word} begins at page ${frame.label} any more.`, key);
     this.renaming = this.#started = key;
     this.focus = { key, what: 'name' };
     this.showContents();
