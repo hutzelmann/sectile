@@ -1,6 +1,6 @@
 // The command line of `sectile watch`: its help text and the options it reads.
 
-export const WATCH_USAGE = `Usage: sectile watch <folder-or-pdf> [--port N] [--base <folder>] [--keep N] [--quiet <ms>] [--merge <s>] [--done <file>] [--busy <file>] [--spotlight <program>] [--kinds <list>] [--title <name>] [--open]
+export const WATCH_USAGE = `Usage: sectile watch <folder-or-pdf> [--port N] [--base <folder>] [--keep N] [--quiet <ms>] [--merge <s>] [--done <file>] [--busy <file>] [--difftych <program>] [--compare-limit <s>] [--spotlight <program>] [--kinds <list>] [--title <name>] [--open]
 
 Serves the viewer for the PDFs of a folder on http://127.0.0.1:<port>/ and updates open
 pages when a PDF is rebuilt. Pages that changed are flagged against an earlier state:
@@ -18,6 +18,12 @@ the previous build (default), the start of the session, or a state you pinned.
                    For latexmk: --done '<auxdir>/{name}.fdb_latexmk'
   --busy <file>    a file that exists while a build runs, with {name} as above. While it
                    exists the PDF is not taken up.
+  --difftych <program>
+                   the program difftych, which compares two builds (default: the one the
+                   environment variable SECTILE_DIFFTYCH names, else "difftych" in PATH).
+                   Without it changed pages are not flagged.
+  --compare-limit <s>
+                   the most seconds one comparison may take (default 60)
   --spotlight <program>
                    a program that finds where two pages differ. Before and After of a
                    changed page then dim everything else. It is called as
@@ -42,6 +48,7 @@ stops. Nothing is written into the watched folder or the base folder.`;
 
 /** Options that take a text, and what one is told when it is missing. */
 const TEXTS = {
+  '--difftych': ['difftych', 'a program'],
   '--spotlight': ['spotlight', 'a program'],
   '--done': ['done', 'a file name'],
   '--busy': ['busy', 'a file name'],
@@ -56,6 +63,7 @@ const NUMBERS = {
   '--keep': ['keep', 1, true],
   '--quiet': ['quiet', 1, true],
   '--merge': ['merge', 0, false],
+  '--compare-limit': ['compareLimit', 1, true],
 };
 
 function numberOf(option, value, fail) {
@@ -69,7 +77,7 @@ function numberOf(option, value, fail) {
 
 /** The target, the options and the flags of the arguments; `fail` ends the program. */
 export function parseWatchArgs(args, fail) {
-  const parsed = { target: null, open: false, help: false, options: { base: null, done: null, busy: null, spotlight: null, kinds: null, title: null } };
+  const parsed = { target: null, open: false, help: false, options: { base: null, done: null, busy: null, difftych: null, spotlight: null, kinds: null, title: null } };
   for (let i = 0; i < args.length && !parsed.help; i++) {
     const arg = args[i];
     if (Object.hasOwn(NUMBERS, arg)) parsed.options[NUMBERS[arg][0]] = numberOf(arg, args[++i], fail);

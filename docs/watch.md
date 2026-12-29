@@ -81,6 +81,8 @@ only and never writes into the watched folder or the base folder.
 | `--merge <s>` | states within this time are one build; 0: every state counts | 3 |
 | `--done <file>` | a file the build writes last | |
 | `--busy <file>` | a file that exists while a build runs | |
+| `--difftych <program>` | the program that compares two builds; without it changed pages are not flagged | `SECTILE_DIFFTYCH`, else `difftych` in `PATH` |
+| `--compare-limit <s>` | the most seconds one comparison may take | 60 |
 | `--spotlight <program>` | a program that finds where two pages differ; Before and After then dim the rest. Its interface: `sectile watch --help` | |
 | `--kinds <list>` | the order of the kinds on a shelf, comma-separated; `lecture` is a ready list | alphabetical |
 | `--title <name>` | the name of the list | the git repository, else the folder |

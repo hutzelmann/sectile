@@ -15,7 +15,7 @@
   "caps": {
     "files": {},
     "functionLines": {
-      "bin/watch.mjs::startWatch": 184,
+      "bin/watch.mjs::startWatch": 165,
       "src/core/layout.ts::computeLayout": 193,
       "src/viewer/minimap.ts::draw": 89
     },

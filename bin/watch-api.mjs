@@ -60,11 +60,30 @@ const json = (res, status, body) => {
 function earlier({ baseFolder, pathOf }, entry, against) {
   if (against === 'base') {
     const file = baseFolder ? join(baseFolder, entry.name) : null;
-    return file && fileSize(file) !== null ? { file, key: `base:${statSync(file).mtimeMs}` } : null;
+    if (!file || fileSize(file) === null) return null;
+    const { size, mtimeMs } = statSync(file);
+    return { file, key: `base:${size}:${mtimeMs}` };
   }
   const found = entry.ring.find(against);
   const file = found ? pathOf(entry, found) : null;
   return file && fileSize(file) !== null ? { file, key: found.hash } : null;
+}
+
+/** What difftych says of state `head` against state `against`. */
+function compareAnswer(watch) {
+  const { pathOf, difftych } = watch;
+  return ({ res, url, entry }) => {
+    const head = entry?.ring.find(url.searchParams.get('head') ?? '');
+    const before = head ? earlier(watch, entry, url.searchParams.get('against') ?? '') : null;
+    if (!before) return json(res, 404, { error: 'no such state' });
+    if (!difftych.runner) return json(res, 503, { error: difftych.reason });
+    const job = { name: entry.name, key: `${before.key}:${head.hash}`, before: before.file, after: pathOf(entry, head) };
+    const leave = difftych.runner.compare(job, ({ status, bytes, reason }) => {
+      if (!bytes) return json(res, status, { error: reason });
+      res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Content-Length': bytes.length }).end(bytes);
+    });
+    res.on('close', leave);
+  };
 }
 
 /** Where page `page` of state `head` differs from page `basePage` of state `against`; pages from 0. */
@@ -90,6 +109,7 @@ function spotsAnswer(watch) {
 export function watchApi(watch) {
   const { files, pathOf, broadcast, clients, folder, baseFolder, single, kinds, shelve, isPlainPdfName } = watch;
   const spots = spotsAnswer(watch);
+  const compare = compareAnswer(watch);
 
   const stateOf = (entry) => {
     // The hash names the bytes: a page keeps what it renders of a state under it.
@@ -165,7 +185,8 @@ export function watchApi(watch) {
   // the states is asked for with POST, all else is read.
   const changing = { pin: [0, pin], reset: [0, reset] };
   const reading = {
-    files: [0, list], state: [0, state], snapshot: [2, snapshot], base: [1, base], spotlight: [0, spots], events: [0, events],
+    files: [0, list], state: [0, state], snapshot: [2, snapshot], base: [1, base], compare: [0, compare], spotlight: [0, spots],
+    events: [0, events],
   };
 
   return (req, res, { action, rest, url, reading: isReading }) => {

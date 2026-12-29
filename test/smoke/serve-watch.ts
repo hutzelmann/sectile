@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { expect, type Page } from '@playwright/test';
 
 const repo = fileURLToPath(new URL('../..', import.meta.url));
+/** Stands in for difftych and prints recorded results (test/fixtures/difftych.mjs). */
+const standIn = join(repo, 'test/fixtures/difftych.mjs');
 
 export interface State {
   head: { id: string; time: number };
@@ -19,11 +21,14 @@ export interface State {
 /**
  * Starts `sectile watch` and waits until it has printed its address. Without `--port` among the
  * arguments the system chooses a free one, so that runs side by side, also in other worktrees,
- * never meet.
+ * never meet. difftych is the stand-in, unless the arguments or `difftych` say otherwise.
  */
-export async function startWatch(args: string[], env: NodeJS.ProcessEnv = process.env): Promise<{ server: ChildProcess; output: () => string; origin: string }> {
+export async function startWatch(
+  args: string[], env: NodeJS.ProcessEnv = process.env, { difftych = true } = {},
+): Promise<{ server: ChildProcess; output: () => string; origin: string }> {
   const port = args.includes('--port') ? [] : ['--port', '0'];
-  const server = spawn('node', [join(repo, 'bin/sectile.mjs'), 'watch', ...args, ...port], { env });
+  const compare = difftych && !args.includes('--difftych') ? ['--difftych', standIn] : [];
+  const server = spawn('node', [join(repo, 'bin/sectile.mjs'), 'watch', ...args, ...compare, ...port], { env });
   let text = '';
   server.stdout!.on('data', (chunk) => { text += String(chunk); });
   server.stderr!.on('data', (chunk) => { text += String(chunk); });
