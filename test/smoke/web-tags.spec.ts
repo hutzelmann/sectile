@@ -24,6 +24,12 @@ async function startTagging(page: Page): Promise<void> {
   await expect(field(page)).toBeVisible();
 }
 
+/** Presses a page low down: the field lies over the upper part of the pages under it, further down in wider fonts. */
+async function pressLow(page: Page, at: number, modifier?: 'ControlOrMeta' | 'Shift'): Promise<void> {
+  const { width, height } = (await thumbs(page).nth(at).boundingBox())!;
+  await thumbs(page).nth(at).click({ position: { x: width / 2, y: height - 20 }, modifiers: modifier ? [modifier] : [] });
+}
+
 async function saved(page: Page): Promise<string> {
   const [download] = await Promise.all([page.waitForEvent('download'), save(page).click()]);
   return readFileSync(await download.path(), 'utf8');
@@ -54,7 +60,7 @@ test('a PDF without tags offers "Add tags", by hand, behind the tag button; page
   // The tag panel gave way to the field.
   await expect(shown(page).getByTestId('tag-panel')).toHaveCount(0);
   await thumbs(page).nth(0).click();
-  await thumbs(page).nth(2).click({ modifiers: ['ControlOrMeta'] });
+  await pressLow(page, 2, 'ControlOrMeta');
   await expect(shown(page).getByTestId('tag-problem')).toHaveCount(0);
   await expect(shown(page).getByTestId('tag-for')).toContainText('2 pages selected');
   await page.evaluate(() => {
@@ -114,7 +120,7 @@ test('by keyboard: T opens the field, Enter takes the first tag in use and never
   await page.keyboard.press('Enter');
   await expect.poll(() => tagsOfPages(page)).toEqual(['exercise', 'exercise ex', '', '', '']);
   // Space presses the box of the entry the arrows are on, while no name is typed.
-  await thumbs(page).nth(2).click();
+  await pressLow(page, 2);
   await typed(page).focus();
   await page.keyboard.press('ArrowDown');
   await expect(shown(page).locator('.tag-offer.active')).toContainText('ex');
@@ -231,7 +237,7 @@ test('tags are work that "Save" keeps as lines of the sections file, and the fil
   await expect(save(page)).toHaveAttribute('data-state', 'none');
   await startTagging(page);
   await thumbs(page).nth(0).click();
-  await thumbs(page).nth(2).click({ modifiers: ['Shift'] });
+  await pressLow(page, 2, 'Shift');
   await typed(page).fill('Worked example');
   await page.keyboard.press('Enter');
   await expect(save(page)).toHaveAttribute('data-state', 'unsaved');
@@ -293,7 +299,7 @@ test('pages selected while the tag field was used are selected no longer after "
   const selection = () => page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.selection);
   await startTagging(page);
   await thumbs(page).nth(0).click();
-  await thumbs(page).nth(2).click({ modifiers: ['ControlOrMeta'] });
+  await pressLow(page, 2, 'ControlOrMeta');
   await typed(page).fill('Example');
   await page.keyboard.press('Enter');
   expect(await selection()).toBe('1, 3');
@@ -468,7 +474,7 @@ test.describe('a joined overview', () => {
     await expect.poll(() => page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')?.model?.sources.length)).toBe(2);
     const first = await page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')!.model!.frames.findIndex((frame) => frame.source === 1));
     await thumbs(page).nth(0).click();
-    await thumbs(page).nth(first).click({ modifiers: ['ControlOrMeta'] });
+    await pressLow(page, first, 'ControlOrMeta');
     await shown(page).getByTestId('tags-toggle').click();
     await shown(page).getByTestId('tags-hand').click();
     await typed(page).fill('Overview');
