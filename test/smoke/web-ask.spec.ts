@@ -268,7 +268,12 @@ test('says "Add sections with AI", and asks for no groups, where all PDFs are on
   await pick(page, 'plain.pdf', 'untitled-deck.pdf', 'flat-deck.pdf');
   await covered(page, 3);
   await expect(page.getByTestId('ask-open')).toHaveText('Add groups and sections with AI');
-  await page.getByRole('button', { name: 'Group these 3 PDFs' }).click();
+  // The three share nothing in their names: the reader groups them by hand.
+  await page.getByTestId('group-new').click();
+  await page.keyboard.press('Enter');
+  await page.getByTestId('group-pick').click();
+  for (const box of await page.getByTestId('group-picker').locator('input[type="checkbox"]').all()) await box.check();
+  await page.getByTestId('group-pick-add').click();
   await expect(page.getByTestId('ask-open')).toHaveText('Add sections with AI');
   await page.getByTestId('ask-open').click();
   await expect(dialog(page).locator('#ask-several')).toHaveText(', and says what each PDF is called');

@@ -90,8 +90,11 @@ one; where it is called by its count alone ("7 PDFs"), the count SHALL NOT be sa
 Where the pure logic proposes PDFs as a lecture, the web page SHALL show them together, as the
 group would show them, with one button that says how many it groups ("Group these 4 PDFs"); one
 such block for each proposal. Pressed, it SHALL give exactly the group the proposal describes:
-its PDFs, order, titles, numbers and name. A shelf with two or more landscape PDFs that are not
-proposed SHALL offer the same for the PDFs it holds that can be opened, also those in portrait.
+its PDFs, order, titles, numbers and name. A shelf of PDFs whose names share their beginning,
+with two or more landscape PDFs that are not proposed, SHALL offer the same for the PDFs it
+holds that can be opened, also those in portrait. The PDFs that share nothing ("Other PDFs")
+SHALL NOT be offered to be grouped: their names give no reason, and "New group" and an
+assistant are there for them.
 PDFs in no group whose numbers continue a group SHALL be offered to be added to it ("Add to
 “Offshore Sailings”", "Add these 2 PDFs to …"). Nothing SHALL be suggested before every first
 page was looked at. A suggestion not taken SHALL count as not grouped, also for the prompt that
@@ -123,9 +126,13 @@ groups its names made then.
   the order the reader gave it
 
 #### Scenario: Group what stands under the button
+- **WHEN** two landscape PDFs and one in portrait whose names begin with "set" stand under "set"
+- **THEN** the button reads "Group these 3 PDFs", and it groups the three as "set"
+
+#### Scenario: PDFs that share nothing
 - **WHEN** two landscape PDFs and one in portrait that share nothing stand under "Other PDFs"
-- **THEN** the button reads "Group these 3 PDFs", it groups the three, and the group is called
-  "3 PDFs", not "Other PDFs"
+- **THEN** no button offers to group them; a group the reader makes of them is called "3 PDFs",
+  not "Other PDFs"
 
 #### Scenario: A second group from the same names
 - **WHEN** a group made by hand is called "set" after what its names share, the visitor
@@ -338,7 +345,10 @@ a PDF in a group as its card does and a PDF in none by its file name, and the fo
 with the PDF moved. The order of a group SHALL be the order of its chapters in the overview,
 with its PDFs numbered from 1 as they stand.
 
-Where a pointer can rest on things, a card SHALL show a grip with the hand that grabs. While a
+Where a pointer can rest on things, a card SHALL show a grip with the hand that grabs: quiet,
+seen without pointing at the card, at the end of the line of facts under its name, where it
+covers nothing of the first page and does not make the card higher. Where no pointer can drag
+there SHALL be no grip. While a
 card is dragged it SHALL be dimmed where it was, every place it can go SHALL be outlined, and
 the place under the pointer SHALL be marked as where it lands: the group, and in a group a bar
 at the side of the card it will stand beside. Words SHALL stand only where the place does not
@@ -397,10 +407,25 @@ The name of a group SHALL be changeable in its place in the list, without the la
 moving. The name typed SHALL be the title of the overview and SHALL hold until the page is
 loaded anew; it SHALL NOT be written into the address or the history.
 
+A group the reader began (with a PDF, or as a new group) and did not name SHALL be called by
+what the file names of its PDFs share at their start, and its PDFs by the rest of their names,
+alike, as a group the names suggest. Of that rest a number that only counts the PDFs SHALL be
+dropped ("bread-1-ingredients" is "ingredients"); a year or another number that tells the PDFs
+apart SHALL stay, in such a group and in one the names suggest, and no number SHALL be dropped
+where two PDFs would then be called alike; where they share nothing, by what its PDFs say or their
+count. A name the reader typed SHALL stay whatever PDFs come or go. That a group was named
+SHALL be announced to a screen reader and SHALL NOT be shown as a note: the name stands in its
+place.
+
 #### Scenario: Renamed
 - **WHEN** the visitor presses "Rename", types "Distributed Systems" and presses Enter
 - **THEN** the group is called "Distributed Systems" in the list and in the overview opened
-  from it, and the button "Rename" has the focus
+  from it, the button "Rename" has the focus, and no note lies over the list
+
+#### Scenario: Begun by hand
+- **WHEN** the reader starts a group with `Exam-2025-Winter.pdf` and moves `Exam-2026-Summer.pdf`
+  into it
+- **THEN** the group is called "Exam" and its cards "2025 Winter" and "2026 Summer"
 
 ### Requirement: The toolbar names what is open and leads to everything else
 Where the web page holds two PDFs or more, the toolbar of the viewer SHALL hold a button whose

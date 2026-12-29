@@ -296,12 +296,14 @@ button.card:hover { border-color: var(--accent); box-shadow: 0 2px 10px rgb(0 0 
 .move-menu button:hover, .move-menu button:focus-visible { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 /* Removing is apart from moving. */
 .move-menu .removes { margin-top: 0.25rem; border-top-color: var(--border); border-radius: 0 0 8px 8px; }
-/* A card can be moved by dragging. Where a pointer can rest on it, a grip in its corner says so, with the hand. */
-.grip { position: absolute; top: 0; inset-inline-start: 0; display: none; place-items: center; width: 2rem; height: 2.75rem; color: var(--muted); cursor: grab; }
-.grip svg { box-sizing: content-box; width: 0.875rem; height: 1rem; padding: 0.25rem 0.125rem; border-radius: 6px; background: color-mix(in srgb, var(--card) 92%, transparent); }
+/* A card can be moved by dragging. Where a pointer can rest on it, a quiet grip at the end of its line of facts says so, with the hand: it covers nothing of the page and the card does not grow. */
+.grip { position: absolute; bottom: 0.375rem; inset-inline-end: 0.375rem; display: none; place-items: center; width: 1.5rem; height: 1.5rem; color: var(--muted); opacity: 0.7; cursor: grab; }
+.grip svg { width: 0.875rem; height: 1rem; }
 @media (hover: hover) and (pointer: fine) {
   .grip { display: grid; }
-  .cards li:hover .grip { color: var(--fg); }
+  .cards li:hover .grip { color: var(--fg); opacity: 1; }
+  /* The facts end before it. */
+  .cards li:has(.grip) .facts { padding-inline-end: 1.25rem; }
 }
 /* "New group" stands after the last group, where the next one will be. */
 .new-group { display: flex; align-items: center; gap: 0.5rem; margin-top: 1rem; }
@@ -468,7 +470,9 @@ dialog#ask p { margin: 0 0 0.5rem; }
 .note .close { display: grid; place-items: center; width: 2.75rem; padding: 0; border-color: transparent; }
 .note:focus-visible { outline-offset: -4px; outline-color: var(--note-fg); }
 .note button:focus-visible { outline-color: var(--note-fg); }
-html:has(.note:not(:empty)) { scroll-padding-bottom: 6rem; }
+html:has(.note:not(:empty, .unseen)) { scroll-padding-bottom: 6rem; }
+/* Said to a screen reader alone: what it says stands on the screen. */
+.note.unseen { position: fixed; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); opacity: 0; }
 /* Over an overview the viewer has the one note (status.js); what is about the list waits for the list. */
 body.deck .note { display: none; }
 /* Empty, it stays in the page, so that what is written into it is announced. */
@@ -575,7 +579,7 @@ sectile-viewer[data-words] .tool-word { display: inline; }
   pointer-events: none;
 }
 /* Above a note that lies at the lower edge. */
-body:has(#status:not(:empty)) #veil { bottom: 5rem; }
+body:has(#status:not(:empty, .unseen)) #veil { bottom: 5rem; }
 #veil p { margin: 0 1rem; padding: 0.625rem 1.25rem; border-radius: 999px; background: var(--note); color: var(--note-fg); font-weight: 600; box-shadow: 0 8px 28px rgb(0 0 0 / 0.25); overflow-wrap: anywhere; }
 
 @media (prefers-reduced-motion: reduce) {

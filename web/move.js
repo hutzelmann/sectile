@@ -5,7 +5,7 @@ import { renameCard } from './byhand.js';
 import { $, closesBeside, element } from './dom.js';
 import { dragOver } from './drag.js';
 import { NEW_GROUP, blocks, canOpen, entryById, touch } from './state.js';
-import { say } from './status.js';
+import { say, announce } from './status.js';
 
 /** Draws the list anew; set by the list, which this module is part of. */
 let redraw = () => {};
@@ -181,7 +181,8 @@ export function renameButton(block) {
       // A name the reader gave is work that only a saved file keeps; no file keeps a group without PDFs.
       if (typed && typed !== block.name && block.entries.length > 0) touch();
       end(key);
-      say(`The group is called “${groups().find((one) => one.key === key)?.name}”.`);
+      // The name stands in its place: said for those who do not see it.
+      announce(`The group is called “${groups().find((one) => one.key === key)?.name}”.`);
     });
     form.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape') return;

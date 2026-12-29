@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  HASH_LIMIT, cardName, intake, intakeNote, looksLikePdf, looksLikeSections, problemText, sectionsNote, uniqueName, choiceTexts, type Candidate, readyNote, placeAmong, placeIn } from '../../web/collection.js';
+  HASH_LIMIT, cardName, intake, intakeNote, looksLikePdf, looksLikeSections, problemText, sectionsNote, uniqueName, choiceTexts, type Candidate, readyNote, placeAmong, placeIn, namesAmong } from '../../web/collection.js';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 const at = (offset: number) => bytes(`${' '.repeat(offset)}%PDF-1.7`);
@@ -193,5 +193,25 @@ describe('a place that was kept, in a PDF or a group that changed since', () => 
     expect(placeAmong({ place: { slide: '7' }, parts }, parts.slice(0, 2))).toBeNull();
     expect(placeAmong(null, parts)).toBeNull();
     expect(placeAmong(undefined, parts)).toBeNull();
+  });
+});
+
+describe('what a group and its PDFs are called by their file names alone', () => {
+  const pdf = (names: string[]) => names.map((name) => `${name}.pdf`);
+  const table: [string, string[], string | null, string[]][] = [
+    ['a running number is dropped', ['bread-1-ingredients', 'bread-2-dough'], 'bread', ['ingredients', 'dough']],
+    ['a year stays: it tells the PDFs apart', ['Exam-2025-Winter', 'Exam-2026-Summer'], 'Exam', ['2025 Winter', '2026 Summer']],
+    ['the exams of two winters stay apart', ['Exam-2025-Winter', 'Exam-2026-Winter'], 'Exam', ['2025 Winter', '2026 Winter']],
+    ['no number is dropped where two would be called alike', ['week-1-notes', 'week-2-notes', 'week-3-slides'], 'week', ['1 notes', '2 notes', '3 slides']],
+    ['a number that not all have stays', ['talk-1-intro', 'talk-outlook'], 'talk', ['1 intro', 'outlook']],
+    ['the same number twice is none that counts', ['set-2-a', 'set-2-b'], 'set 2', ['a', 'b']],
+    ['a number alone is no name: each keeps its whole name', ['Module_1', 'Module_2'], 'Module', ['Module_1', 'Module_2']],
+    ['names that share nothing keep their whole names', ['plain', 'Exam-2025-Winter'], null, ['plain', 'Exam-2025-Winter']],
+    ['one PDF is called as itself', ['Exam-2025-Winter'], null, ['Exam-2025-Winter']],
+    ['words are compared without case and marks', ['Ku\u0308ste 1 Sand', 'K\u00FCste 2 Fels'], 'Ku\u0308ste', ['Sand', 'Fels']],
+    ['no PDF', [], null, []],
+  ];
+  it.each(table)('%s', (_, names, title, titles) => {
+    expect(namesAmong(pdf(names))).toEqual({ title, titles });
   });
 });

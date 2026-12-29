@@ -143,29 +143,39 @@ test.describe('files that could be one group', () => {
 const named = (name: string, from: string) => asFile(name, readFileSync(fixture(from)));
 const headings = (page: Page) => page.locator('#shelves h2').allTextContents();
 
-test('"Group these" takes every PDF it stands above and says their number, and the group is not called "Other PDFs"', async ({ page }) => {
+test('nothing is suggested for PDFs that share nothing, and a group made of them is not called "Other PDFs"', async ({ page }) => {
   await open(page);
   // Two in landscape and one in portrait that share nothing, and one that cannot be opened.
   await pick(page, 'deck.pdf', 'small.pdf', 'sheet.pdf', 'locked.pdf');
   await covered(page, 3);
   const shelf = page.getByTestId('shelf');
-  await expect(shelf.locator('h2')).toHaveText('Other PDFs');
   await expect(shelf.getByTestId('card')).toHaveCount(3);
-  await expect(suggest(page)).toHaveText('Group these 3 PDFs');
-  await suggest(page).click();
+  // Their names give no reason to group them: "New group" is there for the reader.
+  await expect(suggest(page)).toHaveCount(0);
+  await page.getByTestId('group-new').click();
+  await page.keyboard.press('Enter');
+  await page.getByTestId('group-pick').click();
+  // What cannot be opened is not offered.
+  const boxes = page.getByTestId('group-picker').locator('input[type="checkbox"]');
+  await expect(boxes).toHaveCount(3);
+  for (const box of await boxes.all()) await box.check();
+  await page.getByTestId('group-pick-add').click();
   await expect(lecture(page).getByTestId('card')).toHaveCount(3);
-  // What cannot be opened stays where it was, under the one heading "Other PDFs".
+  // It stays where it was, under the one heading "Other PDFs".
   expect(await headings(page)).toEqual(['3 PDFs', 'Other PDFs']);
   await expect(shelf.getByTestId('card-problem')).toHaveCount(1);
   await page.getByTestId('ungroup').click();
-  await expect(suggest(page)).toHaveText('Group these 3 PDFs');
+  await expect(suggest(page)).toHaveCount(0);
 });
 
-test('a second group from the same names is not called like the first', async ({ page }) => {
+test('"Group these" stands where the names share something and takes every PDF it stands above; a second group from the same names is not called like the first', async ({ page }) => {
   await open(page);
   await page.getByTestId('picker').setInputFiles([named('set_a.pdf', 'deck.pdf'), named('set_b.pdf', 'small.pdf'), named('set_c.pdf', 'sheet.pdf')]);
   await covered(page, 3);
+  // Two in landscape and one in portrait: the button says how many it groups.
+  await expect(suggest(page)).toHaveText('Group these 3 PDFs');
   await suggest(page).click();
+  await expect(lecture(page).getByTestId('card')).toHaveCount(3);
   expect(await headings(page)).toEqual(['set']);
   // PDFs of the same names that come later stand beside it, and are grouped for themselves.
   await page.locator('#shelves li').first().getByTestId('move').click();

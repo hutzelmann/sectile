@@ -13,7 +13,8 @@ made by you, by an assistant's answer, or by a list you saved or kept.
 - **Group these … PDFs** stands at PDFs that look like the chapters of one thing: PDFs with
   landscape pages whose names differ in a running number, such as `bread-1-ingredients.pdf` and
   `bread-2-dough.pdf`, in the order of the numbers; and landscape PDFs that share the beginning
-  of their names. One press makes them a group. Until then they are no group.
+  of their names. One press makes them a group. Until then they are no group. PDFs whose names
+  share nothing get no such button.
 - **Open as one overview** opens the group; a card opens that PDF alone.
 - **Ungroup** dissolves a group: its PDFs stand among the others again. **Undo** in the note
   brings the group back as it was.
@@ -23,7 +24,7 @@ made by you, by an assistant's answer, or by a list you saved or kept.
   just emptied, stays in the list until you remove it or leave the page; it is not saved.
 - The "…" menu of a card moves it within its group, into another group, out of its group, or to
   the start of a new one. Dragging does the same, and a note offers **Undo**. A card has a grip
-  in its corner where a mouse can reach it. While you drag, every place the card can go has a
+  at the end of its lowest line, where a mouse can reach it. While you drag, every place the card can go has a
   dashed line, and the place under the pointer is marked: a bar shows where in a group it will
   stand. The order of the cards is the order of the chapters.
 - PDFs you add later go into the list, not into a group. Where their number continues a group,

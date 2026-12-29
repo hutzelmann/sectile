@@ -53,6 +53,13 @@ describe('the blocks of the web page\'s list', () => {
       ['net', 'net-1.pdf', 'net-2.pdf'], ['tide', 'tide-1.pdf', 'tide-2.pdf', 'tide-3.pdf']]);
   });
 
+  it('keeps a year in what the PDFs of a suggested group are called, and drops a number that only counts them', () => {
+    const called = (...files: string[]) => suggesting(lecturesOf(files.map((file) => entry(file))))[0].entries.map((item) => item.label);
+    expect(called('Talk-2025-Winter.pdf', 'Talk-2026-Summer.pdf')).toEqual(['2025 Winter', '2026 Summer']);
+    expect(called('Talk-2025-Winter.pdf', 'Talk-2026-Winter.pdf')).toEqual(['2025 Winter', '2026 Winter']);
+    expect(called('bread-1-ingredients.pdf', 'bread-2-dough.pdf')).toEqual(['ingredients', 'dough']);
+  });
+
   it('numbers the PDFs of a group whose titles are alike or missing', () => {
     const three = [entry('a.pdf'), entry('b.pdf'), entry('c.pdf')].map((file, id) => ({ ...file, id }));
     const group = (titles: (string | null)[]) => [{ key: 'own:1', title: 'Mine', members: titles.map((title, id) => ({ id, title })) }];
@@ -105,11 +112,12 @@ describe('the blocks of the web page\'s list', () => {
     expect(names(shelf)).toHaveLength(4);
   });
 
-  it('gives a group of the PDFs that share nothing no name of the shelf', () => {
+  it('suggests nothing for the PDFs that share nothing: their names give no reason', () => {
     const mixed = [entry('deck.pdf'), entry('outlook.pdf'), sheet('sheet.pdf')];
     const [shelf] = lecturesOf(mixed) as ShelfBlock[];
-    expect(shelf).toMatchObject({ key: null, name: 'Other PDFs', suggests: { title: null } });
-    expect(shelf.suggests!.sources).toHaveLength(3);
+    expect(shelf).toMatchObject({ key: null, name: 'Other PDFs' });
+    expect(shelf.suggests).toBeUndefined();
+    expect(names(shelf)).toHaveLength(3);
   });
 
   it('suggests nothing with one PDF of slides', () => {

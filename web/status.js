@@ -26,6 +26,7 @@ export const resting = { say: () => {}, undo: () => {} };
 export function say(text, undo, stays = Boolean(undo), closed = null) {
   clearTimeout(noteTimer);
   status.replaceChildren();
+  status.classList.remove('unseen');
   status.dataset.stays = String(stays);
   if (!text) return resting.say();
   if (!undo) $('main sectile-viewer:not([hidden])')?.notify(text);
@@ -82,4 +83,10 @@ export function unoffer() {
 /** Ends a note that only says something; one that offers to take something back stays. */
 export function hush() {
   if (!status.querySelector('button') || status.dataset.stays === 'false') say('');
+}
+
+/** Says what the screen shows anyway: announced to a screen reader, and no note is seen. */
+export function announce(text) {
+  say(text);
+  status.classList.add('unseen');
 }

@@ -43,6 +43,7 @@ export type ShelfBlock<E extends Listed = Listed> = Omit<Shelf, 'entries'> & { k
 export interface Pinned { key: string; title: string | null; members: { id: number; title: string | null; key?: string }[] }
 export interface Choices { sections?: SectionsFile | null; pinned?: readonly Pinned[]; titles?: ReadonlyMap<string, string> }
 export function memberTitle(name: string): string;
+export function namesAmong(names: readonly string[]): { title: string | null; titles: string[] };
 export const COUNTED: RegExp;
 export function lecturesOf<E extends Listed>(entries: readonly E[], choices?: Choices): (LectureBlock<E> | ShelfBlock<E>)[];
 /** `name`: what the list calls the group, where it is drawn there. */

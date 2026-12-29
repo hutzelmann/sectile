@@ -1,8 +1,7 @@
 // The arrangement the visitor made of the PDFs: their order in a group, which group a PDF is
 // in, what a group is called. In memory only; the latest thing the visitor did wins over what
 // a sections file says.
-import { nameKey } from './sectile.js';
-import { memberTitle, stemOf } from './collection.js';
+import { memberTitle, namesAmong, stemOf } from './collection.js';
 import { blocks, entryById, state } from './state.js';
 
 let made = 0;
@@ -10,28 +9,24 @@ let made = 0;
 /** What each PDF was called in a group it was in, by its id: it is called so again when it comes back. */
 const called = new Map();
 
-/** The words of a name that something follows, each with the separator after it. */
-const wordsOf = (name) => name.match(/[^\s_.-]*[\s_.-]/g) ?? [];
-
 /**
  * What a PDF is called in a group it is moved into: what it was called in a group before, else
- * its file name without what it shares with the names beside it and without a number in front.
+ * what is left of its file name beside the names there (see `namesAmong`).
  */
 function titleAmong(id, names) {
-  const name = memberTitle(entryById(id).name);
-  if (called.has(id)) return called.get(id);
-  // Compared word by word: one letter may be one character in one name and two in another.
-  const own = wordsOf(name);
-  const shared = Math.min(own.length, ...names.map(memberTitle).map((other) => {
-    const theirs = wordsOf(other).map(nameKey);
-    let at = 0;
-    while (at < own.length && nameKey(own[at]) === theirs[at]) at++;
-    return at;
-  }));
-  // Up to the start of the word in which the names part.
-  const cut = own.slice(0, shared).join('').length;
-  const rest = name.slice(cut).replace(/^[\s_.-]*\d+[\s_.-]*/, '').replace(/[_-]+/g, ' ').trim();
-  return names.length > 0 && cut > 0 && rest ? rest : name;
+  const { name } = entryById(id);
+  return called.has(id) ? called.get(id) : namesAmong([name, ...names]).titles[0];
+}
+
+/**
+ * A group the reader began and gave no name is called by what the names of its PDFs share, and
+ * its PDFs by the rest, alike, as a group the names suggest: "Exam" with "2025 Winter" and "2026 Summer".
+ */
+function byNames(group) {
+  if (!group.hand || group.typed) return;
+  const { title, titles } = namesAmong(group.members.map(({ id }) => entryById(id).name));
+  group.title = title;
+  group.members.forEach((member, at) => { member.title = titles[at]; });
 }
 
 /** Every block of the list, also a group that holds no PDF yet. */
@@ -70,6 +65,7 @@ export function leave(id) {
   if (!grouped(block)) return;
   const group = pin(block);
   group.members = group.members.filter((member) => member.id !== id);
+  byNames(group);
 }
 
 /** Moves a PDF by one place within its group. */
@@ -94,13 +90,14 @@ export function place(id, key, before = null) {
   const at = before === null ? -1 : group.members.findIndex((member) => member.id === before);
   const beside = group.members.map((member) => entryById(member.id)?.name).filter(Boolean);
   group.members.splice(at < 0 ? group.members.length : at, 0, { id, title: titleAmong(id, beside) });
+  byNames(group);
   return group.key;
 }
 
 /** Begins a group: with this PDF, to move others into, or with none. Returns its key. */
 export function begin(id = null) {
   if (id !== null) leave(id);
-  return fresh(null, id === null ? [] : [{ id, title: memberTitle(entryById(id).name) }]).key;
+  return Object.assign(fresh(null, id === null ? [] : [{ id, title: memberTitle(entryById(id).name) }]), { hand: true }).key;
 }
 
 /**

@@ -156,10 +156,69 @@ test.describe('a new group', () => {
   });
 });
 
+test('a group begun by hand is called by what the names of its PDFs share, and its PDFs alike, until the reader types a name', async ({ page }) => {
+  const EXAMS = ['Exam-2025-Winter.pdf', 'Exam-2026-Summer.pdf'];
+  await open(page);
+  await pick(page, ...EXAMS, 'plain.pdf');
+  await covered(page, 3);
+  await item(page, EXAMS[0]).getByTestId('move').click();
+  await page.locator('[data-move="begin"]').click();
+  // One PDF alone is called as itself.
+  await expect(groups(page).locator('h2')).toHaveText('Exam-2025-Winter');
+  await item(page, EXAMS[1]).getByTestId('move').click();
+  await page.locator('.move-menu [role="menuitem"]', { hasText: /^Move to “/ }).click();
+  await expect(groups(page).locator('h2')).toHaveText('Exam');
+  // The year tells the exams apart: it stays, as on the cards before they were grouped.
+  await expect(groups(page).locator('.label')).toHaveText(['2025 Winter', '2026 Summer']);
+  // One that shares nothing with them: no name is left to share, and each is called in full.
+  await item(page, 'plain.pdf').getByTestId('move').click();
+  await page.locator('.move-menu [role="menuitem"]', { hasText: /^Move to “/ }).click();
+  await expect(groups(page).locator('h2')).toHaveText('3 PDFs');
+  await item(page, 'plain.pdf').getByTestId('move').click();
+  await page.locator('[data-move="alone"]').click();
+  await expect(groups(page).locator('h2')).toHaveText('Exam');
+  // The same for a new group filled from the list; a typed name stays whatever comes.
+  await groups(page).getByTestId('ungroup').click();
+  await page.getByTestId('group-new').click();
+  await page.keyboard.press('Enter');
+  await tick(groups(page), 'Winter', 'Summer');
+  await expect(groups(page).locator('h2')).toHaveText('Exam');
+  await page.getByTestId('lecture-rename').click();
+  await page.getByTestId('lecture-name').fill('Finals');
+  await page.keyboard.press('Enter');
+  // Said to a screen reader, not shown: the name stands in its place.
+  await expect(status(page)).toHaveText('The group is called “Finals”.');
+  expect(await status(page).evaluate((note) => note.getBoundingClientRect().height)).toBeLessThanOrEqual(1);
+  await item(page, 'plain.pdf').getByTestId('move').click();
+  await page.locator('.move-menu [role="menuitem"]', { hasText: 'Move to “Finals”' }).click();
+  await expect(groups(page).locator('h2')).toHaveText('Finals');
+});
+
+test('the grip stands at the end of the line of facts, covers nothing of the first page, and the card is no higher for it', async ({ page }) => {
+  await open(page);
+  await pick(page, 'plain.pdf', 'deck.pdf');
+  await covered(page, 2);
+  const boxes = await item(page, 'deck.pdf').evaluate((one) => {
+    const box = (selector: string) => one.querySelector(selector)!.getBoundingClientRect();
+    const grip = one.querySelector<HTMLElement>('.grip')!;
+    const height = one.getBoundingClientRect().height;
+    grip.style.display = 'none';
+    return { cover: box('.cover'), facts: box('.facts'), tool: box('.card-tool'), height, without: one.getBoundingClientRect().height };
+  });
+  expect(boxes.height).toBe(boxes.without);
+  await item(page, 'deck.pdf').locator('.grip').evaluate((one: HTMLElement) => one.style.removeProperty('display'));
+  const shown = (await item(page, 'deck.pdf').locator('.grip').boundingBox())!;
+  // Below the picture of the page, in the line of the facts, clear of the menu button.
+  expect(shown.y).toBeGreaterThanOrEqual(boxes.cover.bottom);
+  expect(shown.y + shown.height / 2).toBeGreaterThan(boxes.facts.top);
+  expect(shown.y + shown.height / 2).toBeLessThan(boxes.facts.bottom);
+  expect(shown.y).toBeGreaterThanOrEqual(boxes.tool.bottom);
+});
+
 test.describe('on a phone 390 px wide, by touch', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('a group is made and filled with taps, and nothing scrolls sideways', async ({ page }) => {
+  test('a group is made and filled with taps, and nothing scrolls sideways', async ({ page, browserName }) => {
     await open(page);
     await pick(page, ...LOOSE, 'Module_1.pdf');
     await covered(page, 4);
@@ -173,6 +232,9 @@ test.describe('on a phone 390 px wide, by touch', () => {
     await rows.filter({ hasText: 'plain' }).tap();
     await rows.filter({ hasText: 'sheet' }).tap();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    // No grip where no pointer can drag, and no note lies over the list to pick from: the name stands in its place.
+    if (browserName === 'chromium') await expect(page.locator('.grip').first()).toBeHidden();
+    expect(await status(page).evaluate((note) => note.getBoundingClientRect().height)).toBeLessThanOrEqual(1);
     await made.getByTestId('group-pick-add').tap();
     expect(await names(made)).toEqual(['plain.pdf', 'sheet.pdf']);
     for (const button of [page.getByTestId('group-new'), made.getByTestId('ungroup'), made.getByTestId('lecture-open')]) {

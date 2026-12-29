@@ -192,7 +192,9 @@ function lecturesAmong(entries, sections) {
   const said = sections ? lecturesOfSections(sections, readable.map((entry) => entry.name)).filter((lecture) => !lecture.apart) : [];
   if (readable.some((entry) => entry.cover === null)) return { said, named: [] };
   const files = readable.map(({ name, pages, cover }) => ({ name, pages: pages ?? 0, width: cover.width, height: cover.height }));
-  return { said, named: proposeLectures(files).lectures };
+  // A number of four digits or more is a year or the like, which tells the PDFs apart: it stays in what they are called.
+  const dated = (source) => (/^\d{4,}$/.test(source.key) ? { ...source, title: `${source.key} ${source.title ?? ''}`.trim() } : source);
+  return { said, named: proposeLectures(files).lectures.map((lecture) => ({ ...lecture, sources: lecture.sources.map(dated) })) };
 }
 
 /** A lecture as the cards of a block: each PDF with what it is called there. */
@@ -219,14 +221,14 @@ function wholeAlone(shelves) {
     { ...(rest ?? { key: null, name: OTHER_SHELF, title: null, subject: null }), entries }];
 }
 
-/** One shelf of PDFs that are in no group. Where two of them are slides it suggests to group all that can be read: `suggests`. */
+/** One shelf of PDFs that are in no group. Where their names share something and two of them are slides, it suggests to group all that can be read: `suggests`. */
 function shelfBlock(shelf, byName, titles) {
   // A PDF a sections file gives a title is called by it, with its file name below.
   const entries = shelf.entries.map(({ name, label }) => ({ entry: byName.get(name), label: titles.get(name) ?? label, ...(titles.has(name) ? { read: true } : {}) }));
   const read = entries.filter(({ entry }) => entry.problem === null && entry.cover !== null);
-  if (read.filter(({ entry }) => landscape(entry)).length < 2) return { kind: 'shelf', ...shelf, entries };
-  // The heading of the PDFs that share nothing is no name for a group.
-  return { kind: 'shelf', ...shelf, entries, suggests: { ...shelfLecture(read.map(({ entry }) => entry.name)), title: shelf.key === null ? null : shelf.name } };
+  // The PDFs that share nothing give no reason to group them: "New group" and an assistant are there for those.
+  if (shelf.key === null || read.filter(({ entry }) => landscape(entry)).length < 2) return { kind: 'shelf', ...shelf, entries };
+  return { kind: 'shelf', ...shelf, entries, suggests: { ...shelfLecture(read.map(({ entry }) => entry.name)), title: shelf.name } };
 }
 
 /** A group the visitor made, as a lecture: its PDFs in their order, numbered from 1 unless they came with numbers. */
@@ -239,6 +241,37 @@ function ownLecture(group, members) {
 
 /** What a PDF is called in a group it was moved into: its file name without the extension. */
 export const memberTitle = (name) => name.replace(/\.pdf$/i, '');
+
+/** The words of a name that something follows, each with the separator after it. */
+const wordsOf = (name) => name.match(/[^\s_.-]*[\s_.-]/g) ?? [];
+/** A number that counts the PDFs: short, and no year. */
+const RUNNING = /^(\d{1,3})(?=$|[\s_.-])[\s_.-]*/;
+
+/**
+ * What a group of PDFs with these file names is called by the names alone, and each PDF in it:
+ * `title` is the words all names begin with, null where they share none; `titles` are the rests.
+ * A running number before a rest is dropped ("bread-1-ingredients" is "ingredients"), a year or
+ * another number that tells the PDFs apart stays ("2025 Winter"), and no number is dropped where
+ * two PDFs would then be called alike. Where a rest would be empty or a number alone, each PDF
+ * keeps its whole name.
+ */
+export function namesAmong(names) {
+  const whole = names.map(memberTitle);
+  const words = whole.map(wordsOf);
+  let shared = 0;
+  // Compared word by word: one letter may be one character in one name and two in another.
+  while (whole.length > 1 && words.every((own) => shared < own.length && nameKey(own[shared]) === nameKey(words[0][shared]))) shared++;
+  const start = words[0]?.slice(0, shared).join('') ?? '';
+  const clean = (text) => text.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const rests = whole.map((name, at) => name.slice(words[at].slice(0, shared).join('').length));
+  const numbers = rests.map((rest) => RUNNING.exec(rest)?.[1] ?? null);
+  const short = rests.map((rest) => clean(rest.replace(RUNNING, '')));
+  const apart = (titles) => titles.every((title) => title && !/^\d+$/.test(title)) && new Set(titles.map(nameKey)).size === titles.length;
+  const running = numbers.every((number) => number !== null) && new Set(numbers.map(Number)).size === numbers.length;
+  const full = rests.map(clean);
+  const titles = shared === 0 ? whole : running && apart(short) ? short : apart(full) ? full : whole;
+  return { title: shared === 0 ? null : clean(start.replace(/[\s_.-]+$/, '')) || null, titles };
+}
 
 /**
  * The groups there are: those the visitor made, with the PDFs that are here, also one that
