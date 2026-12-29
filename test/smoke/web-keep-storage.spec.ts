@@ -21,12 +21,12 @@ function hollow(folder: string, name: string, size: number): string {
 }
 
 /**
- * Counts the PDFs put into the store, and can make the store refuse: no room, or not at all.
+ * Counts the PDFs put into the store and read from it, and can make the store refuse: no room, or not at all.
  * With `hold`, a write that puts a PDF never ends: its transaction is kept busy, as a write that
- * takes long is, until the browser is killed.
+ * takes long is, until the browser is killed or `hold` is taken back.
  */
 const hooks = () => {
-  const state = { puts: 0, full: false, refused: false, hold: false, slow: 0 };
+  const state = { puts: 0, reads: 0, full: false, refused: false, hold: false, slow: 0, stall: sessionStorage.getItem('stall') === 'yes' };
   Object.assign(window, { __store: state });
   const put = IDBObjectStore.prototype.put;
   IDBObjectStore.prototype.put = function (this: IDBObjectStore, value: unknown, key?: IDBValidKey) {
@@ -34,7 +34,7 @@ const hooks = () => {
       if (state.full) throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
       state.puts++;
       if (state.hold) {
-        const busy = () => { this.count().onsuccess = busy; };
+        const busy = () => { if (state.hold) this.count().onsuccess = busy; };
         busy();
       }
     }
@@ -43,6 +43,7 @@ const hooks = () => {
   // With `slow`, what is read of the store before a write comes that many ms late, as on a busy machine.
   const get = IDBObjectStore.prototype.get;
   IDBObjectStore.prototype.get = function (this: IDBObjectStore, key: IDBValidKey | IDBKeyRange) {
+    if (this.name === 'pdfs') state.reads++;
     const request = get.call(this, key);
     if (state.slow === 0 || this.transaction.mode !== 'readonly') return request;
     const late = { result: undefined as unknown, error: null, onerror: null, set onsuccess(tell: () => void) {
@@ -62,10 +63,16 @@ const hooks = () => {
   };
   const databases = IDBFactory.prototype.databases;
   IDBFactory.prototype.databases = function (this: IDBFactory) {
-    return state.refused ? Promise.reject(new DOMException('The operation is insecure.', 'SecurityError')) : databases.call(this);
+    if (state.refused) return Promise.reject(new DOMException('The operation is insecure.', 'SecurityError'));
+    // With `stall`, the store says nothing of what it holds until that is taken back.
+    const answer = (resolve: (list: Promise<IDBDatabaseInfo[]>) => void): void => {
+      if (state.stall) setTimeout(() => answer(resolve), 20);
+      else resolve(databases.call(this));
+    };
+    return new Promise(answer);
   };
 };
-const setStore = (page: Page, change: { full?: boolean; refused?: boolean; hold?: boolean; slow?: number }) => page.evaluate((change) => {
+const setStore = (page: Page, change: { puts?: number; reads?: number; full?: boolean; refused?: boolean; hold?: boolean; slow?: number; stall?: boolean }) => page.evaluate((change) => {
   Object.assign((window as unknown as { __store: object }).__store, change);
 }, change);
 
@@ -561,80 +568,68 @@ test.describe('nine PDFs of 30 MB together', () => {
       return join(folder, name);
     });
   }
-  const paint = (page: Page) => page.evaluate(() => new Promise<number>((resolve) => {
-    const found = () => performance.getEntriesByType('paint').find((entry) => entry.name === 'first-contentful-paint')?.startTime;
-    const look = () => { const at = found(); if (at === undefined) setTimeout(look, 10); else resolve(at); };
-    look();
-  }));
-  const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
-  /** The first drawing of the start page, the median of five visits. */
-  async function firstDrawing(page: Page): Promise<number> {
-    const times: number[] = [];
-    for (let visit = 0; visit < 5; visit++) {
-      await page.reload();
-      await expect(page.getByTestId('choose')).toBeVisible();
-      times.push(await paint(page));
-    }
-    return median(times);
-  }
-  /** From the files given to the picker until the list shows `count` cards. */
-  async function added(page: Page, files: string[], count: number): Promise<number> {
-    const start = Date.now();
-    await page.getByTestId('picker').setInputFiles(files);
-    await expect(page.locator('#shelves li')).toHaveCount(count, { timeout: 30000 });
-    return Date.now() - start;
-  }
+  /** What the hooks counted: PDFs put into the store, and PDFs read from it. */
+  const counted = (page: Page) => page.evaluate(() => {
+    const { puts, reads } = (window as unknown as { __store: { puts: number; reads: number } }).__store;
+    return { puts, reads };
+  });
+  /** Whether the page has drawn something. */
+  const drawn = (page: Page) => page.evaluate(() => performance.getEntriesByType('paint').some((entry) => entry.name === 'first-contentful-paint'));
 
   test.beforeEach(async ({ page }) => { await page.addInitScript(hooks); });
 
-  // Timed against the clock: scripts/tiers.mjs runs what is tagged @alone after the others, by itself.
-  test('kept, they slow down neither the first drawing of the start page nor the list, adding or editing', { tag: '@alone' }, async ({ page }, testInfo) => {
+  // No clock: what the page waits for and how much it reads is told by a store that is held back, and by counting.
+  test('kept, the start page and the list wait for nothing of them: drawn while the store is silent, each PDF read once, a card before its bytes, an edit without them', async ({ page }, testInfo) => {
     test.setTimeout(180000);
     const files = large(testInfo.outputDir);
     await open(page);
-    const plain = await firstDrawing(page);
-
-    // Not kept: how long the list takes, and one PDF more.
-    const unkept = await added(page, files.slice(0, 8), 8);
-    const oneMore = await added(page, files.slice(8), 9);
+    await page.getByTestId('picker').setInputFiles(files.slice(0, 8));
+    await expect(page.locator('#shelves li')).toHaveCount(8, { timeout: 30000 });
+    await page.getByTestId('picker').setInputFiles(files.slice(8));
     await covered(page, 9);
     await keepOn(page);
     const { record, sizes } = await stored(page);
     expect(record!.bytes).toBeGreaterThan(30 * MB);
     expect(Object.values(sizes).reduce((sum, size) => sum + size, 0)).toBe(record!.bytes);
 
-    // An edit writes the record alone: fast, and the bytes are not touched.
-    await page.evaluate(() => { (window as unknown as { __store: { puts: number } }).__store.puts = 0; });
-    const edit = Date.now();
+    // An edit writes the record alone: the bytes are not touched.
+    await setStore(page, { puts: 0 });
     await renameGroup(page, 'Systems');
     await kept(page);
-    const edited = Date.now() - edit;
-    expect(await page.evaluate(() => (window as unknown as { __store: { puts: number } }).__store.puts)).toBe(0);
+    expect((await counted(page)).puts).toBe(0);
 
-    // The start page with 30 MB kept: drawn as fast as with nothing, and it reads no PDF for its offer.
-    const withKept = await firstDrawing(page);
+    // The start page with 30 MB kept, and a store that says nothing yet: it is drawn all the same, without the offer.
+    await page.evaluate(() => sessionStorage.setItem('stall', 'yes'));
+    await page.reload();
+    await expect(page.getByTestId('choose')).toBeVisible();
+    await expect.poll(() => drawn(page)).toBe(true);
+    await expect(offer(page)).toBeHidden();
+    // The store answers: the offer comes, and no PDF was read for it.
+    await page.evaluate(() => sessionStorage.removeItem('stall'));
+    await setStore(page, { stall: false });
     await expect(page.getByTestId('kept-name')).toHaveText('Systems, talk and 2 more PDFs');
-    expect(withKept).toBeLessThan(plain + 100);
+    expect(await counted(page)).toEqual({ puts: 0, reads: 0 });
 
-    // The list from what is kept: as fast as from the files.
-    const start = Date.now();
+    // The list from what is kept: each PDF is read once, and none is written again.
     await page.getByTestId('kept-open').click();
     await expect(page.locator('#shelves li')).toHaveCount(9, { timeout: 30000 });
-    const opened = Date.now() - start;
-    expect(opened).toBeLessThan(unkept + 500);
     await covered(page, 9);
     await kept(page);
+    expect(await counted(page)).toEqual({ puts: 0, reads: 9 });
 
-    // Adding to a kept list: the card is there as fast as in a list that is not kept; the bytes follow.
+    // Adding to a kept list: the card is there while its bytes are still on their way into the store.
     await removeOne(page);
     await kept(page);
-    const kept1 = await added(page, files.slice(8), 9);
-    expect(kept1).toBeLessThan(oneMore + 500);
+    await setStore(page, { hold: true });
+    await page.getByTestId('picker').setInputFiles(files.slice(8));
+    await covered(page, 9);
+    await expect.poll(async () => (await counted(page)).puts).toBe(1);
+    await expect(page.getByTestId('keep')).toHaveAttribute('data-state', 'writing');
+    await setStore(page, { hold: false });
     await kept(page);
     expect(Object.keys((await stored(page)).sizes)).toHaveLength(9);
-    testInfo.annotations.push({ type: 'measured', description: JSON.stringify({ plain, withKept, unkept, opened, oneMore, kept1, edited }) });
-    console.log(`keep, 9 PDFs of 30 MB (ms): ${JSON.stringify({ firstDrawing: { plain, withKept }, list: { fromFiles: unkept, fromKept: opened }, oneMore: { unkept: oneMore, kept: kept1 }, edited })}`);
-    expect(edited).toBeLessThan(2000);
+    // One PDF was written and no other, and none was read again.
+    expect(await counted(page)).toEqual({ puts: 1, reads: 9 });
   });
 
   async function removeOne(page: Page): Promise<void> {

@@ -1044,12 +1044,13 @@ itself, as it is then.
   first tab is closed it shows "Open", and the list opens there
 
 ### Requirement: A large set costs nothing where it is not looked at
-For a kept set of 9 PDFs with 30 MB, the first drawing of the start page SHALL take no longer
-than with nothing kept; the offer SHALL be drawn from the record alone, without reading a PDF.
-The list SHALL be there from what is kept about as fast as from the files, a PDF added to a kept
-list SHALL have its card as fast as in a list that is not kept, and an edit SHALL write no PDF.
+For a kept set of 9 PDFs with 30 MB, the first drawing of the start page SHALL NOT wait for
+the storage; the offer SHALL be drawn from the record alone, without reading a PDF. The list
+from what is kept SHALL read each PDF once and write none again, a PDF added to a kept list
+SHALL have its card before its bytes are written, and an edit SHALL write no PDF.
 
 #### Scenario: Thirty megabytes
 - **WHEN** 9 PDFs of 30 MB together are kept
-- **THEN** the start page is first drawn within 100 ms of the time without them, the list opens
-  within half a second of the time it takes from the files, and renaming a group writes no PDF
+- **THEN** the start page is drawn while the storage has not answered yet, its offer reads no
+  PDF, the list opens with nine PDFs read and none written, a PDF added has its card while its
+  bytes are being written, and renaming a group writes no PDF

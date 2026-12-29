@@ -42,6 +42,8 @@ async function scrollTo(page: Page, frame: number): Promise<void> {
 for (const [name, size] of [['wide', { width: 1280, height: 800 }], ['at 390', { width: 390, height: 844 }]] as const) {
   test.describe(`several PDFs, pages found far apart, ${name}`, () => {
     test.use({ viewport: size });
+    // Several presentations in a row, each after scrolling through 104 pages: in Firefox beside seven other workers one such test took 34 s.
+    test.describe.configure({ timeout: 90000 });
 
     test('the switch keeps the first page found in view where it stood, to "Greyed" and back (scenarios: To greyed among several PDFs, Back to hidden)', async ({ page }) => {
       await openFive(page, 'anchor');
