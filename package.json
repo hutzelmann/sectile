@@ -86,18 +86,18 @@
   },
   "dependencies": {
     "lit": "^3.3.3",
-    "minisearch": "^7.2.0",
+    "minisearch": "^7.3.0",
     "pdfjs-dist": "^6.5.438"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
-    "@types/node": "^26.6.6",
-    "knip": "^6.57.0",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "knip": "^6.58.0",
     "oxlint": "^1.99.0",
     "oxlint-tsgolint": "^7.1.2000",
-    "typescript": "^7.0.2",
-    "vite": "^8.3.8",
-    "vitest": "^5.1.1"
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=22.13"
