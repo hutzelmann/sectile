@@ -3,6 +3,7 @@
 import { alone, begin, place, rename, shift, snapshot } from './arrange.js';
 import { renameCard } from './byhand.js';
 import { $, closesBeside, element } from './dom.js';
+import { dragOver } from './drag.js';
 import { blocks, canOpen, entryById, touch } from './state.js';
 import { say } from './status.js';
 
@@ -197,26 +198,24 @@ shelves.addEventListener('dragstart', (event) => {
   closeMenu();
   event.dataTransfer.setData(CARD, item.dataset.id);
   event.dataTransfer.effectAllowed = 'move';
+  dragOver('card', unmark);
 });
-shelves.addEventListener('dragover', (event) => {
+// Heard on the whole page: the mark is where the card is now, and nowhere once it is beside the list.
+document.addEventListener('dragover', (event) => {
   if (!carriesCard(event)) return;
-  const section = event.target.closest?.('section');
+  unmark();
+  dragOver('card', unmark);
+  const section = event.target.closest?.('#shelves section');
   if (!section) return;
   event.preventDefault();
   event.dataTransfer.dropEffect = 'move';
-  unmark();
   const item = section.dataset.key ? event.target.closest('li[data-id]') : null;
   (item ?? section).classList.add(item ? 'drop-before' : 'drop-into');
 });
-shelves.addEventListener('dragleave', (event) => {
-  if (!shelves.contains(event.relatedTarget)) unmark();
-});
-shelves.addEventListener('dragend', unmark);
 shelves.addEventListener('drop', (event) => {
   if (!carriesCard(event)) return;
   const section = event.target.closest?.('section');
   const id = Number(event.dataTransfer.getData(CARD));
-  unmark();
   if (!section || !entryById(id)) return;
   event.preventDefault();
   const before = event.target.closest('li[data-id]');

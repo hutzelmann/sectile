@@ -2,6 +2,7 @@
 import { formatSize, nameKey } from './sectile.js';
 import { cardName, lectureNote, problemText, readyNote, reasonOf } from './collection.js';
 import { $, byTest, element } from './dom.js';
+import { dragged } from './drag.js';
 import { pagesShown } from './headings.js';
 import { cardTool, renameButton } from './move.js';
 import { setApart } from './arrange.js';
@@ -169,8 +170,8 @@ function blockOf(block, at, { alone, open, several, differs }) {
   return section;
 }
 
-/** Whether the reader has something open in the list: the menu of a card, or a field for a name. */
-export const listHeld = () => $('#shelves .move-menu, #shelves .rename-form') !== null;
+/** Whether the reader has something open in the list, the menu of a card or a field for a name, or carries a card. */
+export const listHeld = () => $('#shelves .move-menu, #shelves .rename-form') !== null || dragged() === 'card';
 
 /** Draws the list anew and gives the focus back to what had it there. */
 function drawKept() {
@@ -186,7 +187,8 @@ let waits = false;
 /**
  * Draws the list anew for what the page found out by itself: a first page was read, sections
  * came. While the reader has a menu or a name field open there it waits, since the menu would be
- * gone and the typed name with it; it follows when that is closed. False while it waits.
+ * gone and the typed name with it, and while a card is dragged, which would lose the place it is
+ * carried to; it follows when that is closed or over. False while it waits.
  */
 export function drawWhenFree(draw = drawKept) {
   waits = listHeld();
@@ -195,7 +197,7 @@ export function drawWhenFree(draw = drawKept) {
 }
 // Closed by a press or a key: once that is over, so that the button pressed is still the one let go.
 // Heard on the way down: the click that closed a menu goes no further (move.js).
-for (const type of ['click', 'keyup']) document.addEventListener(type, () => setTimeout(() => { if (waits) drawWhenFree(); }), true);
+for (const type of ['click', 'keyup', 'sectile-drag']) document.addEventListener(type, () => setTimeout(() => { if (waits) drawWhenFree(); }), true);
 
 /** Draws the blocks of the list; `open` opens the lecture of a key. */
 export function drawShelves(open = drawShelves.open) {

@@ -2,17 +2,13 @@
 import { add, addFiles } from './collect.js';
 import { looksLikeSections } from './collection.js';
 import { byTest } from './dom.js';
+import { dragOver, ownDrag } from './drag.js';
 
 const veil = byTest('veil');
-/** Elements the drag has entered and not left; the veil shows while there are any. */
-let inside = 0;
+const hide = () => { veil.hidden = true; };
 
-const carriesFiles = (event) => event.dataTransfer?.types.includes('Files') === true;
-
-function showVeil(count) {
-  inside = Math.max(0, count);
-  veil.hidden = inside === 0;
-}
+/** Files from outside: what began in the page (a picture of it, say) may carry a file too, and is none to add. */
+const carriesFiles = (event) => event.dataTransfer?.types.includes('Files') === true && !ownDrag();
 
 /** Every file below a dropped folder. */
 async function filesBelow(folder) {
@@ -51,24 +47,18 @@ function drop(data) {
     add([...given, ...found.flat().map((file) => ({ file, fromFolder: true }))]));
 }
 
-window.addEventListener('dragenter', (event) => {
-  if (!carriesFiles(event)) return;
-  event.preventDefault();
-  showVeil(inside + 1);
-});
 // A drag of files is always taken, so that a drop that misses never makes the browser leave the
-// page and lose the PDFs.
-window.addEventListener('dragover', (event) => {
-  if (!carriesFiles(event)) return;
-  event.preventDefault();
-  event.dataTransfer.dropEffect = 'copy';
-});
-window.addEventListener('dragleave', (event) => {
-  if (!carriesFiles(event)) return;
-  showVeil(event.relatedTarget ? inside - 1 : 0);
-});
+// page and lose the PDFs. The veil shows as long as the browser says that they are over the page.
+for (const type of ['dragenter', 'dragover']) {
+  window.addEventListener(type, (event) => {
+    if (!carriesFiles(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+    veil.hidden = false;
+    dragOver('files', hide);
+  });
+}
 window.addEventListener('drop', (event) => {
-  showVeil(0);
   if (!carriesFiles(event)) return;
   event.preventDefault();
   void drop(event.dataTransfer);
