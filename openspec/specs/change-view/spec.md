@@ -108,12 +108,21 @@ have no such switch. A slide SHALL open in its current version.
 - **THEN** there is no switch and the current slide is shown
 
 ### Requirement: Spotlight on what changed
-When the host provides a way to tell where a changed slide differs from its earlier version
-(`spotlight`), the lightbox SHALL dim what did not change, in both versions: changed places
+When the flags come from a difftych result, or the host provides a way to tell where a changed
+slide differs from its earlier version (`spotlight`, which then wins), the lightbox SHALL dim what did not change, in both versions: changed places
 stay as rendered, places that only moved are lit half, the rest is dimmed, with soft edges.
 It SHALL be on whenever the page is opened; the reader SHALL be able to turn it off and on
 (key `S`) for the visit.
 Remarks of the tool SHALL show with the version tag.
+
+From a difftych result, the boxes marked changed are bright and those marked shifted half lit,
+and the earlier page shown is the partner of the page shown. The notes of the pair show with the
+version tag, without those that say what was rightly left unmarked. Nothing is dimmed when the
+changes light more than 60 % of either page.
+
+#### Scenario: Most of a page
+- **WHEN** the changed places and what lies within 24 pt of them cover most of a page
+- **THEN** nothing is dimmed
 
 #### Scenario: Nothing to single out
 - **WHEN** the tool says that most of the page changed, that the page has no counterpart, or
@@ -126,7 +135,7 @@ Remarks of the tool SHALL show with the version tag.
   version shows a bright spot where the line went in
 
 #### Scenario: No tool
-- **WHEN** the host provides no such way
+- **WHEN** there is no difftych result and the host provides no such way
 - **THEN** before and after show as rendered and there is no spotlight control
 
 ### Requirement: Calm when most changed

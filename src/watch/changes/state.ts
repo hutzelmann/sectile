@@ -6,7 +6,7 @@ import type { SpotlightProvider } from '../logic/spotlight.js';
 import {
   carryOver, diffSlides, picturesDiffer, slideSignatures, summarizeChanges, withVisualChanges, type ChangesSummary, type DeckDiff,
 } from '../logic/diff.js';
-import { flagsOf, readResult } from '../logic/result.js';
+import { flagsOf, readResult, type DifftychResult } from '../logic/result.js';
 import type { Deck, OpenedDeck, ViewerContext } from '../../viewer/extension.js';
 
 /** Above this share of changed slides, the flags say nothing and are only shown on request. */
@@ -66,6 +66,8 @@ export class ChangesState {
   cursor: number | null = null;
   #complete = false;
   #run = 0;
+  /** The difftych result that `diff` was made from, if it was. */
+  found: DifftychResult | null = null;
   /** Why the last comparison failed. */
   failure = '';
   readonly #normalize: ((text: string) => string) | undefined;
@@ -88,6 +90,7 @@ export class ChangesState {
 
   #keep(diff: DeckDiff | null): void {
     this.diff = diff;
+    if (!diff) this.found = null;
     const flagged: number[] = [];
     diff?.status.forEach((kind, index) => { if (kind !== 'same') flagged.push(index); });
     this.flagged = flagged;
@@ -177,6 +180,7 @@ export class ChangesState {
       if (url === deck.sources[0].url) {
         // Compared with itself: nothing to read.
         this.close();
+        this.found = null;
         const frames = deck.model.frames;
         this.#set({ status: frames.map(() => 'same'), baseOf: frames.map((_, i) => i), removed: [] }, true);
         this.#finish();
@@ -201,6 +205,7 @@ export class ChangesState {
     const result = readResult(value);
     const diff = result && flagsOf(result, deck.model.frames, base.model.frames);
     if (!diff) throw new Error(result ? 'The result belongs to other files.' : 'This is no result of difftych.');
+    this.found = result;
     this.#set(diff, true);
     this.#finish();
   }

@@ -3,7 +3,11 @@
  * deck. difftych compares pages and counts them from 1; a slide is one or more pages, counted
  * from 0. Page labels play no part. Pure data in, pure data out.
  */
+import { SPOTLIGHT_GROW, SPOTLIGHT_SOFT, type SpotlightBox, type SpotlightRegions, type SpotlightSide } from './spotlight.js';
 import type { ChangeStatus, DeckDiff, RemovedSlide } from './status.js';
+
+/** Width and height of a page in points. */
+type PageSize = readonly [number, number];
 
 export interface DifftychPair {
   /** Page numbers from 1; null for a missing side. */
@@ -14,6 +18,16 @@ export interface DifftychPair {
   moved: boolean;
   /** Only of a removed page: the later page it would follow, 0 for the start. */
   follows?: number;
+  size: { before: PageSize | null; after: PageSize | null };
+  notes: { code: string; text: string }[];
+  /** Where something changed or only shifted on either page. */
+  regions: { before: DifftychRegion[]; after: DifftychRegion[] };
+}
+
+interface DifftychRegion {
+  box: SpotlightBox;
+  /** `changed` or `shifted`. */
+  level: string;
 }
 
 export interface DifftychResult {
@@ -40,9 +54,38 @@ function runOf(value: unknown): DifftychResult['unchanged'][number] | null {
   return { before: value.before, after: value.after, count: value.count };
 }
 
+const numbers = (value: unknown, count: number): value is number[] =>
+  Array.isArray(value) && value.length === count && value.every((n) => Number.isFinite(n));
+
+/** What of a list can be read; the rest is ignored. */
+const known = <T>(value: unknown, read: (entry: Raw) => T | null): T[] =>
+  (Array.isArray(value) ? value : []).flatMap((entry) => {
+    const found = isObject(entry) ? read(entry) : null;
+    return found === null ? [] : [found];
+  });
+
+const regionOf = ({ box, level }: Raw): DifftychRegion | null =>
+  numbers(box, 4) && typeof level === 'string' ? { box: box as unknown as SpotlightBox, level } : null;
+
+const noteOf = ({ code, text }: Raw): DifftychPair['notes'][number] | null =>
+  typeof code === 'string' && typeof text === 'string' ? { code, text } : null;
+
+const sizeOf = (value: unknown): PageSize | null => (numbers(value, 2) ? [value[0], value[1]] : null);
+
+/** What the lightbox needs of a pair; all of it may be missing. */
+function lookOf(value: Raw): Pick<DifftychPair, 'size' | 'notes' | 'regions'> {
+  const size = isObject(value.size) ? value.size : {};
+  const regions = isObject(value.regions) ? value.regions : {};
+  return {
+    size: { before: sizeOf(size.before), after: sizeOf(size.after) },
+    notes: known(value.notes, noteOf),
+    regions: { before: known(regions.before, regionOf), after: known(regions.after, regionOf) },
+  };
+}
+
 function pairOf(value: unknown): DifftychPair | null {
   if (!isObject(value) || !isPage(value.before) || !isPage(value.after) || typeof value.status !== 'string') return null;
-  const pair: DifftychPair = { before: value.before, after: value.after, status: value.status, moved: value.moved === true };
+  const pair: DifftychPair = { before: value.before, after: value.after, status: value.status, moved: value.moved === true, ...lookOf(value) };
   if (isCount(value.follows, 0)) pair.follows = value.follows;
   return pair;
 }
@@ -71,26 +114,29 @@ interface Page {
   status: string;
   moved: boolean;
   follows: number;
+  /** The pair that says so; none for a page with nothing to say. */
+  pair: DifftychPair | null;
 }
 
 /** The best partner of every page of both versions, by index from 0. */
 function pagesOf(result: DifftychResult): { before: (Page | undefined)[]; after: (Page | undefined)[] } {
   const before: (Page | undefined)[] = [];
   const after: (Page | undefined)[] = [];
-  const enter = (side: (Page | undefined)[], page: number | null, partner: number | null, pair: DifftychPair): void => {
+  type Entry = Pick<DifftychPair, 'status' | 'moved' | 'follows'>;
+  const enter = (side: (Page | undefined)[], page: number | null, partner: number | null, of: Entry, pair: DifftychPair | null): void => {
     if (page === null || side[page - 1]) return;
-    side[page - 1] = { partner: partner === null ? -1 : partner - 1, status: pair.status, moved: pair.moved, follows: pair.follows ?? 0 };
+    side[page - 1] = { partner: partner === null ? -1 : partner - 1, status: of.status, moved: of.moved, follows: of.follows ?? 0, pair };
   };
+  const same = { status: 'unchanged', moved: false };
   for (const run of result.unchanged) {
     for (let i = 0; i < run.count; i++) {
-      const pair = { before: run.before + i, after: run.after + i, status: 'unchanged', moved: false };
-      enter(before, pair.before, pair.after, pair);
-      enter(after, pair.after, pair.before, pair);
+      enter(before, run.before + i, run.after + i, same, null);
+      enter(after, run.after + i, run.before + i, same, null);
     }
   }
   for (const pair of result.pages) {
-    enter(before, pair.before, pair.after, pair);
-    enter(after, pair.after, pair.before, pair);
+    enter(before, pair.before, pair.after, pair, pair);
+    enter(after, pair.after, pair.before, pair, pair);
   }
   return { before, after };
 }
@@ -137,4 +183,54 @@ export function flagsOf(result: DifftychResult, frames: Frames, baseFrames: Fram
     removed.push({ base, after: follows > 0 ? frameOf[follows - 1] ?? -1 : -1 });
   });
   return { status, baseOf, removed };
+}
+
+/** Notes that say what was rightly left unmarked. */
+const UNTOLD = new Set(['renumbered', 'reference-resolved', 'small-shift']);
+
+/** When more of a page than this is lit, nothing of the pair is dimmed. */
+const MOSTLY_LIT = 0.6;
+
+/** Whether changes light most of a page: cells whose centre lies near a box, as difftych reckons. */
+function litMostly(boxes: readonly SpotlightBox[], [width, height]: PageSize): boolean {
+  const cell = SPOTLIGHT_SOFT;
+  const columns = Math.ceil(width / cell);
+  const rows = Math.ceil(height / cell);
+  const lit = new Uint8Array(columns * rows);
+  const from = (at: number) => Math.max(0, Math.floor((at - SPOTLIGHT_GROW) / cell));
+  const to = (at: number, end: number) => Math.min(end - 1, Math.floor((at + SPOTLIGHT_GROW) / cell));
+  for (const [x0, y0, x1, y1] of boxes) {
+    for (let row = from(y0); row <= to(y1, rows); row++) {
+      const dy = Math.max(y0 - (row + 0.5) * cell, 0, (row + 0.5) * cell - y1);
+      for (let column = from(x0); column <= to(x1, columns); column++) {
+        const dx = Math.max(x0 - (column + 0.5) * cell, 0, (column + 0.5) * cell - x1);
+        if (dx * dx + dy * dy <= SPOTLIGHT_GROW ** 2) lit[row * columns + column] = 1;
+      }
+    }
+  }
+  return lit.reduce((n, one) => n + one, 0) > MOSTLY_LIT * lit.length;
+}
+
+const boxesOf = (regions: readonly DifftychRegion[], level: string): SpotlightBox[] =>
+  regions.filter((region) => region.level === level).map((region) => region.box);
+
+/** What the lightbox shows of one page of the later version against its partner. */
+export interface Light {
+  /** The page of the earlier version, from 0; -1 when the page is new. */
+  basePage: number;
+  /** What to light, with the sizes the boxes belong to; null where there is nothing to say. */
+  spot: { regions: SpotlightRegions; before: PageSize; after: PageSize } | null;
+}
+
+/** For page `page` (from 0) of the later version. */
+export function lightOf(result: DifftychResult, page: number): Light {
+  const found = pagesOf(result).after[page];
+  const pair = found?.pair;
+  const { before: then, after: now } = pair?.size ?? { before: null, after: null };
+  if (!pair || !then || !now) return { basePage: found?.partner ?? -1, spot: null };
+  const bright = { before: boxesOf(pair.regions.before, 'changed'), after: boxesOf(pair.regions.after, 'changed') };
+  const whole = litMostly(bright.before, then) || litMostly(bright.after, now);
+  const notes = pair.notes.filter((note) => !UNTOLD.has(note.code)).map((note) => `(${note.text})`);
+  const side = (of: 'before' | 'after'): SpotlightSide => ({ boxes: bright[of], moved: boxesOf(pair.regions[of], 'shifted'), notes, whole });
+  return { basePage: found!.partner, spot: { regions: { before: side('before'), after: side('after') }, before: then, after: now } };
 }

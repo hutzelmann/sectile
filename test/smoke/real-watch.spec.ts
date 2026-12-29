@@ -67,4 +67,29 @@ test.describe('sectile watch with difftych', () => {
       expect(asked).toBe(1);
     });
   });
+
+  test('dims what did not change on a changed page, before and after', async ({ page }) => {
+    await watching(page, async (_origin, rebuild) => {
+      await rebuild();
+      await goTo(page, '0:04');
+      await expect(tile(page, '0:04')).toHaveAttribute('data-change', 'changed');
+      await tile(page, '0:04').locator('.thumb').dblclick();
+      const spot = page.getByTestId('lightbox-spot');
+      await expect(spot).toHaveAttribute('data-lit', '');
+      // Alpha of the veil at a place of the page, given in its points of 453.5 by 255.1.
+      const veil = (x: number, y: number) => spot.evaluate((canvas: HTMLCanvasElement, [u, v]) =>
+        canvas.getContext('2d')!.getImageData(Math.round(u * canvas.width), Math.round(v * canvas.height), 1, 1).data[3],
+      [x / 453.543, y / 255.118]);
+      // After: the line that came is as rendered, a far corner is dimmed to 55 %.
+      expect(await veil(123, 84)).toBe(0);
+      expect(Math.abs(await veil(430, 242) - 0.45 * 255)).toBeLessThan(3);
+      // Before: the spot where it went in.
+      await page.keyboard.press('b');
+      await expect(page.getByTestId('lightbox-version')).toHaveText('Before · was 0:04');
+      await expect.poll(() => veil(24, 85)).toBe(0);
+      expect(Math.abs(await veil(430, 242) - 0.45 * 255)).toBeLessThan(3);
+      await page.keyboard.press('s');
+      await expect(spot).not.toHaveAttribute('data-lit', '');
+    });
+  });
 });
