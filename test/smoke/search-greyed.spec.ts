@@ -400,6 +400,8 @@ test.describe('pages not found, greyed', () => {
     await openDeck(page, 'lecture.html?pdf=Offshore-Sailings-1-Networks.pdf&pdf=Offshore-Sailings-2-Storage.pdf');
     await textRead(page);
     await search(page).fill('storage');
+    // The search runs a moment after the typing; `F` before that presents every page.
+    await expect(page.getByTestId('search-status')).toHaveText(/^\d+ of \d+$/);
     await chooseUnmatched(page, 'grey');
     await page.keyboard.press('f');
     await expect.poll(() => full(page)).toBe(true);
