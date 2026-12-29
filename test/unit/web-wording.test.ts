@@ -23,9 +23,12 @@ describe('wording of the web page', () => {
 
   it('calls the assistant by what it is asked for, and the dialog as its button (scenario: One name for the assistant)', () => {
     const page = shown();
-    expect(page).toContain('Add sections with an AI assistant');
+    expect(page).toContain('Add sections with AI');
+    // The button says what its prompt asks for, in one place for all three cases.
+    expect(source('web/asking.js')).toContain("{ both: 'Add groups and sections with AI', sections: 'Add sections with AI', groups: 'Add groups with AI' }");
+    expect(source('web/ask.js')).toContain('ASK_WORDS[what]');
     expect(page).toContain('Add sections with an assistant');
-    expect(source('web/ask.js')).toContain("`${ids ? 'Change' : 'Add'} sections with an assistant`");
+    expect(source('web/ask.js')).toContain("`${ids ? 'Change sections' : onlyGroups ? 'Add groups' : 'Add sections'} with an assistant`");
     expect(source('src/viewer/missing.ts')).toContain("`${this.offer === 'change' ? 'Change' : 'Add'} sections with an assistant`");
     expect(source('src/edit/tagask.ts')).toContain('>Add tags with an assistant</h2>');
     for (const file of ['web/index.html', 'web/ask.js', 'src/viewer/ask.ts', 'src/viewer/missing.ts', 'src/viewer/structure.ts', 'src/edit/tagask.ts', 'src/edit/view.ts']) {

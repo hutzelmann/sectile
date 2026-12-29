@@ -22,6 +22,7 @@ export class SectileAsk extends LitElement {
     attach: { type: Boolean },
     choice: { type: Boolean },
     text: { attribute: false },
+    says: { attribute: false },
     copied: { state: true },
     refused: { state: true },
     mended: { state: true },
@@ -38,6 +39,8 @@ export class SectileAsk extends LitElement {
   declare choice: boolean;
   /** What stands in the box. */
   declare text: string;
+  /** Where the answer is asked for something else than sections: what it gives in words, the words of the button that uses it, and what to say where it gives nothing. */
+  declare says: ((read: Answer) => { found: string | null; use: string; none: string }) | null;
   declare copied: boolean;
   /** The browser did not copy: the prompt is shown to be selected. */
   declare refused: boolean;
@@ -53,6 +56,7 @@ export class SectileAsk extends LitElement {
     this.attach = true;
     this.choice = false;
     this.text = '';
+    this.says = null;
     this.copied = false;
     this.refused = false;
     this.mended = false;
@@ -132,14 +136,15 @@ export class SectileAsk extends LitElement {
 
   /** What the pasted text gives, what of it does not fit and how to mend it. */
   #feedback(read: Answer) {
-    const found = answerSummary(read, this.pdfs);
+    const { found, use, none } = this.says?.(read)
+      ?? { found: answerSummary(read, this.pdfs), use: read.fits.length === 0 ? 'Use these titles' : 'Use these sections', none: 'The answer names no chapters or sections.' };
     return html`
       ${found === null ? nothing : html`
         <div class="found" data-testid="answer-found">
           <span role="status">${found}</span>
-          <button class="primary" data-testid="sections-show" @click=${() => this.#show(read)}>${read.fits.length === 0 ? 'Use these titles' : 'Use these sections'}</button>
+          <button class="primary" data-testid="sections-show" @click=${() => this.#show(read)}>${use}</button>
         </div>`}
-      ${found === null && read.problems.length === 0 ? html`<p class="quiet" role="status" data-testid="answer-none">The answer names no chapters or sections.</p>` : nothing}
+      ${found === null && read.problems.length === 0 ? html`<p class="quiet" role="status" data-testid="answer-none">${none}</p>` : nothing}
       ${read.warnings.length === 0 ? nothing : html`
         <ul class="warnings" data-testid="answer-warnings" role="status">${read.warnings.map((warning) => html`<li>${warning}</li>`)}</ul>`}
       ${this.#repeats(read)}

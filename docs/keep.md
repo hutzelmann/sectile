@@ -7,7 +7,7 @@ them: the list has a switch, **Keep on this device**. It is off unless you switc
 
 - **On**, the page keeps in this browser: the PDFs, their names, groups and order, sections and
   tags you added, and the place where you were. What you
-  change later is kept by itself. The line at the switch says how much is kept, such as
+  change later is kept by itself. The foot of the page says how much is kept, such as
   "Kept on this device: 9 PDFs, 31 MB", and that anyone who uses this browser can open them.
   Whether names, groups or sections you gave are saved as a file is what the dot on **Save** says.
 - **At your next visit** the start page offers them by name. **Open** shows the list as you left
@@ -43,14 +43,19 @@ switch is on or off, and **Reset settings** in the viewer's settings forgets the
   The page asks the browser to hold on to it; Firefox then asks you. It is kept either way.
 - **Not the previews.** The pages are read and drawn again when a PDF is opened.
 
-## What the line at the switch says
+## What the page says of it
+
+Off, the switch stands alone; pointing at it says what it does: "Offers these PDFs and your work
+on them again next time, kept in this browser. Not for shared devices." The lines that begin
+with "Kept on this device", "Keeping…" or "Anyone who" stand at the foot of the page, the others
+at the switch.
 
 | Line | Meaning |
 |---|---|
-| Offers them again next time. Not for shared devices. | Off. Nothing is kept. |
 | Kept so far: “Tides”, 4 PDFs. Not these PDFs. | Off. Another list is kept, not the one shown. |
 | Keeping… | A change is being written. |
 | Kept on this device: 4 PDFs, 31 MB. Anyone who uses this browser can open them. | Everything shown is kept, with the names, groups, sections and tags you gave. Whether these are in a file too is said by the dot on **Save**, not here. |
+| Anyone who uses this browser can open what is kept on this device. | Beside one of the three warnings below: something is kept, but not your last changes. |
 | Your last changes are not kept: no room in this browser. | The list as it was before is still kept. Make room, then **Try again**. |
 | Your last changes are not kept: another tab keeps its PDFs here. | The list as it was before is still kept. Close the other tab, then **Try again**. |
 | Your last changes are not kept: the browser refused. | The list as it was before is still kept. **Try again** writes it once more. |
@@ -62,7 +67,7 @@ A change is written whole or not at all: after a crash in the middle of it, the 
 it was kept before.
 
 A name, a group, sections, tags or the place you change are kept even if you close the tab in
-that very moment. PDFs take longer: close the tab while the line still says "Keeping…" after
+that very moment. PDFs take longer: close the tab while the page still says "Keeping…" after
 adding PDFs, and the next visit may find the list as it was before them.
 
 ## Where it is kept

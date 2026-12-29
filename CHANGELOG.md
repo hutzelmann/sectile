@@ -11,7 +11,8 @@ the viewer's files, has the licences of everything shipped.
 
 - Drag PDFs onto it: a list. Where their names say that they belong together, one press groups
   them; or make groups yourself, by dragging, a menu or a list to tick. Reorder, rename, ungroup
-  and remove them; "Undo" takes it back.
+  and remove them; "Undo" takes it back. An AI assistant of your choice can say which PDFs
+  belong together, from their names and first words alone.
 - "Save" writes names, groups, order, sections and tags to one file that goes in again with the
   PDFs. A dot says that something is not saved.
 

@@ -3,6 +3,7 @@
 // change or remove sections that were added.
 import { answerSummary, readAnswer, sectionsPrompt } from './sectile.js';
 import { snapshot } from './arrange.js';
+import { ASK_WORDS, askFor, groupsPrompt } from './asking.js';
 import { keepSections, stemOf } from './collection.js';
 import { $, byTest } from './dom.js';
 import { ownSections } from './headings.js';
@@ -32,25 +33,48 @@ function whichOf(entries, which) {
 
 /** The ids of the PDFs whose added sections the dialog changes; null where it adds sections. */
 let changing = null;
+/** The dialog asks for groups alone: its answer names and groups the PDFs, and changes no sections. */
+let onlyGroups = false;
+/** The prompt of the dialog asks which PDFs belong together. */
+let together = false;
+
+/** Why the offer stands there: what the PDFs lack, or that an answer is awaited. `added`: others had sections added. */
+function reason(without, added) {
+  if (state.asked) return 'You have copied the prompt for the assistant.';
+  if (added) return 'Not every PDF has a table of contents yet.';
+  const all = state.entries.length;
+  // "Of its own" where the list has a group: a group shows a table of contents that lists its PDFs. Else "yet".
+  const grouped = blocks().some((block) => block.kind === 'lecture');
+  const [own, their] = grouped ? ['of its own', 'of their own'] : ['yet', 'yet'];
+  if (all === 1) return `This PDF has no table of contents ${own}.`;
+  if (without.length === all) return `These PDFs have no table of contents ${their}.`;
+  if (without.length === 1) return `${whichOf(without)} has no table of contents ${own}.`;
+  return `${without.length} of these ${all} PDFs have no table of contents ${their}.`;
+}
 
 /**
  * The line above the PDFs: the offer where something can be gained, saying where the visitor
  * is in it; where sections were added, the quiet way to change them.
  */
 export function drawOffer() {
-  const gain = lacking().length > 0 || (state.asked && !changing);
+  const without = lacking();
+  const gain = without.length > 0 || (state.asked && !changing);
   const have = state.entries.filter((entry) => canOpen(entry) && hasAdded(entry));
+  const { what } = asking();
+  // Every PDF has its table of contents and none is in a group: the place of the offer holds the quiet way to groups.
+  const groups = !gain && what === 'groups';
   const button = byTest('ask-open');
-  $('#gain').hidden = !gain && have.length === 0;
+  $('#gain').hidden = !gain && !groups && have.length === 0;
   $('#gain p').hidden = !gain;
   button.classList.toggle('quiet', !gain);
   // Where some PDFs lack sections and others had theirs added, each of the two buttons says which PDFs it is for.
   const mixed = gain && have.length > 0 && !state.asked;
-  button.textContent = state.asked ? 'Paste the answer' : mixed ? `Add sections for ${whichOf(lacking(), 'without them')}` : gain ? 'Add sections with an AI assistant' : 'Change sections';
-  button.onclick = () => open(state.asked ? changing : gain ? null : have.map((entry) => entry.id));
-  // Some PDFs lack sections and others had theirs added: the way to change those stays beside the offer.
+  if (gain) $('#gain p').textContent = reason(without, mixed);
+  button.textContent = state.asked ? 'Paste the answer' : mixed ? `Add sections for ${whichOf(without, 'without them')}` : what ? ASK_WORDS[what] : 'Change sections';
+  button.onclick = () => open(state.asked ? changing : gain || groups ? null : have.map((entry) => entry.id));
+  // Some PDFs lack sections and others had theirs added, or groups are offered: the way to change those stays beside the offer.
   const change = byTest('ask-change');
-  change.hidden = !mixed;
+  change.hidden = !mixed && !(groups && have.length > 0);
   change.textContent = `Change sections of ${whichOf(have, 'that have them')}`;
   change.onclick = () => open(have.map((entry) => entry.id));
   drawSave();
@@ -72,14 +96,30 @@ function askedPdfs() {
   return all.map(({ name, pages }, at) => ({ name, pages, ...(lack.has(all[at]) ? {} : { sectioned: true }) }));
 }
 
+/** Whether one group of the list holds all these PDFs: they are known to belong together. */
+const inOne = (pdfs) => blocks().some((block) => block.kind === 'lecture' && pdfs.every(({ name }) => block.entries.some(({ entry }) => entry.name === name)));
+
+/**
+ * What the offer asks an assistant for as the list stands, 'both', 'sections', 'groups' or null
+ * (see `askFor`), and the PDFs it asks about. The button, the dialog and the prompt go by it.
+ */
+function asking() {
+  const lack = lacking().length;
+  // With a table of contents everywhere, all are asked what they are called and where they belong, also those an answer gave sections.
+  const pdfs = lack > 0 ? askedPdfs() : state.entries.filter((entry) => entry.probed && canOpen(entry) && entry.pages).map(({ name, pages }) => ({ name, pages, sectioned: true }));
+  const alone = state.alone !== null && state.entries.every((entry) => entry.id <= state.alone);
+  const groups = blocks().filter((block) => block.kind === 'lecture').length;
+  return { what: askFor({ pdfs: pdfs.length, lacking: lack, one: inOne(pdfs), groups, alone }), pdfs };
+}
+
 const counted = (count) => (count === 1 ? '1 PDF' : `${count} PDFs`);
 
 /** What an answer brought, in one short sentence; `groups`: how many groups it made. */
 function saidOf({ fits, named }, groups) {
   if (changing) return `Sections of ${counted(fits.length)} replaced.`;
-  const parts = [...(fits.length > 0 ? [`sections for ${counted(fits.length)}`] : []), ...(named.pdfs.length > 0 ? [`titles for ${counted(named.pdfs.length)}`] : []),
+  const parts = [...(fits.length > 0 ? [`sections for ${counted(fits.length)}`] : []), ...(named.pdfs.some(({ title }) => title) ? [`titles for ${counted(named.pdfs.filter(({ title }) => title).length)}`] : []),
     ...(groups > 0 ? [groups === 1 ? '1 group' : `${groups} groups`] : [])];
-  return `Added ${parts.join(', ')}.`;
+  return parts.length > 0 ? `Added ${parts.join(', ')}.` : 'No group added: the answer says that each PDF stands alone.';
 }
 
 /** What the dialog says first: what is gained, and for which PDFs where not all of the list are asked about. */
@@ -89,6 +129,28 @@ function leadOf(pdfs) {
   const all = state.entries.filter((entry) => canOpen(entry)).length;
   if (lack.length === all || lack.length === 0) return `Your PDFs get ${GAIN}`;
   return lack.length === 1 ? `${lack[0].name} has no sections yet: it gets ${GAIN}` : `${lack.length} of your ${all} PDFs have no sections yet: they get ${GAIN}`;
+}
+
+/** What the dialog for groups alone says first: what is gained, and what the assistant gets. */
+const GROUPS_LEAD = 'PDFs that belong together become a group, which opens as one overview. The assistant gets the file names, the page counts and the first words of each PDF, not the PDFs.';
+
+/** What the prompt for groups says of a PDF beside its name and pages: the title and the first lines of its first page. */
+function firstPage({ name, pages }) {
+  const { heading } = state.entries.find((entry) => entry.name === name);
+  return { name, pages, title: heading?.firstTitle ?? heading?.raw.title ?? null, words: heading?.lines?.map(({ text }) => text).join(' ') ?? null };
+}
+
+/** What an answer to the question for groups gives, in the words of the dialog. Found by using it on the list, which is put back at once. */
+function groupsSaid(read) {
+  const back = snap();
+  const { names, groups } = use(ask.text, read.fits);
+  back();
+  const parts = [...(groups > 0 ? [groups === 1 ? '1 group' : `${groups} groups`] : []), ...(names > 0 ? [`titles for ${counted(names)}`] : [])];
+  // An answer that names PDFs asked about and puts none together says something too: that each stands alone.
+  const taken = keepSections(new Map(), ask.text);
+  const speaks = !taken.problem && read.problems.length === 0 && ask.pdfs.some(({ name }) => taken.kept.has(stemOf(name)));
+  const found = parts.length > 0 ? parts.join(', ').replace(/^t/, 'T') : speaks ? 'No group: each PDF stands alone' : null;
+  return { found, use: groups > 0 ? (groups === 1 ? 'Use this group' : 'Use these groups') : 'Use this answer', none: 'The answer names no groups and no titles.' };
 }
 
 /** The dialog for these PDFs: `ids` of those whose added sections are changed, or null to add sections. */
@@ -103,6 +165,20 @@ function open(ids = null) {
   void ask.focusStep();
 }
 
+/** The words of the dialog for what it is opened for: `ids` of PDFs whose sections are changed, `groups`: the prompt asks which belong together. */
+function words(ids, pdfs, groups) {
+  $('#ask-title').textContent = `${ids ? 'Change sections' : onlyGroups ? 'Add groups' : 'Add sections'} with an assistant`;
+  $('#ask-lead').hidden = Boolean(ids);
+  $('#ask-lead').textContent = onlyGroups ? GROUPS_LEAD : leadOf(pdfs);
+  $('#ask-change').hidden = !ids;
+  $('#ask-several').hidden = Boolean(ids) || pdfs.length < 2;
+  $('#ask-several').textContent = onlyGroups ? ': what each PDF is called and which belong together' : `, and says what each PDF is called${groups ? ' and which belong together' : ''}`;
+  if (!ids) return;
+  const one = pdfs.length === 1;
+  $('#ask-change p').textContent = `${one ? pdfs[0].name : `${pdfs.length} PDFs`}: the sections were added here. A new answer replaces ${one ? 'them' : 'those of the PDFs it names'}: what you changed in them by hand is lost.`;
+  byTest('ask-remove').textContent = one ? 'Remove sections' : `Remove the sections of all ${pdfs.length}`;
+}
+
 /** Writes the prompt and the words of the dialog for what it is opened for. */
 function prepare(ids) {
   changing = ids;
@@ -110,22 +186,18 @@ function prepare(ids) {
   ask.text = '';
   ask.copied = false;
   // Sections that were added are asked for again; else of a PDF that has its own only the header lines.
-  const pdfs = ids ? state.entries.filter((entry) => ids.includes(entry.id)).map(({ name, pages }) => ({ name, pages, added: true })) : askedPdfs();
+  const asked = ids ? null : asking();
+  const pdfs = ids ? state.entries.filter((entry) => ids.includes(entry.id)).map(({ name, pages }) => ({ name, pages, added: true })) : asked.pdfs;
+  onlyGroups = asked?.what === 'groups';
+  const groups = ids ? pdfs.length > 1 && !inOne(pdfs) : asked.what === 'both';
+  together = !ids && (groups || onlyGroups);
   ask.pdfs = pdfs;
-  $('#ask-title').textContent = `${ids ? 'Change' : 'Add'} sections with an assistant`;
-  $('#ask-lead').hidden = Boolean(ids);
-  $('#ask-lead').textContent = leadOf(pdfs);
-  $('#ask-change').hidden = !ids;
-  $('#ask-several').hidden = Boolean(ids) || pdfs.length < 2;
-  if (ids) {
-    const one = pdfs.length === 1;
-    $('#ask-change p').textContent = `${one ? pdfs[0].name : `${pdfs.length} PDFs`}: the sections were added here. A new answer replaces ${one ? 'them' : 'those of the PDFs it names'}: what you changed in them by hand is lost.`;
-    byTest('ask-remove').textContent = one ? 'Remove sections' : `Remove the sections of all ${pdfs.length}`;
-  }
-  // Known to belong together only where the list shows all of them as one group.
-  const names = new Set(pdfs.map(({ name }) => name));
-  const one = blocks().some((block) => block.kind === 'lecture' && block.entries.filter(({ entry }) => names.has(entry.name)).length === names.size);
-  ask.prompt = sectionsPrompt(pdfs.map(({ name, pages, sectioned }) => ({ name, facts: { pages }, sectioned })), { has: 'pdfs', related: one ? 'one' : 'open' });
+  // For groups the prompt holds what the assistant needs: no PDF goes to it.
+  ask.attach = !onlyGroups;
+  ask.says = onlyGroups ? groupsSaid : null;
+  ask.prompt = onlyGroups ? groupsPrompt(pdfs.map(firstPage))
+    : sectionsPrompt(pdfs.map(({ name, pages, sectioned }) => ({ name, facts: { pages }, sectioned })), { has: 'pdfs', related: groups ? 'open' : 'one' });
+  words(ids, pdfs, groups);
   drawOffer();
 }
 
@@ -135,7 +207,7 @@ export const changeSections = (ids) => open(ids);
 /** The list as it stands; calling what is returned brings it back. */
 function snap() {
   const arranged = snapshot();
-  const kept = { sections: state.sections, lectureFile: state.lectureFile };
+  const kept = { sections: state.sections, lectureFile: state.lectureFile, alone: state.alone };
   return () => { arranged(); Object.assign(state, kept); };
 }
 
@@ -184,6 +256,8 @@ function take(text, before) {
   // What the answer says of a PDF it was not asked about is not taken either: its sections stay as they were.
   const asked = new Set(ask.pdfs.map(({ name }) => stemOf(name)));
   for (const [stem, block] of before) if (!asked.has(stem)) kept.set(stem, block);
+  // Asked for groups alone, an answer changes no sections: of a PDF that had some added it gives the title and no more.
+  if (onlyGroups) for (const [stem, block] of before) kept.set(stem, { ...block, title: kept.get(stem)?.title ?? block.title });
   state.sections = kept;
 }
 
@@ -209,7 +283,8 @@ function use(text, fits) {
 function drawAlso() {
   const read = ask.text.trim() === '' ? null : readAnswer(ask.text, ask.pdfs);
   const parts = [];
-  if (read && answerSummary(read, ask.pdfs) !== null) {
+  // Asked for groups alone, the answer is said to give exactly that above.
+  if (read && !onlyGroups && answerSummary(read, ask.pdfs) !== null) {
     const back = snap();
     const { names, groups } = use(ask.text, read.fits);
     back();
@@ -230,6 +305,8 @@ ask.addEventListener('copied', (event) => {
 ask.addEventListener('show', (event) => {
   const back = snap();
   const said = saidOf(event.detail, use(event.detail.text, event.detail.fits).groups);
+  // Asked which belong together, the answer made no group: that is not asked again until PDFs are added.
+  if (together && !blocks().some((block) => block.kind === 'lecture')) state.alone = Math.max(0, ...state.entries.map((entry) => entry.id));
   state.asked = false;
   changing = null;
   // Work of the reader that only a file keeps.

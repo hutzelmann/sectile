@@ -29,6 +29,11 @@ made by you, by an assistant's answer, or by a list you saved or kept.
 - PDFs you add later go into the list, not into a group. Where their number continues a group,
   **Add to “…”** stands at them. Files dragged from your desktop onto a group go into that
   group; dropped anywhere else they go into the list, and a line of words says which it will be.
+- **Add groups with AI** stands above the PDFs where each has its table of contents and none
+  is in a group. It gives you a prompt for an AI assistant of your choice that holds the file
+  names, the page counts and the first words of each PDF; you attach no PDF. Paste the answer,
+  and the PDFs that belong together are groups. Where PDFs also lack sections, the one button
+  **Add groups and sections with AI** [asks for both](sections.md).
 - **Remove**, the last entry of that menu, and **Remove all** act at once. **Undo** takes
   removals back one after the other, the last first, also after you added PDFs; the note says
   how many are left and stays until you close it. Its cross only hides it: `Ctrl+Z` (on a Mac

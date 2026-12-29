@@ -1,8 +1,9 @@
 // "Keep on this device": a switch in the list, off unless the reader switches it on. On, the
 // PDFs, the work on them (as the sections file "Save" would write) and the place where one was
 // are kept in this browser (store.js), and every later change with them. Off, nothing is written
-// and nothing is left. What the line at the switch says is what is in the store: "Kept" only
-// once the last change is written. The start page offers what an earlier visit kept (offer.js).
+// and nothing is left. What the page says of it is what is in the store: "Kept" only once
+// the last change is written. At the switch stands only what needs an action or a warning; how
+// much is kept, and who can open it, stands in the footer. The start page offers what an earlier visit kept (offer.js).
 import { formatSize } from './sectile.js';
 import { byTest } from './dom.js';
 import { drawSave, unsaved, workText } from './save.js';
@@ -18,6 +19,7 @@ const PLACE_MS = 1000;
 
 const box = byTest('keep');
 const note = byTest('keep-note');
+const line = byTest('keep-line');
 const toggle = byTest('keep-switch');
 const retry = byTest('keep-retry');
 const ask = byTest('keep-ask');
@@ -112,7 +114,7 @@ const recordOf = (list, keys) => ({
 /** The list as one text: two that are equal need no second write. */
 const signature = () => JSON.stringify(recordOf(state.entries, state.entries.map((entry) => entry.id)));
 
-// ---------------------------------------------------------------- the line at the switch
+// ---------------------------------------------------------------- what is said of it
 
 const BEHIND = {
   full: 'Your last changes are not kept: no room in this browser.',
@@ -124,20 +126,30 @@ const NOT_KEPT = {
   elsewhere: () => 'Not kept: another tab keeps its PDFs on this device.',
   refused: () => 'Not kept: this browser does not allow it here.',
 };
-const OFF = 'Offers them again next time. Not for shared devices.';
-
-function words(how) {
+/** At the switch: what needs an action or a warning; nothing where there is none. */
+function warning(how) {
   if (how === 'failed') return keep.refusal;
   // Something else is kept: said before the switch is touched, so that it is plain which list is the kept one.
-  if (how === 'off') return keep.other ? `Kept so far: ${whatOf(keep.other)}. Not these PDFs.` : OFF;
-  if (how === 'writing') return 'Keeping…';
+  if (how === 'off') return keep.other ? `Kept so far: ${whatOf(keep.other)}. Not these PDFs.` : '';
   if (how === 'behind') return BEHIND[keep.failure] ?? BEHIND.refused;
+  return '';
+}
+
+/** In the footer, while the list is kept: how much, and who can open it. */
+function notice(how) {
+  if (!keep.on) return '';
+  if (how === 'writing') return 'Keeping…';
+  // How much of the list as it stands is kept is not known then.
+  if (how === 'behind') return 'Anyone who uses this browser can open what is kept on this device.';
   const bytes = state.entries.reduce((sum, entry) => sum + entry.size, 0);
   // Nothing of a file: the PDFs are kept, and the dot on "Save" says whether the work is saved.
   return `Kept on this device: ${pdfs(state.entries.length)}, ${formatSize(bytes)}. Anyone who uses this browser can open them.`;
 }
 
-/** Draws the switch and its line, and "Save" with them: its question on leaving follows what is kept. */
+/** Written only when it changes: it is announced. */
+const put = (element, text) => { if (element.textContent !== text) element.textContent = text; };
+
+/** Draws the switch and what is said of it, and "Save" with them: its question on leaving follows what is kept. */
 function draw() {
   box.hidden = !supported();
   const how = !keep.on ? (keep.refusal ? 'failed' : 'off') : keep.failure ? 'behind' : keep.pending ? 'writing' : 'on';
@@ -146,9 +158,12 @@ function draw() {
   retry.hidden = how !== 'behind';
   // Said where it is pressed: in a kept list it takes the PDFs from the device too.
   byTest('remove-all').title = keep.on ? 'Removes all PDFs from the list and from this device. “Undo” brings them back.' : '';
-  const text = words(how);
-  // Written only when it changes: it is announced.
-  if (note.textContent !== text) note.textContent = text;
+  put(note, warning(how));
+  put(line, notice(how));
+  // Described by what is said of it now; where nothing is, by its title.
+  const said = note.textContent ? note : keep.on ? line : null;
+  if (said) toggle.setAttribute('aria-describedby', said.id);
+  else toggle.removeAttribute('aria-describedby');
   drawSave();
 }
 
@@ -215,7 +230,7 @@ function lastMoment() {
   const written = recordAlone();
   if (!written) return void flush();
   clearTimeout(timer);
-  // The tab may only have been hidden: then the line says what came of it.
+  // The tab may only have been hidden: then the page says what came of it.
   void then(async () => {
     await written;
     keep.pending = signature() !== keep.written;

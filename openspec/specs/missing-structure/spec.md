@@ -344,12 +344,19 @@ dropping.
 - **THEN** `notes.pdf` is shown without sections
 
 ### Requirement: The same steps for the PDFs of the list
-Above the PDFs of the list the web page SHALL say in one line what sections give, with one
-button in plain words that opens the dialog with the same steps, offered while a PDF of the
-list has no sections. Where only some PDFs lack sections, the dialog SHALL name them in its
+Above the PDFs of the list the web page SHALL say in one line why it offers sections, then
+show one button in plain words that opens the dialog with the same steps, offered while a PDF of
+the list has no sections or a copied prompt waits for its answer. The line SHALL be true of the
+list as it is: "This PDF has no table of contents yet." for a list of one; "These PDFs
+have no table of contents yet." where all lack sections; the one PDF by name, or "2 of
+these 5 PDFs …", where some do; "Not every PDF has a table of contents yet." where others had
+theirs added; and "You have copied the prompt for the assistant." while the answer is awaited.
+A PDF whose bookmarks are one per page, all on one level, has no table of contents here. Where the
+list has a group the line SHALL say "of its own" or "of their own" in the place of "yet",
+because a group of such PDFs shows a table of contents that lists them. Where only some PDFs lack sections, the dialog SHALL name them in its
 first line: the one PDF by its file name, or how many of how many. Before the steps it SHALL say
 in one sentence that an AI assistant writes them, for several PDFs also that it says what each
-PDF is called and which belong together, and that the PDFs are not changed. The header of the
+PDF is called and, where they are not one group already, which belong together, and that the PDFs are not changed. The header of the
 list SHALL hold no button for a prompt. The prompt SHALL
 hold the file name and page count of each PDF and no text of the pages, and SHALL ask for one
 answer with a block per PDF. For several PDFs it SHALL also ask for the title of each PDF and
@@ -484,7 +491,23 @@ and "Use these titles" where the answer holds titles alone.
 The dialog SHALL be titled by what it is for, in the words of the button that leads to it and
 the same in the list and in the viewer: "Add sections with an assistant", and "Change sections
 with an assistant" where sections can be changed. The offer of the list SHALL read "Add sections
-with an AI assistant".
+with AI", and "Add groups and sections with AI" exactly where its prompt asks which PDFs belong
+together: several PDFs that the list does not show as one group. The dialog SHALL say in the same
+case, and only then, that the assistant says which belong together.
+Where the list holds two PDFs or more, every one has a table of contents, its own or an added
+one, and none is in a group, the place of the offer SHALL hold a quiet button "Add groups with
+AI", with no line before it. Its dialog SHALL be titled "Add groups with an assistant" and SHALL
+say what the assistant gets: the file names, the page counts and the first words of each PDF,
+not the PDFs; its second step SHALL say not to attach them. Its prompt SHALL name every PDF of
+the list that can be opened, also those whose sections an answer added, and SHALL ask what each
+is called and which belong together, and nothing of sections. No answer to it SHALL change the
+sections of a PDF: entries it holds are not taken. What the answer gives SHALL be said in groups
+and titles ("2 groups, titles for 9 PDFs", "Use these groups"). The button SHALL go when a
+group exists, and when an answer said that each PDF stands alone, until PDFs are added; taking
+that answer back SHALL bring it back. One function SHALL decide for the button, the dialog and
+the prompt what is asked: groups and sections where a PDF lacks a table of contents and not all
+asked about are in one group; sections alone where one lacks it and all are in one group, or
+one PDF is asked about; groups alone as said above; else nothing.
 A PDF with good bookmarks of its own SHALL have no such entry.
 
 #### Scenario: A joined overview
@@ -518,9 +541,31 @@ A PDF with good bookmarks of its own SHALL have no such entry.
   stand side by side, and the second opens the dialog "Change sections with an assistant" for the
   PDF that has them
 
+#### Scenario: Why
+- **WHEN** the list holds one PDF with a bookmark for every page, all on one level
+- **THEN** "This PDF has no table of contents yet." stands before the button
+
+#### Scenario: Groups too
+- **WHEN** the list holds three PDFs without sections that form no group, and an answer gives two
+  of them the same "group:" and the third "group: -"
+- **THEN** the offer read "Add groups and sections with AI" before, the two are a group and the
+  third stands alone
+
+#### Scenario: Groups alone
+- **WHEN** the list holds four PDFs that each have a table of contents and no group, the reader
+  presses "Add groups with AI", and pastes an answer that gives two of them one "group:", the
+  others "group: -", and entries for one of them
+- **THEN** the two are a group, the line says "Added titles for 2 PDFs, 1 group.", the sections
+  of every PDF are as before, and nothing is offered any more
+
+#### Scenario: Each stands alone
+- **WHEN** the answer gives every PDF "group: -"
+- **THEN** the dialog says "No group: each PDF stands alone", used it makes no group and the
+  button is gone, and it is back once a PDF is added
+
 #### Scenario: One name for the assistant
 - **WHEN** the list offers sections, and the dialog is opened from the list and from the viewer
-- **THEN** the offer reads "Add sections with an AI assistant", both dialogs are titled "Add
+- **THEN** the offer reads "Add sections with AI" or "Add groups and sections with AI", both dialogs are titled "Add
   sections with an assistant", and nothing is called "Ask an assistant" or "Get sections"
 
 #### Scenario: Several on either side

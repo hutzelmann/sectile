@@ -782,8 +782,9 @@ the first change by hand: it would bring back the list as it was before that cha
 
 ### Requirement: Rename on a card
 The "…" menu of a card SHALL offer "Rename", without any mode, also where the list holds one
-PDF. The name SHALL be typed in the place of the card's name; Enter SHALL keep it and Escape
-SHALL leave it. The card SHALL then be called so, with its file name below, and so SHALL the
+PDF. The name SHALL be typed in the place of the card's name, with a button "Rename" beside it,
+as at the name of a group: nothing is saved by it, and only the file is called "Save". Enter or
+the button SHALL keep the name and Escape SHALL leave it. The card SHALL then be called so, with its file name below, and so SHALL the
 heading of the PDF in an overview. The line at the lower edge SHALL say it with "Undo".
 
 #### Scenario: Renamed in the list
@@ -824,52 +825,61 @@ no sections. An overview of a group SHALL show the tags of each of its PDFs.
 ### Requirement: A switch keeps the list on this device
 The list SHALL have a switch "Keep on this device" at the end of the line that says the PDFs
 are ready, on a line of its own with room below it on a narrow screen. It SHALL be off unless
-the reader switches it on, and while it is off a quiet line at it SHALL say what it does and
-for whom it is not: "Offers them again next time. Not for shared devices." Switched on, the
-page SHALL keep in this browser the PDFs byte for byte, what "Save" would write (names, groups,
-order, sections and tags), whether that work is in a
-file, what was open, and the place in each PDF and overview. The line SHALL then say how much
-is kept and who can open it: "Kept on this device: 4 PDFs, 31 MB. Anyone who uses this browser
-can open them." It SHALL say nothing of a file, also where the list holds work that a file
-would keep: the PDFs are kept, and the dot on "Save" says whether that work is saved. The size SHALL be said in this line only. Nothing SHALL be sent anywhere. Previews and
-text of the pages SHALL NOT be kept. A browser that lacks what the keeping needs SHALL NOT be
-shown the switch.
+the reader switches it on. Off, with nothing else to say, the switch SHALL stand alone, with no
+line at it: what it does and for whom it is not SHALL be its tooltip and, so, its accessible
+description: "Offers these PDFs and your work on them again next time, kept in this browser.
+Not for shared devices." Switched on, the page SHALL keep in this browser the PDFs byte for
+byte, what "Save" would write (names, groups, order, sections and tags), whether that work is in a file, what was open, and the place in each PDF and
+overview. The page's footer SHALL then say how much is kept and who can open it: "Kept on this
+device: 4 PDFs, 31 MB. Anyone who uses this browser can open them." It is the notice about
+privacy: it SHALL show on every screen, also a touch screen, which has no tooltip, SHALL be
+announced, and SHALL describe the switch. It SHALL say nothing of a file, also where the list
+holds work that a file would keep: the PDFs are kept, and the dot on "Save" says whether that
+work is saved. The size SHALL be said in this line only. What needs an action or a warning
+SHALL stand at the switch, not in the footer, and describe it: that the PDFs are not kept, that
+the last changes are not, the question before what is kept is replaced, and which list is kept
+where it is another. Switching on or off SHALL move nothing above the footer, but where
+something stood at the switch. Nothing SHALL be sent anywhere. Previews and text of the pages
+SHALL NOT be kept. A browser that lacks what the keeping needs SHALL NOT be shown the switch.
 
 #### Scenario: Off
 - **WHEN** PDFs are in the list
-- **THEN** the switch is off, is named "Keep on this device" and described by "Offers them
-  again next time. Not for shared devices."
+- **THEN** the switch is off, is named "Keep on this device" and described by its tooltip,
+  "Offers these PDFs and your work on them again next time, kept in this browser. Not for shared
+  devices.", and neither a line at it nor one in the footer says anything
 
 #### Scenario: Kept and not saved
 - **WHEN** the list is kept, sections are added, and then "Save" is pressed
-- **THEN** the line reads "Kept on this device: 5 PDFs," with their size and who can open
+- **THEN** the footer reads "Kept on this device: 5 PDFs," with their size and who can open
   them, before "Save" and after it; "Save" has its dot until it is pressed
 
 #### Scenario: On
 - **WHEN** the reader switches it on for four PDFs
-- **THEN** the line reads "Kept on this device: 4 PDFs," with their size and "Anyone who uses this browser can
-  open them.", the note at the lower edge says nothing, and the browser's storage holds each
-  PDF with its size and one record that names them
+- **THEN** the footer reads "Kept on this device: 4 PDFs," with their size and "Anyone who uses
+  this browser can open them.", nothing stands at the switch, the note at the lower edge says
+  nothing, and the browser's storage holds each PDF with its size and one record that names them
 
 #### Scenario: A phone
-- **WHEN** the list is shown 390 px wide, with the switch off and on
-- **THEN** the words stand below the switch, what follows keeps its distance, and nothing
-  reaches beyond the screen
+- **WHEN** the list is shown 390 px wide on a touch screen and the switch is switched on
+- **THEN** the footer says how much is kept and who can open it, the PDFs stay where they were,
+  and nothing reaches beyond the screen
 
 ### Requirement: Changes are kept by themselves, and the line says only what is kept
 While the switch is on, every change of the list, of the work and of the place SHALL be kept
 without a press: PDFs added in the list or while a PDF is shown, PDFs removed, names, groups,
 sections, tags, and the place in the PDF shown, which the page looks at now and then. The line
-SHALL say "Keeping…" from the moment of a change until it is written, and "Kept" only then. A
+in the footer SHALL say "Keeping…" from the moment of a change until it is written, and "Kept" only then. A
 change pending when the tab is hidden or closed SHALL be written at once. Editing SHALL write
 the record alone, never the PDFs again, and SHALL put it into the storage without reading
 anything first, also while an earlier change is on its way: a tab closed in any moment after
 such a change SHALL leave it kept. PDFs whose bytes are still being written when the tab is
 closed MAY be missing at the next visit, which then finds the list as it was kept before.
+While the last changes could not be written, the footer SHALL say only "Anyone who uses this
+browser can open what is kept on this device."
 
 #### Scenario: A PDF added
 - **WHEN** a PDF is added to a kept list of four
-- **THEN** the line reads "Kept on this device: 5 PDFs" and the storage holds five
+- **THEN** the footer reads "Kept on this device: 5 PDFs" and the storage holds five
 
 #### Scenario: Not claimed before it is
 - **WHEN** the reader renames a group of a kept list
@@ -939,7 +949,7 @@ left.
 
 ### Requirement: One kept list
 The page SHALL keep one list. PDFs added on the start page beside what is kept SHALL be a list
-of their own that is not kept, and what is kept SHALL stay untouched; the line at the switch
+of their own that is not kept, and what is kept SHALL stay untouched; a line at the switch
 SHALL then say which list is the kept one ("Kept so far: “Offshore Sailings”, 4 PDFs. Not these
 PDFs."). Switching on there SHALL ask before it replaces, in a row of its own and without a
 dialog, naming both lists ("Keep these 2 PDFs instead of “Offshore Sailings”, 4 PDFs? Those
@@ -958,7 +968,7 @@ left.
 
 #### Scenario: Replace
 - **WHEN** the reader switches on and presses "Keep these"
-- **THEN** the line reads "Kept on this device: 2 PDFs", and the storage holds these two PDFs and no other
+- **THEN** the footer reads "Kept on this device: 2 PDFs", and the storage holds these two PDFs and no other
 
 ### Requirement: Switching off and removing leave nothing
 Switching off SHALL remove everything kept at once, leave the list in the page as it is, and

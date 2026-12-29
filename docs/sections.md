@@ -97,7 +97,9 @@ sections file, as it does for an answer.
 ### Several PDFs
 
 Several PDFs shown as one have the same steps, with one prompt and one answer for all. On the
-web page, **Add sections with an AI assistant** above the list does the same. Changing works
+web page, **Add sections with AI** above the list does the same; it reads **Add groups and
+sections with AI** where the prompt also asks which of the PDFs belong together, which is where they
+are not one group already. Changing works
 the same way: a new answer replaces the sections of the PDFs it names and leaves the others. To
 take the added sections away from all of them, use **Remove the added sections of both PDFs**
 (or "of all 3 PDFs") at the end of the dialog of an open overview, or **Remove the sections of
@@ -109,6 +111,9 @@ PDFs belong together; the list names and groups them so. A name you typed for a 
 the assistant's. Before you use an answer, the dialog says what it changes beside the sections:
 the names of how many PDFs, and whether it makes a group. An answer for several PDFs makes them
 one group, also where it has no `group:` line.
+
+Above the PDFs of the list a line says why sections are offered, such as "2 of these 5 PDFs have
+no table of contents yet.", before the button.
 
 Where only some PDFs of the list lack sections, the offer is for those and the dialog names
 them. PDFs that have their sections keep them, and what an answer says of a PDF that was not

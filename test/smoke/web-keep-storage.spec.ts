@@ -5,7 +5,7 @@ import { randomFillSync } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DB, OS, asks, grouped, keepOn, kept, line, offer, openKept, stored, toggle } from './keep-helpers.js';
+import { DB, OS, asks, grouped, keepOn, kept, line, note, offer, openKept, stored, toggle } from './keep-helpers.js';
 import { cards, covered, fixture, group, open, pick, status, test } from './web-helpers.js';
 
 const MB = 1024 * 1024;
@@ -211,7 +211,7 @@ profile.describe('a later visit', () => {
     await page.getByTestId('lecture-name').fill('First name');
     const claimed = await page.evaluate(() => {
       (document.querySelector('[data-testid="lecture-name"]') as HTMLInputElement).form!.requestSubmit();
-      return [document.querySelector('[data-testid="keep"]')!.getAttribute('data-state'), document.querySelector('[data-testid="keep-note"]')!.textContent];
+      return [document.querySelector('[data-testid="keep"]')!.getAttribute('data-state'), document.querySelector('[data-testid="keep-line"]')!.textContent];
     });
     expect(claimed).toEqual(['writing', 'Keeping…']);
     await kept(page);
@@ -313,7 +313,7 @@ profile.describe('a later visit', () => {
     const before = await stored(page);
     await page.getByTestId('picker').setInputFiles(hollow(testInfo.outputDir, 'large.pdf', 25 * MB));
     await expect(page.locator('#shelves li')).toHaveCount(5);
-    await expect(line(page)).toHaveText('Your last changes are not kept: no room in this browser.', { timeout: 30000 });
+    await expect(note(page)).toHaveText('Your last changes are not kept: no room in this browser.', { timeout: 30000 });
     expect(await stored(page)).toEqual(before);
     expect(await asks(page)).toBe(true);
     await session.send('Storage.overrideQuotaForOrigin', { origin: new URL(page.url()).origin });
@@ -336,7 +336,7 @@ test.describe('storage that is full or refused', () => {
     await pick(page, 'plain.pdf');
     await covered(page, 5);
     await expect(page.getByTestId('keep')).toHaveAttribute('data-state', 'behind');
-    await expect(line(page)).toHaveText('Your last changes are not kept: no room in this browser.');
+    await expect(note(page)).toHaveText('Your last changes are not kept: no room in this browser.');
     await expect(page.getByTestId('keep-retry')).toBeVisible();
     // The switch stays on: the earlier list is still kept. Leaving would lose the change.
     await expect(toggle(page)).toHaveAttribute('aria-checked', 'true');
@@ -372,7 +372,7 @@ test.describe('storage that is full or refused', () => {
     await grouped(page);
     await setStore(page, { full: true });
     await toggle(page).click();
-    await expect(line(page)).toHaveText(/^Not kept: no room in this browser for [\d.,]+\s[kM]B\.$/);
+    await expect(note(page)).toHaveText(/^Not kept: no room in this browser for [\d.,]+\s[kM]B\.$/);
     await expect(toggle(page)).toHaveAttribute('aria-checked', 'false');
     await expect(page.getByTestId('keep')).toHaveAttribute('data-state', 'failed');
     expect((await stored(page)).databases).toEqual([]);
@@ -390,7 +390,7 @@ test.describe('storage that is full or refused', () => {
     await covered(page, 4);
     await group(page);
     await toggle(page).click();
-    await expect(line(page)).toHaveText('Not kept: this browser does not allow it here.');
+    await expect(note(page)).toHaveText('Not kept: this browser does not allow it here.');
     await expect(toggle(page)).toHaveAttribute('aria-checked', 'false');
     // The list works as ever.
     await page.getByTestId('lecture-open').click();
@@ -439,10 +439,10 @@ test.describe('two tabs', () => {
     await open(third);
     await pick(third, 'plain.pdf');
     await covered(third, 1);
-    await expect(line(third)).toHaveText('Kept so far: “Offshore Sailings”, 4 PDFs. Not these PDFs.');
+    await expect(note(third)).toHaveText('Kept so far: “Offshore Sailings”, 4 PDFs. Not these PDFs.');
     await toggle(third).click();
     await third.getByTestId('keep-replace').click();
-    await expect(line(third)).toHaveText('Not kept: another tab keeps its PDFs on this device.');
+    await expect(note(third)).toHaveText('Not kept: another tab keeps its PDFs on this device.');
     await expect(toggle(third)).toHaveAttribute('aria-checked', 'false');
     expect((await stored(third)).record!.pdfs.map((pdf) => pdf.name)).toEqual(OS);
 
@@ -537,7 +537,7 @@ test.describe('what is in the store is not what was written', () => {
       // PDFs of its own beside it: the line says that something else is kept, and the question names it.
       await pick(page, 'plain.pdf');
       await covered(page, 1);
-      await expect(line(page)).toHaveText('Kept so far: what another version of this page kept. Not these PDFs.');
+      await expect(note(page)).toHaveText('Kept so far: what another version of this page kept. Not these PDFs.');
       await page.getByTestId('remove-all').click();
       await page.getByTestId('kept-remove').click();
       await expect(page.getByTestId('kept-ask-text')).toHaveText('Remove it from this device? This cannot be undone.');

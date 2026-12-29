@@ -407,7 +407,7 @@ Where the web page holds two PDFs or more, the toolbar of the viewer SHALL hold 
 text is the name of what is open, with an arrow. It SHALL open a list of everything there is: a
 group as a whole, with the count of its PDFs, above its PDFs, each with its number and the
 count of its sections; the PDFs of no group below. What is open SHALL be marked. At its foot it
-SHALL offer one thing, the way to the list: "All PDFs: arrange and save". Sections and tags of
+SHALL offer one thing, the way to the list: "Back to all PDFs". Sections and tags of
 what is shown are changed with "Edit" in the toolbar. The button that leads back to the list
 SHALL carry its words "All PDFs" beside its icon in a window at least 1000 px wide. It SHALL work with the keyboard (Enter or the arrow down opens
 it, the arrows move, Escape closes it and returns the focus), SHALL close with a press beside
@@ -416,7 +416,7 @@ it, and SHALL hold long names and its foot within a screen 320 px wide.
 #### Scenario: A PDF of a group is open
 - **WHEN** the second PDF of a group of four is open and the visitor presses the button
 - **THEN** the list shows the group with "4 PDFs", its four PDFs below it with the second
-  marked, and at the foot "All PDFs: arrange and save" alone
+  marked, and at the foot "Back to all PDFs" alone
 
 ### Requirement: A group is called by what its PDFs say
 A group SHALL be called, in this order of what there is: what the visitor typed; the title a

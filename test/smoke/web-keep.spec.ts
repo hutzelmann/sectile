@@ -2,7 +2,7 @@
 import { expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { answer, block } from './edit-helpers.js';
-import { DB, OS, asks, chapters, grouped, keepOn, kept, line, offer, openKept, save, stored, toggle } from './keep-helpers.js';
+import { DB, OS, WHAT, asks, chapters, grouped, keepOn, kept, line, note, offer, openKept, save, stored, toggle } from './keep-helpers.js';
 import { card, cards, covered, group, pick, removeCard, shown, status, test, viewer } from './web-helpers.js';
 
 const WARNING = 'Anyone who uses this browser can open them.';
@@ -24,7 +24,11 @@ test.describe('off', () => {
     await expect(toggle(page)).toHaveRole('switch');
     await expect(toggle(page)).toHaveAttribute('aria-checked', 'false');
     await expect(toggle(page)).toHaveAccessibleName('Keep on this device');
-    await expect(toggle(page)).toHaveAccessibleDescription('Offers them again next time. Not for shared devices.');
+    await expect(toggle(page)).toHaveAccessibleDescription(WHAT);
+    await expect(toggle(page)).toHaveAttribute('title', WHAT);
+    // Only the switch: no line at it and none in the footer.
+    await expect(note(page)).toBeEmpty();
+    await expect(line(page)).toBeEmpty();
     await renameGroup(page, 'Systems');
     await page.getByTestId('lecture-open').click();
     await shown(page, 'Systems');
@@ -43,7 +47,9 @@ test.describe('off', () => {
     await toggle(page).click();
     await expect(status(page)).toHaveText('No longer kept on this device.');
     await expect(toggle(page)).toHaveAttribute('aria-checked', 'false');
-    await expect(line(page)).toHaveText('Offers them again next time. Not for shared devices.');
+    await expect(line(page)).toBeEmpty();
+    await expect(note(page)).toBeEmpty();
+    await expect(toggle(page)).toHaveAccessibleDescription(WHAT);
     expect((await stored(page)).databases).toEqual([]);
     await expect(cards(page)).toHaveCount(4);
     // On again: kept again, from what the page holds.
@@ -59,11 +65,14 @@ test.describe('off', () => {
 });
 
 test.describe('on', () => {
-  test('the line says how much is kept and who can open it; the store holds the PDFs byte for byte', async ({ page }) => {
+  test('the footer says how much is kept and who can open it; the store holds the PDFs byte for byte', async ({ page }) => {
     await chapters(page);
     await keepOn(page);
     await expect(line(page)).toHaveText(/^Kept on this device: 4 PDFs, [\d.,]+\s[kM]B\. Anyone who uses this browser can open them\.$/);
     await expect(toggle(page)).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('footer').getByRole('status')).toHaveText(/^Kept on this device/);
+    await expect(toggle(page)).toHaveAccessibleDescription(/Anyone who uses this browser can open them\.$/);
+    await expect(note(page)).toBeEmpty();
     // No second place says the size: the note at the lower edge is empty.
     await expect(status(page)).toHaveText('');
     // A plain list of several PDFs is kept as text too, and adding alone is nothing to save.
@@ -119,7 +128,7 @@ test.describe('on', () => {
     await page.getByTestId('sections-show').click();
     await expect(status(page)).toContainText('Added sections');
     await kept(page);
-    // Kept is not saved: the dot stays, but leaving loses nothing. The line at the switch says that the PDFs are kept, and nothing of a file.
+    // Kept is not saved: the dot stays, but leaving loses nothing. The line in the footer says that the PDFs are kept, and nothing of a file.
     await expect(save(page)).toHaveAttribute('data-state', 'unsaved');
     await expect(line(page)).toHaveText(/^Kept on this device: 5 PDFs, [\d.,]+\s[kM]B\. Anyone who uses this browser can open them\.$/);
     await expect(save(page)).toHaveAttribute('title', /^Kept on this device, and in no file yet\. Saves names, groups, order, added sections and tags as one file\./);
@@ -297,7 +306,9 @@ test.describe('removing', () => {
     await pick(page, 'plain.pdf');
     await covered(page, 1);
     await expect(toggle(page)).toHaveAttribute('aria-checked', 'false');
-    await expect(line(page)).toHaveText('Offers them again next time. Not for shared devices.');
+    await expect(line(page)).toBeEmpty();
+    await expect(note(page)).toBeEmpty();
+    await expect(toggle(page)).toHaveAccessibleDescription(WHAT);
     expect((await stored(page)).databases).toEqual([]);
   });
 
@@ -378,7 +389,9 @@ test.describe('one kept list', () => {
 
   test('PDFs added beside what is kept are not kept, and the line says which list is', async ({ page }) => {
     await expect(toggle(page)).toHaveAttribute('aria-checked', 'false');
-    await expect(line(page)).toHaveText('Kept so far: “Offshore Sailings”, 4 PDFs. Not these PDFs.');
+    await expect(note(page)).toHaveText('Kept so far: “Offshore Sailings”, 4 PDFs. Not these PDFs.');
+    await expect(toggle(page)).toHaveAccessibleDescription('Kept so far: “Offshore Sailings”, 4 PDFs. Not these PDFs.');
+    await expect(line(page)).toBeEmpty();
     expect((await stored(page)).record!.pdfs.map((pdf) => pdf.name)).toEqual(OS);
     // Emptied, the start page offers what is kept again.
     await page.getByTestId('remove-all').click();
@@ -444,26 +457,35 @@ test.describe('"Add PDFs" and the phone', () => {
     await expect.poll(async () => (await stored(page)).record?.count, { timeout: 15000 }).toBe(6);
   });
 
-  test('at 390 px the switch has a line of its own with room below, and nothing reaches beyond the screen', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await grouped(page);
-    const boxes = async () => ({
-      line: (await line(page).boundingBox())!, toggle: (await toggle(page).boundingBox())!, gain: (await page.locator('#shelves').boundingBox())!,
-    });
-    for (const on of [false, true]) {
-      if (on) await keepOn(page);
-      const { line: words, toggle: button, gain } = await boxes();
-      expect(button.height).toBeGreaterThanOrEqual(44);
-      // The words stand below the switch, and what follows keeps its distance.
-      expect(words.y).toBeGreaterThanOrEqual(button.y + button.height - 1);
-      expect(gain.y - (words.y + words.height)).toBeGreaterThanOrEqual(10);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-    }
+  test('at 390 px by touch the switch has a line of its own, the footer says who can open what is kept, nothing moves and nothing reaches beyond the screen', async ({ browser, browserName, baseURL }) => {
+    const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true, ...(browserName === 'chromium' ? { isMobile: true } : {}) });
+    const page = await context.newPage();
+    await chapters(page);
+    const top = async (selector: string) => (await page.locator(selector).boundingBox())!;
+    const before = { toggle: (await toggle(page).boundingBox())!, list: await top('#shelves') };
+    expect(before.toggle.height).toBeGreaterThanOrEqual(44);
+    // What follows the switch keeps its distance.
+    expect(before.list.y - (before.toggle.y + before.toggle.height)).toBeGreaterThanOrEqual(10);
+    await toggle(page).tap();
+    await kept(page);
+    await expect(line(page)).toHaveText(/^Kept on this device: 4 PDFs, [\d.,]+\s[kM]B\. Anyone who uses this browser can open them\.$/);
+    await line(page).scrollIntoViewIfNeeded();
+    await expect(line(page)).toBeInViewport({ ratio: 1 });
+    expect((await top('footer')).y).toBeLessThan((await line(page).boundingBox())!.y);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    expect(await top('#shelves')).toEqual(before.list);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await toggle(page).tap();
+    await expect(line(page)).toBeEmpty();
+    expect(await top('#shelves')).toEqual(before.list);
+    await toggle(page).tap();
+    await kept(page);
     await page.reload();
     await expect(offer(page)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await page.getByTestId('kept-remove').click();
     for (const id of ['kept-remove-yes', 'kept-remove-no']) expect((await page.getByTestId(id).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await context.close();
   });
 
   test('with the keyboard alone: on, off, open what is kept', async ({ page }) => {

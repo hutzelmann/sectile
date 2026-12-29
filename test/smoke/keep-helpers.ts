@@ -8,8 +8,12 @@ export const OS = ['Offshore-Sailings-1-Networks.pdf', 'Offshore-Sailings-2-Stor
 export const DB = 'sectile-page:/sectile/';
 
 export const toggle = (page: Page) => page.getByTestId('keep-switch');
-/** The line at the switch. */
-export const line = (page: Page) => page.getByTestId('keep-note');
+/** The line in the footer: how much is kept, and who can open it. */
+export const line = (page: Page) => page.getByTestId('keep-line');
+/** What stands at the switch: a warning, or nothing. */
+export const note = (page: Page) => page.getByTestId('keep-note');
+/** What the switch says of itself while nothing is said beside it. */
+export const WHAT = 'Offers these PDFs and your work on them again next time, kept in this browser. Not for shared devices.';
 /** The offer of the start page. */
 export const offer = (page: Page) => page.getByTestId('kept');
 export const save = (page: Page) => page.getByTestId('save-all');
@@ -45,7 +49,7 @@ export const stored = (page: Page): Promise<Stored> => page.evaluate(async (name
   return { databases, record, sizes: Object.fromEntries(keys.map((key, at) => [String(key), (values[at] as ArrayBuffer).byteLength])) };
 }, DB) as Promise<Stored>;
 
-/** Switches the keeping on and waits until the line says that all is kept. */
+/** Switches the keeping on and waits until the page says that all is kept. */
 export async function keepOn(page: Page): Promise<void> {
   await toggle(page).click();
   await kept(page);

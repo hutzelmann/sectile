@@ -309,3 +309,84 @@ test.describe('what is written down of groups', () => {
     expect(await names(groups(page).filter({ has: card(page, OS[0]) }))).toEqual(OS);
   });
 });
+
+test.describe('"Add groups with AI"', () => {
+  const HAVE = ['talk_notes.pdf', 'sections.pdf', 'contents.pdf', 'article.pdf'];
+  const PAGES = [10, 32, 11, 14];
+  const offer = (page: Page) => page.getByTestId('ask-open');
+  const answer = (groups: string[], more = '') => `Here it is.\n\n\`\`\`\nsectile: 1\n\n${HAVE.map((name, at) => `file: ${name}\npages: ${PAGES[at]}\n${groups[at] === '-' ? '' : `title: Part ${at + 1}\n`}group: ${groups[at]}\n${at === 2 ? more : ''}`).join('\n')}\`\`\`\n`;
+  /** How many headings the PDF shown has. */
+  const headings = (page: Page) => page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')?.model?.headings.length ?? 0);
+
+  test.beforeEach(async ({ page }) => {
+    await open(page);
+    await pick(page, ...HAVE);
+    await covered(page, 4);
+    await page.evaluate(() => { navigator.clipboard.writeText = async (text) => { (window as unknown as { copied: string }).copied = text; }; });
+  });
+
+  test('stands where every PDF has its table of contents and none is in a group, and leads from the button to the group', async ({ page }) => {
+    await card(page, 'contents.pdf').click();
+    await expect.poll(() => headings(page)).toBeGreaterThan(0);
+    const before = await headings(page);
+    await page.getByTestId('all-pdfs').click();
+    // Quiet, in the place of the offer, with no line that says what is missing: nothing is.
+    await expect(offer(page)).toHaveText('Add groups with AI');
+    await expect(offer(page)).toHaveClass(/quiet/);
+    await expect(page.locator('#gain p')).toBeHidden();
+    await offer(page).click();
+    const dialog = page.getByTestId('ask-dialog');
+    await expect(dialog.locator('h2')).toHaveText('Add groups with an assistant');
+    // Said plainly what the assistant gets: no PDF.
+    await expect(dialog.locator('#ask-lead')).toHaveText(/The assistant gets the file names, the page counts and the first words of each PDF, not the PDFs\.$/);
+    await expect(dialog.getByTestId('step-attach')).toHaveText(/^Do not attach the 4 PDFs: the prompt holds what the assistant needs\./);
+    await dialog.getByTestId('prompt-copy').click();
+    const prompt = await page.evaluate(() => (window as unknown as { copied: string }).copied);
+    // It names every PDF, asks for names and groups, and for nothing of sections.
+    for (const [at, name] of HAVE.entries()) expect(prompt).toContain(`file: ${name}\npages: ${PAGES[at]}\ntitle: …\ngroup: …`);
+    expect(prompt).toContain('no chapters, no sections, no page numbers');
+    expect(prompt).not.toContain('Attach');
+    await page.getByTestId('ask-close').click();
+    await expect(offer(page)).toHaveText('Paste the answer');
+    await offer(page).click();
+    // The answer groups two and, unasked, writes sections for a third: those are not taken.
+    await page.getByTestId('sections-text').fill(answer(['Harbour course', 'Harbour course', '-', '-'], '1 Made up\n  1 Not asked for\n'));
+    await expect(page.getByTestId('answer-found')).toContainText('1 group, titles for 2 PDFs');
+    await expect(page.getByTestId('sections-show')).toHaveText('Use this group');
+    await page.getByTestId('sections-show').click();
+    await expect(status(page)).toContainText('Added titles for 2 PDFs, 1 group.');
+    await expect(named(page, 'Harbour course')).toHaveCount(1);
+    expect(await names(named(page, 'Harbour course'))).toEqual(['talk_notes.pdf', 'sections.pdf']);
+    // A group exists: nothing is offered any more.
+    await expect(page.locator('#gain')).toBeHidden();
+    await card(page, 'contents.pdf').click();
+    await expect.poll(() => headings(page)).toBe(before);
+    await page.getByTestId('all-pdfs').click();
+    // Ungrouped, the offer stands there again.
+    await named(page, 'Harbour course').getByTestId('ungroup').click();
+    await expect(offer(page)).toHaveText('Add groups with AI');
+  });
+
+  test('goes when an answer says that each PDF stands alone, until PDFs are added', async ({ page }) => {
+    await offer(page).click();
+    await page.getByTestId('sections-text').fill(answer(['-', '-', '-', '-']));
+    await expect(page.getByTestId('answer-found')).toContainText('No group: each PDF stands alone');
+    await page.getByTestId('sections-show').click();
+    await expect(status(page)).toContainText('No group added: the answer says that each PDF stands alone.');
+    await expect(groups(page)).toHaveCount(0);
+    await expect(page.locator('#gain')).toBeHidden();
+    // "Undo" brings the question back, "Redo" takes it away again.
+    await status(page).getByTestId('undo').click();
+    await expect(offer(page)).toHaveText('Add groups with AI');
+    await status(page).getByTestId('redo').click();
+    await expect(page.locator('#gain')).toBeHidden();
+    await pick(page, 'handout.pdf');
+    await covered(page, 5);
+    await expect(offer(page)).toHaveText('Add groups with AI');
+    // One without a table of contents comes: both are asked for.
+    await pick(page, 'pptx.pdf');
+    await covered(page, 6);
+    await expect(offer(page)).toHaveText('Add groups and sections with AI');
+    await expect(page.locator('#gain p')).toBeVisible();
+  });
+});

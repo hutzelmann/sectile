@@ -1,13 +1,15 @@
 /* Sections through an AI assistant on the web page: the same steps in the list, in a lecture and in one PDF. */
 import { expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { asFile, card, covered, fixture, open, pick, test, viewer } from './web-helpers.js';
+import { asFile, card, covered, fixture, group, open, pick, test, viewer } from './web-helpers.js';
 
 const block = (name: string, pages: number) => `file: ${name}\npages: ${pages}\n1 Start\n  1 First\n  2 Second\n3 End\n  3 Third\n`;
 const answer = (...blocks: string[]) => `Here are the sections.\n\n\`\`\`\nsectile: 1\n${blocks.join('\n')}\`\`\`\n`;
 
 const dialog = (page: Page) => page.getByTestId('ask-dialog');
 const box = (page: Page) => page.getByTestId('sections-text');
+/** The prompt the dialog holds. */
+const prompt = (page: Page) => page.evaluate(() => document.querySelector('sectile-ask')!.prompt);
 const sections = (page: Page) => page.evaluate(() => document.querySelector('sectile-viewer:not([hidden])' as 'sectile-viewer')?.model?.headings.filter((heading) => heading.children.length > 0 || heading.rank > 0).length ?? -1);
 
 /** Presses Tab until the element has the focus. */
@@ -54,8 +56,9 @@ test.describe('in the list', () => {
     // One bar on the heading's line holds what is done with all PDFs, and nothing of it stands elsewhere.
     await expect(page.locator('#list button:visible').filter({ hasText: /^(Remove all|Add PDFs|Save)$/ })).toHaveText(['Remove all', 'Add PDFs', 'Save']);
     await expect(page.locator('.bar button')).toHaveText(['Remove all', 'Add PDFs', 'Save']);
-    await expect(page.getByTestId('gain')).toHaveText(/^\s*Give your PDFs chapters and a table of contents\./);
-    await expect(page.getByTestId('ask-open')).toHaveText('Add sections with an AI assistant');
+    // The reason first: talk_notes brings sections of its own, the two others do not. No group in the list: "yet".
+    await expect(page.getByTestId('gain')).toHaveText(/^\s*2 of these 3 PDFs have no table of contents yet\.\s*Add groups/);
+    await expect(page.getByTestId('ask-open')).toHaveText('Add groups and sections with AI');
   });
 
   test('leads by mouse from the prompt to the sections, with what came to keep or undo', async ({ page, browserName }) => {
@@ -80,6 +83,7 @@ test.describe('in the list', () => {
     // Gone to the assistant and back: the offer says where the visitor is, and the dialog is as left.
     await page.getByTestId('ask-close').click();
     await expect(page.getByTestId('ask-open')).toHaveText('Paste the answer');
+    await expect(page.getByTestId('gain').locator('p')).toHaveText('You have copied the prompt for the assistant.');
     await page.getByTestId('ask-open').click();
     await expect(page.getByTestId('prompt-copy')).toHaveText('Copied');
 
@@ -117,7 +121,7 @@ test.describe('in the list', () => {
     await page.getByTestId('undo').click();
     await expect(note).toHaveText(/^Undone\.\s*Redo\s*$/);
     await expect(page.getByTestId('redo')).toBeFocused();
-    await expect(page.getByTestId('ask-open')).toHaveText('Add sections with an AI assistant');
+    await expect(page.getByTestId('ask-open')).toHaveText('Add groups and sections with AI');
     await page.getByTestId('redo').click();
     await expect(page.getByTestId('undo')).toBeFocused();
     await expect(page.getByTestId('ask-open')).toHaveText('Change sections');
@@ -212,16 +216,81 @@ test.describe('in the list', () => {
   });
 });
 
+const REASONS = [
+  // A bookmark for every page, all on one level: the viewer shows them as page titles, and no table of contents.
+  { files: ['flat-deck.pdf'], says: 'This PDF has no table of contents yet.' },
+  { files: ['plain.pdf', 'flat-deck.pdf'], says: 'These PDFs have no table of contents yet.' },
+  { files: ['plain.pdf', 'talk_notes.pdf'], says: '“plain.pdf” has no table of contents yet.' },
+  // With a group in the list "of their own": the group shows a table of contents that lists its PDFs.
+  { files: ['Course_Chapter1.pdf', 'Course_Chapter2.pdf'], group: true, says: 'These PDFs have no table of contents of their own.' },
+];
+
+for (const { files, says, group: grouped } of REASONS) {
+  test(`says why sections are offered: ${says}`, async ({ page }) => {
+    await open(page);
+    await pick(page, ...files);
+    await covered(page, files.length);
+    if (grouped) await group(page);
+    await expect(page.getByTestId('gain').locator('p')).toHaveText(says);
+  });
+}
+
+test('says "groups and sections" where the prompt asks which PDFs belong together, and the answer makes that group', async ({ page }) => {
+  const button = page.getByTestId('ask-open');
+  const several = dialog(page).locator('#ask-several');
+  const names = ['plain.pdf', 'untitled-deck.pdf', 'flat-deck.pdf'];
+  await open(page);
+  await pick(page, names[0]);
+  await covered(page, 1);
+  await expect(button).toHaveText('Add sections with AI');
+  await button.click();
+  await expect(several).toBeHidden();
+  expect(await prompt(page)).not.toContain('group:');
+  await page.getByTestId('ask-close').click();
+  await pick(page, ...names.slice(1));
+  await covered(page, 3);
+  await expect(button).toHaveText('Add groups and sections with AI');
+  await button.click();
+  await expect(several).toHaveText(', and says what each PDF is called and which belong together');
+  expect(await prompt(page)).toContain('\ngroup: …');
+  const grouped = (name: string, pages: number, group: string) => block(name, pages).replace(`pages: ${pages}\n`, `pages: ${pages}\ngroup: ${group}\n`);
+  await box(page).fill(answer(grouped(names[0], 5, 'Tides'), grouped(names[1], 36, 'Tides'), grouped(names[2], 36, '-')));
+  await expect(page.getByTestId('ask-also')).toHaveText('Using this answer also makes a group.');
+  await page.getByTestId('sections-show').click();
+  await expect(page.getByTestId('lecture')).toHaveCount(1);
+  await expect(page.getByTestId('lecture').getByRole('heading')).toHaveText('Tides');
+  await expect(page.getByTestId('lecture').getByTestId('card')).toHaveCount(2);
+  await expect(card(page, names[2])).toBeVisible();
+});
+
+test('says "Add sections with AI", and asks for no groups, where all PDFs are one group', async ({ page }) => {
+  await open(page);
+  await pick(page, 'plain.pdf', 'untitled-deck.pdf', 'flat-deck.pdf');
+  await covered(page, 3);
+  await expect(page.getByTestId('ask-open')).toHaveText('Add groups and sections with AI');
+  await page.getByRole('button', { name: 'Group these 3 PDFs' }).click();
+  await expect(page.getByTestId('ask-open')).toHaveText('Add sections with AI');
+  await page.getByTestId('ask-open').click();
+  await expect(dialog(page).locator('#ask-several')).toHaveText(', and says what each PDF is called');
+  expect(await prompt(page)).not.toContain('group:');
+});
+
 test('offers sections for PDFs that form no group, once their first pages are read', async ({ page }) => {
   await open(page);
   await pick(page, 'thesis.pdf', 'untitled-deck.pdf');
   await covered(page, 2);
   await expect(page.getByTestId('lecture')).toHaveCount(0);
   await expect(page.getByTestId('ask-open')).toBeVisible();
-  // PDFs that bring their sections have nothing to gain.
+  // PDFs that bring their sections have none to gain: no line says that something is missing, and only groups are offered, quietly.
   await page.getByTestId('remove-all').click();
   await pick(page, 'sections.pdf', 'groups.pdf');
   await covered(page, 2);
+  await expect(page.getByTestId('gain').locator('p')).toBeHidden();
+  await expect(page.getByTestId('ask-open')).toHaveText('Add groups with AI');
+  // One such PDF alone is offered nothing.
+  await page.getByTestId('remove-all').click();
+  await pick(page, 'sections.pdf');
+  await covered(page, 1);
   await expect(page.getByTestId('ask-open')).toBeHidden();
 });
 

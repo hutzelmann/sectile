@@ -386,7 +386,7 @@ test.describe('the tree behind the name of what is open', () => {
     await expect(tree.locator('[data-name="untitled-deck.pdf"] small')).toHaveText('no sections');
     await expect(tree.locator('[data-name="marp.pdf"] small')).toHaveText(/^\d+ sections$/);
     // The foot: the way to arrange. Sections of what is shown are added with "Edit" in the toolbar.
-    await expect(tree.locator('.where-foot button')).toHaveText(['All PDFs: arrange and save']);
+    await expect(tree.locator('.where-foot button')).toHaveText(['Back to all PDFs']);
     await expect(page.getByTestId('tree-sections')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(tree).toBeHidden();
@@ -400,7 +400,7 @@ test.describe('the tree behind the name of what is open', () => {
     await expect(page.getByTestId('sections-add')).toHaveCount(0);
     await deckSelect(page).click();
     await expect(tree.locator('[data-name="untitled-deck.pdf"] small')).toHaveText(/^[1-9]\d* sections$/);
-    await expect(tree.locator('.where-foot button')).toHaveText(['All PDFs: arrange and save']);
+    await expect(tree.locator('.where-foot button')).toHaveText(['Back to all PDFs']);
     await page.keyboard.press('Escape');
     if (await viewer.getByTestId('edit-tool').getAttribute('aria-pressed') !== 'true') await viewer.getByTestId('edit-tool').click();
     await viewer.getByTestId('edit-ask').click();

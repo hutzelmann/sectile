@@ -16,6 +16,8 @@ export const state = {
   pinned: [],
   // A prompt was copied and its answer has not come.
   asked: false,
+  // An answer said that no PDFs belong together: the highest id a PDF had then. Null before any did.
+  alone: null,
   // The work of the reader that only a saved file keeps (sections added, names, groups, order):
   // which state of it this is, and which was saved last. 0 is the list as the PDFs alone give it.
   work: 0, saved: 0,

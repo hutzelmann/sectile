@@ -169,7 +169,7 @@ export function renameButton(block) {
     const heading = button.previousElementSibling;
     // A group that has no name yet has none to type over.
     const input = element('input', { type: 'text', value: block.name === NEW_GROUP ? '' : block.name, placeholder: NEW_GROUP, maxlength: '80', 'aria-label': 'Name of the group', 'data-testid': 'lecture-name' });
-    const form = element('form', { class: 'rename-form' }, input, element('button', { type: 'submit', 'data-testid': 'lecture-name-save' }, 'Save'));
+    const form = element('form', { class: 'rename-form' }, input, element('button', { type: 'submit', 'data-testid': 'lecture-name-save' }, 'Rename'));
     const end = (key) => {
       redraw();
       $(`#shelves section[data-key="${CSS.escape(key)}"] [data-testid="lecture-rename"]`)?.focus();

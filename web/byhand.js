@@ -71,7 +71,7 @@ export function renameCard(entry, redraw) {
   const stem = stemOf(entry.name);
   const shown = item.querySelector('.label')?.textContent ?? entry.name;
   const input = element('input', { type: 'text', value: shown, maxlength: '120', 'aria-label': `Name of ${entry.name}`, 'data-testid': 'card-name' });
-  const form = element('form', { class: 'rename-form card-rename' }, input, element('button', { type: 'submit', 'data-testid': 'card-name-save' }, 'Save'));
+  const form = element('form', { class: 'rename-form card-rename' }, input, element('button', { type: 'submit', 'data-testid': 'card-name-save' }, 'Rename'));
   const end = () => {
     redraw();
     $(`#shelves li[data-id="${entry.id}"] .card-tool`)?.focus();

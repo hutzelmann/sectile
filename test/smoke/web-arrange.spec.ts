@@ -214,6 +214,7 @@ test('a group is called what the visitor types, in the list and in the viewer, u
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('lecture-name')).toBeFocused();
   await expect(page.getByTestId('lecture-name')).toHaveValue('Module');
+  await expect(page.getByTestId('lecture-name-save')).toHaveText('Rename');
   // The field stands where the name stood: nothing below it jumps.
   expect(Math.abs((await page.getByTestId('lecture-name').boundingBox())!.y - before.y)).toBeLessThan(12);
   await page.keyboard.press('Escape');

@@ -92,7 +92,7 @@ function choice(value, attributes, ...children) {
 
 /** The foot: the way to the list, where the PDFs are arranged. Sections and tags are changed with "Edit" in the toolbar. */
 function foot() {
-  const arrange = element('button', { type: 'button', 'data-testid': 'tree-arrange' }, 'All PDFs: arrange and save');
+  const arrange = element('button', { type: 'button', 'data-testid': 'tree-arrange' }, 'Back to all PDFs');
   arrange.addEventListener('click', () => { setOpen(false); act.arrange(); });
   return element('div', { class: 'where-foot' }, arrange);
 }

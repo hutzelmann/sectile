@@ -110,10 +110,10 @@
           </div>
           <!-- Off unless the reader switches it on: then the PDFs and the work on them stay in this browser. -->
           <div class="keep" data-testid="keep" data-state="off" hidden>
-            <p id="keep-note" data-testid="keep-note" role="status">Offers them again next time. Not for shared devices.</p>
+            <p id="keep-note" data-testid="keep-note" role="status"></p>
             <button type="button" data-testid="keep-retry" hidden>Try again</button>
-            <button type="button" class="switch" role="switch" aria-checked="false" aria-describedby="keep-note" data-testid="keep-switch"
-              title="Keeps these PDFs and what you did with them in this browser, and offers them again at your next visit. Nothing is uploaded."><span class="track" aria-hidden="true"></span>Keep on this device</button>
+            <button type="button" class="switch" role="switch" aria-checked="false" data-testid="keep-switch"
+              title="Offers these PDFs and your work on them again next time, kept in this browser. Not for shared devices."><span class="track" aria-hidden="true"></span>Keep on this device</button>
           </div>
           <!-- Something else is kept already: switching on replaces it, and asks first, naming both. -->
           <div id="keep-ask" class="keep-ask" data-testid="keep-ask" role="group" aria-labelledby="keep-ask-text" hidden>
@@ -124,8 +124,8 @@
             </div>
           </div>
           <div id="gain" data-testid="gain" hidden>
-            <p>Give your PDFs chapters and a table of contents.</p>
-            <button type="button" data-testid="ask-open" aria-haspopup="dialog">Add sections with an AI assistant</button>
+            <p></p>
+            <button type="button" data-testid="ask-open" aria-haspopup="dialog">Add sections with AI</button>
             <button type="button" class="quiet" data-testid="ask-change" aria-haspopup="dialog" hidden>Change sections</button>
           </div>
         </div>
@@ -141,6 +141,8 @@
     </main>
 
     <footer>
+      <!-- While the list is kept in this browser (keeping.js): how much, and who can open it. -->
+      <p id="keep-line" role="status" data-testid="keep-line"></p>
       <p>Like the Roman <i lang="la">opus sectile</i>: one picture made of many pieces.</p>
       <p class="about">
         <span>Free and open source.</span>

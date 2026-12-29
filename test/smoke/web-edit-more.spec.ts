@@ -184,6 +184,7 @@ test('in the list, "Rename" in the menu of a card calls the PDF anew without any
   await page.locator('#shelves li', { has: card(page, OS[0]) }).getByTestId('move').click();
   await page.getByTestId('card-rename').click();
   await expect(page.getByTestId('card-name')).toBeFocused();
+  await expect(page.getByTestId('card-name-save')).toHaveText('Rename');
   await page.getByTestId('card-name').fill('Nets and wires');
   await page.keyboard.press('Enter');
   await expect(card(page, OS[0]).locator('.label')).toHaveText('Nets and wires');
