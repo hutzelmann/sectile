@@ -1,13 +1,12 @@
 /* The one choice in the panel of the search: what becomes of the pages that do not match. */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { chooseUnmatched, lightboxLabel, openDeck, textRead, tile } from './viewer-helpers.js';
+import { chooseUnmatched, full, lightboxLabel, openDeck, textRead, tile } from './viewer-helpers.js';
 
 const search = (page: Page): Locator => page.getByTestId('search');
 const status = (page: Page): Locator => page.getByTestId('search-status');
 const choices = (page: Page): Locator => page.getByRole('group', { name: 'Pages that do not match' }).getByRole('radio');
 const choice = (page: Page, value: 'hide' | 'headings' | 'grey'): Locator => page.getByTestId(`unmatched-${value}`);
 const kept = (page: Page): Promise<string | null> => page.evaluate(() => window.localStorage.getItem('sectile.unmatched'));
-const full = (page: Page): Promise<boolean> => page.locator('sectile-lightbox .stage').evaluate((element) => element.matches(':fullscreen'));
 /** Two PDFs as one overview. */
 const TWO = 'lecture.html?pdf=Offshore-Sailings-1-Networks.pdf&pdf=Offshore-Sailings-2-Storage.pdf';
 

@@ -1,6 +1,6 @@
 /* A search that keeps the pages it did not find in the overview, greyed. */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { chooseUnmatched, dialog, heading, lightboxLabel, openDeck, textRead, tile } from './viewer-helpers.js';
+import { chooseUnmatched, dialog, full, heading, lightboxLabel, openDeck, textRead, tile } from './viewer-helpers.js';
 import { group, open as openPage, pick } from './web-helpers.js';
 
 type Viewer = HTMLElement & { unmatched: 'hide' | 'grey'; src: string | null; model: { frames: unknown[] } | null };
@@ -15,7 +15,6 @@ async function expectChosen(page: Page, value: string): Promise<void> {
 }
 const among = (page: Page): Locator => page.getByTestId('lightbox-among');
 const thumb = (page: Page, label: string): Locator => tile(page, label).locator('.thumb');
-const stage = (page: Page): Locator => page.locator('sectile-lightbox .stage');
 const spoken = (page: Page): Locator => page.locator('sectile-lightbox .spoken');
 /** Types a page number while presenting, and waits for that page. */
 async function goTo(page: Page, label: string): Promise<void> {
@@ -23,7 +22,6 @@ async function goTo(page: Page, label: string): Promise<void> {
   await page.keyboard.press('Enter');
   await expect(lightboxLabel(page)).toHaveText(label);
 }
-const full = (page: Page): Promise<boolean> => stage(page).evaluate((element) => element.matches(':fullscreen'));
 const count = (page: Page, name: string): Promise<string | null> => heading(page, name).locator('.heading-button').getAttribute('data-count');
 const filters = (page: Page): Promise<Filter[]> => page.evaluate(() => (window as unknown as { __filters?: Filter[] }).__filters ?? []);
 const scrollTop = (page: Page): Promise<number> => page.locator('.scroller').evaluate((element) => element.scrollTop);
@@ -272,8 +270,6 @@ test.describe('pages not found, greyed', () => {
     await expect.poll(() => full(page)).toBe(true);
     await page.keyboard.press('Escape');
     await expect.poll(() => full(page)).toBe(false);
-    // The screen is left a moment before the viewer is told: until then a key still belongs to the presentation.
-    await expect.poll(() => page.locator('sectile-lightbox').evaluate((element) => (element as unknown as { presenting: boolean }).presenting)).toBe(false);
     await expect(dialog(page)).toHaveAttribute('open', '');
     await page.keyboard.press('Escape');
     await expect(dialog(page)).not.toHaveAttribute('open', '');

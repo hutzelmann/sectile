@@ -45,6 +45,15 @@ export const lightboxLabel = (page: Page): Locator => page.getByTestId('lightbox
 
 export const heading = (page: Page, name: string): Locator => page.getByRole('heading', { name, exact: true });
 
+/**
+ * Whether a presentation is on: the browser shows the full screen, and the viewer was told, which is an
+ * event later. Null in between, where a key still goes to the large view (`Escape` would close it).
+ */
+export const full = (page: Page): Promise<boolean | null> => page.locator('sectile-lightbox').evaluate((element) => {
+  const shown = !!element.shadowRoot!.querySelector('.stage:fullscreen');
+  return (element as unknown as { presenting: boolean }).presenting === shown ? shown : null;
+});
+
 /** Waits until the slide text has been read for the search. */
 export async function textRead(page: Page): Promise<void> {
   await expect(page.getByTestId('search-status')).toHaveText('');

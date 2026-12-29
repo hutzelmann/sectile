@@ -1,6 +1,6 @@
 /* Greyed pages together with the keys of the grid, a finger held on a page, the strip of the selection, and editing. */
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
-import { chooseUnmatched, lightboxLabel, openDeck, textRead, tile } from './viewer-helpers.js';
+import { chooseUnmatched, full, lightboxLabel, openDeck, textRead, tile } from './viewer-helpers.js';
 import { card, covered, open as openPage, pick } from './web-helpers.js';
 import { greyedFree, headings, here, name, startEditing } from './edit-helpers.js';
 
@@ -8,7 +8,6 @@ const FOUND = '0:03, 0:08, 1:02, 2:11, 3:04, 3:09, 3:10';
 const shown = (page: Page): Locator => page.locator('sectile-viewer:not([hidden])');
 const among = (page: Page): Locator => page.getByTestId('lightbox-among');
 const selection = (page: Page): Promise<string> => page.evaluate(() => (document.querySelector('sectile-viewer:not([hidden])') as unknown as { selection: string }).selection);
-const full = (page: Page): Promise<boolean> => page.locator('sectile-lightbox .stage').evaluate((element) => element.matches(':fullscreen'));
 /** What has the focus: the label of its page with its class. */
 const focused = (page: Page): Promise<string> => page.evaluate(() => {
   const active = document.querySelector('sectile-viewer')!.shadowRoot!.activeElement;

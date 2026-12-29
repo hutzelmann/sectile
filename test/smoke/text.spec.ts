@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { full } from './viewer-helpers.js';
 
 // The text of the slide in the lightbox: selectable and copyable (lightbox: "Slide text can be
 // copied", "Closing").
@@ -118,13 +119,13 @@ test.describe('slide text', () => {
     await open(page, '0:03');
     await expect(run(page, 'Slide 0:03, step 1 of 3')).toHaveCount(1);
     await page.keyboard.press('f');
-    await expect.poll(() => page.locator('sectile-lightbox .stage').evaluate((el) => el.matches(':fullscreen'))).toBe(true);
+    await expect.poll(() => full(page)).toBe(true);
     await expect(page.locator('sectile-lightbox [data-testid=lightbox-text] span')).toHaveCount(0);
     await page.mouse.click(640, 400);
     await expect(steps(page)).toHaveText('step 2 of 3');
     expect(await selected(page)).toBe('');
     await page.keyboard.press('Escape');
-    await expect.poll(() => page.locator('sectile-lightbox .stage').evaluate((el) => el.matches(':fullscreen'))).toBe(false);
+    await expect.poll(() => full(page)).toBe(false);
     await expect(run(page, 'Slide 0:03, step 2 of 3')).toHaveCount(1);
   });
 

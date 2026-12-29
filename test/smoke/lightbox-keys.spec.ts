@@ -1,9 +1,9 @@
 /* The keys of the lightbox are those of the presentation. */
 import { expect, test, type Page } from '@playwright/test';
+import { full } from './viewer-helpers.js';
 
 const dialog = (page: Page) => page.locator('sectile-lightbox dialog');
 const note = (page: Page) => page.getByTestId('lightbox-note');
-const full = (page: Page) => page.locator('sectile-lightbox .stage').evaluate((el) => el.matches(':fullscreen'));
 
 /** Opens the deck of the fixtures and a slide of it in the lightbox. */
 async function open(page: Page, label: string, step = 0): Promise<void> {

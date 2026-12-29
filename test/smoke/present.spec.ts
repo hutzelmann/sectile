@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { installChanges } from './extensions.js';
+import { full } from './viewer-helpers.js';
 
 type Viewer = HTMLElement & {
   base: string | null; changes: { complete: boolean } | null;
@@ -19,12 +20,13 @@ async function openDeck(page: Page, path = './'): Promise<void> {
 
 const dialog = (page: Page): Locator => page.locator('sectile-lightbox dialog');
 const stage = (page: Page): Locator => page.locator('sectile-lightbox .stage');
+/** The browser alone, also before the viewer is told. */
+const onScreen = (page: Page): Promise<boolean> => stage(page).evaluate((el) => el.matches(':fullscreen'));
 const exit = (page: Page): Locator => page.getByTestId('present-leave');
 const blank = (page: Page): Locator => page.getByTestId('present-blank');
 const line = (page: Page): Locator => page.getByTestId('present-line');
 const note = (page: Page): Locator => page.getByTestId('lightbox-note');
 const sharp = (page: Page): Locator => page.locator('sectile-lightbox canvas[data-sharp="true"]');
-const full = (page: Page): Promise<boolean> => stage(page).evaluate((el) => el.matches(':fullscreen'));
 const open = (page: Page, label: string, step = 0): Promise<boolean> => page.evaluate(([l, s]) =>
   (document.querySelector('sectile-viewer') as unknown as Viewer).open(l as string, s as number), [label, step]);
 
@@ -134,10 +136,10 @@ test.describe('presentation', () => {
       (window as unknown as { release: () => void }).release = () => held.forEach((target) => target.dispatchEvent(new Event('fullscreenchange', { bubbles: true, composed: true })));
     });
     await page.keyboard.press('f');
-    await expect.poll(() => full(page)).toBe(true);
+    await expect.poll(() => onScreen(page)).toBe(true);
     // Firefox takes this key for itself and leaves the full screen; Chromium hands it to the page.
     await page.keyboard.press('Escape');
-    await expect.poll(() => full(page)).toBe(false);
+    await expect.poll(() => onScreen(page)).toBe(false);
     await page.evaluate(() => (window as unknown as { release: () => void }).release());
     await expect(dialog(page)).not.toHaveAttribute('open', '');
     await expect(page.locator('.tile').first()).toBeVisible();

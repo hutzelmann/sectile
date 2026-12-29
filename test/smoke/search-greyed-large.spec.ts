@@ -1,6 +1,6 @@
 /* Greyed pages in a large overview of several PDFs, where the pages found lie far apart. */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { chooseUnmatched, dialog, lightboxLabel, openDeck, textRead } from './viewer-helpers.js';
+import { chooseUnmatched, dialog, full, lightboxLabel, openDeck, textRead } from './viewer-helpers.js';
 
 /** Five PDFs, 104 pages; "anchor" finds 7, all in the last PDF, behind 50 pages of the others. */
 const FIVE = `lecture.html?${['Offshore-Sailings-1-Networks', 'Offshore-Sailings-2-Storage', 'Offshore-Sailings-3-Passages', 'Offshore-Sailings-4-Backups', 'deck'].map((name) => `pdf=${name}.pdf`).join('&')}`;
@@ -8,7 +8,6 @@ const search = (page: Page): Locator => page.getByTestId('search');
 const status = (page: Page): Locator => page.getByTestId('search-status');
 const scroller = (page: Page): Locator => page.locator('.scroller');
 const scrollTop = (page: Page): Promise<number> => scroller(page).evaluate((element) => element.scrollTop);
-const full = (page: Page): Promise<boolean> => page.locator('sectile-lightbox .stage').evaluate((element) => element.matches(':fullscreen'));
 /** A page by its place among all, from 0: the labels repeat from PDF to PDF. */
 const at = (page: Page, frame: number): Locator => page.locator(`.tile[data-frame="${frame}"]`);
 const top = async (target: Locator): Promise<number> => Math.round((await target.boundingBox())!.y);
