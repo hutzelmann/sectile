@@ -165,7 +165,8 @@ test.describe('the settings panel', () => {
     const fresh = await width();
     await page.reload();
     await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
-    expect(await width()).toBeCloseTo(fresh, 0);
+    // Waited for: a first preview can be ready before the page asked for is laid out.
+    await expect.poll(width).toBeCloseTo(fresh, 0);
   });
 });
 

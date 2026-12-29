@@ -11,7 +11,12 @@ const chromiumOnly = process.env.SECTILE_TIER === 'merge' ? tiers.chromiumOnly.m
 export default defineConfig({
   testDir: 'test/smoke',
   fullyParallel: true,
-  reporter: [['list']],
+  // When to give up, not how fast something must be: a step that takes half a second alone took more than
+  // the usual 5 s in Firefox beside seven other workers on a busy machine. Tests that hold a speed set their own limit.
+  expect: { timeout: 15000 },
+  // On GitHub one slow moment does not hold back the page: a test that passes at the second try is reported as flaky.
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [['list'], ['github']] : [['list']],
   use: { baseURL: `http://127.0.0.1:${port}/`, viewport: { width: 1280, height: 800 } },
   webServer: {
     command: `node test/serve.mjs ${port}`,
