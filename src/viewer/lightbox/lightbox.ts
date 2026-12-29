@@ -262,7 +262,8 @@ export class SectileLightbox extends LitElement {
     if (!this.position) {
       this.#presentation.type('');
       window.removeEventListener('keydown', this.#onWindowKey, true);
-      if (this.presenting) this.#presentation.leave();
+      // Also where the browser has not told of the full screen yet: closed, nothing stays on it.
+      this.#presentation.leave();
     }
     if (changed.has('presenting')) {
       // The viewer tells its host of the page shown, and in which way.

@@ -119,6 +119,37 @@ test.describe('presentation', () => {
     await expect(dialog(page)).toHaveAttribute('open', '');
   });
 
+  test('Escape right after the start, before the browser has told of the full screen, leads back to the overview (scenario: Escape at once)', async ({ page }) => {
+    await openDeck(page);
+    await find(page, '0:06 OR 3:02', 2);
+    // The browser tells of the full screen late, as it does on a busy machine: the page hears of the beginning only on release.
+    await page.evaluate(() => {
+      const held: EventTarget[] = [];
+      const hold = (event: Event): void => {
+        event.stopImmediatePropagation();
+        held.push(event.composedPath()[0]);
+        window.removeEventListener('fullscreenchange', hold, true);
+      };
+      window.addEventListener('fullscreenchange', hold, true);
+      (window as unknown as { release: () => void }).release = () => held.forEach((target) => target.dispatchEvent(new Event('fullscreenchange', { bubbles: true, composed: true })));
+    });
+    await page.getByTestId('results-present').click();
+    await expect.poll(() => full(page)).toBe(true);
+    // Firefox takes this key for itself and leaves the full screen; Chromium hands it to the page.
+    await page.keyboard.press('Escape');
+    await expect.poll(() => full(page)).toBe(false);
+    await page.evaluate(() => (window as unknown as { release: () => void }).release());
+    await expect(dialog(page)).not.toHaveAttribute('open', '');
+    await expect(page.locator('.tile').first()).toBeVisible();
+    // And the next presentation is one like any other.
+    await page.getByTestId('results-present').click();
+    await expect.poll(() => full(page)).toBe(true);
+    await expect(exit(page)).toBeAttached();
+    await page.keyboard.press('Escape');
+    await expect.poll(() => full(page)).toBe(false);
+    await expect(dialog(page)).not.toHaveAttribute('open', '');
+  });
+
   test('steps with the keys of presentation programs (scenario: Keys)', async ({ page }) => {
     await openDeck(page);
     await present(page, '0:03');

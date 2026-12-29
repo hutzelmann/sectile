@@ -45,13 +45,19 @@ export class Presentation {
   #rested = -Infinity;
   /** When the last presentation ended: an Escape pressed before that has done its work. */
   endedAt = -Infinity;
+  /** The full screen is asked for, and the browser has not told of it yet. */
+  #asked = false;
 
   /** Shows the slide alone on the full screen. Needs a key press or click of the reader. */
   start(): void {
     const stage = this.#view.stage;
     if (!stage || !this.#view.position || this.state.presenting || !document.fullscreenEnabled) return;
+    this.#asked = true;
     // The stage, not the dialog: the standard allows no dialog on the full screen.
-    stage.requestFullscreen({ navigationUI: 'hide' }).catch(() => this.#tell('The browser did not allow the full screen.'));
+    stage.requestFullscreen({ navigationUI: 'hide' }).catch(() => {
+      this.#asked = false;
+      this.#tell('The browser did not allow the full screen.');
+    });
   }
 
   leave(): void {
@@ -61,7 +67,12 @@ export class Presentation {
 
   /** The browser decides when the presentation starts and ends; this follows it. */
   onFullscreenChange(): void {
-    this.setPresenting(this.#view.stage?.matches(':fullscreen') ?? false);
+    const on = this.#view.stage?.matches(':fullscreen') ?? false;
+    // Escape right after the start: the browser took the key, and tells of the beginning only when
+    // the full screen is left again. The presentation began and ended all the same.
+    if (!on && this.#asked) this.setPresenting(true);
+    this.#asked = false;
+    this.setPresenting(on);
     // Closed while the browser was still on its way to the full screen.
     if (this.state.presenting && !this.#view.position) this.leave();
   }

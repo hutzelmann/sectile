@@ -206,6 +206,11 @@ overview, at the page shown last, and not to the lightbox.
 - **WHEN** the reader presses Escape in a presentation begun from the overview
 - **THEN** the overview shows, with the page shown last in view, and no lightbox
 
+#### Scenario: Escape at once
+- **WHEN** the reader starts a presentation from the overview and presses Escape before the
+  browser has told the page of the full screen
+- **THEN** the full screen is left and the overview shows, with no lightbox
+
 #### Scenario: Another page in between
 - **WHEN** the others are greyed and the reader, presenting the pages found, presses Escape,
   clicks a greyed card and presses `F`
