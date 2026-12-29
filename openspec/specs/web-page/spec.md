@@ -142,6 +142,16 @@ name and a tooltip that says "Save" is there; else it SHALL be named "All PDFs" 
 - **THEN** "Save" shows its dot, the browser does not ask before a reload, and the list opened
   at the next visit shows the dot again
 
+### Requirement: A shared link
+The page SHALL carry Open Graph and Twitter card tags: a title, the sentence of its description,
+its address and a picture of 1280 × 640 px with a text for it, the addresses whole and taken from
+the `homepage` of the package. The page itself SHALL NOT load the picture.
+
+#### Scenario: Shared link
+- **WHEN** the built page is read
+- **THEN** it has these tags, the picture lies beside it in the stated size, and opening the page
+  does not ask for it
+
 ### Requirement: The empty page says what to do
 The empty page SHALL be one composition around one area to put PDFs in: a heading, one line on
 what the page does, and the area with a button that opens the file picker. A click anywhere in

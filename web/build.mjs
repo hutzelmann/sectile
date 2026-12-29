@@ -39,5 +39,7 @@ function commit() {
 const built = commit();
 const index = join(site, 'index.html');
 writeFileSync(index, readFileSync(index, 'utf8')
-  .replace('<!--source-->', () => footerLinks(pkg, built)));
+  .replace('<!--source-->', () => footerLinks(pkg, built))
+  // A copy hosted elsewhere changes `homepage`, and its shared links lead to itself.
+  .replaceAll('%home%', pkg.homepage));
 console.log(`dist/site: the web page, version ${pkg.version}`);

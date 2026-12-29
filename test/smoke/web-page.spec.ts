@@ -24,6 +24,28 @@ test.describe('the page under /sectile/', () => {
     expect(paths).toContain('/sectile/sectile.js');
   });
 
+  test('a shared link to it has a title, a sentence and a picture, which the page itself does not load (scenario: Shared link)', async ({ page }) => {
+    const { homepage } = JSON.parse(readFileSync('package.json', 'utf8')) as { homepage: string };
+    const paths: string[] = [];
+    page.on('request', (request) => paths.push(new URL(request.url()).pathname));
+    await page.goto('./sectile/');
+    await page.waitForLoadState('networkidle');
+    const tags = Object.fromEntries(await page.locator('meta[property^="og:"], meta[name^="twitter:"]')
+      .evaluateAll((all) => all.map((one) => [one.getAttribute('property') ?? one.getAttribute('name'), one.getAttribute('content')!])));
+    expect(tags).toEqual({
+      'og:type': 'website', 'og:title': 'sectile: every page of a PDF at once', 'og:url': homepage,
+      'og:description': expect.stringMatching(/^See every page of a PDF at once/),
+      'og:image': `${homepage}preview.png`, 'og:image:width': '1280', 'og:image:height': '640',
+      'og:image:alt': expect.any(String), 'twitter:card': 'summary_large_image',
+    });
+    expect(await page.locator('meta[name="description"]').getAttribute('content')).toContain(tags['og:description']);
+    expect(homepage).toMatch(/^https:\/\/.+\/$/);
+    // The file the address names lies beside the page, with the stated size (the header of a PNG).
+    const picture = readFileSync(`dist/site/${tags['og:image'].slice(homepage.length)}`);
+    expect([picture.readUInt32BE(16), picture.readUInt32BE(20)].map(String)).toEqual([tags['og:image:width'], tags['og:image:height']]);
+    expect(paths).not.toContain('/sectile/preview.png');
+  });
+
   test('ends with what it is and where its code is, in new tabs (scenario: Footer)', async ({ page }) => {
     const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
     await open(page);

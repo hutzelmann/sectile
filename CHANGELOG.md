@@ -13,6 +13,7 @@
   tags, the tools for the view, and "Download", "About this PDF" and "Settings" at the right.
   An extension's button can ask for the place beside the contents (`place: 'contents'`).
 - `sectile watch --port 0` listens on a port that is free and prints it in the address.
+- A shared link to the web page shows a title, a sentence and a picture.
 
 ## 0.2.0
 
