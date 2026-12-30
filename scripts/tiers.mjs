@@ -34,7 +34,7 @@ const specsOf = (area, all) => all.filter((spec) => among(area.specs, spec));
 
 /** The spec files that use a helper or a page of test/smoke: they name it, or a helper they import does. */
 function usersOf(file, all) {
-  const names = (name) => new RegExp(`['"\`/]${name.replace(/\./g, '\\.')}\\b`);
+  const names = (name) => new RegExp(`['"\`/]${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`);
   const text = (path) => readFileSync(join(root, smoke, path), 'utf8');
   const helpers = smokeFiles().filter((path) => path.endsWith('.ts') && !path.endsWith('.spec.ts')).map((path) => path.slice(0, -3));
   // Grows while it is walked: a helper that names one of these carries it to the spec files that import that helper.
