@@ -42,7 +42,9 @@ export function iconMarkup(name: string): string {
     const holder = document.createElement('div');
     if (Object.hasOwn(icons, name)) render(icons[name as keyof typeof icons], holder);
     // Without the comments lit marks its place with.
-    found = holder.innerHTML.replace(/<!--[\s\S]*?-->/g, '').trim();
+    const comments = document.createNodeIterator(holder, NodeFilter.SHOW_COMMENT);
+    for (let node = comments.nextNode(); node; node = comments.nextNode()) (node as Comment).remove();
+    found = holder.innerHTML.trim();
     markup.set(name, found);
   }
   return found;
