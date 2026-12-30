@@ -334,7 +334,8 @@ test.describe('appearance', () => {
     await page.emulateMedia({ colorScheme: 'light' });
     await page.addInitScript(() => window.localStorage.setItem('sectile.appearance', 'light'));
     await openDeck(page);
-    const before = await tile(page, '0:02').locator('canvas.preview').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+    // Once it is drawn: an empty canvas is there before, and its picture is not the page's.
+    const before = await tile(page, '0:02').locator('canvas.preview[data-ready]').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
     await page.locator('sectile-viewer').evaluate((el) => el.setAttribute('appearance', 'dark'));
     await gear(page).click();
     await expect.poll(() => colours(page)).toMatchObject({ bar: true, panel: true, map: true });
