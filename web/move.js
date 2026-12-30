@@ -249,6 +249,8 @@ const carriesCard = (event) => event.dataTransfer?.types.includes(CARD) === true
 let carried = null;
 const MARKS = ['lands', 'lands-before', 'lands-after'];
 const unmark = () => shelves.querySelectorAll(MARKS.map((mark) => `.${mark}`).join()).forEach((one) => one.classList.remove(...MARKS));
+/** Where the last `dragover` showed that the card would land: {@link landing}, or null. */
+let shown = null;
 /** Nothing is marked, and the list looks as it does at rest: the drag is over, as far as the page can tell. */
 function settle() {
   unmark();
@@ -295,6 +297,7 @@ shelves.addEventListener('dragstart', (event) => {
   event.dataTransfer.setData(CARD, item.dataset.id);
   event.dataTransfer.effectAllowed = 'move';
   carried = Number(item.dataset.id);
+  shown = null;
   // Its end is heard at the card itself, which may be out of the page by then.
   item.addEventListener('dragend', () => { carried = null; }, { once: true });
   dragOver('card', settle);
@@ -307,7 +310,7 @@ document.addEventListener('dragover', (event) => {
   unmark();
   dragOver('card', settle);
   show();
-  const to = landing(event);
+  const to = shown = landing(event);
   if (!to) return;
   event.preventDefault();
   event.dataTransfer.dropEffect = 'move';
@@ -315,7 +318,9 @@ document.addEventListener('dragover', (event) => {
   to.bar?.[0].classList.add(to.bar[1]);
 });
 shelves.addEventListener('drop', (event) => {
-  const to = carriesCard(event) ? landing(event) : null;
+  // Where the bar showed it. Firefox has been seen to name the list at the drop, with a card under the pointer.
+  const to = carriesCard(event) ? shown : null;
+  shown = null;
   if (!to || !entryById(carried)) return;
   event.preventDefault();
   const id = carried;

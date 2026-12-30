@@ -133,6 +133,16 @@ test.describe('the events a browser sends', () => {
     await expect(veil(page)).toBeHidden();
   });
 
+  test('Firefox has been seen to name the list as where a card was let go: it lands where the bar showed it', async ({ page }) => {
+    const names = () => cards(page).evaluateAll((all) => all.map((one) => (one as HTMLElement).dataset.name));
+    await tell(page, 'dragstart', '#shelves li:has([data-name="untitled-deck.pdf"])', 'card');
+    // At the start of the card's width: before it.
+    await tell(page, 'dragover', CARD('Module_1.pdf'), 'card');
+    await expect(page.locator('#shelves li.lands-before')).toHaveCount(1);
+    await tell(page, 'drop', '#shelves [data-testid="lecture"] .cards', 'card');
+    expect((await names()).slice(0, 3)).toEqual(['untitled-deck.pdf', 'Module_1.pdf', 'Module_2.pdf']);
+  });
+
   test('a list being read is not drawn anew under a card that is carried', async ({ page }) => {
     await page.getByTestId('remove-all').click();
     await page.getByTestId('picker').setInputFiles(['Module_1.pdf', 'Module_2.pdf'].map(fixture));

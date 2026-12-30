@@ -356,6 +356,8 @@ say it: "Take out of the group". No mark SHALL stay when the drag ends, however 
 on a place or beside one, given up with Escape, ended outside the window, or ended after the
 list was drawn anew under the card. The list SHALL NOT be drawn anew by itself under a carried
 card.
+A card let go SHALL land where the mark last showed it, whatever the browser names as the place
+it was let go.
 
 A group SHALL stay, with what it is called, also when no PDF is left in it, and the menu of
 every other PDF SHALL offer to move that PDF into it. What the visitor arranged SHALL stay when

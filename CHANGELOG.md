@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Web page: while PDFs are being read, a press is no longer lost and an open menu of a card no
-  longer moves under the pointer.
+  longer moves under the pointer. A card dragged lands where the bar showed it would.
 - With a `cache-key`, as under `sectile watch`, a browser storage that never answers no longer
   keeps the pages from being shown: after a few seconds they are, without it.
 - `sectile watch` compares builds with [difftych](https://github.com/hutzelmann/difftych), a
