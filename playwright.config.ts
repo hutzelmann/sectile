@@ -17,7 +17,13 @@ export default defineConfig({
   // On GitHub one slow moment does not hold back the page: a test that passes at the second try is reported as flaky.
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['github']] : [['list']],
-  use: { baseURL: `http://127.0.0.1:${port}/`, viewport: { width: 1280, height: 800 } },
+  // On GitHub a failed first try leaves its trace, also where the second passes: what failed now and then
+  // can then be looked into. The job uploads what is there.
+  use: {
+    baseURL: `http://127.0.0.1:${port}/`, viewport: { width: 1280, height: 800 },
+    // Without screenshots and sources, which make a run slower and are not needed to see what happened.
+    trace: process.env.CI ? { mode: 'retain-on-first-failure', screenshots: false, sources: false } : 'off',
+  },
   webServer: {
     command: `node test/serve.mjs ${port}`,
     url: `http://127.0.0.1:${port}/`,

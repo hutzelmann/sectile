@@ -152,7 +152,8 @@ function main([tier, ...rest]) {
   build();
   run('npx', ['playwright', 'test', ...files, ...projects, '--grep-invert', '@alone', ...rest], { SECTILE_TIER: tier });
   // Tests that compare times fail beside others on a busy machine: they run afterwards, one at a time.
-  run('npx', ['playwright', 'test', ...files, ...projects, '--grep', '@alone', '--pass-with-no-tests', ...rest, '--workers=1'], { SECTILE_TIER: tier });
+  // In a folder of its own: a run empties its folder first, and the traces of the run before are to stay.
+  run('npx', ['playwright', 'test', ...files, ...projects, '--grep', '@alone', '--pass-with-no-tests', ...rest, '--workers=1', '--output=test-results/alone'], { SECTILE_TIER: tier });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2));

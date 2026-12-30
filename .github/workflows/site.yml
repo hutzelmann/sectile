@@ -46,6 +46,14 @@ jobs:
       - run: npx playwright install --with-deps chromium firefox
       # A public runner has 4 cores; each browser needs some two.
       - run: node scripts/tiers.mjs "$TIER" --shard=${{ matrix.shard }}/6 --workers=2
+      # The traces of first tries that failed (playwright.config.ts), also of a job that the second try made green.
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: traces-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: test-results/**/trace.zip
+          if-no-files-found: ignore
+          retention-days: 14
   # The tests with the real difftych; all others stand in for it.
   difftych:
     runs-on: ubuntu-latest
