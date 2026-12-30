@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/knip/schema.json",
   // Entries knip cannot find by itself: pages load these scripts, and people run these by hand.
-  "entry": ["standalone/page.js", "web/page.js", "web/appearance.js", "test/{diff,perf}.mjs", "test/fixtures/difftych.mjs", "test/moodle/*.mjs"],
+  "entry": ["standalone/page.js", "web/page.js", "web/appearance.js", "test/{diff,perf}.mjs", "test/fixtures/difftych.mjs", "test/smoke/recorded.js", "test/moodle/*.mjs"],
   "project": ["{src,web,bin,standalone,scripts,test}/**/*.{ts,js,mjs}", "*.ts"],
   // A throwaway probe that is zipped and uploaded as it is, and the types of web/collection.js and web/asking.js.
   "ignore": ["test/moodle/probe/**", "web/collection.d.ts", "web/asking.d.ts"],

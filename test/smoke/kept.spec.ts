@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { serveRecorded } from './extensions.js';
 import { keptFacts, keptHeads } from './store.js';
 
 interface Counts { held: number; rendered: number; kept: number; frames: number }
@@ -116,17 +117,17 @@ test.describe('kept renderings', () => {
   });
 
   test('compares at once with what is kept of both versions', async ({ page }) => {
+    await serveRecorded(page);
     const url = './kept.html?file=deck-v2.pdf&key=B&base=deck.pdf&basekey=A';
     await openAll(page, url);
     await expect.poll(async () => (await changesOf(page))?.complete, { timeout: 30000 }).toBe(true);
-    const first = await readings(page);
-    expect(first.read).toBeGreaterThan(0);
-    expect(first.pictures).toBeGreaterThan(0);
-    await expect.poll(async () => [(await keptFacts(page, 'A')).pictures > 0, (await keptFacts(page, 'B')).pictures > 0], { timeout: 10000 })
-      .toEqual([true, true]);
+    await searchReady(page);
+    expect((await readings(page)).read).toBeGreaterThan(0);
+    await expect.poll(async () => (await keptFacts(page, 'B')).texts, { timeout: 10000 }).toBe(90);
 
     await openAll(page, url);
     await expect.poll(async () => (await changesOf(page))?.complete, { timeout: 30000 }).toBe(true);
+    await searchReady(page);
     expect(await readings(page)).toMatchObject({ read: 0, pictures: 0 });
     expect((await changesOf(page))!.counts).toMatchObject({ changed: 2, added: 1, moved: 1, removed: 1 });
     await expect(page.getByTestId('count-changed')).toHaveText('2 changed');

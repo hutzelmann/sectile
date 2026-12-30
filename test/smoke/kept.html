@@ -16,7 +16,8 @@
       if (query.get('base')) {
         // The comparison, as a page that is not served by `sectile watch` installs it.
         const { changes } = await import('./watch.js');
-        const compare = viewer.use(changes());
+        const { recorded } = await import('./recorded.js');
+        const compare = viewer.use(changes({ compare: recorded }));
         compare.baseCacheKey = query.get('basekey');
         compare.base = query.get('base');
         Object.defineProperty(viewer, 'changes', { get: () => compare.result });

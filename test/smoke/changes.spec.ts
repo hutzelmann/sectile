@@ -46,7 +46,7 @@ const viewerDo = <T>(page: Page, fn: (viewer: Viewer, arg: string) => T, arg = '
     return run(document.querySelector('sectile-viewer'), value);
   }, [fn.toString(), arg] as const);
 
-/** Sets `base` and waits until the comparison, pictures included, is done. */
+/** Sets `base` and waits until the comparison is done. */
 async function compareWith(page: Page, base: string): Promise<Changes> {
   await viewerDo(page, (viewer, url) => { viewer.base = url; }, base);
   return finished(page, base);
@@ -89,11 +89,9 @@ test.describe('changes against an earlier version', () => {
       removed: [{ label: '3:04', title: 'Anchorage Models 3.1.3', after: '3:03' }],
       base: 'deck.pdf', complete: true, mostlyChanged: false,
     });
-    // The event told the same; the text comparison came first, the pictures after.
+    // The event told the same, once.
     const events = await page.evaluate(() => (window as unknown as { __changes: Changes[] }).__changes);
-    expect(events[0].complete).toBe(false);
-    expect(events[0].changed).toEqual(['0:04']);
-    expect(events[events.length - 1]).toEqual(changes);
+    expect(events).toEqual([changes]);
 
     await expect(page.getByTestId('count-changed')).toHaveText('2 changed');
     await expect(page.getByTestId('count-added')).toHaveText('1 new');
@@ -260,7 +258,7 @@ test.describe('changes against an earlier version', () => {
     await openDeck(page, './?file=deck-v2.pdf');
     await compareWith(page, 'deck.pdf');
     const sharp = page.locator('sectile-lightbox canvas[data-sharp="true"]');
-    const picture = () => page.locator('sectile-lightbox canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL());
+    const picture = () => page.locator('sectile-lightbox canvas[role="img"]').evaluate((c: HTMLCanvasElement) => c.toDataURL());
     const version = page.getByTestId('lightbox-version');
 
     await tile(page, '0:04').locator('.thumb').dblclick();
@@ -453,7 +451,7 @@ test.describe('reloading in place', () => {
     await expect(tile(page, '0:03')).toHaveClass(/selected/);
   });
 
-  test('does not flag slides whose citations were renumbered, by text or by picture (scenario: Citation renumbered)', async ({ page }) => {
+  test('does not flag slides whose citations were renumbered (scenario: Citation renumbered)', async ({ page }) => {
     // 0:10 cites "Reed (1953) [41]" and 0:12 lists "[41] H. G. Reed" and "[42] P. Goodwind";
     // the second version reads [42] and [43].
     await openDeck(page, './?file=deck-v2.pdf');
@@ -633,24 +631,4 @@ test.describe('the comparison as an extension', () => {
     expect([...new Set(asked.map((url) => new URL(url).pathname.split('/').pop()!).filter((name) => name.endsWith('.pdf')))]).toEqual(['deck-v2.pdf']);
   });
 
-  test('takes what counts as the same text from the page (scenario: Citations kept)', async ({ page }) => {
-    const changedWith = async (normalize: boolean) => {
-      await page.goto('./?file=article-v2.pdf');
-      return page.evaluate(async (keep) => {
-        const source = './watch.js';
-        const { changes } = await import(source) as {
-          changes(options?: { normalize(text: string): string }): { base: string; result: { complete: boolean; changed: string[] } | null };
-        };
-        await customElements.whenDefined('sectile-viewer');
-        const viewer = document.querySelector('sectile-viewer') as unknown as { use<T>(extension: T): T };
-        const compare = viewer.use(changes(keep ? { normalize: (text) => text } : undefined));
-        compare.base = 'article.pdf';
-        while (compare.result?.complete !== true) await new Promise((resolve) => setTimeout(resolve, 50));
-        return compare.result.changed;
-      }, normalize);
-    };
-    const masked = await changedWith(false);
-    const kept = await changedWith(true);
-    expect(kept.filter((label) => !masked.includes(label))).toHaveLength(1);
-  });
 });

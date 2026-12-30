@@ -1,4 +1,26 @@
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
+
+const fixtures = new URL('../fixtures/', import.meta.url);
+
+/** The start of the checksum of a fixture, which names its recorded results. */
+const sum = (name: string): string => {
+  const file = new URL(`out/${name}`, fixtures);
+  return existsSync(file) ? createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 16) : 'none';
+};
+
+/** Answers the page's questions for a result of difftych with the recorded ones (recorded.js). */
+export async function serveRecorded(page: Page): Promise<void> {
+  await page.route('**/recorded-difftych?*', (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    const files = ['before', 'after'].map((side) => sum(query.get(side)!));
+    const file = fileURLToPath(new URL(`difftych/${files.join('-')}.json`, fixtures));
+    return existsSync(file) ? route.fulfill({ path: file, contentType: 'application/json' })
+      : route.fulfill({ status: 404, body: 'no recorded result' });
+  });
+}
 
 /**
  * Installs the marks extension on the page's viewer and gives the element the members a test
@@ -31,12 +53,14 @@ export async function installMarks(page: Page): Promise<void> {
  * members a test talks to, each forwarding to the extension.
  */
 export async function installChanges(page: Page): Promise<void> {
+  await serveRecorded(page);
   await page.evaluate(async () => {
-    const source = './watch.js';
-    const { changes } = await import(source) as { changes(): Record<string, unknown> };
+    const [source, results] = ['./watch.js', './recorded.js'];
+    const { changes } = await import(source) as { changes(options: { compare: unknown }): Record<string, unknown> };
+    const { recorded } = await import(results) as { recorded: unknown };
     await customElements.whenDefined('sectile-viewer');
     const viewer = document.querySelector('sectile-viewer') as unknown as Record<string, unknown> & { use<T>(extension: T): T };
-    const installed = viewer.use(changes());
+    const installed = viewer.use(changes({ compare: recorded }));
     const members = [['baseCacheKey', 'baseCacheKey'], ['base', 'base'], ['changesOnly', 'only'], ['spotlight', 'spotlight'], ['changes', 'result']];
     for (const [name, own] of members) {
       Object.defineProperty(viewer, name, {
