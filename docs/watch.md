@@ -15,8 +15,22 @@ needs the program [difftych](#changed-pages-need-difftych).
 ## Changed pages need difftych
 
 [difftych](https://github.com/hutzelmann/difftych) compares two PDFs, page by page. It is a
-program of its own, built from source with [Rust](https://rustup.rs) 1.92 or newer, and tested
-on Linux only:
+program of its own and is tested on Linux only.
+
+For Linux on x86-64 with glibc 2.31 or newer (Debian 11, Ubuntu 20.04 and later, not Alpine),
+[its release](https://github.com/hutzelmann/difftych/releases/tag/v0.2.0) has the built
+program. In an empty folder:
+
+```sh
+curl -fLO https://github.com/hutzelmann/difftych/releases/download/v0.2.0/difftych-x86_64-linux.tar.gz
+curl -fLO https://github.com/hutzelmann/difftych/releases/download/v0.2.0/SHA256SUMS
+sha256sum -c SHA256SUMS && tar -xzf difftych-x86_64-linux.tar.gz &&
+  install -D difftych-x86_64-linux/difftych ~/.local/bin/difftych
+```
+
+The program is unpacked only if the check says `OK`. `~/.local/bin` must be in your `PATH`.
+
+For other systems, build it from source with [Rust](https://rustup.rs) 1.92 or newer:
 
 ```sh
 cargo install --git https://github.com/hutzelmann/difftych --tag v0.2.0 --locked difftych-cli
