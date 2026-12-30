@@ -32,7 +32,12 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
     // The packed folder is the same files again, and the watch server is tested for itself: one browser is enough.
-    { name: 'firefox', testIgnore: [/(pack|watch)\.spec/, ...chromiumOnly], use: { ...devices['Desktop Firefox'], viewport: { width: 1280, height: 800 } } },
+    // Without Firefox's own notice of the full screen: it lies over the top of the window and takes a
+    // click there, the one on its "Exit full screen" too, as it slides away some three seconds in.
+    {
+      name: 'firefox', testIgnore: [/(pack|watch)\.spec/, ...chromiumOnly],
+      use: { ...devices['Desktop Firefox'], viewport: { width: 1280, height: 800 }, launchOptions: { firefoxUserPrefs: { 'full-screen-api.warning.timeout': 0 } } },
+    },
     // Safari's engine, as a stand-in for Safari on a desktop and on a phone. It needs
     // libraries most Linux hosts lack, so it runs on request only, in Playwright's container:
     //   podman run --rm -v "$PWD":/work -w /work -e SECTILE_WEBKIT=1 mcr.microsoft.com/playwright:v1.65.1-noble \
