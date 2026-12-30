@@ -20,7 +20,8 @@ const slides = (...sizes: number[]) => {
 };
 
 const pair = (before: number | null, after: number | null, status = 'changed', more: Partial<DifftychPair> = {}): DifftychPair =>
-  ({ before, after, status, moved: false, size: { before: [360, 270], after: [360, 270] }, notes: [], regions: { before: [], after: [] }, ...more });
+  ({ before, after, status, moved: false, size: { before: [360, 270], after: [360, 270] }, notes: [], regions: { before: [], after: [] },
+    light: { before: 'dimmed', after: 'dimmed' }, ...more });
 /** Pages `from` on in both, `count` of them, with nothing to say. */
 const run = (before: number, after: number, count: number) => ({ before, after, count });
 const result = (before: number, after: number, unchanged: DifftychResult['unchanged'], pages: DifftychPair[]): DifftychResult =>
@@ -100,11 +101,6 @@ describe('the flags of a difftych result', () => {
 });
 
 describe('the light on a changed page', () => {
-  /** A pair of a page of 360 by 270 points with these changed boxes on its later side. */
-  const changed = (...boxes: [number, number, number, number][]) =>
-    result(1, 1, [], [pair(1, 1, 'changed', { regions: { before: [], after: boxes.map((box) => ({ box, level: 'changed' })) } })]);
-  const whole = (found: DifftychResult) => lightOf(found, 0).spot!.regions.after.whole;
-
   it('takes the changed boxes as bright and the shifted ones as half lit, side by side', () => {
     const found = result(1, 1, [], [pair(1, 1, 'changed', {
       regions: { before: [{ box: [1, 2, 3, 4], level: 'shifted' }], after: [{ box: [5, 6, 7, 8], level: 'changed' }] },
@@ -117,24 +113,29 @@ describe('the light on a changed page', () => {
     expect([spot!.before, spot!.after]).toEqual([[360, 270], [360, 270]]);
   });
 
-  it('dims nothing when the changes light most of a page', () => {
-    expect(whole(changed([0, 0, 360, 100]))).toBe(false);
-    // With the 24 pt around it, more than 60 % of 270 pt.
-    expect(whole(changed([0, 0, 360, 145]))).toBe(true);
-    // Small boxes in all corners light little.
-    expect(whole(changed([0, 0, 10, 10], [350, 0, 360, 10], [0, 260, 10, 270], [350, 260, 360, 270]))).toBe(false);
-    // Spread over the page they light most of it.
-    const spread = Array.from({ length: 20 }, (_, i): [number, number, number, number] => {
-      const [x, y] = [(i % 5) * 72 + 30, Math.floor(i / 5) * 67 + 30];
-      return [x, y, x + 10, y + 10];
-    });
-    expect(whole(changed(...spread))).toBe(true);
+  it('dims a page only when the result says it is dimmed', () => {
+    const regions = { before: [], after: [{ box: [0, 0, 360, 270] as const, level: 'changed' }] };
+    const whole = (light: DifftychPair['light']) => {
+      const { before, after } = lightOf(result(1, 1, [], [pair(1, 1, 'changed', { regions, light })]), 0).spot!.regions;
+      return [before.whole, after.whole];
+    };
+    // However large the changed box: the result decides.
+    expect(whole({ before: 'dimmed', after: 'dimmed' })).toEqual([false, false]);
+    expect(whole({ before: 'other-mostly-lit', after: 'mostly-lit' })).toEqual([true, true]);
+    expect(whole({ before: 'no-mark', after: 'no-mark' })).toEqual([true, true]);
+    expect(whole({ before: null, after: null })).toEqual([true, true]);
   });
 
   it('has nothing to say of an added page and of a page that stayed', () => {
     const found = result(1, 2, [run(1, 1, 1)], [pair(null, 2, 'added', { size: { before: null, after: [360, 270] } })]);
     expect(lightOf(found, 0)).toEqual({ basePage: 0, spot: null });
     expect(lightOf(found, 1)).toEqual({ basePage: -1, spot: null });
+  });
+
+  it('reads the light of each side, none of a missing one', () => {
+    const found = readResult({ format: 'difftych-result', version: 1, before: { sha256: 'a', pages: 1 }, after: { sha256: 'b', pages: 1 },
+      unchanged: [], pages: [{ before: null, after: 1, status: 'added', light: { after: 'added' } }] })!;
+    expect(found.pages[0].light).toEqual({ before: null, after: 'added' });
   });
 
   it('lights the new line of the fixture pair', () => {

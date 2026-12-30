@@ -3,7 +3,7 @@
  * deck. difftych compares pages and counts them from 1; a slide is one or more pages, counted
  * from 0. Page labels play no part. Pure data in, pure data out.
  */
-import { SPOTLIGHT_GROW, SPOTLIGHT_SOFT, type SpotlightBox, type SpotlightRegions, type SpotlightSide } from './spotlight.js';
+import type { SpotlightBox, SpotlightRegions, SpotlightSide } from './spotlight.js';
 import type { ChangeStatus, DeckDiff, RemovedSlide } from './status.js';
 
 /** Width and height of a page in points. */
@@ -22,6 +22,8 @@ export interface DifftychPair {
   notes: { code: string; text: string }[];
   /** Where something changed or only shifted on either page. */
   regions: { before: DifftychRegion[]; after: DifftychRegion[] };
+  /** Per side, whether difftych dims the page (`dimmed`) or why not; absent for a missing side. */
+  light: { before: string | null; after: string | null };
 }
 
 interface DifftychRegion {
@@ -73,10 +75,13 @@ const noteOf = ({ code, text }: Raw): DifftychPair['notes'][number] | null =>
 const sizeOf = (value: unknown): PageSize | null => (numbers(value, 2) ? [value[0], value[1]] : null);
 
 /** What the lightbox needs of a pair; all of it may be missing. */
-function lookOf(value: Raw): Pick<DifftychPair, 'size' | 'notes' | 'regions'> {
+function lookOf(value: Raw): Pick<DifftychPair, 'size' | 'notes' | 'regions' | 'light'> {
   const size = isObject(value.size) ? value.size : {};
   const regions = isObject(value.regions) ? value.regions : {};
+  const light = isObject(value.light) ? value.light : {};
+  const lightOn = (side: unknown): string | null => (typeof side === 'string' ? side : null);
   return {
+    light: { before: lightOn(light.before), after: lightOn(light.after) },
     size: { before: sizeOf(size.before), after: sizeOf(size.after) },
     notes: known(value.notes, noteOf),
     regions: { before: known(regions.before, regionOf), after: known(regions.after, regionOf) },
@@ -188,29 +193,6 @@ export function flagsOf(result: DifftychResult, frames: Frames, baseFrames: Fram
 /** Notes that say what was rightly left unmarked. */
 const UNTOLD = new Set(['renumbered', 'reference-resolved', 'small-shift']);
 
-/** When more of a page than this is lit, nothing of the pair is dimmed. */
-const MOSTLY_LIT = 0.6;
-
-/** Whether changes light most of a page: cells whose centre lies near a box, as difftych reckons. */
-function litMostly(boxes: readonly SpotlightBox[], [width, height]: PageSize): boolean {
-  const cell = SPOTLIGHT_SOFT;
-  const columns = Math.ceil(width / cell);
-  const rows = Math.ceil(height / cell);
-  const lit = new Uint8Array(columns * rows);
-  const from = (at: number) => Math.max(0, Math.floor((at - SPOTLIGHT_GROW) / cell));
-  const to = (at: number, end: number) => Math.min(end - 1, Math.floor((at + SPOTLIGHT_GROW) / cell));
-  for (const [x0, y0, x1, y1] of boxes) {
-    for (let row = from(y0); row <= to(y1, rows); row++) {
-      const dy = Math.max(y0 - (row + 0.5) * cell, 0, (row + 0.5) * cell - y1);
-      for (let column = from(x0); column <= to(x1, columns); column++) {
-        const dx = Math.max(x0 - (column + 0.5) * cell, 0, (column + 0.5) * cell - x1);
-        if (dx * dx + dy * dy <= SPOTLIGHT_GROW ** 2) lit[row * columns + column] = 1;
-      }
-    }
-  }
-  return lit.reduce((n, one) => n + one, 0) > MOSTLY_LIT * lit.length;
-}
-
 const boxesOf = (regions: readonly DifftychRegion[], level: string): SpotlightBox[] =>
   regions.filter((region) => region.level === level).map((region) => region.box);
 
@@ -229,8 +211,8 @@ export function lightOf(result: DifftychResult, page: number): Light {
   const { before: then, after: now } = pair?.size ?? { before: null, after: null };
   if (!pair || !then || !now) return { basePage: found?.partner ?? -1, spot: null };
   const bright = { before: boxesOf(pair.regions.before, 'changed'), after: boxesOf(pair.regions.after, 'changed') };
-  const whole = litMostly(bright.before, then) || litMostly(bright.after, now);
   const notes = pair.notes.filter((note) => !UNTOLD.has(note.code)).map((note) => `(${note.text})`);
-  const side = (of: 'before' | 'after'): SpotlightSide => ({ boxes: bright[of], moved: boxesOf(pair.regions[of], 'shifted'), notes, whole });
+  const side = (of: 'before' | 'after'): SpotlightSide =>
+    ({ boxes: bright[of], moved: boxesOf(pair.regions[of], 'shifted'), notes, whole: pair.light[of] !== 'dimmed' });
   return { basePage: found!.partner, spot: { regions: { before: side('before'), after: side('after') }, before: then, after: now } };
 }
