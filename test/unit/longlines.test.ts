@@ -2,6 +2,7 @@
 // The patterns that read it take time in step with its length, and read what the simpler
 // patterns before them read, which took time that grows with its square.
 import { describe, expect, it } from 'vitest';
+import { renameFiles } from '../../bin/sectile.mjs';
 import { groupTitle, titleLike, titleOfNames, type TitledPdf } from '../../src/core/grouptitle.js';
 import { nameParts } from '../../src/core/names.js';
 import { parsePages } from '../../src/core/pagetags.js';
@@ -77,6 +78,15 @@ describe('the patterns that are linear read as those before', () => {
     }
   });
 
+  it('the file a block of a packed sections file names', () => {
+    const before = /^(file[ \t]*:[ \t]*)(.*?)[ \t]*$/gim;
+    const renamed = new Map([['a.pdf', 'deck.pdf']]);
+    for (const text of generated(['file', 'File', ':', 'a.pdf', 'b', ' ', ' ', '\t', '\n', '\r', '\u2028', '\u00a0'], 14, 20000)) {
+      const expected = text.replace(before, (_line, key: string, name: string) => `${key}${renamed.get(name.toLowerCase()) ?? name}`);
+      expect(renameFiles(text, renamed), JSON.stringify(text)).toBe(expected);
+    }
+  });
+
   it('separators in file names', () => {
     expect(namesAmong(['My__course..-_one', 'My__course..-_two'])).toEqual({ title: 'My course', titles: ['one', 'two'] });
     expect(namesAmong(['a__b c', 'a__b d'])).toEqual({ title: 'a b', titles: ['c', 'd'] });
@@ -99,6 +109,8 @@ describe('a line of 100,000 characters is read at once', () => {
     ['space in an entry', () => parseSections(`1 ${run(' ')}x\u2028y`)],
     ['empty lines in an answer', () => readAnswer(`1 a\n${run('\n')}x`, [])],
     ['empty lines in an answer with tags', () => readTagAnswer(`tag a: 1\n${run('\n')}x`, [])],
+    ['space in the file line of a sections file', () => renameFiles(`file: a${run(' ')}b`, new Map())],
+    ['a file line of space alone', () => renameFiles(`file:${run(' ')}`, new Map())],
     ['a long name in a list', () => choiceTexts([1, 2].map((n) => ({ label: `${run('a')} ${n}`, name: `${n}`, shelf: 's' })))],
     ['a long word in a file name', () => namesAmong([run('a'), 'b'])],
     ['separators within a file name', () => namesAmong([`a${run('_')}b c`, `a${run('_')}b d`])],

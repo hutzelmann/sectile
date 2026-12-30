@@ -113,14 +113,23 @@ export function configureIndex(html, config) {
 const nameKey = (name) => name.toLowerCase().normalize('NFC');
 
 /**
+ * A sections file with `file:` lines that name a PDF of `renamed` naming it as it is called
+ * there; spaces at the end of such a line go. The name ends at the last character that is no
+ * space: a pattern that looks for the spaces instead takes time that grows with their square.
+ */
+export function renameFiles(text, renamed) {
+  return text.replace(/^(file[ \t]*:[ \t]*)((?:.*[^ \t\n\r\u2028\u2029])?)[ \t]*$/gim,
+    (line, key, name) => `${key}${renamed.get(nameKey(name)) ?? name}`);
+}
+
+/**
  * The sections files that go with the PDFs: `<name>.sections.txt` beside each, under the name
  * it has in the zip, and the `sections.txt` of the first folder that has one. A block that
  * names a PDF by another name than it gets is renamed with it.
  */
 function sectionsEntries(pdfs, packed) {
   const renamed = new Map(pdfs.map((path, i) => [nameKey(basename(path)), packed[i].name]));
-  const read = (path) => Buffer.from(readFileSync(path, 'utf8').replace(/^(file[ \t]*:[ \t]*)(.*?)[ \t]*$/gim,
-    (line, key, name) => `${key}${renamed.get(nameKey(name)) ?? name}`), 'utf8');
+  const read = (path) => Buffer.from(renameFiles(readFileSync(path, 'utf8'), renamed), 'utf8');
   const stem = (name) => name.slice(0, -extname(name).length);
   const entries = pdfs.flatMap((path, i) => {
     const beside = join(dirname(path), `${stem(basename(path))}.sections.txt`);
