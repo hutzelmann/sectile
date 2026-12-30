@@ -11,12 +11,15 @@ const sum = (name: string): string => {
   return existsSync(file) ? createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 16) : 'none';
 };
 
+/** The file with the recorded result of two fixtures. */
+export const recordedFile = (before: string, after: string): string =>
+  fileURLToPath(new URL(`difftych/${sum(before)}-${sum(after)}.json`, fixtures));
+
 /** Answers the page's questions for a result of difftych with the recorded ones (recorded.js). */
 export async function serveRecorded(page: Page): Promise<void> {
   await page.route('**/recorded-difftych?*', (route) => {
     const query = new URL(route.request().url()).searchParams;
-    const files = ['before', 'after'].map((side) => sum(query.get(side)!));
-    const file = fileURLToPath(new URL(`difftych/${files.join('-')}.json`, fixtures));
+    const file = recordedFile(query.get('before')!, query.get('after')!);
     return existsSync(file) ? route.fulfill({ path: file, contentType: 'application/json' })
       : route.fulfill({ status: 404, body: 'no recorded result' });
   });

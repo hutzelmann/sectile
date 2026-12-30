@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { installChanges } from './extensions.js';
+import { installChanges, recordedFile } from './extensions.js';
 
 interface Changes {
   counts: Record<'same' | 'changed' | 'added' | 'moved' | 'removed', number>;
@@ -315,6 +316,22 @@ test.describe('changes against an earlier version', () => {
     await page.keyboard.press('s');
     await expect(veil).not.toHaveAttribute('data-lit', '');
     await open();
+  });
+
+  test('offers no dimming for a page where the result dims neither version', async ({ page }) => {
+    await openDeck(page, './?file=deck-v2.pdf');
+    // The recorded result, but with most of every page lit, as difftych says of a page drawn anew.
+    const result = readFileSync(recordedFile('deck.pdf', 'deck-v2.pdf'), 'utf8').replaceAll('"dimmed"', '"mostly-lit"');
+    await page.route('**/recorded-difftych?*', (route) => route.fulfill({ body: result, contentType: 'application/json' }));
+    await compareWith(page, 'deck.pdf');
+    await tile(page, '0:04').locator('.thumb').dblclick();
+    await expect(page.getByTestId('lightbox-versions')).toBeVisible();
+    await expect(page.getByTestId('lightbox-spotlight')).toHaveCount(0);
+    await page.keyboard.press('s');
+    await page.keyboard.press('b');
+    await expect(page.getByTestId('lightbox-version')).toHaveText('Before · was 0:04');
+    await expect(page.getByTestId('lightbox-spotlight')).toHaveCount(0);
+    await expect(page.getByTestId('lightbox-spot')).toHaveCount(0);
   });
 
   test('reports no change between two builds that differ only in metadata', async ({ page }) => {
