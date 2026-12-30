@@ -41,6 +41,8 @@ const FACTS = 'facts';
 const KEYS = 'keys';
 /** Writes are followed by a look at the bound, at most this often. */
 const TRIM_MS = 5000;
+/** How long the pages wait for the storage to open, before they are shown without it. */
+const OPEN_MS = 5000;
 
 const done = <T>(request: IDBRequest<T>): Promise<T> => new Promise((resolve, reject) => {
   request.onsuccess = () => resolve(request.result);
@@ -67,24 +69,39 @@ export class RenderStore {
     db.onversionchange = () => db.close();
   }
 
-  /** The store of this browser, opened once per page; null where there is none. */
+  /**
+   * The store of this browser, opened once per page; null where there is none, or where it has
+   * not opened in time: some browsers have been seen to answer an open with neither success nor
+   * error. One that opens later serves whatever asks from then on.
+   */
   static open(): Promise<RenderStore | null> {
-    opening ??= (async () => {
-      try {
-        if (typeof indexedDB === 'undefined') return null;
-        const request = indexedDB.open(DB_NAME, 1);
-        request.onupgradeneeded = () => {
-          const db = request.result;
-          db.createObjectStore(PICTURES, { keyPath: 'id' }).createIndex('key', 'key');
-          db.createObjectStore(FACTS, { keyPath: 'key' });
-          db.createObjectStore(KEYS, { keyPath: 'key' });
-        };
-        return new RenderStore(await done(request));
-      } catch {
-        return null;
-      }
-    })();
+    if (opening) return opening;
+    const connected = RenderStore.#connect();
+    opening = new Promise((resolve) => {
+      const giveUp = setTimeout(() => resolve(null), OPEN_MS);
+      void connected.then((store) => {
+        clearTimeout(giveUp);
+        opening = connected;
+        resolve(store);
+      });
+    });
     return opening;
+  }
+
+  static async #connect(): Promise<RenderStore | null> {
+    try {
+      if (typeof indexedDB === 'undefined') return null;
+      const request = indexedDB.open(DB_NAME, 1);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        db.createObjectStore(PICTURES, { keyPath: 'id' }).createIndex('key', 'key');
+        db.createObjectStore(FACTS, { keyPath: 'key' });
+        db.createObjectStore(KEYS, { keyPath: 'key' });
+      };
+      return new RenderStore(await done(request));
+    } catch {
+      return null;
+    }
   }
 
   /** Marks a key as used now and in use by this page until `release` is called. */

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- With a `cache-key`, as under `sectile watch`, a browser storage that never answers no longer
+  keeps the pages from being shown: after a few seconds they are, without it.
 - `sectile watch` compares builds with [difftych](https://github.com/hutzelmann/difftych), a
   program of its own that you install, version 0.2.0
   or later; see [Changed pages need difftych](docs/watch.md#changed-pages-need-difftych).

@@ -164,4 +164,40 @@ test.describe('kept renderings', () => {
     expect(other.kept).toBe(0);
     expect(other.rendered).toBe(other.held);
   });
+
+  test('shows the pages when the storage of the browser does not answer (scenario: Storage that does not answer)', async ({ page }) => {
+    // As an open that never ends, which browsers have been seen to do: neither success nor error.
+    await page.addInitScript(() => { IDBFactory.prototype.open = () => ({}) as IDBOpenDBRequest; });
+    const { held, rendered, kept } = await openAll(page, './kept.html?file=deck.pdf&key=A');
+    expect([rendered, kept]).toEqual([held, 0]);
+    await searchReady(page);
+    expect(await readings(page)).toMatchObject({ read: 90, kept: 0 });
+  });
+
+  test('takes up a storage that answers late', async ({ page }) => {
+    // The open ends only when the test lets it.
+    await page.addInitScript(() => {
+      const open = IDBFactory.prototype.open;
+      IDBFactory.prototype.open = function (this: IDBFactory, name: string, version?: number) {
+        const request = open.call(this, name, version);
+        // The test's own looks name no version.
+        if (version === undefined) return request;
+        const late = { get result() { return request.result; }, get error() { return request.error; } } as Record<string, unknown>;
+        request.onupgradeneeded = (event) => (late.onupgradeneeded as (e: Event) => void)?.(event);
+        const answered = new Promise<void>((resolve) => { request.onsuccess = () => resolve(); });
+        const allowed = new Promise<void>((resolve) => { Object.assign(window, { answer: resolve }); });
+        void Promise.all([answered, allowed]).then(() => (late.onsuccess as () => void)());
+        return late as unknown as IDBOpenDBRequest;
+      };
+    });
+    await openAll(page, './kept.html?file=deck.pdf&key=A');
+    await page.evaluate(() => (window as unknown as { answer(): void }).answer());
+    // What is opened from now on is kept.
+    await page.evaluate(async () => {
+      const viewer = document.querySelector('sectile-viewer') as unknown as { cacheKey: string; reload(url: string): Promise<boolean> };
+      viewer.cacheKey = 'B';
+      await viewer.reload('deck-v2.pdf');
+    });
+    await expect.poll(async () => (await keptFacts(page, 'B')).texts, { timeout: 10000 }).toBe(90);
+  });
 });

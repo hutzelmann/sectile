@@ -14,6 +14,11 @@ host page names the content of the PDF shown by the attribute `cache-key`, and t
 version compared with by `base-cache-key`. Without a key it SHALL keep nothing in the browser's
 storage. When the storage cannot be used, the viewer SHALL work as without a key.
 
+#### Scenario: Storage that does not answer
+- **WHEN** a deck is opened with a key in a browser whose storage answers neither with success nor
+  with an error
+- **THEN** its pages are shown and searched as without a key, after a wait of a few seconds
+
 #### Scenario: No key
 - **WHEN** the standalone page shows a PDF from a static server
 - **THEN** the browser's storage of the page holds nothing of sectile
