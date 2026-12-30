@@ -3,7 +3,7 @@ import { place } from './arrange.js';
 import { HASH_LIMIT, intake, intakeNote, looksLikePdf, looksLikeSections, stemOf } from './collection.js';
 import { probeNext } from './covers.js';
 import { byTest } from './dom.js';
-import { drawReady, drawRefused, drawShelves, drawWhenFree, listHeld, updateCard } from './list.js';
+import { drawRead, drawReady, drawRefused, drawShelves, drawWhenFree, listHeld, updateCard } from './list.js';
 import { takeSections } from './sections.js';
 import { blocks, keepHooks, state, touch } from './state.js';
 import { resting, say } from './status.js';
@@ -13,15 +13,16 @@ import { fillWhere } from './viewer.js';
 /** A first page was read: the card or the choice it belongs to is drawn anew; not a list of choices the reader has open. */
 function probed(entry) {
   if (state.view === 'deck') return fillWhere(true);
-  updateCard(entry);
+  if (state.view !== 'list') {
+    updateCard(entry);
+    return drawReady();
+  }
   drawReady();
-  // What can be gained shows once the PDFs are read, also where nothing is drawn anew.
-  if (state.view === 'list') drawShelves.after?.();
   // With the last first page known, lectures can be told: the list is drawn anew, the focus kept.
-  if (state.view !== 'list' || state.entries.some((other) => !other.probed)) return;
-  if (!blocks().some((block) => block.kind === 'lecture' || block.suggests)) return;
   // Where the reader is scrolled to stays, and so does the focus; a menu or a name field open there is not drawn over.
-  drawWhenFree();
+  const complete = !state.entries.some((other) => !other.probed) && blocks().some((block) => block.kind === 'lecture' || block.suggests);
+  // What can be gained shows once the PDFs are read, also where nothing is drawn anew.
+  drawRead(entry, complete);
 }
 
 /** SHA-256 of the file's bytes, to recognise the same file; null when it is not told. */

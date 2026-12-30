@@ -169,8 +169,10 @@ function newGroup() {
   return button;
 }
 
-/** Whether the reader has something open in the list, the menu of a card, a field for a name or the PDFs to pick, or carries a card. */
-export const listHeld = () => $('#shelves .move-menu, #shelves .rename-form, #shelves .pick') !== null || dragged() === 'card';
+/** Whether the reader has something open in the list: the menu of a card, a field for a name or the PDFs to pick. */
+const openThere = () => $('#shelves .move-menu, #shelves .rename-form, #shelves .pick') !== null;
+/** Whether they have, or carry a card. */
+export const listHeld = () => openThere() || dragged() === 'card';
 
 /** Draws the list anew and gives the focus back to what had it there. */
 function drawKept() {
@@ -182,21 +184,42 @@ function drawKept() {
   ($(`${scope} [data-testid="${at.test}"]`) ?? $(`${scope} button`))?.focus({ preventScroll: true });
 }
 
+/** What a press under way went down on; null while there is none. What is let go is to be what was pressed. */
+let pressed = null;
 let waits = false;
 /**
  * Draws the list anew for what the page found out by itself: a first page was read, sections
  * came. While the reader has a menu or a name field open there it waits, since the menu would be
- * gone and the typed name with it, and while a card is dragged, which would lose the place it is
- * carried to; it follows when that is closed or over. False while it waits.
+ * gone and the typed name with it, while a card is dragged, which would lose the place it is
+ * carried to, and while a press is under way, which would end on something else; it follows when
+ * that is closed or over. False while it waits.
  */
 export function drawWhenFree(draw = drawKept) {
-  waits = listHeld();
+  waits = pressed !== null || listHeld();
   if (!waits) draw();
   return !waits;
 }
+
+/**
+ * A first page was read: its card is drawn, and the line above the list told anew; with
+ * `complete`, the list is drawn anew as a whole. The line and the list wait as above. A card
+ * can make its row higher, which would move what is open below: it waits while something is
+ * open there, and so does the card under a press. A card that is carried needs no card to wait.
+ */
+export function drawRead(entry, complete) {
+  if (!openThere() && !$(`#shelves li[data-id="${entry.id}"]`)?.contains(pressed)) updateCard(entry);
+  if (pressed || listHeld()) waits = true;
+  else if (complete) drawKept();
+  else drawShelves.after?.();
+}
+
 // Closed by a press or a key: once that is over, so that the button pressed is still the one let go.
 // Heard on the way down: the click that closed a menu goes no further (move.js).
-for (const type of ['click', 'keyup', 'sectile-drag']) document.addEventListener(type, () => setTimeout(() => { if (waits) drawWhenFree(); }), true);
+const over = () => setTimeout(() => { if (waits) drawWhenFree(); });
+document.addEventListener('pointerdown', (event) => { if (event.button === 0) pressed = event.target; }, true);
+// A press that becomes a drag is a press no longer: the card that is carried holds the list.
+for (const type of ['pointerup', 'pointercancel', 'dragstart']) document.addEventListener(type, () => { pressed = null; over(); }, true);
+for (const type of ['click', 'keyup', 'sectile-drag']) document.addEventListener(type, over, true);
 
 /** Draws the blocks of the list; `open` opens the group of a key. */
 export function drawShelves(open = drawShelves.open) {

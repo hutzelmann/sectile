@@ -19,6 +19,30 @@ function parts(count: number) {
   return Array.from({ length: count }, (_, i) => asFile(`Part_${String(i + 1).padStart(2, '0')}.pdf`, Buffer.concat([bytes, Buffer.from(`\n%${i}\n`)])));
 }
 
+/** Holds back what reads the PDFs given from now on; calling what is returned lets it go and waits for all of them. */
+async function holdReading(page: Page, count: number): Promise<() => Promise<void>> {
+  await page.evaluate(() => {
+    const send = XMLHttpRequest.prototype.send;
+    const held: (() => void)[] = [];
+    let free = false;
+    XMLHttpRequest.prototype.send = function (body) {
+      if (free) send.call(this, body);
+      else held.push(() => send.call(this, body));
+    };
+    Object.assign(window, { read: () => { free = true; held.splice(0).forEach((go) => go()); } });
+  });
+  return async () => {
+    await page.evaluate(() => (window as unknown as { read(): void }).read());
+    await expect(page.getByTestId('ready')).toHaveText(`All ${count} PDFs are ready.`);
+  };
+}
+
+/** The middle of what is shown now, to press there later, whatever has come to lie there. */
+async function middle(target: Locator): Promise<[number, number]> {
+  const box = (await target.boundingBox())!;
+  return [box.x + box.width / 2, box.y + box.height / 2];
+}
+
 test.beforeEach(async ({ page }) => {
   await open(page);
 });
@@ -276,6 +300,29 @@ test.describe('with one, nine and forty PDFs', () => {
     await expect(move(page, 'Part_40.pdf')).toBeFocused();
     await page.getByTestId('lecture-open').click();
     await expect.poll(async () => (await shown(page)).slice(-2)).toEqual(['38 Part_40.pdf', '39 Part_39.pdf']);
+  });
+
+  test('an open menu does not move when the PDFs are read (scenario: A menu opened while PDFs are read)', async ({ page }) => {
+    const read = await holdReading(page, 9);
+    await page.getByTestId('picker').setInputFiles(parts(9));
+    await page.getByTestId('move').nth(1).click();
+    const at = await middle(page.getByTestId('remove'));
+    await read();
+    await page.mouse.click(...at);
+    await expect(page.getByTestId('card')).toHaveCount(8);
+    await expect(page.getByTestId('gain')).toBeVisible();
+  });
+
+  test('a press held while the PDFs are read is not lost (scenario: Held while PDFs are read)', async ({ page }) => {
+    const read = await holdReading(page, 9);
+    await page.getByTestId('picker').setInputFiles(parts(9));
+    await page.mouse.move(...await middle(page.getByTestId('move').nth(1)));
+    await page.mouse.down();
+    await read();
+    await page.mouse.up();
+    await expect(page.getByTestId('remove')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('gain')).toBeVisible();
   });
 
   test('on a phone the menu stays on the screen and nothing scrolls sideways', async ({ page }) => {

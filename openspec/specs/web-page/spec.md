@@ -540,9 +540,16 @@ first page of one is read meanwhile; it SHALL be drawn anew whenever it opens.
 While the reader has the menu of a card or a field for a name open in the list, the page SHALL
 NOT draw the list anew for what it finds out by itself (a first page read, PDFs that could be
 one group, sections that came), and SHALL NOT move the focus out of it. The same holds while
-the reader ticks PDFs for a group or carries a card. The list SHALL
+the reader ticks PDFs for a group or carries a card, and while a press is under way. Meanwhile
+nothing above the list that moves it SHALL be drawn either, such as what can be gained; the count
+of PDFs read SHALL go on. While a menu or a field is open, no card SHALL be filled, which could make
+a row above it higher; the card under a press SHALL not be filled either. The list SHALL
 follow once the menu or the field is closed, after the press or key that closed it is over, and
 the focus SHALL then be on what had it.
+
+#### Scenario: Held while PDFs are read
+- **WHEN** the reader presses the "…" of a card, the first pages are read, and the reader lets go
+- **THEN** the menu of that card opens
 
 #### Scenario: A press beside the menu while PDFs are read
 - **WHEN** the reader closes that menu by a press on another card
@@ -553,6 +560,7 @@ the focus SHALL then be on what had it.
   their first pages are read, and the reading ends
 - **THEN** the menu is still open with the focus in it, its entries do what they say, and the
   suggestion to group shows once the menu is closed
+- **AND** the menu has not moved: "Remove" is pressed where it was shown before the reading
 
 #### Scenario: A name typed while PDFs are read
 - **WHEN** the reader types a name for a PDF and the reading ends meanwhile
