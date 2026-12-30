@@ -59,7 +59,7 @@ jobs:
     runs-on: ubuntu-latest
     concurrency: { group: "difftych-${{ github.ref }}-${{ github.event_name }}", cancel-in-progress: true }
     timeout-minutes: 10
-    env: { DIFFTYCH: v0.2.0, SECTILE_DIFFTYCH_REQUIRED: "1" }
+    env: { DIFFTYCH: v0.3.0, SECTILE_DIFFTYCH_REQUIRED: "1" }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -70,7 +70,9 @@ jobs:
           release="https://github.com/hutzelmann/difftych/releases/download/$DIFFTYCH"
           curl -fsSLO --retry 3 "$release/difftych-x86_64-linux.tar.gz"
           curl -fsSLO --retry 3 "$release/SHA256SUMS"
-          sha256sum -c SHA256SUMS
+          # SHA256SUMS names the programs of all systems. With --ignore-missing the check
+          # still fails when the archive fetched here is not among them.
+          sha256sum --ignore-missing -c SHA256SUMS
           tar -xzf difftych-x86_64-linux.tar.gz
           echo "SECTILE_DIFFTYCH=$PWD/difftych-x86_64-linux/difftych" >> "$GITHUB_ENV"
       - run: npm ci
