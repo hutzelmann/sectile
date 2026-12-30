@@ -65,7 +65,8 @@ const RANGE_MAX = 10_000;
  */
 export function parsePages(text: string): number[] | null {
   const pages: number[] = [];
-  for (const part of text.replace(/\s*[-–—]\s*/g, '-').split(/[\s,;]+/)) {
+  const joined = text.split(/[-–—]/).map((piece) => piece.trim()).join('-');
+  for (const part of joined.split(/[\s,;]+/)) {
     if (part === '') continue;
     const range = /^(\d+)(?:-(\d+))?$/.exec(part);
     if (!range) return null;

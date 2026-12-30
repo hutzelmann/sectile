@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A very long run of spaces or other separators in a PDF, a file name or a sections file no
+  longer freezes the page.
 - Web page: while PDFs are being read, a press is no longer lost and an open menu of a card no
   longer moves under the pointer. A card dragged lands where the bar showed it would.
 - With a `cache-key`, as under `sectile watch`, a browser storage that never answers no longer

@@ -233,7 +233,7 @@ export function readTagAnswer(text: string, pdfs: readonly TaggedPdf[]): TagAnsw
     return { fits: [], problems: none ? [] : [NO_TAGS], warnings: [], none };
   }
   const several = pdfs.length > 1;
-  const open = (text.match(/^\s*```/gm) ?? []).length % 2 === 1;
+  const open = (text.match(/^[^\S\n\r\u2028\u2029]*```/gm) ?? []).length % 2 === 1;
   const answer: TagAnswer = { fits: [], problems: [], warnings: open ? ['The answer ends inside its code block: it may be cut off.'] : [], none: false };
   for (const { name, pages } of pdfs) {
     const of = (message: string) => (several ? `${name}: ${message}` : message);

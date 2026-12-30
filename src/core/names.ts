@@ -14,12 +14,25 @@ export const ADDED = ' | ';
 /** Shown in the place of a title that the slide before it has too. */
 export const DITTO = '″';
 
-const BAR = /^(.*?)(?:^|\s)\|\s+(.+)$/;
+/** A bar with space after it and, unless it begins the title, before it. */
+const BAR = /(?<!\S)\|(?=\s)/g;
+const LINE_BREAK = /[\n\r\u2028\u2029]/;
+
+/** Where the bar stands that begins the added words; -1 where none does. */
+function barIn(text: string): number {
+  // Neither side of the bar holds a line break; the space around the bar may.
+  const lines = text.split(LINE_BREAK);
+  const least = text.slice(0, text.length - lines[lines.length - 1].length).trimEnd().length - 1;
+  const most = lines[0].length + 1;
+  for (const { index } of text.matchAll(BAR)) if (index >= least && index <= most) return index;
+  return -1;
+}
 
 /** The printed title of a slide and the words added to it; without added words all is printed. */
 export function nameParts(title: string): { printed: string; added: string } {
-  const [, printed, added] = BAR.exec(title.trim()) ?? [];
-  return added === undefined ? { printed: title.trim(), added: '' } : { printed: printed.trim(), added: added.trim() };
+  const text = title.trim();
+  const at = barIn(text);
+  return at < 0 ? { printed: text, added: '' } : { printed: text.slice(0, at).trim(), added: text.slice(at + 1).trim() };
 }
 
 const plain = (text: string) => text.toLowerCase().replace(/\s+/g, ' ').trim();

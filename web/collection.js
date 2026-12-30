@@ -172,7 +172,7 @@ export function choiceTexts(choices) {
       .map((other) => commonStart(label, other.label)).filter((length) => length >= HIDES);
     if (shared.length === 0) return label;
     // Back to the start of the word in which they part.
-    const cut = label.slice(0, Math.min(...shared)).search(/[^ _.-]*$/);
+    const cut = label.slice(0, Math.min(...shared)).search(/(?<![^ _.-])[^ _.-]*$/);
     return cut > 0 ? `…${label.slice(cut)}` : label;
   });
   // A tail of a name says too little alone, or the opposite: it goes with what it belongs to.
@@ -243,7 +243,7 @@ function ownLecture(group, members) {
 export const memberTitle = (name) => name.replace(/\.pdf$/i, '');
 
 /** The words of a name that something follows, each with the separator after it. */
-const wordsOf = (name) => name.match(/[^\s_.-]*[\s_.-]/g) ?? [];
+const wordsOf = (name) => name.match(/(?<![^\s_.-])[^\s_.-]*[\s_.-]/g) ?? [];
 /** A number that counts the PDFs: short, and no year. */
 const RUNNING = /^(\d{1,3})(?=$|[\s_.-])[\s_.-]*/;
 
@@ -270,7 +270,7 @@ export function namesAmong(names) {
   const running = numbers.every((number) => number !== null) && new Set(numbers.map(Number)).size === numbers.length;
   const full = rests.map(clean);
   const titles = shared === 0 ? whole : running && apart(short) ? short : apart(full) ? full : whole;
-  return { title: shared === 0 ? null : clean(start.replace(/[\s_.-]+$/, '')) || null, titles };
+  return { title: shared === 0 ? null : clean(start.replace(/(?<![\s_.-])[\s_.-]+$/, '')) || null, titles };
 }
 
 /**

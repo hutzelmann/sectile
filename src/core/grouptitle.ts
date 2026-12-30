@@ -47,8 +47,19 @@ export function titleLike(text: string): boolean {
   return letters >= 3 && line.length <= 80 && !NOT_A_TITLE.some((pattern) => pattern.test(line));
 }
 
-/** The name in quotation marks after a word such as "Lecture": `Vorlesung „X“`. */
-const QUOTED = /(?:vorlesung|lecture|course|kurs|modul|module|seminar|class)\s*[:–-]?\s*[„“"«‚'»]\s*([^„“”"«»‚']{3,80}?)\s*[“”"»«']/i;
+/**
+ * All between quotation marks after a word such as "Lecture": `Vorlesung „X“`. The space around
+ * the name is not told apart here: a pattern that does takes time that grows with its square.
+ */
+const QUOTED = /(?:vorlesung|lecture|course|kurs|modul|module|seminar|class)\s*(?:[:–-]\s*)?[„“"«‚'»](?=([^„“”"«»‚']*)[“”"»«'])/gi;
+
+/** The first name in quotation marks of a line that is neither too short nor too long. */
+function quotedName(line: string): string[] {
+  for (const [, between] of line.matchAll(QUOTED)) {
+    if (between.length >= 3 && between.trim().length <= 80) return [between];
+  }
+  return [];
+}
 
 /** Of the texts given, one per PDF where it has one: the one enough PDFs share, as most of them write it. */
 function shared(found: readonly (readonly string[])[], count: number): { text: string; key: string }[] {
@@ -70,7 +81,7 @@ const BESIDE_LARGEST = 0.6;
 
 /** The line the first pages share that is the largest among them. */
 function sharedLine(pdfs: readonly TitledPdf[]): string | null {
-  const quoted = shared(pdfs.map(({ lines }) => lines.flatMap(({ text }) => QUOTED.exec(text)?.[1] ?? [])), pdfs.length)
+  const quoted = shared(pdfs.map(({ lines }) => lines.flatMap(({ text }) => quotedName(text))), pdfs.length)
     .filter(({ text }) => titleLike(text));
   if (quoted.length > 0) return quoted[0].text;
   const candidates = shared(pdfs.map(({ lines }) => lines.map(({ text }) => text).filter(titleLike)), pdfs.length);
@@ -110,7 +121,7 @@ function metadataTitle(pdfs: readonly TitledPdf[]): string | null {
 }
 
 /** A word for a part at the end of what file names share: "Botany Chapter" is "Botany". */
-const PART_WORD = /(?:^|[\s_.-]+)(chapter|kapitel|kap|teil|part|unit|week|woche|vl|lecture|vorlesung|session|lektion|lesson|folien|slides|foliensatz)$/i;
+const PART_WORD = /(?:^|(?<![\s_.-])[\s_.-]+)(chapter|kapitel|kap|teil|part|unit|week|woche|vl|lecture|vorlesung|session|lektion|lesson|folien|slides|foliensatz)$/i;
 
 /** What the file names have in common, without a word for a part; null where nothing is left. */
 export function titleOfNames(common: string | null): string | null {

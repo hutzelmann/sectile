@@ -68,7 +68,7 @@ export interface SectionsFile {
 const KEY = /^(sectile|title|file|pages|group|kind|shown|parts)[ \t]*:(.*)$/i;
 /** `tag example: 4, 9-11`; also read with a colon after `tag`. */
 const TAG = /^[ \t]*tag(?:[ \t]*:|[ \t])(.*)$/i;
-const ENTRY = /^([ \t]*)(?:[-*•][ \t]+)?(\d+)[.:)]?(?:[ \t]+(.*))?$/;
+const ENTRY = /^([ \t]*)(?:[-*•][ \t]+)?(\d+)[.:)]?(?:[ \t]+(?![ \t])(.*))?$/;
 const FENCE = /^[ \t]*```/;
 
 interface Numbered { raw: string; line: number }
@@ -296,7 +296,7 @@ export function readAnswer(text: string, pdfs: readonly AskedPdf[]): Answer {
   if (file.files.length === 0) return { fits: [], problems: outlineOf(nothing, { pages: 1, slides: 1 }).problems.map(({ message }) => message), warnings: [], named };
   const several = pdfs.length > 1;
   // A code block that is opened and not closed: the text ends inside it.
-  const open = (text.match(/^\s*```/gm) ?? []).length % 2 === 1;
+  const open = (text.match(/^[^\S\n\r\u2028\u2029]*```/gm) ?? []).length % 2 === 1;
   const answer: Answer = { fits: [], problems: [], warnings: open ? ['The answer ends inside its code block: it may be cut off.'] : [], named };
   for (const pdf of pdfs) readFor(file, pdf, several, answer);
   if (several) answer.warnings.push(...calledLikeTheWhole(file), ...notAsked(file, pdfs));
