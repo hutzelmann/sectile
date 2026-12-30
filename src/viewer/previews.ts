@@ -104,13 +104,13 @@ export class Previews implements ReactiveController {
   /**
    * The previews of all other slides shown in the grid, nearest to the view first, to be
    * made while the page is idle: a reader who comes back later finds them there. Not
-   * before the text is read and a comparison is done; those serve the search and the flags.
+   * before the text is read, of this PDF and of one opened beside it; that serves the search.
    */
   #ahead(wanted: ReadonlyMap<number, number>, width: number): Map<number, number> {
     const later = new Map<number, number>();
     const layout = this.#parts.view.layout;
-    const comparing = this.#parts.document.comparing;
-    if (!layout || this.#parts.search.progress < 1 || comparing || this.#parts.document.structure < 1) return later;
+    const busy = this.#parts.document.readingOther;
+    if (!layout || this.#parts.search.progress < 1 || busy || this.#parts.document.structure < 1) return later;
     const rows = layout.rows;
     const centre = rowAt(rows, this.#parts.scroll.top - this.#parts.view.padding + this.#parts.view.state.viewHeight / 2);
     const add = (row: Row | undefined): void => {

@@ -146,8 +146,8 @@ export class PdfDocument implements ReactiveController {
     return this.#parts.text.facts;
   }
 
-  /** True while another PDF is read to be compared with. */
-  get comparing(): boolean {
+  /** True while the text of another PDF, opened by an extension, is read. */
+  get readingOther(): boolean {
     return this.#others.busy;
   }
 

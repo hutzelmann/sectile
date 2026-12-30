@@ -334,8 +334,8 @@ export class SectileViewer extends LitElement {
 
   /**
    * How many pages had their text read from the PDF and how many took it from the store, and
-   * how many small pictures for the comparison were rendered and taken from the store; the
-   * PDF shown and the one compared with together. For diagnostics and tests.
+   * how many small pictures of pages that extensions asked for were rendered and taken from the
+   * store; the PDF shown and those opened beside it together. For diagnostics and tests.
    */
   get readings(): { read: number; kept: number; pictures: number; keptPictures: number } {
     return this.#document.readings;

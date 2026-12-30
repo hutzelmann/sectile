@@ -211,7 +211,7 @@ async function readTexts(deck: OtherDeck, reading: Reading, idle: () => Promise<
     try {
       text = deck.facts ? await deck.facts.frameText(deck.doc, frame.pages) : await extractFrameText(deck.doc, frame.pages);
     } catch {
-      // A page without readable text is compared by its title and its picture.
+      // A page without readable text has none.
     }
     if (stopped()) return false;
     deck.texts[frame.index] = text;
@@ -231,7 +231,7 @@ export class OtherDecks {
   /** The version shown before the last reload, which is what is likely asked for next. */
   #spare: OtherDeck | null = null;
   readonly #open = new Map<Deck, { deck: OtherDeck; thumbs: ThumbnailSource }>();
-  /** Readings of texts and pictures of other decks that are under way. */
+  /** Readings of texts of other decks that are under way. */
   #reading = 0;
 
   /** True while another deck is read: what the grid makes ahead waits for that. */
