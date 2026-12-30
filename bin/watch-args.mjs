@@ -1,6 +1,6 @@
 // The command line of `sectile watch`: its help text and the options it reads.
 
-export const WATCH_USAGE = `Usage: sectile watch <folder-or-pdf> [--port N] [--base <folder>] [--keep N] [--quiet <ms>] [--merge <s>] [--done <file>] [--busy <file>] [--difftych <program>] [--compare-limit <s>] [--spotlight <program>] [--kinds <list>] [--title <name>] [--open]
+export const WATCH_USAGE = `Usage: sectile watch <folder-or-pdf> [--port N] [--base <folder>] [--keep N] [--quiet <ms>] [--merge <s>] [--done <file>] [--busy <file>] [--difftych <program>] [--compare-limit <s>] [--kinds <list>] [--title <name>] [--open]
 
 Serves the viewer for the PDFs of a folder on http://127.0.0.1:<port>/ and updates open
 pages when a PDF is rebuilt. Pages that changed are flagged against an earlier state:
@@ -24,14 +24,6 @@ the previous build (default), the start of the session, or a state you pinned.
                    Without it changed pages are not flagged.
   --compare-limit <s>
                    the most seconds one comparison may take (default 60)
-  --spotlight <program>
-                   a program that finds where two pages differ. Before and After of a
-                   changed page then dim everything else. It is called as
-                     <program> regions <before.pdf> <page> <page> <after.pdf> <page> <page>
-                   (pages from 1) and prints JSON: per side "before" and "after" the "notes"
-                   and one entry in "pages" with "boxes" and "moved" (left, top, right,
-                   bottom in points from the top left), "mostly" and "extra".
-                   A ".py" file is run with python3 -I, a ".js" or ".mjs" file with node.
   --kinds <list>   order of the kinds on a shelf, comma-separated (default:
                    alphabetical). "lecture" stands for
                    presentation,handout,slides,notes,sheets,exercises,solutions
@@ -49,7 +41,6 @@ stops. Nothing is written into the watched folder or the base folder.`;
 /** Options that take a text, and what one is told when it is missing. */
 const TEXTS = {
   '--difftych': ['difftych', 'a program'],
-  '--spotlight': ['spotlight', 'a program'],
   '--done': ['done', 'a file name'],
   '--busy': ['busy', 'a file name'],
   '--kinds': ['kinds', 'a list of kinds'],
@@ -77,7 +68,7 @@ function numberOf(option, value, fail) {
 
 /** The target, the options and the flags of the arguments; `fail` ends the program. */
 export function parseWatchArgs(args, fail) {
-  const parsed = { target: null, open: false, help: false, options: { base: null, done: null, busy: null, difftych: null, spotlight: null, kinds: null, title: null } };
+  const parsed = { target: null, open: false, help: false, options: { base: null, done: null, busy: null, difftych: null, kinds: null, title: null } };
   for (let i = 0; i < args.length && !parsed.help; i++) {
     const arg = args[i];
     if (Object.hasOwn(NUMBERS, arg)) parsed.options[NUMBERS[arg][0]] = numberOf(arg, args[++i], fail);

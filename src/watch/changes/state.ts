@@ -2,7 +2,6 @@
  * What the comparison holds: the other version of the deck, the result and how far it is, and
  * what the reader asked to see of it.
  */
-import type { SpotlightProvider } from '../logic/spotlight.js';
 import {
   carryOver, diffSlides, picturesDiffer, slideSignatures, summarizeChanges, withVisualChanges, type ChangesSummary, type DeckDiff,
 } from '../logic/diff.js';
@@ -49,7 +48,6 @@ export class ChangesState {
   ctx: ViewerContext | null = null;
   base: string | null = null;
   baseKey: string | null = null;
-  spotlight: SpotlightProvider | null = null;
   only = false;
   /** The version named by `base`, once it is loaded. */
   other: OpenedDeck | null = null;

@@ -163,7 +163,6 @@ only and never writes into the watched folder or the base folder.
 | `--busy <file>` | a file that exists while a build runs | |
 | `--difftych <program>` | the program that compares two builds; without it changed pages are not flagged | `SECTILE_DIFFTYCH`, else `difftych` in `PATH` |
 | `--compare-limit <s>` | the most seconds one comparison may take | 60 |
-| `--spotlight <program>` | a program that says instead of difftych where two pages differ, for the dimming in Before and After. Its interface: `sectile watch --help` | |
 | `--kinds <list>` | the order of the kinds on a shelf, comma-separated; `lecture` is a ready list | alphabetical |
 | `--title <name>` | the name of the list | the git repository, else the folder |
 
@@ -223,7 +222,6 @@ compare.base = 'slides-before.pdf'; // still needed: for Before and After
 | `baseCacheKey` | As `cache-key`, for the version in `base`. |
 | `only` | Show only the pages that changed, are new or moved. |
 | `result` (read only) | The detail of the last `changes` event, or `null`. |
-| `spotlight` | A function that returns where a pair of pages differs, to dim the rest; `null`: what a difftych result says, else no button. |
 
 `changes({ normalize })` takes a function from a page's text to the text that is compared. It
 replaces the masking of citation numbers. It has no effect with `compare`.

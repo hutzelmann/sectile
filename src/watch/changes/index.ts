@@ -2,7 +2,6 @@
  * The comparison with an earlier version of the deck. Installed with `viewer.use(changes())`;
  * it fires on the element `changes` (`ChangesDetail`) when the comparison has a result.
  */
-import type { SpotlightProvider } from '../logic/spotlight.js';
 import type { Extension } from '../../viewer/extension.js';
 import { changesBar, removedPanel } from './bar.js';
 import { decorate, mapColour } from './cards.js';
@@ -16,8 +15,6 @@ export interface ChangesExtension extends Extension {
   base: string | null;
   /** Names the content of that version, to keep what was read of it. */
   baseCacheKey: string | null;
-  /** Finds what changed within a slide, for the lightbox. */
-  spotlight: SpotlightProvider | null;
   /** Show only the slides that changed against `base`. */
   only: boolean;
   /** Counts and page labels of what changed; null without `base` and while comparing. */
@@ -73,13 +70,6 @@ export function changes(options: ChangesOptions = {}): ChangesExtension & { read
     },
     set baseCacheKey(key) {
       state.baseKey = key;
-    },
-    get spotlight() {
-      return state.spotlight;
-    },
-    set spotlight(provider) {
-      state.spotlight = provider;
-      state.ctx?.refresh();
     },
     get only() {
       return state.only;

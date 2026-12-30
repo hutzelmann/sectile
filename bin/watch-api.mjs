@@ -86,29 +86,12 @@ function compareAnswer(watch) {
   };
 }
 
-/** Where page `page` of state `head` differs from page `basePage` of state `against`; pages from 0. */
-function spotsAnswer(watch) {
-  const { pathOf, spotlight, spotRegions } = watch;
-  return ({ res, url, entry }) => {
-    if (!spotlight || !entry) return json(res, 404, { error: 'not found' });
-    const number = (name) => (/^\d{1,6}$/.test(url.searchParams.get(name) ?? '') ? Number(url.searchParams.get(name)) + 1 : null);
-    const [page, basePage] = [number('page'), number('basePage')];
-    const head = entry.ring.find(url.searchParams.get('head') ?? '');
-    const before = earlier(watch, entry, url.searchParams.get('against') ?? '');
-    if (page === null || basePage === null || !head || !before) return json(res, 404, { error: 'no such pages' });
-    const key = `${entry.name}\u0000${before.key}:${basePage}\u0000${head.hash}:${page}`;
-    return void spotRegions(before.file, basePage, pathOf(entry, head), page, key)
-      .then((answer) => (answer ? json(res, 200, answer) : json(res, 502, { error: 'the spotlight program gave no answer' })));
-  };
-}
-
 /**
  * The answers of the server `watch`, which holds its states and its event streams. The
  * function returned answers one request for `action`, with `rest` the parts of the path after it.
  */
 export function watchApi(watch) {
   const { files, pathOf, broadcast, clients, folder, baseFolder, single, kinds, shelve, isPlainPdfName } = watch;
-  const spots = spotsAnswer(watch);
   const compare = compareAnswer(watch);
 
   const stateOf = (entry) => {
@@ -185,8 +168,7 @@ export function watchApi(watch) {
   // the states is asked for with POST, all else is read.
   const changing = { pin: [0, pin], reset: [0, reset] };
   const reading = {
-    files: [0, list], state: [0, state], snapshot: [2, snapshot], base: [1, base], compare: [0, compare], spotlight: [0, spots],
-    events: [0, events],
+    files: [0, list], state: [0, state], snapshot: [2, snapshot], base: [1, base], compare: [0, compare], events: [0, events],
   };
 
   return (req, res, { action, rest, url, reading: isReading }) => {

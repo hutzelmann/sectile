@@ -489,7 +489,6 @@ exports[`exports > of sectile/watch 1`] = `
   "pictureSignature",
   "picturesDiffer",
   "readResult",
-  "readSpotlight",
   "sameBuild",
   "settle",
   "slideSignatures",

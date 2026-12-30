@@ -61,7 +61,7 @@ export async function installChanges(page: Page): Promise<void> {
     await customElements.whenDefined('sectile-viewer');
     const viewer = document.querySelector('sectile-viewer') as unknown as Record<string, unknown> & { use<T>(extension: T): T };
     const installed = viewer.use(changes({ compare: recorded }));
-    const members = [['baseCacheKey', 'baseCacheKey'], ['base', 'base'], ['changesOnly', 'only'], ['spotlight', 'spotlight'], ['changes', 'result']];
+    const members = [['baseCacheKey', 'baseCacheKey'], ['base', 'base'], ['changesOnly', 'only'], ['changes', 'result']];
     for (const [name, own] of members) {
       Object.defineProperty(viewer, name, {
         configurable: true,

@@ -28,7 +28,7 @@ Without -o the zip is written beside the first PDF as <name>-sectile.zip.
   --json              print one line of JSON: zip, bytes, files, pdf, sectile, viewer
 Previews and texts are kept in the reader's browser under each PDF's SHA-256.
 
-       sectile watch <folder-or-pdf> [--port N] [--base <folder>] [--keep N] [--quiet <ms>] [--merge <s>] [--done <file>] [--busy <file>] [--spotlight <program>] [--kinds <list>] [--title <name>] [--open]
+       sectile watch <folder-or-pdf> [--port N] [--base <folder>] [--keep N] [--quiet <ms>] [--merge <s>] [--done <file>] [--busy <file>] [--kinds <list>] [--title <name>] [--open]
 
 Shows the PDFs of a build folder in the viewer on a local address, updates the page when
 a PDF is rebuilt and flags what changed. See "sectile watch --help".

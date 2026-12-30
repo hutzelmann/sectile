@@ -296,6 +296,27 @@ test.describe('changes against an earlier version', () => {
     await expect(page.getByTestId('lightbox-versions')).toHaveCount(0);
   });
 
+  test('dims what did not change until S or the button turns that off, and again on the next visit', async ({ page }) => {
+    const veil = page.getByTestId('lightbox-spot');
+    const button = page.getByTestId('lightbox-spotlight');
+    const open = async () => {
+      await openDeck(page, './?file=deck-v2.pdf');
+      await compareWith(page, 'deck.pdf');
+      await tile(page, '0:04').locator('.thumb').dblclick();
+      await expect(veil).toHaveAttribute('data-lit', '');
+      await expect(button).toHaveAttribute('aria-pressed', 'true');
+    };
+    await open();
+    await page.keyboard.press('s');
+    await expect(veil).not.toHaveAttribute('data-lit', '');
+    await expect(button).toHaveAttribute('aria-pressed', 'false');
+    await button.click();
+    await expect(veil).toHaveAttribute('data-lit', '');
+    await page.keyboard.press('s');
+    await expect(veil).not.toHaveAttribute('data-lit', '');
+    await open();
+  });
+
   test('reports no change between two builds that differ only in metadata', async ({ page }) => {
     await openDeck(page, './?file=deck-meta.pdf');
     const changes = await compareWith(page, 'deck.pdf');
@@ -626,7 +647,7 @@ test.describe('the comparison as an extension', () => {
     await page.goto('./?file=deck-v2.pdf');
     await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
     const members = await page.locator('sectile-viewer').evaluate((viewer) =>
-      ['base', 'baseCacheKey', 'changes', 'changesOnly', 'spotlight'].filter((name) => name in viewer));
+      ['base', 'baseCacheKey', 'changes', 'changesOnly'].filter((name) => name in viewer));
     expect(members).toEqual([]);
     expect([...new Set(asked.map((url) => new URL(url).pathname.split('/').pop()!).filter((name) => name.endsWith('.pdf')))]).toEqual(['deck-v2.pdf']);
   });

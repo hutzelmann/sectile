@@ -2,7 +2,6 @@
 // choose which earlier state to compare with. The extension `changes` only gets `base`, the viewer `reload()`;
 // which states exist is the server's business.
 import { changes } from '../changes/index.ts';
-import { readSpotlight } from '../logic/spotlight.ts';
 import { CARET, menuButton } from './menu.js';
 import { choiceFor, noComparison, phraseOf, sinceControls, targetOf } from './since.js';
 import { addStyles } from './styles.js';
@@ -133,19 +132,6 @@ function showAge(status, head, following) {
   }
 }
 
-/** Tells where the lightbox dims a slide, by asking the server's spotlight program. */
-const spotlightOf = ({ api, name }, current) => async ({ page, basePage }) => {
-  const { state, mode } = current();
-  const against = mode === 'base' ? (state.baseFolder ? 'base' : null) : targetOf(state, mode)?.id;
-  if (against === null || against === undefined) return null;
-  try {
-    return readSpotlight(await getJson(
-      `${api}spotlight?file=${name}&head=${state.head.id}&against=${against}&page=${page}&basePage=${basePage}`));
-  } catch {
-    return null;
-  }
-};
-
 /** The id of the state at this address of the server, or "base" for the base folder. */
 const stateIn = (url) => /\/snapshot\/([^/]+)\//.exec(url)?.[1] ?? 'base';
 
@@ -182,7 +168,7 @@ function uncompared(viewer, reason) {
  * The comparison of the PDF shown: what it is compared with, chosen by the reader, set on the
  * viewer, and the news about it after a rebuild. `shown` holds the server's answer.
  */
-function comparison(viewer, shown, { api, name, file, spotlight }) {
+function comparison(viewer, shown, { api, name, file }) {
   const compare = viewer.use(changes({ compare: comparedByServer(viewer, () => compare, { api, name }) }));
   const fallback = () => (shown.state.baseFolder ? 'base' : 'last');
   const choice = choiceFor(file, fallback);
@@ -191,8 +177,6 @@ function comparison(viewer, shown, { api, name, file, spotlight }) {
   const current = () => ({ state: shown.state, mode: choice.mode, choose, forget });
   const controls = sinceControls(current);
   viewer.append(controls.sentence, controls.seen);
-  // With a spotlight program on the server, the lightbox dims what did not change.
-  if (spotlight) compare.spotlight = spotlightOf({ api, name }, current);
 
   /** Address of the state to compare with, or null when there is none. */
   const baseUrl = () => {
@@ -342,7 +326,7 @@ export async function follow(viewer, file, watch, following = false) {
   viewer.src = snapshotUrl(shown.state.head.id);
   const compared = watch.compare
     ? uncompared(viewer, watch.compare)
-    : comparison(viewer, shown, { api, name, file, spotlight: watch.spotlight });
+    : comparison(viewer, shown, { api, name, file });
   const apply = () => {
     showAge(status, shown.state.head, following);
     compared.apply();

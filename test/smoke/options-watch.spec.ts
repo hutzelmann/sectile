@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { openWatched, startWatch, stateOf, stopWatch } from './serve-watch.js';
-import { repo, fixture, tile, summaryText, since, sinceMenu, chooseSince } from './watch-helpers.js';
+import { repo, fixture, summaryText, since, sinceMenu, chooseSince } from './watch-helpers.js';
 
 test.describe('sectile watch of a build in several passes', () => {
   test('takes up a PDF only when the file that ends its build is written', async ({}) => {
@@ -31,74 +31,6 @@ test.describe('sectile watch of a build in several passes', () => {
       expect(state.builds).toHaveLength(2);
       const bytes = Buffer.from(await (await fetch(`${origin}/__sectile/snapshot/${state.head.id}/deck.pdf`)).arrayBuffer());
       expect(bytes.subarray(-13).toString()).toBe('%final\n%%EOF\n');
-    } finally {
-      await stopWatch(server);
-      rmSync(work, { recursive: true, force: true });
-    }
-  });
-});
-
-test.describe('sectile watch with a spotlight program', () => {
-  test('dims what did not change on a changed slide, before and after', async ({ page }) => {
-    const work = mkdtempSync(join(tmpdir(), 'sectile-watch-test-'));
-    mkdirSync(join(work, 'out'));
-    copyFileSync(join(repo, 'test/fixtures/out/deck.pdf'), join(work, 'out/deck.pdf'));
-    // A stand-in for the real program: it lights one box on the after side, one moved place
-    // on the before side, and writes down how it was called.
-    const program = join(work, 'spot.mjs');
-    writeFileSync(program, `import { appendFileSync } from 'node:fs';
-appendFileSync(${JSON.stringify(join(work, 'calls.txt'))}, process.argv.slice(2).join(' ') + '\\n');
-const side = (boxes, moved, notes) => ({ notes, pages: [{ page: 1, mostly: false, extra: false, boxes, moved }] });
-console.log(JSON.stringify({ before: side([], [[100, 50, 200, 80]], ['(only moved)']), after: side([[100, 50, 200, 80]], [], []) }));
-`);
-    const { server, origin } = await startWatch([join(work, 'out'), '--spotlight', program]);
-    try {
-      await openWatched(page, `${origin}/?file=deck.pdf`);
-      const first = (await stateOf(origin)).head.id;
-      writeFileSync(join(work, 'out/deck.pdf'), fixture('deck-v2.pdf'));
-      await expect.poll(async () => (await stateOf(origin)).head.id).not.toBe(first);
-      await expect(tile(page, '0:04')).toHaveAttribute('data-change', 'changed');
-      await tile(page, '0:04').locator('.thumb').dblclick();
-
-      const spot = page.getByTestId('lightbox-spot');
-      await expect(spot).toHaveAttribute('data-lit', '');
-      // Alpha of the veil: none inside the lit box, 45 % far from it.
-      const veil = () => spot.evaluate((canvas: HTMLCanvasElement) => {
-        const scale = canvas.width / Number(canvas.dataset.key!.length ? canvas.width : 1);
-        const context = canvas.getContext('2d')!;
-        const at = (x: number, y: number) => context.getImageData(Math.round(x * canvas.width), Math.round(y * canvas.height), 1, 1).data[3];
-        return { scale, corner: at(0.95, 0.95), box: at(150 / 362.835, 65 / 272.126) };
-      });
-      const after = await veil();
-      expect(after.box).toBe(0);
-      expect(Math.abs(after.corner - 0.45 * 255)).toBeLessThan(3);
-      // The program got the two states' files and the pages, counted from 1.
-      const calls = readFileSync(join(work, 'calls.txt'), 'utf8').trim().split('\n');
-      expect(calls).toHaveLength(1);
-      expect(calls[0]).toMatch(/^regions \S+\/0\.pdf (\d+) \1 \S+\/1\.pdf (\d+) \2$/);
-
-      // Before: what only moved is lit half, and the remark of the program shows.
-      await page.keyboard.press('b');
-      await expect(page.getByTestId('lightbox-version')).toHaveText('Before · was 0:04 (only moved)');
-      await expect.poll(async () => (await veil()).box).toBeGreaterThan(40);
-      expect((await veil()).box).toBeLessThan(70);
-      // Off with S or the button: the slide shows as it is.
-      await page.keyboard.press('s');
-      await expect(spot).not.toHaveAttribute('data-lit', '');
-      await expect(page.getByTestId('lightbox-spotlight')).toHaveAttribute('aria-pressed', 'false');
-      await expect(page.getByTestId('lightbox-version')).toHaveText('Before · was 0:04');
-      await page.getByTestId('lightbox-spotlight').click();
-      await expect(spot).toHaveAttribute('data-lit', '');
-      // Turned off, it is on again when the page is opened anew.
-      await page.keyboard.press('s');
-      await expect(spot).not.toHaveAttribute('data-lit', '');
-      await page.reload();
-      await expect(tile(page, '0:04')).toHaveAttribute('data-change', 'changed');
-      await tile(page, '0:04').locator('.thumb').dblclick();
-      await expect(page.getByTestId('lightbox-spot')).toHaveAttribute('data-lit', '');
-      await expect(page.getByTestId('lightbox-spotlight')).toHaveAttribute('aria-pressed', 'true');
-      // The same pages again cost no second call.
-      expect(readFileSync(join(work, 'calls.txt'), 'utf8').trim().split('\n')).toHaveLength(1);
     } finally {
       await stopWatch(server);
       rmSync(work, { recursive: true, force: true });

@@ -10,7 +10,6 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDifftych } from './difftych.mjs';
-import { spotRunner } from './spotlight.mjs';
 import { TYPES, fileSize, sendFile, watchApi } from './watch-api.mjs';
 import { WATCH_USAGE, parseWatchArgs } from './watch-args.mjs';
 import { fieldReader } from './watch-fields.mjs';
@@ -73,7 +72,7 @@ function kindsOf(option, { DEFAULT_KINDS, parseKinds }) {
 
 /**
  * Starts the server. Resolves when it listens; the returned object stops it.
- * @param {{ target: string, port?: number, base?: string | null, keep?: number, quiet?: number, merge?: number, done?: string | null, busy?: string | null, spotlight?: string | null, kinds?: string | null, difftych?: string | null, compareLimit?: number, title?: string | null, log?: (line: string) => void }} options
+ * @param {{ target: string, port?: number, base?: string | null, keep?: number, quiet?: number, merge?: number, done?: string | null, busy?: string | null, kinds?: string | null, difftych?: string | null, compareLimit?: number, title?: string | null, log?: (line: string) => void }} options
  */
 async function startWatch(options) {
   const logic = await import('../dist/lib/watch-logic.js');
@@ -89,9 +88,6 @@ async function startWatch(options) {
   const keep = options.keep ?? DEFAULT_KEEP;
   const kinds = kindsOf(options.kinds, core);
   const name = options.title?.trim() || repositoryName(folder) || basename(folder);
-  // The program that finds where two pages differ, and what it said, by the bytes compared.
-  const spotlight = options.spotlight ? resolve(options.spotlight) : null;
-  if (spotlight && !statSync(spotlight).isFile()) throw new Error(`${spotlight} is not a file`);
   const difftych = await openDifftych(options, log);
   const stillBuilding = buildWatcher(options, logic.stillBuilding);
   // 0: the system chooses a free one, known once the server listens.
@@ -170,13 +166,13 @@ async function startWatch(options) {
   const pending = new Map();
 
   const api = watchApi({
-    files, pathOf, broadcast, clients, folder, baseFolder, single, kinds, shelve, isPlainPdfName, spotlight, spotRegions: spotRunner(spotlight), difftych,
+    files, pathOf, broadcast, clients, folder, baseFolder, single, kinds, shelve, isPlainPdfName, difftych,
   });
 
   const page = () => {
     const html = readFileSync(join(standalone, 'index.html'), 'utf8');
     // "<" escaped: a name must not end the script.
-    const flags = JSON.stringify({ api: API.slice(1), file: single, spotlight: spotlight !== null, compare: difftych.reason, name }).replaceAll('<', '\\u003c');
+    const flags = JSON.stringify({ api: API.slice(1), file: single, compare: difftych.reason, name }).replaceAll('<', '\\u003c');
     const flag = `<script>window.__sectileWatch = ${flags};</script>\n    `;
     return html.replace('<script type="module"', `${flag}<script type="module"`);
   };

@@ -5,7 +5,7 @@
 import { html, nothing, render } from 'lit';
 import type { LightboxPart, Position, ViewerContext } from '../../viewer/extension.js';
 import type { Frame } from '../../core/model.js';
-import type { SpotlightProvider, SpotlightRegions } from '../logic/spotlight.js';
+import type { SpotlightRegions } from '../logic/spotlight.js';
 import { lightOf } from '../logic/result.js';
 import { drawSpot, type SpotSide } from './spot.js';
 import type { ChangesState } from './state.js';
@@ -22,9 +22,6 @@ export class Versions {
   spotOn = true;
   readonly #state: ChangesState;
   #frame: number | null = null;
-  /** What the spotlight was asked about, and its answer. */
-  #asked: readonly unknown[] = [];
-  #spot: Spot | null = null;
 
   constructor(state: ChangesState) {
     this.#state = state;
@@ -55,9 +52,9 @@ export class Versions {
     return frame ? { frame, step: frame.pages.indexOf(basePage) } : null;
   }
 
-  /** True when there is a way to tell what changed within a slide. */
+  /** True when there is a result that tells what changed within a slide. */
   get tells(): boolean {
-    return this.#state.spotlight !== null || this.#state.found !== null;
+    return this.#state.found !== null;
   }
 
   closed(): void {
@@ -87,50 +84,13 @@ export class Versions {
     return true;
   }
 
-  /**
-   * Where the slide shown differs from its earlier version: asked of the spotlight tool, once
-   * for each pair, else read from the difftych result.
-   */
-  spot(at: Position, earlier: Earlier): Spot | null {
-    const ctx = this.#state.ctx!;
-    const deck = ctx.deck!;
-    const provider = this.#state.spotlight;
-    const page = deck.model.frames[at.frame].pages[at.step];
-    if (!provider) return this.#fromResult(page);
-    const basePage = earlier.frame.pages[earlier.step];
-    // The same pages of the same two versions, asked of the same tool: nothing new to learn.
-    const asked = [provider, deck.sources[0], this.#state.other, page, basePage];
-    if (asked.every((value, i) => value === this.#asked[i])) return this.#spot;
-    this.#asked = asked;
-    this.#spot = null;
-    void this.#ask(provider, at, { frame: earlier.frame.index, step: earlier.step }, { page, basePage }, asked);
-    return null;
-  }
-
-  #fromResult(page: number): Spot | null {
-    const spot = this.#state.found && lightOf(this.#state.found, page).spot;
+  /** Where the page shown differs from its earlier version, as the result says. */
+  spot(at: Position): Spot | null {
+    const { found, ctx } = this.#state;
+    const spot = found && lightOf(found, ctx!.deck!.model.frames[at.frame].pages[at.step]).spot;
     if (!spot) return null;
     const size = ([width, height]: readonly [number, number]): Size => ({ width, height });
     return { regions: spot.regions, before: size(spot.before), after: size(spot.after) };
-  }
-
-  async #ask(
-    provider: SpotlightProvider, at: Position, was: Position,
-    pages: { page: number; basePage: number }, asked: readonly unknown[],
-  ): Promise<void> {
-    const ctx = this.#state.ctx!;
-    try {
-      const [regions, after, before] = await Promise.all([
-        provider(pages),
-        ctx.deck!.pageSize(at.frame, at.step),
-        this.#state.other!.pageSize(was.frame, was.step),
-      ]);
-      if (this.#asked !== asked || !regions || !after || !before) return;
-      this.#spot = { regions, before, after };
-      ctx.refresh();
-    } catch {
-      // No answer: before and after show as they are.
-    }
   }
 
   /** The side of the spotlight that belongs to the version shown, when there is something to dim. */
@@ -141,7 +101,7 @@ export class Versions {
     return { boxes: side.boxes, moved: side.moved, size: this.before ? spot.before : spot.after };
   }
 
-  /** The words on the slide: which version this is, and remarks of the spotlight tool. */
+  /** The words on the slide: which version this is, and remarks on the page. */
   tag(spot: Spot | null, before: Frame): string {
     const words = this.before ? `Before${before.label ? ` · was ${before.label}` : ''}` : 'After · now';
     const notes = spot && this.spotOn ? (this.before ? spot.regions.before : spot.regions.after).notes.join(' ') : '';
@@ -180,7 +140,7 @@ export function lightboxPart(state: ChangesState, versions: Versions, ctx: () =>
     },
     overlay(host, at, size) {
       const earlier = versions.of(at);
-      const spot = earlier ? versions.spot(at, earlier) : null;
+      const spot = earlier ? versions.spot(at) : null;
       render(html`
         ${earlier ? html`<span class="version ${versions.before ? 'was' : ''}" data-testid="lightbox-version">${versions.tag(spot, earlier.frame)}</span>` : nothing}
         ${versions.tells ? html`<canvas class="spot" data-testid="lightbox-spot" aria-hidden="true"></canvas>` : nothing}`, host);
