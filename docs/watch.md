@@ -15,25 +15,66 @@ needs the program [difftych](#changed-pages-need-difftych).
 ## Changed pages need difftych
 
 [difftych](https://github.com/hutzelmann/difftych) compares two PDFs, page by page. It is a
-program of its own and is tested on Linux only.
+program of its own, and its project tests it on Linux, macOS and Windows. `sectile watch` is
+tested on Linux only, also together with difftych.
 
-For Linux on x86-64 with glibc 2.31 or newer (Debian 11, Ubuntu 20.04 and later, not Alpine),
-[its release](https://github.com/hutzelmann/difftych/releases/tag/v0.2.0) has the built
-program. In an empty folder:
+Its [release](https://github.com/hutzelmann/difftych/releases/tag/v0.3.0) has built programs.
+Run the commands for your system in an empty folder:
+
+| System | File | Needs |
+|---|---|---|
+| Linux, x86-64 | `difftych-x86_64-linux.tar.gz` | glibc 2.31 or newer, not Alpine |
+| Linux, ARM64 | `difftych-aarch64-linux.tar.gz` | the same |
+| macOS, Apple silicon | `difftych-aarch64-macos.tar.gz` | macOS 11 or newer |
+| macOS, Intel | `difftych-x86_64-macos.tar.gz` | macOS 11 or newer |
+| Windows, x86-64 | `difftych-x86_64-windows.zip` | Windows 10, Windows Server 2016 or newer |
+| Windows, ARM64 | `difftych-aarch64-windows.zip` | Windows 11 |
+
+For the other processor put the name of its file into the commands.
+
+**Linux**
 
 ```sh
-curl -fLO https://github.com/hutzelmann/difftych/releases/download/v0.2.0/difftych-x86_64-linux.tar.gz
-curl -fLO https://github.com/hutzelmann/difftych/releases/download/v0.2.0/SHA256SUMS
-sha256sum -c SHA256SUMS && tar -xzf difftych-x86_64-linux.tar.gz &&
+curl -fLO https://github.com/hutzelmann/difftych/releases/download/v0.3.0/difftych-x86_64-linux.tar.gz
+curl -fLO https://github.com/hutzelmann/difftych/releases/download/v0.3.0/SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS && tar -xzf difftych-x86_64-linux.tar.gz &&
   install -D difftych-x86_64-linux/difftych ~/.local/bin/difftych
 ```
 
-The program is unpacked only if the check says `OK`. `~/.local/bin` must be in your `PATH`.
-
-For other systems, build it from source with [Rust](https://rustup.rs) 1.92 or newer:
+**macOS**, which may lack `sha256sum`; `shasum -a 256` takes its place:
 
 ```sh
-cargo install --git https://github.com/hutzelmann/difftych --tag v0.2.0 --locked difftych-cli
+curl -fLO https://github.com/hutzelmann/difftych/releases/download/v0.3.0/difftych-aarch64-macos.tar.gz
+curl -fLO https://github.com/hutzelmann/difftych/releases/download/v0.3.0/SHA256SUMS
+shasum -a 256 --ignore-missing -c SHA256SUMS && tar -xzf difftych-aarch64-macos.tar.gz &&
+  mkdir -p ~/.local/bin && install difftych-aarch64-macos/difftych ~/.local/bin/difftych
+```
+
+On Linux and macOS, `~/.local/bin` must be in your `PATH`.
+
+**Windows**, in PowerShell:
+
+```powershell
+curl.exe -fLO https://github.com/hutzelmann/difftych/releases/download/v0.3.0/difftych-x86_64-windows.zip
+curl.exe -fLO https://github.com/hutzelmann/difftych/releases/download/v0.3.0/SHA256SUMS
+if ((-split (Get-Content -Raw SHA256SUMS)) -contains (Get-FileHash difftych-x86_64-windows.zip).Hash) {
+  Expand-Archive difftych-x86_64-windows.zip -DestinationPath $HOME -Force
+} else { Write-Error "The checksum does not match." }
+```
+
+Then add the folder `difftych-x86_64-windows` in your home folder to your `Path`.
+Windows Server 2016 and Windows 10 before version 1803 have no `curl.exe`; there fetch both
+files with a browser.
+
+The checksum tells whether the file arrived whole, not who made it. The programs are not
+signed: one fetched with a browser is stopped at first by macOS and may be by Windows, see
+[difftych's notes](https://github.com/hutzelmann/difftych/tree/v0.3.0#when-macos-or-windows-stops-the-program).
+
+If no built program suits your system, build it from source with [Rust](https://rustup.rs)
+1.92 or newer:
+
+```sh
+cargo install --git https://github.com/hutzelmann/difftych --tag v0.3.0 --locked difftych-cli
 ```
 
 `watch` takes, in this order, the program that `--difftych <program>` names, the one the
