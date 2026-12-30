@@ -196,7 +196,11 @@ async function draw() {
     const index = labels.indexOf(label);
     const section = document.createElement('section');
     section.className = 'slide';
-    section.innerHTML = `<h2>Slide ${label}${index < 0 ? ' – not found' : ''}</h2><div class="row"></div>`;
+    // Page labels come from the PDF: as text, never as markup.
+    section.append(
+      Object.assign(document.createElement('h2'), { textContent: `Slide ${label}${index < 0 ? ' – not found' : ''}` }),
+      Object.assign(document.createElement('div'), { className: 'row' }),
+    );
     out.append(section);
     if (index < 0) continue;
     const page = await doc.getPage(index + 1);
