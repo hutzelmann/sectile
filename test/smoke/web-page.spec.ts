@@ -259,9 +259,10 @@ test.describe('nothing leaves the browser', () => {
     expect(requests.map(({ url }) => url)).toContain(`${own}pdf.worker.js`);
   });
 
-  test('has the browser refuse a request to another host (scenario: Policy)', async ({ page, context, errors, violations }) => {
+  test('has the browser refuse a request to another host (scenario: Policy)', async ({ page, context, errors, violations, baseURL }) => {
+    // Every request over the network that is not to the page's own server.
     const outside: string[] = [];
-    context.on('request', (request) => { if (request.url().includes('example.org')) outside.push(request.url()); });
+    context.on('request', (request) => { if (/^https?:/.test(request.url()) && !request.url().startsWith(baseURL!)) outside.push(request.url()); });
     // Should the policy fail, the request still does not leave the machine.
     await context.route('https://example.org/**', (route) => route.abort());
     await open(page);

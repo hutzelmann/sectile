@@ -319,7 +319,7 @@ test.describe('the table of keys', () => {
     await expect(keys.locator('summary .by-keys')).toHaveText('Keys');
     await expect(keys.locator('summary .by-touch')).toBeHidden();
     await expect(keys).toHaveAttribute('open', '');
-    for (const key of ['?', 'Home', 'End', 'Page Up', 'Ctrl', 'Space', 'Esc', 'F', '/']) await expect(keys.locator('kbd').filter({ hasText: new RegExp(`^${key.replace(/[?/]/g, '\\$&')}$`) }).first()).toBeVisible();
+    for (const key of ['?', 'Home', 'End', 'Page Up', 'Ctrl', 'Space', 'Esc', 'F', '/']) await expect(keys.locator('kbd').and(page.getByText(key, { exact: true })).first()).toBeVisible();
     await expect(page.getByTestId('touch-help')).toBeHidden();
     // Closed at first when the panel is opened by its button.
     await page.keyboard.press('Escape');

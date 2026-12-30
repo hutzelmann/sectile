@@ -324,14 +324,15 @@ test.describe('the PDF.js worker', () => {
   const near = (red: number, green: number, blue: number) => (colour: number[]) =>
     colour.every((value, i) => Math.abs(value - [red, green, blue][i]) < 60);
 
-  test('inherits the page\'s policy, and decoders and fonts still load (scenario: Policy in the worker)', async ({ page, context, browserName, errors }) => {
+  test('inherits the page\'s policy, and decoders and fonts still load (scenario: Policy in the worker)', async ({ page, context, browserName, errors, baseURL }) => {
     const workers: string[] = [];
     const requests: string[] = [];
     const outside: string[] = [];
     page.on('worker', (worker) => workers.push(worker.url()));
     context.on('request', (request) => {
       requests.push(request.url());
-      if (request.url().includes('example.org')) outside.push(request.url());
+      // Every request over the network that is not to the page's own server.
+      if (/^https?:/.test(request.url()) && !request.url().startsWith(baseURL!)) outside.push(request.url());
     });
     // Should the policy fail, the request still does not leave the machine.
     await context.route('https://example.org/**', (route) => route.abort());
@@ -361,7 +362,7 @@ test.describe('the PDF.js worker', () => {
     expect(outside).toEqual([]);
     // Firefox reports the refusal made on purpose as an error of the page.
     if (browserName === 'firefox') {
-      expect(errors.filter((text) => !text.includes('example.org'))).toEqual([]);
+      for (const text of errors) expect(text).toContain('example.org');
       errors.length = 0;
     }
   });

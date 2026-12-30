@@ -7,11 +7,13 @@
       html, body { height: 100%; margin: 0; }
       sectile-viewer { height: 100vh; }
     </style>
-    <!-- A host page that names the content of what it shows: ?file=&key=&base=&basekey= -->
+    <!-- A host page that names the content of what it shows: ?file=&key=&base=&basekey=, the files beside it -->
     <script type="module">
       import './sectile.js';
       const query = new URLSearchParams(window.location.search);
       const viewer = document.createElement('sectile-viewer');
+      // A name only: never another address.
+      const beside = (parameter) => encodeURIComponent(query.get(parameter));
       if (query.get('key')) viewer.setAttribute('cache-key', query.get('key'));
       if (query.get('base')) {
         // The comparison, as a page that is not served by `sectile watch` installs it.
@@ -19,10 +21,10 @@
         const { recorded } = await import('./recorded.js');
         const compare = viewer.use(changes({ compare: recorded }));
         compare.baseCacheKey = query.get('basekey');
-        compare.base = query.get('base');
+        compare.base = beside('base');
         Object.defineProperty(viewer, 'changes', { get: () => compare.result });
       }
-      viewer.setAttribute('src', query.get('file'));
+      viewer.setAttribute('src', beside('file'));
       document.body.append(viewer);
     </script>
   </head>
