@@ -50,18 +50,21 @@ jobs:
   difftych:
     runs-on: ubuntu-latest
     concurrency: { group: "difftych-${{ github.ref }}-${{ github.event_name }}", cancel-in-progress: true }
-    # The first run of a version of difftych builds it from source.
-    timeout-minutes: 20
+    timeout-minutes: 10
     env: { DIFFTYCH: v0.2.0, SECTILE_DIFFTYCH_REQUIRED: "1" }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
-      - uses: actions/cache@v6
-        id: difftych
-        with: { path: ~/.cargo/bin/difftych, key: "difftych-${{ env.DIFFTYCH }}-${{ runner.os }}-${{ runner.arch }}" }
-      - if: steps.difftych.outputs.cache-hit != 'true'
-        run: cargo install --git https://github.com/hutzelmann/difftych --tag "$DIFFTYCH" --locked difftych-cli
+      # The built program of the release, unpacked only when its checksum fits.
+      - run: |
+          mkdir "$RUNNER_TEMP/difftych" && cd "$RUNNER_TEMP/difftych"
+          release="https://github.com/hutzelmann/difftych/releases/download/$DIFFTYCH"
+          curl -fsSLO --retry 3 "$release/difftych-x86_64-linux.tar.gz"
+          curl -fsSLO --retry 3 "$release/SHA256SUMS"
+          sha256sum -c SHA256SUMS
+          tar -xzf difftych-x86_64-linux.tar.gz
+          echo "SECTILE_DIFFTYCH=$PWD/difftych-x86_64-linux/difftych" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run fixtures && npx vitest run test/unit/recorded.test.ts
