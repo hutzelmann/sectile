@@ -104,6 +104,9 @@ test('by keyboard: the panel, the menu, its arrows and Escape', async ({ page })
   await page.keyboard.press('Enter');
   await expect(shown(page).getByTestId('tag-wanted')).toBeFocused();
   await page.keyboard.press('Escape');
+  // The browser gives the focus back at once, but says that the dialog closed a frame later, and the
+  // viewer then puts the focus on the button: a menu opened in between would lose it.
+  await expect(shown(page).getByTestId('tag-ask')).toHaveCount(0);
   await expect(button(page)).toBeFocused();
   await page.keyboard.press('Enter');
   await page.keyboard.press('Enter');
