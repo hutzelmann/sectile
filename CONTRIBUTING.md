@@ -62,7 +62,6 @@ npm run serve       # http://127.0.0.1:4173/ with the fixture PDFs; ?file=sheet.
 node test/serve.mjs 4173 <folder>   # also serve the PDFs of a folder, read-only
 node test/decks.mjs <file.pdf> ...  # how sectile reads real PDFs
 node test/perf.mjs <url>            # loading and scrolling times
-node test/diff.mjs <old.pdf> <new.pdf> --list   # what sectile sees as changed between two PDFs
 node test/serve.mjs 4180 --only test/lab node_modules/pdfjs-dist/build <folder with PDFs>
                                     # then /readability.html: ways of rendering previews, side by side
 ```

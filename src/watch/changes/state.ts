@@ -2,22 +2,19 @@
  * What the comparison holds: the other version of the deck, the result and how far it is, and
  * what the reader asked to see of it.
  */
-import {
-  carryOver, diffSlides, picturesDiffer, slideSignatures, summarizeChanges, withVisualChanges, type ChangesSummary, type DeckDiff,
-} from '../logic/diff.js';
+import { carryOver } from '../../core/carry.js';
 import { flagsOf, readResult, type DifftychResult } from '../logic/result.js';
+import { summarizeChanges, type ChangesSummary, type DeckDiff } from '../logic/status.js';
 import type { Deck, OpenedDeck, ViewerContext } from '../../viewer/extension.js';
 
 /** Above this share of changed slides, the flags say nothing and are only shown on request. */
 const MOSTLY_CHANGED = 1 / 3;
-/** Slides whose pictures are rendered side by side; a rendering takes at least one animation frame. */
-const PICTURE_BATCH = 3;
 
 /** Detail of the `changes` event, and the value of the `changes` property. */
 export interface ChangesDetail extends ChangesSummary {
   /** URL of the version compared with, as given in `base`. */
   base: string;
-  /** False while the pictures of slides with unchanged text are still being compared. */
+  /** Always true: a result says all at once. */
   complete: boolean;
   /** True when more than a third of the slides changed; cards and map then carry no flags. */
   mostlyChanged: boolean;
@@ -26,7 +23,7 @@ export interface ChangesDetail extends ChangesSummary {
 /** Brings what `difftych compare` wrote of the version at `base` and the PDF at `url`. */
 export type Compare = (files: { url: string; base: string }) => Promise<unknown>;
 
-export type Phase = 'off' | 'waiting' | 'reading' | 'pictures' | 'done' | 'failed';
+export type Phase = 'off' | 'waiting' | 'reading' | 'done' | 'failed';
 
 /** The result of the comparison, looked up for the slides of the new version of the deck. */
 function carryDiff(diff: DeckDiff, was: Deck, deck: Deck, target: readonly number[]): DeckDiff {
@@ -56,13 +53,11 @@ export class ChangesState {
   /** True while `diff` is carried over from before a reload or a change of `base`. */
   stale = false;
   phase: Phase = 'off';
-  progress = 0;
   /** The slides that changed, are new or moved, in order. */
   flagged: readonly number[] = [];
   mostlyChanged = false;
   /** The slide the reader last stepped to with "next change". */
   cursor: number | null = null;
-  #complete = false;
   #run = 0;
   /** The difftych result that `diff` was made from, if it was. */
   found: DifftychResult | null = null;
@@ -70,16 +65,14 @@ export class ChangesState {
   failure = '';
   /** True when it failed because the earlier version could not be read. */
   unreadable = false;
-  readonly #normalize: ((text: string) => string) | undefined;
   readonly #compare: Compare | undefined;
 
-  constructor(normalize?: (text: string) => string, compare?: Compare) {
-    this.#normalize = normalize;
+  constructor(compare?: Compare) {
     this.#compare = compare;
   }
 
-  /** True when difftych compares; else the text and the pictures of the slides are. */
-  get byResult(): boolean {
+  /** True when the page brings results: without that nothing is compared. */
+  get compares(): boolean {
     return this.#compare !== undefined;
   }
 
@@ -112,7 +105,7 @@ export class ChangesState {
     const diff = this.diff;
     if (!model || !diff || !this.base || this.stale) return null;
     const summary = summarizeChanges(diff, model.frames, this.other?.model.frames ?? model.frames);
-    return { ...summary, base: this.base, complete: this.#complete, mostlyChanged: this.mostlyChanged };
+    return { ...summary, base: this.base, complete: true, mostlyChanged: this.mostlyChanged };
   }
 
   /** Several PDFs are shown as one: there is no earlier version of that to compare with. */
@@ -138,7 +131,7 @@ export class ChangesState {
       this.cursor = cursor >= 0 ? cursor : null;
     }
     this.unreadable = false;
-    this.phase = this.base && !this.several ? 'waiting' : 'off';
+    this.phase = this.compares && this.base && !this.several ? 'waiting' : 'off';
     if (deck) void this.compare();
   }
 
@@ -146,7 +139,7 @@ export class ChangesState {
   rebase(): void {
     this.#run++;
     this.#closePanel();
-    if (!this.base || this.several) {
+    if (!this.compares || !this.base || this.several) {
       this.close();
       this.#keep(null);
       this.stale = false;
@@ -159,36 +152,31 @@ export class ChangesState {
     this.ctx?.refresh();
   }
 
-  /**
-   * Compares the PDF shown with the version named by `base`: by the result the page brings,
-   * else by slide text first, then by the pictures of the slides whose text is equal.
-   */
+  /** Compares the PDF shown with the version named by `base`, by the result the page brings. */
   async compare(): Promise<void> {
     const id = ++this.#run;
     const live = () => id === this.#run;
     const ctx = this.ctx;
     const deck = ctx?.deck;
-    if (!this.base || !ctx || !deck || this.several) return;
+    const compare = this.#compare;
+    if (!compare || !this.base || !ctx || !deck || this.several) return;
     try {
       // The page may name another version right after the PDF shown is read anew.
-      if (this.#compare) await new Promise((done) => setTimeout(done));
-      else await deck.texts();
+      await new Promise((done) => setTimeout(done));
       if (!live()) return;
       const url = new URL(this.base, document.baseURI).href;
       this.phase = 'reading';
-      this.progress = 0;
       ctx.refresh();
       if (url === deck.sources[0].url) {
         // Compared with itself: nothing to read.
         this.close();
         this.found = null;
         const frames = deck.model.frames;
-        this.#set({ status: frames.map(() => 'same'), baseOf: frames.map((_, i) => i), removed: [] }, true);
+        this.#set({ status: frames.map(() => 'same'), baseOf: frames.map((_, i) => i), removed: [] });
         this.#finish();
         return;
       }
-      if (this.#compare) await this.#byResult(deck, url, live, this.#compare);
-      else await this.#byTextAndPictures(deck, url, live);
+      await this.#byResult(deck, url, live, compare);
     } catch (error) {
       if (!live()) return;
       this.#keep(null);
@@ -212,29 +200,8 @@ export class ChangesState {
     const diff = result && flagsOf(result, deck.model.frames, base.model.frames);
     if (!diff) throw new Error(result ? 'The result belongs to other files.' : 'This is no result of difftych.');
     this.found = result;
-    this.#set(diff, true);
+    this.#set(diff);
     this.#finish();
-  }
-
-  async #byTextAndPictures(deck: Deck, url: string, live: () => boolean): Promise<void> {
-    const shown = await deck.texts();
-    const base = await this.#openBase(url, live);
-    if (!base || !live()) return;
-    const texts = await base.texts((share) => {
-      if (!live() || share >= 1) return;
-      this.progress = share;
-      this.ctx?.refresh();
-    });
-    if (!live()) return;
-    const byText = diffSlides(
-      slideSignatures(base.model.frames, texts, this.#normalize),
-      slideSignatures(deck.model.frames, shown, this.#normalize),
-    );
-    this.#set(byText, false);
-    this.phase = 'pictures';
-    this.progress = 0;
-    await this.#comparePictures(base, deck, byText, live);
-    if (live()) this.#finish();
   }
 
   #finish(): void {
@@ -255,43 +222,8 @@ export class ChangesState {
     return deck;
   }
 
-  /**
-   * Looks at the slides whose text is unchanged: a small rendering of each, in both
-   * versions, reduced to a coarse grid. Slides whose grids differ become `changed`.
-   */
-  async #comparePictures(base: OpenedDeck, deck: Deck, byText: DeckDiff, live: () => boolean): Promise<void> {
-    const queue = deck.model.frames.filter((frame) => byText.status[frame.index] === 'same' && byText.baseOf[frame.index] >= 0);
-    const found: number[] = [];
-    let shown = 0;
-    let shownAt = performance.now();
-    for (let at = 0; at < queue.length; at += PICTURE_BATCH) {
-      await Promise.all(queue.slice(at, at + PICTURE_BATCH).map(async (frame) => {
-        const old = base.model.frames[byText.baseOf[frame.index]];
-        const [before, after] = await Promise.all([
-          base.signature(old.index, old.pages.length - 1),
-          deck.signature(frame.index, frame.pages.length - 1),
-        ]);
-        if (before && after && picturesDiffer(before, after)) found.push(frame.index);
-      }));
-      if (!live()) return;
-      const now = performance.now();
-      if (now - shownAt > 500) {
-        shownAt = now;
-        this.progress = Math.min(1, (at + PICTURE_BATCH) / queue.length);
-        if (found.length > shown) {
-          shown = found.length;
-          this.#set(withVisualChanges(byText, found), false);
-        } else {
-          this.ctx?.refresh();
-        }
-      }
-    }
-    this.#set(withVisualChanges(byText, found), true);
-  }
-
-  #set(diff: DeckDiff, complete: boolean): void {
+  #set(diff: DeckDiff): void {
     this.stale = false;
-    this.#complete = complete;
     this.#keep(diff);
     // With "only changes" the grid holds other slides afterwards: keep the place.
     this.ctx?.refresh({ keepPlace: this.only });

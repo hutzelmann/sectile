@@ -31,7 +31,6 @@
       "src/viewer/lightbox/lightbox.ts::updated": 30,
       "src/viewer/lightbox/picture.ts::show": 25,
       "src/viewer/minimap.ts::describe": 17,
-      "src/watch/logic/diff.ts::commonSubsequence": 17,
       "test/fixtures/generate.mjs::deck": 44,
       "test/fixtures/pdfwriter.mjs::writePdf": 16,
       "test/serve.mjs::(anonymous)": [

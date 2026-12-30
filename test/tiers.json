@@ -8,7 +8,7 @@
   "untested": [
     "*.md", "LICENSE", ".editorconfig", ".gitignore", ".oxlintrc.json", "knip.json", "limits.json", ".github/**",
     "docs/**", "openspec/**", "test/unit/**", "test/lab/**", "test/moodle/**", "test/tiers.json",
-    "test/decks.mjs", "test/diff.mjs", "test/perf.mjs", "vitest.config.ts",
+    "test/decks.mjs", "test/perf.mjs", "vitest.config.ts",
     "scripts/check-limits.mjs", "scripts/picture.mjs", "scripts/showcase/**", "scripts/tiers.mjs"
   ],
   "built": [
@@ -35,7 +35,7 @@
       "specs": ["*-watch", "pack", "embed", "embed-path", "kept"]
     },
     "changes": {
-      "sources": ["src/watch/changes/**", "src/watch/logic/diff.ts", "src/watch/logic/result.ts", "src/watch/logic/spotlight.ts", "src/viewer/reload.ts", "src/viewer/styles/changes.ts", "src/core/carry.ts"],
+      "sources": ["src/watch/changes/**", "src/watch/logic/result.ts", "src/watch/logic/spotlight.ts", "src/viewer/reload.ts", "src/viewer/styles/changes.ts", "src/core/carry.ts"],
       "specs": ["changes", "kept", "extension", "marks", "present", "lecture", "live-watch", "folder-watch", "sections"]
     },
     "marks": {

@@ -22,14 +22,12 @@ export interface ChangesExtension extends Extension {
 }
 
 export interface ChangesOptions {
-  /** Brings what difftych found; without it the viewer compares text and pictures itself. */
+  /** Brings what difftych found; without it nothing is compared. */
   compare?: Compare;
-  /** Says what else in a slide's text is no change; replaces the masking of citations. */
-  normalize?: (text: string) => string;
 }
 
 export function changes(options: ChangesOptions = {}): ChangesExtension & { readonly state: ChangesState } {
-  const state = new ChangesState(options.normalize, options.compare);
+  const state = new ChangesState(options.compare);
   const versions = new Versions(state);
   return {
     id: 'changes',

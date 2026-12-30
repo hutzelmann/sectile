@@ -652,4 +652,27 @@ test.describe('the comparison as an extension', () => {
     expect([...new Set(asked.map((url) => new URL(url).pathname.split('/').pop()!).filter((name) => name.endsWith('.pdf')))]).toEqual(['deck-v2.pdf']);
   });
 
+
+  test('compares nothing and loads nothing without a result to show (scenario: No result brought)', async ({ page }) => {
+    const pdfs: string[] = [];
+    page.on('request', (request) => {
+      const { pathname } = new URL(request.url());
+      if (pathname.endsWith('.pdf')) pdfs.push(pathname);
+    });
+    await page.goto('./?file=deck-v2.pdf');
+    await expect(page.locator('canvas.preview[data-ready]').first()).toBeVisible();
+    const result = await page.evaluate(async () => {
+      const source = './watch.js';
+      const { changes } = await import(source) as { changes(): { base: string; result: unknown } };
+      const viewer = document.querySelector('sectile-viewer') as unknown as { use<T>(extension: T): T };
+      const compare = viewer.use(changes());
+      compare.base = 'deck.pdf';
+      await new Promise((done) => setTimeout(done, 500));
+      return compare.result;
+    });
+    expect(result).toBeNull();
+    await expect(page.getByTestId('changes')).toBeHidden();
+    await expect(page.getByTestId('changes-toggle')).toHaveCount(0);
+    expect([...new Set(pdfs)]).toEqual(['/deck-v2.pdf']);
+  });
 });

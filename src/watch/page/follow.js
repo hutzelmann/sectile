@@ -230,7 +230,7 @@ function comparison(viewer, shown, { api, name, file }) {
     }
   }
   viewer.addEventListener('changes', (event) => {
-    if (announce === null || !event.detail.complete) return;
+    if (announce === null) return;
     const against = choice.mode === 'last' ? '' : ` ${phraseOf(shown.state, choice.mode)}`;
     viewer.notify(`Rebuilt: ${summary(event.detail.counts)}${against}`);
     announce = null;

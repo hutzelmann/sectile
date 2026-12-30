@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { buildModel } from '../../src/core/model.js';
 import { flagsOf, lightOf, readResult, type DifftychPair, type DifftychResult } from '../../src/watch/logic/result.js';
-import { summarizeChanges } from '../../src/watch/logic/status.js';
+import { summarizeChanges, type DeckDiff } from '../../src/watch/logic/status.js';
 import { rawFixture } from './helpers.js';
 
 const fixtures = fileURLToPath(new URL('../fixtures/', import.meta.url));
@@ -179,5 +179,15 @@ describe('reading a difftych result', () => {
     for (const bad of [null, 'text', { ...good, pages: undefined }, { ...good, after: {} }, { ...good, unchanged: [{ before: 1 }] }, { ...good, pages: [{ before: 'one' }] }]) {
       expect(readResult(bad)).toBeNull();
     }
+  });
+});
+
+it('summarizes the flags by page label', () => {
+  const frames = (...names: string[]) => names.map((name, i) => ({ label: `0:0${i + 1}`, title: `Title ${name}` }));
+  const diff: DeckDiff = { status: ['same', 'added', 'same', 'moved'], baseOf: [0, -1, 3, 1], removed: [{ base: 2, after: 0 }] };
+  expect(summarizeChanges(diff, frames('a', 'new', 'd', 'b'), frames('a', 'b', 'c', 'd'))).toEqual({
+    counts: { same: 2, changed: 0, added: 1, moved: 1, removed: 1 },
+    changed: [], added: ['0:02'], moved: ['0:04'],
+    removed: [{ label: '0:03', title: 'Title c', after: '0:01' }],
   });
 });

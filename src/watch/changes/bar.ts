@@ -5,20 +5,19 @@
 import { html, nothing, render, type TemplateResult } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import type { BarSection, ViewerContext } from '../../viewer/extension.js';
-import type { ChangeStatus, DeckDiff } from '../logic/diff.js';
+import type { ChangeStatus, DeckDiff } from '../logic/status.js';
 import { WORDS } from './cards.js';
 import type { ChangesState } from './state.js';
 
 const PANEL = 'removed';
 
-/** How many slides changed, are new, moved or gone; or how far the comparison is. */
+/** How many slides changed, are new, moved or gone; or that they are being compared. */
 function summary(state: ChangesState, diff: DeckDiff | null): TemplateResult {
-  const percent = state.progress > 0 ? ` ${Math.round(state.progress * 100)}\u00a0%` : '';
   if (state.phase === 'failed') {
-    return state.byResult && !state.unreadable ? html`<span class="changes-note" title=${state.failure}>This build could not be compared.</span>`
-      : html`<span class="changes-note">The earlier version could not be read.</span>`;
+    return state.unreadable ? html`<span class="changes-note">The earlier version could not be read.</span>`
+      : html`<span class="changes-note" title=${state.failure}>This build could not be compared.</span>`;
   }
-  if (!diff) return html`<span class="changes-note">Comparing with the earlier version…${percent}</span>`;
+  if (!diff) return html`<span class="changes-note">Comparing with the earlier version…</span>`;
   const part = (kind: Exclude<ChangeStatus, 'same'>) => {
     const count = diff.status.reduce((n, status) => n + (status === kind ? 1 : 0), 0);
     return count === 0 ? nothing : html`
@@ -30,8 +29,7 @@ function summary(state: ChangesState, diff: DeckDiff | null): TemplateResult {
     ${state.flagged.length + diff.removed.length === 0 ? html`<span class="changes-note">No changes</span>` : nothing}
     ${part('changed')}${part('added')}${part('moved')}
     ${diff.removed.length > 0 ? removedButton(state.ctx!, diff.removed.length) : nothing}
-    ${busy ? html`<span class="changes-note">updating…</span>`
-      : state.phase === 'pictures' ? html`<span class="changes-note" data-testid="changes-pictures">checking pictures${percent}</span>` : nothing}`;
+    ${busy ? html`<span class="changes-note">updating…</span>` : nothing}`;
 }
 
 function removedButton(ctx: ViewerContext, count: number): TemplateResult {
@@ -65,11 +63,11 @@ export function changesBar(state: ChangesState): BarSection {
     icon: 'changes',
     order: 10,
     // The page's words at the start of the section keep it there without a comparison.
-    present: () => !state.several && (state.base !== null || !!state.ctx?.element.querySelector(':scope > [slot="changes-start"]')),
+    present: () => !state.several && ((state.compares && state.base !== null) || !!state.ctx?.element.querySelector(':scope > [slot="changes-start"]')),
     count: () => (state.base && state.diff ? state.flagged.length + state.diff.removed.length : null),
     render(host) {
       const diff = state.diff;
-      render(state.base === null ? nothing : html`
+      render(state.base === null || !state.compares ? nothing : html`
         <span class="changes-summary" data-testid="changes-summary" role="status">${summary(state, diff)}</span>
         ${diff && state.flagged.length > 0 ? buttons(state) : nothing}`, host);
     },
