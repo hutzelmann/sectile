@@ -121,7 +121,8 @@ they are compared; the flags and the counts follow when difftych is done.
 ### Requirement: Comparing builds with difftych
 The server SHALL compare two states of a PDF with the program difftych, version 0.2.0 or
 later: the one `--difftych <program>` names, else the one the environment variable
-`SECTILE_DIFFTYCH` names, else `difftych` in `PATH`. A named path that is no file SHALL keep
+`SECTILE_DIFFTYCH` names, else `difftych` in `PATH`; on Windows that is `difftych.exe` in a
+folder of `PATH`, never one that only lies in the current folder. A named path that is no file SHALL keep
 the server from starting. It SHALL ask for the version once at the start and SHALL say on the
 terminal whether it compares.
 

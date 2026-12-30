@@ -2,7 +2,7 @@
 // and run on two PDFs, one comparison at a time. No shell, no network.
 import { execFile, spawn } from 'node:child_process';
 import { statSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { delimiter, isAbsolute, join, resolve } from 'node:path';
 
 /** The oldest version sectile works with. The format version of a result is the promise for later ones. */
 const LEAST_VERSION = [0, 2, 0];
@@ -22,17 +22,29 @@ const versionOf = (program) => new Promise((done) => {
   execFile(program, ['--version'], { timeout: 5000, windowsHide: true }, (error, stdout) => done(error ? { error } : { stdout }));
 });
 
+function isFile(path) {
+  try {
+    return statSync(path).isFile();
+  } catch {
+    // Not there.
+    return false;
+  }
+}
+
 /** A path the caller named: it must be a file. */
 function named(path) {
   const program = resolve(path);
-  let file = false;
-  try {
-    file = statSync(program).isFile();
-  } catch {
-    // Not there.
-  }
-  if (!file) throw new Error(`${program} is not a file`);
+  if (!isFile(program)) throw new Error(`${program} is not a file`);
   return program;
+}
+
+/**
+ * `difftych.exe` in a folder of PATH, or null. On Windows a bare name is looked for in the
+ * current folder first, which may be a folder of builds from anywhere; PATH alone is asked.
+ */
+function onWindowsPath(path = '') {
+  const folders = path.split(delimiter).map((folder) => folder.replaceAll('"', '')).filter((folder) => isAbsolute(folder));
+  return folders.map((folder) => join(folder, 'difftych.exe')).find(isFile) ?? null;
 }
 
 /**
@@ -40,10 +52,12 @@ function named(path) {
  * `difftych` in PATH. `program` is null when builds cannot be compared, `reason` then says why
  * in a few words. `line` is what the terminal is told once.
  */
-export async function findDifftych(option, env = process.env) {
+export async function findDifftych(option, env = process.env, platform = process.platform) {
   const path = option || env.SECTILE_DIFFTYCH;
-  const program = path ? named(path) : 'difftych';
-  const { stdout, error } = await versionOf(program);
+  let program = 'difftych';
+  if (path) program = named(path);
+  else if (platform === 'win32') program = onWindowsPath(process.env.PATH);
+  const { stdout, error } = program ? await versionOf(program) : { error: { code: 'ENOENT' } };
   const without = (reason, line = reason) => ({ program: null, reason, line: `${line}: changed pages are not flagged.` });
   if (!path && error?.code === 'ENOENT') {
     const reason = 'difftych is not installed';

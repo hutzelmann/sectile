@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -76,6 +76,24 @@ describe('finding difftych', () => {
       });
     } finally {
       process.env.PATH = path;
+    }
+  });
+
+  it('on Windows takes difftych.exe from the folders of PATH, never from the current one', async () => {
+    const folder = join(work, 'windows');
+    mkdirSync(folder);
+    const installed = join(folder, 'difftych.exe');
+    renameSync(versioned('0.3.0'), installed);
+    const [path, cwd] = [process.env.PATH, process.cwd()];
+    try {
+      process.env.PATH = [join(work, 'none'), `"${folder}"`].join(delimiter);
+      expect((await findDifftych(null, {}, 'win32')).program).toBe(installed);
+      process.chdir(folder);
+      process.env.PATH = ['', '.'].join(delimiter);
+      expect((await findDifftych(null, {}, 'win32')).reason).toBe('difftych is not installed');
+    } finally {
+      process.env.PATH = path;
+      process.chdir(cwd);
     }
   });
 

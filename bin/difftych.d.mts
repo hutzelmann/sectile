@@ -1,4 +1,4 @@
-export function findDifftych(option?: string | null, env?: NodeJS.ProcessEnv): Promise<{ program: string | null; reason: string | null; line: string }>;
+export function findDifftych(option?: string | null, env?: NodeJS.ProcessEnv, platform?: NodeJS.Platform): Promise<{ program: string | null; reason: string | null; line: string }>;
 
 export interface Answer { status: number; bytes?: Buffer; reason?: string }
 
