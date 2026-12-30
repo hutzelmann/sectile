@@ -105,7 +105,9 @@ build did ("Rebuilt: 3 changed, 1 new"), and the pages are flagged on their card
 A bar under the toolbar has the counts, "Only changes", previous and next change, and "Select",
 the range of all changed pages.
 
-Double-click a changed page and press `B` to see it before and after. What did not change is
+Double-click a changed page and press `B` to see it before and after. A label on the page says
+which version it is, the label the page had, and where content went or came from; hold the
+pointer over it for the other remarks of difftych. What did not change is
 dimmed, what only shifted is half lit; `S` turns that off and on.
 
 The toolbar begins with the way back to the list and a menu of the folder's PDFs.

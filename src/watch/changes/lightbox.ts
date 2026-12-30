@@ -6,15 +6,44 @@ import { html, nothing, render } from 'lit';
 import type { LightboxPart, Position, ViewerContext } from '../../viewer/extension.js';
 import type { Frame } from '../../core/model.js';
 import type { SpotlightRegions, SpotlightSide } from '../logic/spotlight.js';
-import { lightOf } from '../logic/result.js';
+import { lightOf, type Moved } from '../logic/result.js';
 import { drawSpot, type SpotSide } from './spot.js';
 import type { ChangesState } from './state.js';
 
 type Size = { width: number; height: number };
 
-interface Spot { regions: SpotlightRegions; before: Size; after: Size }
+interface Spot { regions: SpotlightRegions; before: Size; after: Size; moved: Moved | null }
 /** The earlier version of the slide shown: its slide, and the step of it that goes with the one shown. */
 interface Earlier { frame: Frame; step: number }
+
+/** The label over the slide, and what its tooltip holds. */
+interface Tag { words: string; title: string }
+
+/**
+ * Where content went or came from, by the labels of the slides as the reader sees them: `told`
+ * for the label. What has no other slide to name is left for the tooltip.
+ */
+function places(moved: Moved | null, now: readonly Frame[], was: readonly Frame[], own: { now: number; was: number }) {
+  const told: string[] = [];
+  const untold: string[] = [];
+  const elsewhere = 'content moved to or from another page';
+  if (!moved) return { told, untold };
+  // A note that names no pages still says that something moved.
+  if (moved.to.length + moved.from.length === 0) untold.push(elsewhere);
+  const sides = [
+    { pages: moved.to, frames: now, own: own.now, words: 'content to' },
+    { pages: moved.from, frames: was, own: own.was, words: 'content from' },
+  ];
+  for (const side of sides) {
+    const found = side.pages.map((page) => side.frames.find((frame) => frame.pages.includes(page)));
+    const labels = new Set(found.flatMap((frame) => (frame && frame.index !== side.own && frame.label ? [frame.label] : [])));
+    if (labels.size > 0) told.push(`${side.words} ${[...labels].join(', ')}`);
+    else if (side.pages.length > 0) {
+      untold.push(found.every((frame) => frame?.index === side.own) ? 'content moved between steps of this page' : elsewhere);
+    }
+  }
+  return { told, untold };
+}
 
 /** False for a side that is shown as it is: most of it changed, or nothing on it did. */
 const lights = (side: SpotlightSide): boolean => !side.whole && side.boxes.length + side.moved.length > 0;
@@ -94,7 +123,7 @@ export class Versions {
     const spot = found && lightOf(found, ctx!.deck!.model.frames[at.frame].pages[at.step]).spot;
     if (!spot) return null;
     const size = ([width, height]: readonly [number, number]): Size => ({ width, height });
-    return { regions: spot.regions, before: size(spot.before), after: size(spot.after) };
+    return { regions: spot.regions, before: size(spot.before), after: size(spot.after), moved: spot.moved };
   }
 
   /** The side of the spotlight that belongs to the version shown, when there is something to dim. */
@@ -105,11 +134,17 @@ export class Versions {
     return { boxes: side.boxes, moved: side.moved, size: this.before ? spot.before : spot.after };
   }
 
-  /** The words on the slide: which version this is, and remarks on the page unless the reader turned the dimming off. */
-  tag(spot: Spot | null, before: Frame, dims: boolean): string {
-    const words = this.before ? `Before${before.label ? ` · was ${before.label}` : ''}` : 'After · now';
-    const notes = spot && (this.spotOn || !dims) ? (this.before ? spot.regions.before : spot.regions.after).notes.join(' ') : '';
-    return notes ? `${words} ${notes}` : words;
+  /**
+   * Which version this is, where it was, and where content went or came from; the other remarks
+   * on the page are the tooltip. No remarks when the reader turned the dimming off.
+   */
+  tag(at: Position, spot: Spot | null, earlier: Frame): Tag {
+    const words = [this.before ? 'Before' : 'After', this.before ? (earlier.label ? `was ${earlier.label}` : '') : 'now'];
+    if (!spot || (!this.spotOn && this.dims(at))) return { words: words.filter(Boolean).join(' · '), title: '' };
+    const { told, untold } = places(spot.moved, this.#state.ctx!.deck!.model.frames, this.#state.other!.model.frames,
+      { now: at.frame, was: earlier.index });
+    const notes = (this.before ? spot.regions.before : spot.regions.after).notes;
+    return { words: [...words, ...told].filter(Boolean).join(' · '), title: [...new Set([...untold, ...notes])].join('\n') };
   }
 }
 
@@ -146,8 +181,10 @@ export function lightboxPart(state: ChangesState, versions: Versions, ctx: () =>
       const earlier = versions.of(at);
       const spot = earlier ? versions.spot(at) : null;
       const dims = !!earlier && versions.dims(at);
+      const tag = earlier ? versions.tag(at, spot, earlier.frame) : null;
       render(html`
-        ${earlier ? html`<span class="version ${versions.before ? 'was' : ''}" data-testid="lightbox-version">${versions.tag(spot, earlier.frame, dims)}</span>` : nothing}
+        ${tag ? html`<span class="version ${versions.before ? 'was' : ''}" data-testid="lightbox-version"
+          title=${tag.title || nothing}>${tag.words}</span>` : nothing}
         ${dims ? html`<canvas class="spot" data-testid="lightbox-spot" aria-hidden="true"></canvas>` : nothing}`, host);
       const canvas = host.querySelector<HTMLCanvasElement>('canvas.spot');
       if (canvas) drawSpot(canvas, versions.side(spot), `${at.frame}:${at.step}:${versions.before}`, size);

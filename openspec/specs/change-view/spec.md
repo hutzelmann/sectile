@@ -115,9 +115,15 @@ The dimming SHALL be on whenever the page is opened; the reader SHALL be able to
 on (key `S`) for the visit. Where neither version of the page would be dimmed, there SHALL be no
 control for it.
 
-The earlier page shown is the partner of the page shown. The notes of the pair show with the
-version tag, a note `renumbered` as the one word "renumbered", once; the notes
-`reference-resolved` and `small-shift` are left out.
+The earlier page shown is the partner of the page shown. The version tag SHALL be one line that
+never grows wider than the page; it is cut with an ellipsis where it does not fit. It says the
+version and, of the earlier one, the page label it had. Of the notes of the pair it adds only
+where content went to or came from, by the labels of those pages ("content to 9:20", "content
+from 9:12"); where no other page can be named, this is left out of the tag. All other notes
+SHALL stand in the tooltip of the tag and nowhere on the page, each once and without
+measurements; a note `renumbered` is the one word "renumbered", and the notes
+`reference-resolved` and `small-shift` are left out. While the reader has the dimming off on a
+page that can be dimmed, no notes are shown.
 
 #### Scenario: Most of a page
 - **WHEN** the result says that changes light most of a page of the pair (`mostly-lit`,
@@ -130,8 +136,13 @@ version tag, a note `renumbered` as the one word "renumbered", once; the notes
 
 #### Scenario: Numbers that counted on
 - **WHEN** a changed page has a note `renumbered`
-- **THEN** the version tag says "(renumbered)", and a page whose numbers only counted on is not
-  flagged
+- **THEN** the tooltip of the version tag says "renumbered", and a page whose numbers only
+  counted on is not flagged
+
+#### Scenario: Many notes
+- **WHEN** a changed page has six notes, four of them of frames that changed their size
+- **THEN** the version tag is one line of the height it has without notes, and the four read as
+  one in its tooltip
 
 #### Scenario: One new line
 - **WHEN** a slide gained one line and the reader opens it in the lightbox

@@ -12,7 +12,7 @@ export interface SpotlightSide {
   boxes: readonly SpotlightBox[];
   /** Places whose content is the same but moved; they are lit half. */
   moved: readonly SpotlightBox[];
-  /** Remarks on the page, such as "(renumbered)". */
+  /** Remarks on the page, such as "renumbered". */
   notes: readonly string[];
   /** True when most of the page changed, or the page has no counterpart: nothing is dimmed. */
   whole: boolean;

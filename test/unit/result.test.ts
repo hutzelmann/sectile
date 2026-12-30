@@ -108,7 +108,7 @@ describe('the light on a changed page', () => {
     })]);
     const { basePage, spot } = lightOf(found, 0);
     expect(basePage).toBe(0);
-    expect(spot!.regions.before).toEqual({ boxes: [], moved: [[1, 2, 3, 4]], notes: ['(content went to page 2)', '(renumbered)'], whole: false });
+    expect(spot!.regions.before).toEqual({ boxes: [], moved: [[1, 2, 3, 4]], notes: ['renumbered'], whole: false });
     expect(spot!.regions.after.boxes).toEqual([[5, 6, 7, 8]]);
     expect([spot!.before, spot!.after]).toEqual([[360, 270], [360, 270]]);
   });
@@ -135,7 +135,15 @@ describe('the light on a changed page', () => {
       { code: 'reflowed', text: 'the lines of a text break at other places' },
     ];
     const { spot } = lightOf(result(1, 1, [], [pair(1, 1, 'changed', { notes })]), 0);
-    expect(spot!.regions.after.notes).toEqual(['(renumbered)', '(the lines of a text break at other places)']);
+    expect(spot!.regions.after.notes).toEqual(['renumbered', 'the lines of a text break at other places']);
+  });
+
+  it('tells frames that changed their size once, without measurements, and moved content by its pages', () => {
+    const grown = (size: string) => ({ code: 'frame-grown', text: `a frame changed its size with its content: ${size} pt → 9.0 × 9.0 pt` });
+    const moved = { code: 'moved-to-page', text: 'content went to page 3', other_pages: { before: [3], after: [1, 2] } };
+    const { spot } = lightOf(result(1, 1, [], [pair(1, 1, 'changed', { notes: [moved, grown('1.0 × 2.0'), grown('3.0 × 4.0')] })]), 0);
+    expect(spot!.regions.after.notes).toEqual(['a frame changed its size with its content']);
+    expect(spot!.moved).toEqual({ to: [2], from: [0, 1] });
   });
 
   it('flags no page that was only renumbered', () => {

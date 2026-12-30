@@ -334,6 +334,55 @@ test.describe('changes against an earlier version', () => {
     await expect(page.getByTestId('lightbox-spot')).toHaveCount(0);
   });
 
+  /** The recorded result with these notes on the changed page `0:04`, page 8 of both versions. */
+  async function withNotes(page: Page, notes: unknown[]): Promise<void> {
+    const result = JSON.parse(readFileSync(recordedFile('deck.pdf', 'deck-v2.pdf'), 'utf8')) as { pages: { after: number; notes: unknown[] }[] };
+    result.pages.find((pair) => pair.after === 8)!.notes = notes;
+    await openDeck(page, './?file=deck-v2.pdf');
+    // After the recorded results are served: the later route is asked first.
+    await page.route('**/recorded-difftych?*', (route) => route.fulfill({ json: result }));
+    await compareWith(page, 'deck.pdf');
+    await tile(page, '0:04').locator('.thumb').dblclick();
+  }
+  const moved = (to: number[], from: number[]) =>
+    ({ code: 'moved-to-page', text: `content went to page ${to.join(', ')}`, other_pages: { before: to, after: from } });
+
+  for (const width of [1280, 390]) {
+    test(`keeps the label of a changed page to one line, at ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 760 });
+      const version = page.getByTestId('lightbox-version');
+      const height = async () => (await version.boundingBox())!.height;
+      await withNotes(page, []);
+      await expect(version).toHaveText('After · now');
+      await expect(version).not.toHaveAttribute('title');
+      const plain = await height();
+
+      const grown = (size: string) => ({ code: 'frame-grown', text: `a frame changed its size with its content: ${size} × 24.3 pt → 190.0 × 30.0 pt` });
+      await withNotes(page, [
+        moved([10], [1]), { code: 'reflowed', text: 'the lines of a text break at other places' },
+        grown('186.5'), grown('120.0'), grown('99.1'), grown('80.2'),
+      ]);
+      const told = /^After · now · content to 0:05 · content from 1$/;
+      await expect(version).toHaveText(told);
+      await expect(version).toHaveAttribute('title', 'the lines of a text break at other places\na frame changed its size with its content');
+      expect(await height()).toBe(plain);
+      expect((await version.boundingBox())!.width).toBeLessThanOrEqual((await page.locator('sectile-lightbox .slide').boundingBox())!.width);
+      await page.keyboard.press('b');
+      await expect(version).toHaveText(/^Before · was 0:04 · content to 0:05 · content from 1$/);
+      expect(await height()).toBe(plain);
+      // With the dimming off there are no remarks.
+      await page.keyboard.press('s');
+      await expect(version).toHaveText('Before · was 0:04');
+      await expect(version).not.toHaveAttribute('title');
+    });
+  }
+
+  test('leaves moved content out of the label when it stayed on the page', async ({ page }) => {
+    await withNotes(page, [moved([8], [])]);
+    await expect(page.getByTestId('lightbox-version')).toHaveText('After · now');
+    await expect(page.getByTestId('lightbox-version')).toHaveAttribute('title', 'content moved between steps of this page');
+  });
+
   test('reports no change between two builds that differ only in metadata', async ({ page }) => {
     await openDeck(page, './?file=deck-meta.pdf');
     const changes = await compareWith(page, 'deck.pdf');

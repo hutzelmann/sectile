@@ -19,11 +19,18 @@ export interface DifftychPair {
   /** Only of a removed page: the later page it would follow, 0 for the start. */
   follows?: number;
   size: { before: PageSize | null; after: PageSize | null };
-  notes: { code: string; text: string }[];
+  notes: DifftychNote[];
   /** Where something changed or only shifted on either page. */
   regions: { before: DifftychRegion[]; after: DifftychRegion[] };
   /** Per side, whether difftych dims the page (`dimmed`) or why not; absent for a missing side. */
   light: { before: string | null; after: string | null };
+}
+
+interface DifftychNote {
+  code: string;
+  text: string;
+  /** Of `moved-to-page`: the pages, from 1, that content went to (`before`) and came from (`after`). */
+  other_pages?: { before: number[]; after: number[] };
 }
 
 interface DifftychRegion {
@@ -69,8 +76,12 @@ const known = <T>(value: unknown, read: (entry: Raw) => T | null): T[] =>
 const regionOf = ({ box, level }: Raw): DifftychRegion | null =>
   numbers(box, 4) && typeof level === 'string' ? { box: box as unknown as SpotlightBox, level } : null;
 
-const noteOf = ({ code, text }: Raw): DifftychPair['notes'][number] | null =>
-  typeof code === 'string' && typeof text === 'string' ? { code, text } : null;
+const pageList = (value: unknown): number[] => (Array.isArray(value) ? value.filter((page) => isCount(page, 1)) : []);
+
+function noteOf({ code, text, other_pages: other }: Raw): DifftychNote | null {
+  if (typeof code !== 'string' || typeof text !== 'string') return null;
+  return isObject(other) ? { code, text, other_pages: { before: pageList(other.before), after: pageList(other.after) } } : { code, text };
+}
 
 const sizeOf = (value: unknown): PageSize | null => (numbers(value, 2) ? [value[0], value[1]] : null);
 
@@ -193,11 +204,34 @@ export function flagsOf(result: DifftychResult, frames: Frames, baseFrames: Fram
 /** Notes that say what was rightly left unmarked, and are not shown. */
 const UNTOLD = new Set(['reference-resolved', 'small-shift']);
 
+/** Content that went or came is told apart, by its pages: the text of difftych counts them its own way. */
+const MOVED = 'moved-to-page';
+
+/** The text of a note without the numbers difftych lists, so that notes of one kind read alike. */
+function wordsOf({ code, text }: DifftychNote): string {
+  if (code === 'renumbered') return 'renumbered';
+  return code === 'frame-grown' ? text.split(':')[0] : text;
+}
+
 /** The notes of a pair as they are shown, each once. */
-function remarks(notes: DifftychPair['notes']): string[] {
-  const told = notes.filter((note) => !UNTOLD.has(note.code));
-  // The text of difftych lists the numbers; that they counted on is enough here.
-  return [...new Set(told.map((note) => `(${note.code === 'renumbered' ? 'renumbered' : note.text})`))];
+function remarks(notes: readonly DifftychNote[]): string[] {
+  return [...new Set(notes.filter((note) => note.code !== MOVED && !UNTOLD.has(note.code)).map(wordsOf))];
+}
+
+/** Pages, from 0, of the other version: where content of a page went to and came from. */
+export interface Moved {
+  /** Pages of the later version. */
+  to: number[];
+  /** Pages of the earlier version. */
+  from: number[];
+}
+
+/** Null without such a note; both lists are empty when it does not name its pages. */
+function movedOf(notes: readonly DifftychNote[]): Moved | null {
+  const found = notes.filter((note) => note.code === MOVED);
+  if (found.length === 0) return null;
+  const pages = (side: 'before' | 'after') => found.flatMap((note) => note.other_pages?.[side] ?? []).map((page) => page - 1);
+  return { to: pages('before'), from: pages('after') };
 }
 
 const boxesOf = (regions: readonly DifftychRegion[], level: string): SpotlightBox[] =>
@@ -208,7 +242,7 @@ export interface Light {
   /** The page of the earlier version, from 0; -1 when the page is new. */
   basePage: number;
   /** What to light, with the sizes the boxes belong to; null where there is nothing to say. */
-  spot: { regions: SpotlightRegions; before: PageSize; after: PageSize } | null;
+  spot: { regions: SpotlightRegions; before: PageSize; after: PageSize; moved: Moved | null } | null;
 }
 
 /** For page `page` (from 0) of the later version. */
@@ -221,5 +255,6 @@ export function lightOf(result: DifftychResult, page: number): Light {
   const notes = remarks(pair.notes);
   const side = (of: 'before' | 'after'): SpotlightSide =>
     ({ boxes: bright[of], moved: boxesOf(pair.regions[of], 'shifted'), notes, whole: pair.light[of] !== 'dimmed' });
-  return { basePage: found!.partner, spot: { regions: { before: side('before'), after: side('after') }, before: then, after: now } };
+  const regions = { before: side('before'), after: side('after') };
+  return { basePage: found!.partner, spot: { regions, before: then, after: now, moved: movedOf(pair.notes) } };
 }

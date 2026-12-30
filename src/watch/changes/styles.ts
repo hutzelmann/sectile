@@ -143,12 +143,17 @@ export const changesStyles = `
     z-index: 1;
     top: 0;
     left: 0;
+    box-sizing: border-box;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     padding: 3px 10px 4px;
     background: var(--_change-changed);
     color: var(--_change-fg);
     font-size: 12px;
     font-weight: 700;
-    pointer-events: none;
+    cursor: default;
   }
   .version.was {
     background: var(--_change-removed);
