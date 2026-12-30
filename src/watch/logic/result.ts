@@ -190,8 +190,15 @@ export function flagsOf(result: DifftychResult, frames: Frames, baseFrames: Fram
   return { status, baseOf, removed };
 }
 
-/** Notes that say what was rightly left unmarked. */
-const UNTOLD = new Set(['renumbered', 'reference-resolved', 'small-shift']);
+/** Notes that say what was rightly left unmarked, and are not shown. */
+const UNTOLD = new Set(['reference-resolved', 'small-shift']);
+
+/** The notes of a pair as they are shown, each once. */
+function remarks(notes: DifftychPair['notes']): string[] {
+  const told = notes.filter((note) => !UNTOLD.has(note.code));
+  // The text of difftych lists the numbers; that they counted on is enough here.
+  return [...new Set(told.map((note) => `(${note.code === 'renumbered' ? 'renumbered' : note.text})`))];
+}
 
 const boxesOf = (regions: readonly DifftychRegion[], level: string): SpotlightBox[] =>
   regions.filter((region) => region.level === level).map((region) => region.box);
@@ -211,7 +218,7 @@ export function lightOf(result: DifftychResult, page: number): Light {
   const { before: then, after: now } = pair?.size ?? { before: null, after: null };
   if (!pair || !then || !now) return { basePage: found?.partner ?? -1, spot: null };
   const bright = { before: boxesOf(pair.regions.before, 'changed'), after: boxesOf(pair.regions.after, 'changed') };
-  const notes = pair.notes.filter((note) => !UNTOLD.has(note.code)).map((note) => `(${note.text})`);
+  const notes = remarks(pair.notes);
   const side = (of: 'before' | 'after'): SpotlightSide =>
     ({ boxes: bright[of], moved: boxesOf(pair.regions[of], 'shifted'), notes, whole: pair.light[of] !== 'dimmed' });
   return { basePage: found!.partner, spot: { regions: { before: side('before'), after: side('after') }, before: then, after: now } };

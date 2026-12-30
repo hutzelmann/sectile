@@ -71,7 +71,9 @@ The menu in the bar says what the pages are measured against:
 
 - Pages are matched by what is on them, not by position or label: one inserted page does not
   flag all that follow, and a page that was split is found.
-- Page numbers that moved on and renumbered citations do not count.
+- Page numbers that moved on, renumbered citations and the numbers of a list that counted on
+  behind an added or removed item do not count. On a changed page they are told as
+  "renumbered".
 - A page on which content only shifted, pushed down or come from the page before, is not
   flagged.
 - Drawings and images are compared exactly: a page whose image was only stored anew, in another

@@ -117,13 +117,19 @@ Remarks of the tool SHALL show with the version tag.
 
 From a difftych result, the boxes marked changed are bright and those marked shifted half lit,
 and the earlier page shown is the partner of the page shown. The notes of the pair show with the
-version tag, without those that say what was rightly left unmarked. A version of a page is dimmed only when the
+version tag, a note `renumbered` as the one word "renumbered", once; the notes
+`reference-resolved` and `small-shift` are left out. A version of a page is dimmed only when the
 result says so for that side (`light` is `dimmed`); the viewer measures nothing of its own.
 
 #### Scenario: Most of a page
 - **WHEN** the result says that changes light most of a page of the pair (`mostly-lit`,
   `other-mostly-lit`)
 - **THEN** nothing is dimmed
+
+#### Scenario: Numbers that counted on
+- **WHEN** a changed page has a note `renumbered`
+- **THEN** the version tag says "(renumbered)", and a page whose numbers only counted on is not
+  flagged
 
 #### Scenario: Nothing to single out
 - **WHEN** the tool says that most of the page changed, that the page has no counterpart, or

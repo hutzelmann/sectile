@@ -108,7 +108,7 @@ describe('the light on a changed page', () => {
     })]);
     const { basePage, spot } = lightOf(found, 0);
     expect(basePage).toBe(0);
-    expect(spot!.regions.before).toEqual({ boxes: [], moved: [[1, 2, 3, 4]], notes: ['(content went to page 2)'], whole: false });
+    expect(spot!.regions.before).toEqual({ boxes: [], moved: [[1, 2, 3, 4]], notes: ['(content went to page 2)', '(renumbered)'], whole: false });
     expect(spot!.regions.after.boxes).toEqual([[5, 6, 7, 8]]);
     expect([spot!.before, spot!.after]).toEqual([[360, 270], [360, 270]]);
   });
@@ -124,6 +124,23 @@ describe('the light on a changed page', () => {
     expect(whole({ before: 'other-mostly-lit', after: 'mostly-lit' })).toEqual([true, true]);
     expect(whole({ before: 'no-mark', after: 'no-mark' })).toEqual([true, true]);
     expect(whole({ before: null, after: null })).toEqual([true, true]);
+  });
+
+  it('says renumbered once and briefly, and leaves out what is not worth a word', () => {
+    const notes = [
+      { code: 'renumbered', text: 'page numbers moved on: 3 → 4' },
+      { code: 'renumbered', text: 'numbers of a list counted on: 1 → 2, 2 → 3' },
+      { code: 'reference-resolved', text: 'a reference was resolved' },
+      { code: 'small-shift', text: 'something moved by 1.3 pt left, less than the limit' },
+      { code: 'reflowed', text: 'the lines of a text break at other places' },
+    ];
+    const { spot } = lightOf(result(1, 1, [], [pair(1, 1, 'changed', { notes })]), 0);
+    expect(spot!.regions.after.notes).toEqual(['(renumbered)', '(the lines of a text break at other places)']);
+  });
+
+  it('flags no page that was only renumbered', () => {
+    const found = result(1, 1, [], [pair(1, 1, 'unchanged', { notes: [{ code: 'renumbered', text: 'page numbers moved on: 3 → 4' }] })]);
+    expect(statusOf(found, slides(1), slides(1))).toEqual(['same']);
   });
 
   it('has nothing to say of an added page and of a page that stayed', () => {
