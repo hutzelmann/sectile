@@ -41,7 +41,7 @@ many were taken from the store.
 With a key, the text and the links of each page SHALL be kept once read and SHALL be taken from
 the store on a later visit; the search and the relations are then complete without reading the
 text of the PDF again. With `base-cache-key`, the same SHALL hold for the version compared
-with, together with the small pictures the comparison takes of its slides. The property
+with, for what an extension reads of it, small pictures of its slides included. The property
 `readings` SHALL tell how many pages were read and how many were taken from the store.
 
 #### Scenario: Search at once
@@ -50,9 +50,9 @@ with, together with the small pictures the comparison takes of its slides. The p
 
 #### Scenario: Comparison at once
 - **WHEN** `deck-v2.pdf` with the key `B` was compared with `deck.pdf` under the base key `A`,
-  and the page is opened again with both keys
-- **THEN** no page of either PDF is read or rendered for the comparison, and the counts are
-  "2 changed, 1 new, 1 moved, 1 removed"
+  and the page is opened again the same way
+- **THEN** no page of either PDF is read or rendered anew, and the counts are those of the first
+  visit
 
 ### Requirement: A bound on what is kept
 What is kept SHALL stay below a bound, 500 MB unless the host page sets another. When more is

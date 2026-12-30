@@ -192,23 +192,17 @@ touch .building && ./build.sh; rm .building
 
 This interface is experimental and may change in a later version.
 
-In your own page, the comparison is an extension of the viewer, in `watch.js` beside
-`sectile.js`, where [`sectile embed`](embedding.md) puts both:
+In your own page, the changes are an extension of the viewer, in `watch.js` beside
+`sectile.js`, where [`sectile embed`](embedding.md) puts both. Nothing is compared in the
+browser: your page hands the extension what [difftych](#changed-pages-need-difftych) (0.2.0 or
+later) wrote of the two versions, so a site whose PDFs change makes that result when it builds
+them.
 
 ```js
 import './sectile/sectile.js'; // the paths from a page beside the folder "sectile"
 import { changes } from './sectile/watch.js';
 
 const viewer = document.querySelector('sectile-viewer');
-const compare = viewer.use(changes());
-compare.base = 'slides-before.pdf';
-```
-
-Without more, the viewer compares the text and a small picture of each page itself.
-`changes({ compare })` takes a function that returns what `difftych compare` (0.2.0 or later)
-wrote of the version in `base` and the PDF shown, and flags from that:
-
-```js
 const compare = viewer.use(changes({
   // Made beforehand: difftych compare slides-before.pdf slides.pdf > slides.changes.json
   compare: () => fetch('slides.changes.json').then((answer) => answer.json()),
@@ -216,19 +210,19 @@ const compare = viewer.use(changes({
 compare.base = 'slides-before.pdf'; // still needed: for Before and After
 ```
 
+The function is called with `{ url, base }`, the addresses of the PDF shown and of the earlier
+one. Without `compare`, or while `base` is `null`, nothing is compared and nothing is loaded.
+
 | Member | Meaning |
 |---|---|
-| `base` | The address of an earlier version of the same PDF, or `null`: nothing is compared. |
+| `base` | The address of an earlier version of the same PDF, or `null`. |
 | `baseCacheKey` | As `cache-key`, for the version in `base`. |
 | `only` | Show only the pages that changed, are new or moved. |
 | `result` (read only) | The detail of the last `changes` event, or `null`. |
 
-`changes({ normalize })` takes a function from a page's text to the text that is compared. It
-replaces the masking of citation numbers. It has no effect with `compare`.
-
 | Event | Detail | When |
 |---|---|---|
-| `changes` | `{ counts, changed, added, moved, removed, base, complete, mostlyChanged }` | The comparison has a result: page labels, and for `removed` `{ label, title, after }`. It fires for the text (`complete: false`) and again when the pictures are compared too; with `compare`, once. |
+| `changes` | `{ counts, changed, added, moved, removed, base, complete, mostlyChanged }` | The result is shown: page labels, and for `removed` `{ label, title, after }`. `complete` is always true. |
 
 Elements with `slot="changes-start"` and `slot="changes-actions"` appear at the start and the end
 of the bar. Several PDFs shown as one are not compared. Without the viewer, see

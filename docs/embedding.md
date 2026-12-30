@@ -292,18 +292,6 @@ model.headings; // level, title, parent, frames
 
 `sectile/core` is the same without PDF.js: `buildModel` from plain data, layout and search.
 
-`sectile/watch` compares two versions by their titles and text. It is experimental and may
-change in a later version.
-
-```js
-import { extractFrameText } from 'sectile/reader';
-import { diffSlides, slideSignatures, summarizeChanges } from 'sectile/watch';
-
-const texts = async (doc, model) => Promise.all(model.frames.map((frame) => extractFrameText(doc, frame.pages)));
-const diff = diffSlides(
-  slideSignatures(oldModel.frames, await texts(oldDoc, oldModel)),
-  slideSignatures(model.frames, await texts(doc, model)),
-);
-diff.status;                                             // per card: same, changed, added, moved
-summarizeChanges(diff, model.frames, oldModel.frames);   // counts and page labels
-```
+To tell what changed between two versions of a PDF, run
+[difftych](watch.md#changed-pages-need-difftych); `sectile/watch`, which is experimental, shows
+its result in the viewer ([how](watch.md#compare-with-an-earlier-version)).

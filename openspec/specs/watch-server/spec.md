@@ -50,17 +50,6 @@ build: nothing is kept and nothing announced.
 - **WHEN** a build writes the PDF anew with the bytes it had
 - **THEN** no build is counted and the page does not reload
 
-### Requirement: Spotlight program
-With `--spotlight <program>`, the server SHALL answer the page's question where a page of the
-state shown differs from a page of the state compared with, by calling the program as
-`<program> regions <before.pdf> <page> <page> <after.pdf> <page> <page>` on its copies of the
-two states and passing on its JSON answer. It SHALL remember answers for the same bytes and
-pages. Without the option the page SHALL NOT offer the spotlight.
-
-#### Scenario: Asked twice
-- **WHEN** the reader opens the same changed slide twice
-- **THEN** the program runs once
-
 ### Requirement: Resetting the earlier states
 The menu of what to compare with SHALL end with "Forget earlier builds", which forgets the
 earlier states of the PDF shown: its builds and the state marked as seen are deleted, and the

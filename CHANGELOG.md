@@ -16,8 +16,27 @@
   found, and what only shifted on a page is not flagged. A page whose image was only stored anew
   counts as changed.
 - Before and After dim what did not change, without a program of your own for it.
-- For pages that embed the comparison: `changes({ compare })` flags from a difftych result, and
-  `sectile/watch` exports `readResult` and `flagsOf`.
+
+**Gone, if you started `sectile watch` with `--spotlight`**
+
+- The option `--spotlight <program>` is gone and now counts as unknown: leave it out, and
+  install difftych. Your program is no longer called; the server's address `spotlight` is gone
+  with it.
+
+**Gone, if you embed the comparison** (experimental)
+
+- sectile no longer compares PDFs itself, and `changes()` alone shows nothing: make a result with
+  `difftych compare <before.pdf> <after.pdf>` and hand it over with `changes({ compare })`, see
+  [Compare with an earlier version](docs/watch.md#compare-with-an-earlier-version).
+- `changes({ normalize })` and the member `spotlight` of the extension are gone. difftych says
+  itself what counts and what is dimmed.
+- `sectile/watch` no longer exports `diffSlides`, `slideSignatures`, `normalizeText`,
+  `maskCitations`, `labelTokens`, `textSimilarity`, `withVisualChanges`, `SIMILARITY_THRESHOLD`
+  and `readSpotlight`, nor the types that went with them (`SlideSignature`, `SpotlightProvider`,
+  `SpotlightRequest`). It exports `readResult` and `flagsOf`, which read a difftych result.
+- `carryOver`, `pictureSignature`, `picturesDiffer`, `PICTURE_GRID` and `PICTURE_TOLERANCE` come
+  from `sectile/core` only.
+- In the event `changes`, `complete` is always true, and it fires once.
 
 ## 0.2.0
 

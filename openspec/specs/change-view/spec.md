@@ -8,16 +8,16 @@ when much changed, and can be handed on as a page range.
 ## Requirements
 
 ### Requirement: Base version
-The viewer SHALL accept the address of an earlier version of its PDF (`base`). It SHALL load and
-compare it in the background, after the slides of the current PDF are shown. Without a base the
-viewer SHALL show nothing of the comparison and SHALL load nothing for it. Changing the base
-SHALL compare anew without loading the current PDF again. A page MAY hand the extension a
-function that brings a difftych result of the two versions; then the viewer SHALL set the flags
-from that result and SHALL compare neither text nor pictures.
+The extension SHALL accept the address of an earlier version of its PDF (`base`) and, when it is
+made, a function that brings a difftych result of the two versions. With both, the viewer SHALL
+load the earlier version in the background, after the slides of the current PDF are shown, and
+set the flags from the result; it SHALL compare neither text nor pictures itself. Without a base
+or without the function the viewer SHALL show nothing of the comparison and SHALL load nothing
+for it. Changing the base SHALL compare anew without loading the current PDF again.
 
 #### Scenario: A result brought
 - **WHEN** the function answers with the result of the two versions
-- **THEN** the counts appear at once and `complete` is true
+- **THEN** the counts appear and `complete` is true
 
 #### Scenario: No comparison to be had
 - **WHEN** the function fails, or its answer belongs to other files
@@ -27,10 +27,9 @@ from that result and SHALL compare neither text nor pictures.
 - **WHEN** the viewer shows a PDF and no base is set
 - **THEN** no changes bar and no flag is visible and only that PDF is requested
 
-#### Scenario: Base set later
-- **WHEN** a host sets the base after the deck is shown
-- **THEN** the counts appear, first by text and then with the pictures, and the deck is not
-  loaded again
+#### Scenario: No result brought
+- **WHEN** the extension is made without the function and a base is set
+- **THEN** no changes bar and no flag is visible and only the PDF shown is requested
 
 #### Scenario: Base cannot be read
 - **WHEN** the base address answers with an error
@@ -108,42 +107,36 @@ have no such switch. A slide SHALL open in its current version.
 - **THEN** there is no switch and the current slide is shown
 
 ### Requirement: Spotlight on what changed
-When the flags come from a difftych result, or the host provides a way to tell where a changed
-slide differs from its earlier version (`spotlight`, which then wins), the lightbox SHALL dim what did not change, in both versions: changed places
-stay as rendered, places that only moved are lit half, the rest is dimmed, with soft edges.
-It SHALL be on whenever the page is opened; the reader SHALL be able to turn it off and on
-(key `S`) for the visit.
-Remarks of the tool SHALL show with the version tag.
+On a changed slide the lightbox SHALL dim what did not change, in both versions, as the difftych
+result says: the boxes marked changed stay as rendered, those marked shifted are lit half, the
+rest is dimmed, with soft edges. A version of a page is dimmed only when the result says so for
+that side (`light` is `dimmed`) and marks a place on it; the viewer measures nothing of its own.
+The dimming SHALL be on whenever the page is opened; the reader SHALL be able to turn it off and
+on (key `S`) for the visit. Where neither version of the page would be dimmed, there SHALL be no
+control for it.
 
-From a difftych result, the boxes marked changed are bright and those marked shifted half lit,
-and the earlier page shown is the partner of the page shown. The notes of the pair show with the
+The earlier page shown is the partner of the page shown. The notes of the pair show with the
 version tag, a note `renumbered` as the one word "renumbered", once; the notes
-`reference-resolved` and `small-shift` are left out. A version of a page is dimmed only when the
-result says so for that side (`light` is `dimmed`); the viewer measures nothing of its own.
+`reference-resolved` and `small-shift` are left out.
 
 #### Scenario: Most of a page
 - **WHEN** the result says that changes light most of a page of the pair (`mostly-lit`,
   `other-mostly-lit`)
 - **THEN** nothing is dimmed
 
+#### Scenario: Nothing to dim
+- **WHEN** the result dims neither version of the page shown
+- **THEN** the lightbox offers Before and After and no control for dimming
+
 #### Scenario: Numbers that counted on
 - **WHEN** a changed page has a note `renumbered`
 - **THEN** the version tag says "(renumbered)", and a page whose numbers only counted on is not
   flagged
 
-#### Scenario: Nothing to single out
-- **WHEN** the tool says that most of the page changed, that the page has no counterpart, or
-  that it found nothing
-- **THEN** nothing is dimmed
-
 #### Scenario: One new line
 - **WHEN** a slide gained one line and the reader opens it in the lightbox
 - **THEN** the current version shows that line bright and the rest dimmed, and the earlier
   version shows a bright spot where the line went in
-
-#### Scenario: No tool
-- **WHEN** there is no difftych result and the host provides no such way
-- **THEN** before and after show as rendered and there is no spotlight control
 
 ### Requirement: Calm when most changed
 When more than a third of the slides are changed, new or moved, the bar SHALL say that most of
@@ -157,8 +150,8 @@ changes" is on.
 
 ### Requirement: Telling the host
 The viewer SHALL fire an event `changes` with the counts and the page labels per status when a
-comparison has a result, and SHALL offer the same as a read-only property. The event SHALL say
-whether the pictures are compared yet. A host page SHALL be able to put its own controls at the
+comparison has a result, and SHALL offer the same as a read-only property. Its `complete` SHALL
+be true. A host page SHALL be able to put its own controls at the
 end of the bar.
 
 #### Scenario: Event
@@ -204,24 +197,14 @@ host's writes. A page that never writes it SHALL see the bar as before.
 ### Requirement: The comparison is an extension of the watch part
 The comparison with an earlier version SHALL be the optional extension `changes`, delivered with
 the watch part and usable without the watch server. The object that `use(changes())` returns
-SHALL carry `base`, `baseCacheKey`, `only` (was `changesOnly`), `spotlight` and `result` (was
-`changes`). The event `changes` SHALL fire on the viewer element as before. Every other
+SHALL carry `base`, `baseCacheKey`, `only` (was `changesOnly`) and `result` (was `changes`). The event `changes` SHALL fire on the viewer element as before. Every other
 requirement of this capability SHALL hold for a viewer on which the extension is installed.
 
 #### Scenario: Installed by any page
-- **WHEN** a page that is not served by `sectile watch` installs the extension and sets `base`
-  to the address of another PDF
+- **WHEN** a page that is not served by `sectile watch` installs the extension with a function
+  that brings a result, and sets `base` to the address of the other PDF
 - **THEN** the changed slides are flagged and the bar shows the counts
 
 #### Scenario: Not installed
 - **WHEN** no page installs it
 - **THEN** the viewer never loads a second PDF and the element has no `base` member
-
-### Requirement: What counts as the same text can be replaced
-The extension SHALL take a function that normalises the text of a slide before texts are
-compared. Without one it SHALL mask citation numbers and drop page labels as before.
-
-#### Scenario: Citations kept
-- **WHEN** the extension is made with a function that returns the text unchanged, and a slide
-  differs from its earlier version only in `[3]` against `[4]`
-- **THEN** the slide is flagged as changed
