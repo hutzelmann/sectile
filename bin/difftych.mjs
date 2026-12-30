@@ -5,7 +5,7 @@ import { statSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 /** The oldest version sectile works with. The format version of a result is the promise for later ones. */
-const LEAST_VERSION = [0, 1, 1];
+const LEAST_VERSION = [0, 2, 0];
 const FORMAT = 'difftych-result';
 const FORMAT_VERSION = 1;
 const MEGABYTE = 1024 * 1024;

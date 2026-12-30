@@ -66,6 +66,6 @@ async function compare([before, after, ...rest]) {
 }
 
 const [command, ...args] = process.argv.slice(2);
-if (command === '--version') process.stdout.write('difftych 0.1.1\n');
+if (command === '--version') process.stdout.write('difftych 0.2.0\n');
 else if (command === 'compare') await compare(args);
 else fail(`unknown command ${command}`);

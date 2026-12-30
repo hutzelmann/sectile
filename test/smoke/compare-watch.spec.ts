@@ -67,7 +67,7 @@ test.describe('sectile watch comparing builds', () => {
 
   test('answers what difftych wrote, and runs it once for the same states', async () => {
     await watching(async ({ origin, pdf, output, runs, compare }) => {
-      expect(output()).toContain('comparing builds with difftych 0.1.1');
+      expect(output()).toContain('comparing builds with difftych 0.2.0');
       await rebuild(origin, pdf);
       const [first, second] = await Promise.all([compare(), compare()]);
       expect([first.status, second.status]).toEqual([200, 200]);

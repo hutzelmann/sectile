@@ -52,7 +52,7 @@ jobs:
     concurrency: { group: "difftych-${{ github.ref }}-${{ github.event_name }}", cancel-in-progress: true }
     # The first run of a version of difftych builds it from source.
     timeout-minutes: 20
-    env: { DIFFTYCH: v0.1.1, SECTILE_DIFFTYCH_REQUIRED: "1" }
+    env: { DIFFTYCH: v0.2.0, SECTILE_DIFFTYCH_REQUIRED: "1" }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

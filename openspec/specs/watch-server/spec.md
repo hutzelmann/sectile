@@ -119,7 +119,7 @@ they are compared; the flags and the counts follow when difftych is done.
   1 removed" with the time of the build, and `2:06` is flagged
 
 ### Requirement: Comparing builds with difftych
-The server SHALL compare two states of a PDF with the program difftych, version 0.1.1 or
+The server SHALL compare two states of a PDF with the program difftych, version 0.2.0 or
 later: the one `--difftych <program>` names, else the one the environment variable
 `SECTILE_DIFFTYCH` names, else `difftych` in `PATH`. A named path that is no file SHALL keep
 the server from starting. It SHALL ask for the version once at the start and SHALL say on the

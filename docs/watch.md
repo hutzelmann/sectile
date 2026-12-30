@@ -19,11 +19,11 @@ program of its own, built from source with [Rust](https://rustup.rs) 1.92 or new
 on Linux only:
 
 ```sh
-cargo install --git https://github.com/hutzelmann/difftych --tag v0.1.1 --locked difftych-cli
+cargo install --git https://github.com/hutzelmann/difftych --tag v0.2.0 --locked difftych-cli
 ```
 
 `watch` takes, in this order, the program that `--difftych <program>` names, the one the
-environment variable `SECTILE_DIFFTYCH` names, or `difftych` in `PATH`. It needs version 0.1.1
+environment variable `SECTILE_DIFFTYCH` names, or `difftych` in `PATH`. It needs version 0.2.0
 or later and says on the terminal whether it compares.
 
 Without difftych, `watch` still follows your builds and shows the new pages. No page is flagged,
@@ -149,8 +149,8 @@ compare.base = 'slides-before.pdf';
 ```
 
 Without more, the viewer compares the text and a small picture of each page itself.
-`changes({ compare })` takes a function that returns what `difftych compare` wrote of the version
-in `base` and the PDF shown, and flags from that:
+`changes({ compare })` takes a function that returns what `difftych compare` (0.2.0 or later)
+wrote of the version in `base` and the PDF shown, and flags from that:
 
 ```js
 const compare = viewer.use(changes({

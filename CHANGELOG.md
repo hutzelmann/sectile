@@ -3,9 +3,9 @@
 ## Unreleased
 
 - `sectile watch` compares builds with [difftych](https://github.com/hutzelmann/difftych), a
-  program of its own that you install; see
-  [Changed pages need difftych](docs/watch.md#changed-pages-need-difftych). Without it the builds
-  are followed and no page is flagged.
+  program of its own that you install, version 0.2.0
+  or later; see [Changed pages need difftych](docs/watch.md#changed-pages-need-difftych).
+  Without it the builds are followed and no page is flagged.
 - New options `--difftych <program>` and `--compare-limit <s>`; the environment variable
   `SECTILE_DIFFTYCH`.
 - Flags are truer: page numbers that moved on do not count, split pages are found, and what only

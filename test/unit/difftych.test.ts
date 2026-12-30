@@ -57,10 +57,10 @@ const alive = (line: string) => {
 
 describe('finding difftych', () => {
   it('takes the option, then SECTILE_DIFFTYCH, then PATH', async () => {
-    const [option, variable] = [versioned('0.1.1'), versioned('0.2.0')];
+    const [option, variable] = [versioned('0.2.0'), versioned('0.3.0')];
     const found = await findDifftych(option, { SECTILE_DIFFTYCH: variable });
-    expect(found).toEqual({ program: option, reason: null, line: 'comparing builds with difftych 0.1.1' });
-    expect((await findDifftych(null, { SECTILE_DIFFTYCH: variable })).line).toBe('comparing builds with difftych 0.2.0');
+    expect(found).toEqual({ program: option, reason: null, line: 'comparing builds with difftych 0.2.0' });
+    expect((await findDifftych(null, { SECTILE_DIFFTYCH: variable })).line).toBe('comparing builds with difftych 0.3.0');
     const missing = await findDifftych(null, {});
     // What PATH holds depends on the machine that runs the tests.
     expect(missing.program === 'difftych' || missing.reason === 'difftych is not installed').toBe(true);
@@ -85,10 +85,10 @@ describe('finding difftych', () => {
   });
 
   it('does not take an older version', async () => {
-    for (const version of ['0.1.0', '0.0.9']) {
+    for (const version of ['0.1.1', '0.1.0', '0.0.9']) {
       expect(await findDifftych(versioned(version), {})).toEqual({
-        program: null, reason: `difftych ${version} is older than 0.1.1`,
-        line: `difftych ${version} is older than 0.1.1, which sectile needs: changed pages are not flagged.`,
+        program: null, reason: `difftych ${version} is older than 0.2.0`,
+        line: `difftych ${version} is older than 0.2.0, which sectile needs: changed pages are not flagged.`,
       });
     }
     expect((await findDifftych(versioned('1.0.0'), {})).reason).toBeNull();
