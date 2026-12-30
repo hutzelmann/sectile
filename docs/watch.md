@@ -9,7 +9,25 @@ node bin/sectile.mjs watch deck.pdf --port 4300 --open   # one file
 node bin/sectile.mjs watch build --base released         # also compare with released/<name>.pdf
 ```
 
-Build sectile first, see [Install](../README.md#install).
+Build sectile first, see [Install](../README.md#install). To flag what changed, `watch` also
+needs the program [difftych](#changed-pages-need-difftych).
+
+## Changed pages need difftych
+
+[difftych](https://github.com/hutzelmann/difftych) compares two PDFs, page by page. It is a
+program of its own, built from source with [Rust](https://rustup.rs) 1.92 or newer, and tested
+on Linux only:
+
+```sh
+cargo install --git https://github.com/hutzelmann/difftych --tag v0.1.1 --locked difftych-cli
+```
+
+`watch` takes, in this order, the program that `--difftych <program>` names, the one the
+environment variable `SECTILE_DIFFTYCH` names, or `difftych` in `PATH`. It needs version 0.1.1
+or later and says on the terminal whether it compares.
+
+Without difftych, `watch` still follows your builds and shows the new pages. No page is flagged,
+and the bar says so.
 
 ## The list of the folder
 
@@ -27,11 +45,13 @@ Choose a PDF, or "Follow latest build", which always shows the PDF built last.
 ## A PDF and its rebuilds
 
 When the PDF is rebuilt, the page takes the new version and keeps zoom, place, selection, search
-and folded sections. A note says what the build did ("Rebuilt: 3 changed, 1 new"), and the pages
-are flagged on their cards and in the map. A bar under the toolbar has the counts, "Only
-changes", previous and next change, and "Select", the range of all changed pages.
+and folded sections. The new pages show at once; when difftych is done, a note says what the
+build did ("Rebuilt: 3 changed, 1 new"), and the pages are flagged on their cards and in the map.
+A bar under the toolbar has the counts, "Only changes", previous and next change, and "Select",
+the range of all changed pages.
 
-Double-click a changed page and press `B` to see it before and after.
+Double-click a changed page and press `B` to see it before and after. What did not change is
+dimmed, what only shifted is half lit; `S` turns that off and on.
 
 The toolbar begins with the way back to the list and a menu of the folder's PDFs.
 
@@ -49,11 +69,14 @@ The menu in the bar says what the pages are measured against:
 
 ## What counts as a change
 
-- Pages are matched by title and text, not by position or label: one inserted page does not flag
-  all that follow.
-- Renumbered citations do not count: `[41]` that became `[42]` is no change, `[41]` that became
-  `[41, 42]` is one.
-- Pages with equal text are compared by a small rendering, which finds a replaced figure.
+- Pages are matched by what is on them, not by position or label: one inserted page does not
+  flag all that follow, and a page that was split is found.
+- Page numbers that moved on and renumbered citations do not count.
+- A page on which content only shifted, pushed down or come from the page before, is not
+  flagged.
+- Drawings and images are compared exactly: a page whose image was only stored anew, in another
+  size or quality, counts as changed.
+- A page built up in steps is changed when one of its steps is, or when a step came or went.
 - When more than a third of the pages changed, flags show only under "Only changes".
 
 ## What is a build
@@ -83,7 +106,7 @@ only and never writes into the watched folder or the base folder.
 | `--busy <file>` | a file that exists while a build runs | |
 | `--difftych <program>` | the program that compares two builds; without it changed pages are not flagged | `SECTILE_DIFFTYCH`, else `difftych` in `PATH` |
 | `--compare-limit <s>` | the most seconds one comparison may take | 60 |
-| `--spotlight <program>` | a program that finds where two pages differ; Before and After then dim the rest. Its interface: `sectile watch --help` | |
+| `--spotlight <program>` | a program that says instead of difftych where two pages differ, for the dimming in Before and After. Its interface: `sectile watch --help` | |
 | `--kinds <list>` | the order of the kinds on a shelf, comma-separated; `lecture` is a ready list | alphabetical |
 | `--title <name>` | the name of the list | the git repository, else the folder |
 
@@ -125,20 +148,32 @@ const compare = viewer.use(changes());
 compare.base = 'slides-before.pdf';
 ```
 
+Without more, the viewer compares the text and a small picture of each page itself.
+`changes({ compare })` takes a function that returns what `difftych compare` wrote of the version
+in `base` and the PDF shown, and flags from that:
+
+```js
+const compare = viewer.use(changes({
+  // Made beforehand: difftych compare slides-before.pdf slides.pdf > slides.changes.json
+  compare: () => fetch('slides.changes.json').then((answer) => answer.json()),
+}));
+compare.base = 'slides-before.pdf'; // still needed: for Before and After
+```
+
 | Member | Meaning |
 |---|---|
 | `base` | The address of an earlier version of the same PDF, or `null`: nothing is compared. |
 | `baseCacheKey` | As `cache-key`, for the version in `base`. |
 | `only` | Show only the pages that changed, are new or moved. |
 | `result` (read only) | The detail of the last `changes` event, or `null`. |
-| `spotlight` | A function that returns where a pair of pages differs, to dim the rest; `null`: no button. |
+| `spotlight` | A function that returns where a pair of pages differs, to dim the rest; `null`: what a difftych result says, else no button. |
 
 `changes({ normalize })` takes a function from a page's text to the text that is compared. It
-replaces the masking of citation numbers.
+replaces the masking of citation numbers. It has no effect with `compare`.
 
 | Event | Detail | When |
 |---|---|---|
-| `changes` | `{ counts, changed, added, moved, removed, base, complete, mostlyChanged }` | The comparison has a result: page labels, and for `removed` `{ label, title, after }`. It fires for the text (`complete: false`) and again when the pictures are compared too. |
+| `changes` | `{ counts, changed, added, moved, removed, base, complete, mostlyChanged }` | The comparison has a result: page labels, and for `removed` `{ label, title, after }`. It fires for the text (`complete: false`) and again when the pictures are compared too; with `compare`, once. |
 
 Elements with `slot="changes-start"` and `slot="changes-actions"` appear at the start and the end
 of the bar. Several PDFs shown as one are not compared. Without the viewer, see

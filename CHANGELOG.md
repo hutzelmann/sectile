@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- `sectile watch` compares builds with [difftych](https://github.com/hutzelmann/difftych), a
+  program of its own that you install; see
+  [Changed pages need difftych](docs/watch.md#changed-pages-need-difftych). Without it the builds
+  are followed and no page is flagged.
+- New options `--difftych <program>` and `--compare-limit <s>`; the environment variable
+  `SECTILE_DIFFTYCH`.
+- Flags are truer: page numbers that moved on do not count, split pages are found, and what only
+  shifted on a page is not flagged. A page whose image was only stored anew counts as changed.
+- Before and After dim what did not change, without a program of your own for it.
+- For pages that embed the comparison: `changes({ compare })` flags from a difftych result, and
+  `sectile/watch` exports `readResult` and `flagsOf`.
+
 ## 0.2.0
 
 The first public version. sectile shows every page of a PDF at once, as a zoomable grid of page

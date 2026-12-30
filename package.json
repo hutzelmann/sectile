@@ -80,7 +80,7 @@
     "test:change": "npm run check && npm test && node scripts/tiers.mjs change",
     "test:merge": "npm run check && npm test && node scripts/tiers.mjs merge",
     "test:full": "npm run check && npm test && node scripts/tiers.mjs full",
-    "record": "npm run build && SECTILE_DIFFTYCH_RECORD=${SECTILE_DIFFTYCH_RECORD:-difftych} playwright test watch changes kept --project=chromium --workers=4",
+    "record": "npm run fixtures && npm run build && export SECTILE_DIFFTYCH_RECORD=${SECTILE_DIFFTYCH_RECORD:-difftych} && node test/fixtures/difftych.mjs compare test/fixtures/out/deck.pdf test/fixtures/out/deck-v2.pdf > /dev/null && node test/fixtures/difftych.mjs compare test/fixtures/out/deck.pdf test/fixtures/out/deck-meta.pdf > /dev/null && playwright test watch --project=chromium --workers=4",
     "serve": "node test/serve.mjs",
     "decks": "node test/decks.mjs",
     "picture": "node scripts/picture.mjs"

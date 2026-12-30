@@ -40,6 +40,17 @@ spec files and `--project` after `--`.
 - What follows `--` goes to Playwright: `npm run test:merge -- --workers=4`. A second run beside
   another needs its own port: `SECTILE_PORT=4190 npm run test:change`.
 
+## difftych in the tests
+
+`sectile watch` compares with [difftych](docs/watch.md#changed-pages-need-difftych). The tests
+need none: `test/fixtures/difftych.mjs` stands in for it and prints results recorded in
+`test/fixtures/difftych/`. After a change of a fixture or of the version of difftych, empty that
+folder and run `npm run record` with difftych installed: it records what the tests meet.
+
+With difftych installed (or named in `SECTILE_DIFFTYCH`), `test/unit/recorded.test.ts` holds
+the recorded results to what it writes, and `test/smoke/real-watch.spec.ts` runs it; without it
+both are skipped, unless `SECTILE_DIFFTYCH_REQUIRED=1`.
+
 ## Looking at it
 
 After `npm ci`, make the fixture PDFs and the built files once: `npm run fixtures`, then

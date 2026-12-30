@@ -70,7 +70,8 @@ over HTTP ([details](docs/embedding.md)):
 ```
 
 **Keep a PDF open while you build it.** This prints an address whose page follows your builds
-and flags the pages each build changed ([details](docs/watch.md)):
+and, with the program [difftych](docs/watch.md#changed-pages-need-difftych), flags the pages each
+build changed ([details](docs/watch.md)):
 
 ```sh
 node bin/sectile.mjs watch path/to/slides.pdf
