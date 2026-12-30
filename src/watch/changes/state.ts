@@ -70,6 +70,8 @@ export class ChangesState {
   found: DifftychResult | null = null;
   /** Why the last comparison failed. */
   failure = '';
+  /** True when it failed because the earlier version could not be read. */
+  unreadable = false;
   readonly #normalize: ((text: string) => string) | undefined;
   readonly #compare: Compare | undefined;
 
@@ -137,6 +139,7 @@ export class ChangesState {
       const cursor = this.cursor === null ? -1 : target[this.cursor] ?? -1;
       this.cursor = cursor >= 0 ? cursor : null;
     }
+    this.unreadable = false;
     this.phase = this.base && !this.several ? 'waiting' : 'off';
     if (deck) void this.compare();
   }
@@ -200,8 +203,13 @@ export class ChangesState {
 
   /** The earlier version is opened for its model; what changed is told by the result. */
   async #byResult(deck: Deck, url: string, live: () => boolean, compare: Compare): Promise<void> {
-    const [value, base] = await Promise.all([compare({ url: deck.sources[0].url, base: url }), this.#openBase(url, live)]);
-    if (!base || !live()) return;
+    const [asked, opened] = await Promise.allSettled([compare({ url: deck.sources[0].url, base: url }), this.#openBase(url, live)]);
+    if (!live()) return;
+    this.unreadable = opened.status === 'rejected';
+    if (opened.status === 'rejected') throw opened.reason;
+    if (asked.status === 'rejected') throw asked.reason;
+    const [value, base] = [asked.value, opened.value];
+    if (!base) return;
     const result = readResult(value);
     const diff = result && flagsOf(result, deck.model.frames, base.model.frames);
     if (!diff) throw new Error(result ? 'The result belongs to other files.' : 'This is no result of difftych.');
