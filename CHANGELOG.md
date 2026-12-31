@@ -1,33 +1,34 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
-- A very long run of spaces or other separators in a PDF, a file name or a sections file no
-  longer freezes the page.
-- Web page: while PDFs are being read, a press is no longer lost and an open menu of a card no
-  longer moves under the pointer. A card dragged lands where the bar showed it would.
-- With a `cache-key`, as under `sectile watch`, a browser storage that never answers no longer
-  keeps the pages from being shown: after a few seconds they are, without it.
-- `sectile watch` compares builds with [difftych](https://github.com/hutzelmann/difftych), a
-  program of its own that you install, version 0.2.0
-  or later; see [Changed pages need difftych](docs/watch.md#changed-pages-need-difftych).
-  Without it the builds are followed and no page is flagged.
-- New options `--difftych <program>` and `--compare-limit <s>`; the environment variable
-  `SECTILE_DIFFTYCH`.
+sectile no longer compares PDFs itself. To flag changed pages, `sectile watch` now needs the
+program [difftych](https://github.com/hutzelmann/difftych), and the option `--spotlight` and
+parts of `sectile/watch` are gone.
+
+**Changed pages need difftych**
+
+- `sectile watch` compares builds with difftych, a program of its own that you install, version
+  0.2.0 or later; see [Changed pages need difftych](docs/watch.md#changed-pages-need-difftych).
+  Without it the builds are followed, no page is flagged, and the bar says why.
+- The new pages of a build show at once; the flags follow when difftych is done.
 - Flags are truer: page numbers that moved on and renumbered lists do not count, split pages are
   found, and what only shifted on a page is not flagged. A page whose image was only stored anew
   counts as changed.
 - Before and After dim what did not change, without a program of your own for it.
+- In Before and After the label on a page is one short line. It tells moved content by page
+  labels; difftych's other remarks are in its tooltip, without brackets.
+- New options `--difftych <program>` and `--compare-limit <s>`; the environment variable
+  `SECTILE_DIFFTYCH`.
 
 **Gone, if you started `sectile watch` with `--spotlight`**
 
-- The option `--spotlight <program>` is gone and now counts as unknown: leave it out, and
-  install difftych. Your program is no longer called; the server's address `spotlight` is gone
-  with it.
+- The option `--spotlight <program>` now counts as unknown: leave it out, and install difftych.
+  Your program is no longer called; the server's address `spotlight` is gone with it.
 
 **Gone, if you embed the comparison** (experimental)
 
-- sectile no longer compares PDFs itself, and `changes()` alone shows nothing: make a result with
+- `changes()` alone shows nothing: make a result with
   `difftych compare <before.pdf> <after.pdf>` and hand it over with `changes({ compare })`, see
   [Compare with an earlier version](docs/watch.md#compare-with-an-earlier-version).
 - `changes({ normalize })` and the member `spotlight` of the extension are gone. difftych says
@@ -39,6 +40,15 @@
 - `carryOver`, `pictureSignature`, `picturesDiffer`, `PICTURE_GRID` and `PICTURE_TOLERANCE` come
   from `sectile/core` only.
 - In the event `changes`, `complete` is always true, and it fires once.
+
+**Fixed**
+
+- Web page: while PDFs are being read, a press is no longer lost and an open menu of a card no
+  longer moves under the pointer. A card dragged lands where the bar showed it would.
+- With a `cache-key`, as under `sectile watch`, a browser storage that never answers no longer
+  keeps the pages from being shown: after a few seconds they are, without it.
+- A very long run of spaces or other separators in a PDF, a file name or a sections file no
+  longer freezes the page or `sectile pack`.
 
 ## 0.2.0
 

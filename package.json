@@ -1,6 +1,6 @@
 {
   "name": "sectile",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "See every page of a PDF at once, in a zoomable grid under its chapter headings",
   "license": "MIT",
   "author": "Thomas Hutzelmann",
